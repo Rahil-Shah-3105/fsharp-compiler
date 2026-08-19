@@ -11,6 +11,7 @@ open Microsoft.VisualStudio
 open Microsoft.VisualStudio.LanguageServices
 open Microsoft.VisualStudio.FSharp.Editor
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 #nowarn "3220" // Ignore warning about direct tuple items access.
 
 [<RequireQualifiedAccess>]
@@ -66,8 +67,10 @@ type TelemetryThrottlingStrategy =
 [<RequireQualifiedAccess>]
 module TelemetryReporter =
     let internal noopDisposable =
+        _logBlock.LogDebug(">>> Entering noopDisposable()")
         { new IDisposable with
             member _.Dispose() = ()
+        _logBlock.LogDebug("<<< Exiting noopDisposable()")
         }
 
     let internal lastTriggeredEvents = ConcurrentDictionary<string, DateTime>()
@@ -89,6 +92,7 @@ module TelemetryReporter =
         // TODO: need to carefully review the code, since it will be a hot path when we are sending telemetry
         // This particular approach is here to avoid allocations for properties, which is likely the case if we destructing them.
         for prop in props do
+            _logBlock.LogDebug("<<< Exiting inline(createEvent={CreateEvent},name={Name},props={Props},array={Array})", createEvent, name, props, array)
             event.Properties.Add(propPrefix + prop.Item1, prop.Item2)
 
         event
@@ -142,6 +146,7 @@ type TelemetryReporter private (name: string, props: (string * obj) array, stopw
 
         if additionalTelemetryEnabled then
             let throttlingStrategy =
+                _logBlock.LogDebug(">>> Entering throttlingStrategy()")
                 defaultArg throttlingStrategy TelemetryThrottlingStrategy.Default
 
             match throttlingStrategy with
@@ -167,9 +172,12 @@ type TelemetryReporter private (name: string, props: (string * obj) array, stopw
 
     interface IDisposable with
         member _.Dispose() =
+            _logBlock.LogDebug(">>> Entering Dispose()")
             stopwatch.Stop()
+            _logBlock.LogDebug("<<< Exiting Dispose()")
 
             let event =
+                _logBlock.LogDebug(">>> Entering event()")
                 TelemetryReporter.createEvent name (Array.concat [ props; [| "vs_event_duration_ms", stopwatch.ElapsedMilliseconds |] ])
 
             TelemetryService.DefaultSession.PostEvent event

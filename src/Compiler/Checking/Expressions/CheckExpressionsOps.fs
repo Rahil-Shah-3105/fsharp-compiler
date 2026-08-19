@@ -19,17 +19,23 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.SyntaxTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let TryAllowFlexibleNullnessInControlFlow isFirst (g: TcGlobals.TcGlobals) ty =
     match isFirst, g.checkNullness, GetTyparTyIfSupportsNull g ty with
-    | true, true, ValueSome tp -> tp.SetSupportsNullFlex(true)
+    | true, true, ValueSome tp ->
+      capturingLogger.LogDebug("<<< Exiting TryAllowFlexibleNullnessInControlFlow(isFirst={IsFirst},g={G})", isFirst, g)
+      tp.SetSupportsNullFlex(true)
     | _ -> ()
 
 let CopyAndFixupTypars g m rigid tpsorig =
+    capturingLogger.LogDebug(">>> Entering CopyAndFixupTypars(g={G},m={M},rigid={Rigid},tpsorig={Tpsorig})", g, m, rigid, tpsorig)
     FreshenAndFixupTypars g m rigid [] [] tpsorig
 
 let FreshenPossibleForallTy g m rigid ty =
+    capturingLogger.LogDebug(">>> Entering FreshenPossibleForallTy(g={G},m={M},rigid={Rigid},ty={Ty})", g, m, rigid, ty)
     let origTypars, tau = tryDestForallTy g ty
 
+    capturingLogger.LogDebug("<<< Exiting FreshenPossibleForallTy(g={G},m={M},rigid={Rigid},ty={Ty})", g, m, rigid, ty)
     if isNil origTypars then
         [], [], [], tau
     else
@@ -41,9 +47,11 @@ let FreshenPossibleForallTy g m rigid ty =
 /// simplified version of TcVal used in calls to BuildMethodCall (typrelns.fs)
 /// this function is used on typechecking step for making calls to provided methods and on optimization step (for the same purpose).
 let LightweightTcValForUsingInBuildMethodCall g (vref: ValRef) vrefFlags (vrefTypeInst: TTypes) m =
+    capturingLogger.LogDebug(">>> Entering LightweightTcValForUsingInBuildMethodCall(g={G},vref={Vref},vrefFlags={VrefFlags},vrefTypeInst={VrefTypeInst})", g, vref, vrefFlags, vrefTypeInst)
     let v = vref.Deref
     let vTy = vref.Type
     // byref-typed values get dereferenced
+    capturingLogger.LogDebug("<<< Exiting LightweightTcValForUsingInBuildMethodCall(g={G},vref={Vref},vrefFlags={VrefFlags},vrefTypeInst={VrefTypeInst})", g, vref, vrefFlags, vrefTypeInst)
     if isByrefTy g vTy then
         mkAddrGet m vref, destByrefTy g vTy
     else
@@ -55,10 +63,12 @@ let LightweightTcValForUsingInBuildMethodCall g (vref: ValRef) vrefFlags (vrefTy
         | None ->
             // Instantiate the value
             let tau =
+                capturingLogger.LogDebug(">>> Entering tau()")
                 // If we have got an explicit instantiation then use that
                 let _, tps, tpTys, tau = FreshenPossibleForallTy g m TyparRigidity.Flexible vTy
 
                 if tpTys.Length <> vrefTypeInst.Length then
+                    capturingLogger.LogDebug("<<< Exiting tau()")
                     error (Error(FSComp.SR.tcTypeParameterArityMismatch (tps.Length, vrefTypeInst.Length), m))
 
                 instType (mkTyparInst tps vrefTypeInst) tau
@@ -86,7 +96,9 @@ let CompilePatternForMatch
     let g = cenv.g
 
     let dtree, targets =
+        capturingLogger.LogDebug(">>> Entering dtree(targets={Targets})", targets)
         CompilePattern
+        capturingLogger.LogDebug("<<< Exiting dtree(targets={Targets})", targets)
             g
             env.DisplayEnv
             cenv.amap
@@ -105,14 +117,18 @@ let CompilePatternForMatch
 
 /// Invoke pattern match compilation
 let CompilePatternForMatchClauses (cenv: TcFileState) env mExpr mMatch warnOnUnused actionOnFailure inputExprOpt inputTy resultTy tclauses =
+    capturingLogger.LogDebug(">>> Entering CompilePatternForMatchClauses(cenv={Cenv})", cenv)
     // Avoid creating a dummy in the common cases where we are about to bind a name for the expression
     // CLEANUP: avoid code duplication with code further below, i.e.all callers should call CompilePatternForMatch
+    capturingLogger.LogDebug("<<< Exiting CompilePatternForMatchClauses(cenv={Cenv})", cenv)
     match tclauses with
     | [ MatchClause(TPat_as(pat1, PatternValBinding(asVal, GeneralizedType(generalizedTypars, _)), _), None, TTarget(vs, targetExpr, _), m2) ] ->
         let vs2 = ListSet.remove valEq asVal vs
 
         let expr =
+            capturingLogger.LogDebug(">>> Entering expr()")
             CompilePatternForMatch
+            capturingLogger.LogDebug("<<< Exiting expr()")
                 cenv
                 env
                 mExpr
@@ -145,7 +161,9 @@ let CompilePatternForMatchClauses (cenv: TcFileState) env mExpr mMatch warnOnUnu
 
 /// Constrain two types to be equal within this type checking context
 let inline UnifyTypes (cenv: TcFileState) (env: TcEnv) m expectedTy actualTy =
+    capturingLogger.LogDebug(">>> Entering inline(UnifyTypes={UnifyTypes},cenv={Cenv},env={Env})", UnifyTypes, cenv, env)
 
+    capturingLogger.LogDebug("<<< Exiting inline(UnifyTypes={UnifyTypes},cenv={Cenv},env={Env})", UnifyTypes, cenv, env)
     AddCxTypeEqualsType
         env.eContextInfo
         env.DisplayEnv
@@ -162,16 +180,22 @@ let inline UnifyTypes (cenv: TcFileState) (env: TcEnv) m expectedTy actualTy =
 // becomes [| for i in (..) 1 4 do yield i |]
 // instead of generating the array directly from the ranges
 let RewriteRangeExpr synExpr =
+    capturingLogger.LogDebug(">>> Entering RewriteRangeExpr(synExpr={SynExpr})", synExpr)
     match synExpr with
     // a..b..c (parsed as (a..b)..c )
     | SynExpr.IndexRange(Some(SynExpr.IndexRange(Some synExpr1, _, Some synStepExpr, _, _, _)), _, Some synExpr2, _m1, _m2, mWhole) ->
         let mWhole = mWhole.MakeSynthetic()
+        capturingLogger.LogDebug("RewriteRangeExpr(synExpr={SynExpr}): mWhole → {MWhole}", synExpr, mWhole)
+        capturingLogger.LogDebug("<<< Exiting RewriteRangeExpr(synExpr={SynExpr})", synExpr)
         Some(mkSynTrifix mWhole ".. .." synExpr1 synStepExpr synExpr2)
     // a..b
     | SynExpr.IndexRange(Some synExpr1, mOperator, Some synExpr2, _m1, _m2, mWhole) ->
         let otherExpr =
+            capturingLogger.LogDebug(">>> Entering otherExpr()")
             let mWhole = mWhole.MakeSynthetic()
 
+            capturingLogger.LogDebug("<<< Exiting otherExpr()")
+            capturingLogger.LogDebug("otherExpr(): mWhole → {MWhole}", mWhole)
             match mkSynInfix mOperator synExpr1 ".." synExpr2 with
             | SynExpr.App(a, b, c, d, _) -> SynExpr.App(a, b, c, d, mWhole)
             | _ -> failwith "impossible"
@@ -182,8 +206,11 @@ let RewriteRangeExpr synExpr =
 /// Check if a computation or sequence expression is syntactically free of 'yield' (though not yield!)
 let YieldFree (_cenv: TcFileState) expr =
     let rec YieldFree expr =
+        capturingLogger.LogDebug(">>> Entering YieldFree(expr={Expr})", expr)
         match expr with
-        | SynExpr.Sequential(expr1 = expr1; expr2 = expr2) -> YieldFree expr1 && YieldFree expr2
+        | SynExpr.Sequential(expr1 = expr1; expr2 = expr2) ->
+          capturingLogger.LogDebug("<<< Exiting YieldFree(expr={Expr})", expr)
+          YieldFree expr1 && YieldFree expr2
 
         | SynExpr.IfThenElse(thenExpr = thenExpr; elseExpr = elseExprOpt) -> YieldFree thenExpr && Option.forall YieldFree elseExprOpt
 
@@ -207,7 +234,9 @@ let YieldFree (_cenv: TcFileState) expr =
     YieldFree expr
 
 let inline IsSimpleSemicolonSequenceElement expr cenv acceptDeprecated =
+    capturingLogger.LogDebug(">>> Entering inline(IsSimpleSemicolonSequenceElement={IsSimpleSemicolonSequenceElement},expr={Expr},cenv={Cenv},acceptDeprecated={AcceptDeprecated})", IsSimpleSemicolonSequenceElement, expr, cenv, acceptDeprecated)
     match expr with
+        capturingLogger.LogDebug("<<< Exiting inline(IsSimpleSemicolonSequenceElement={IsSimpleSemicolonSequenceElement},expr={Expr},cenv={Cenv},acceptDeprecated={AcceptDeprecated})", IsSimpleSemicolonSequenceElement, expr, cenv, acceptDeprecated)
     | SynExpr.IfThenElse _ when acceptDeprecated && YieldFree cenv expr -> true
     | SynExpr.IfThenElse _
     | SynExpr.TryWith _
@@ -221,12 +250,16 @@ let inline IsSimpleSemicolonSequenceElement expr cenv acceptDeprecated =
     | SynExpr.Do _
     | SynExpr.MatchBang _
     | SynExpr.While _
-    | SynExpr.WhileBang _ -> false
+    | SynExpr.WhileBang _ ->
+      capturingLogger.LogDebug(">>> Entering inline(mkSeqExprMatchClauses={MkSeqExprMatchClauses})", mkSeqExprMatchClauses)
+      false
     | _ -> true
 
 [<TailCall>]
 let rec TryGetSimpleSemicolonSequenceOfComprehension expr acc cenv acceptDeprecated =
+    capturingLogger.LogDebug(">>> Entering TryGetSimpleSemicolonSequenceOfComprehension(expr={Expr},acc={Acc},cenv={Cenv},acceptDeprecated={AcceptDeprecated})", expr, acc, cenv, acceptDeprecated)
     match expr with
+        capturingLogger.LogDebug("<<< Exiting TryGetSimpleSemicolonSequenceOfComprehension(expr={Expr},acc={Acc},cenv={Cenv},acceptDeprecated={AcceptDeprecated})", expr, acc, cenv, acceptDeprecated)
     | SynExpr.Sequential(isTrueSeq = true; expr1 = e1; expr2 = e2) ->
         if IsSimpleSemicolonSequenceElement e1 cenv acceptDeprecated then
             TryGetSimpleSemicolonSequenceOfComprehension e2 (e1 :: acc) cenv acceptDeprecated
@@ -246,10 +279,15 @@ let (|SimpleSemicolonSequence|_|) cenv acceptDeprecated cexpr =
     TryGetSimpleSemicolonSequenceOfComprehension cexpr [] cenv acceptDeprecated
 
 let elimFastIntegerForLoop (spFor, spTo, id, start: SynExpr, dir, finish: SynExpr, innerExpr, m: range) =
+    capturingLogger.LogDebug(">>> Entering elimFastIntegerForLoop(spFor={SpFor},spTo={SpTo},id={Id},start={Start},dir={Dir},finish={Finish},innerExpr={InnerExpr},m={M})", spFor, spTo, id, start, dir, finish, innerExpr, m)
     let mOp = (unionRanges start.Range finish.Range).MakeSynthetic()
+    capturingLogger.LogDebug("<<< Exiting elimFastIntegerForLoop(spFor={SpFor},spTo={SpTo},id={Id},start={Start},dir={Dir},finish={Finish},innerExpr={InnerExpr},m={M})", spFor, spTo, id, start, dir, finish, innerExpr, m)
+    capturingLogger.LogDebug("elimFastIntegerForLoop(spFor={SpFor},spTo={SpTo},id={Id},start={Start},dir={Dir},finish={Finish},innerExpr={InnerExpr},m={M}): mOp → {MOp}", spFor, spTo, id, start, dir, finish, innerExpr, m, mOp)
 
     let pseudoEnumExpr =
+        capturingLogger.LogDebug(">>> Entering pseudoEnumExpr()")
         if dir then
+            capturingLogger.LogDebug("<<< Exiting pseudoEnumExpr()")
             mkSynInfix mOp start ".." finish
         else
             mkSynTrifix mOp ".. .." start (SynExpr.Const(SynConst.Int32 -1, mOp)) finish
@@ -257,51 +295,66 @@ let elimFastIntegerForLoop (spFor, spTo, id, start: SynExpr, dir, finish: SynExp
     SynExpr.ForEach(spFor, spTo, SeqExprOnly false, true, mkSynPatVar None id, pseudoEnumExpr, innerExpr, m)
 
 let mkSeqEmpty (cenv: TcFileState) env m genTy =
+    capturingLogger.LogDebug(">>> Entering mkSeqEmpty(cenv={Cenv})", cenv)
     // We must discover the 'zero' of the monadic algebra being generated in order to compile failing matches.
     let g = cenv.g
     let genResultTy = NewInferenceType g
     UnifyTypes cenv env m genTy (mkSeqTy g genResultTy)
+    capturingLogger.LogDebug("<<< Exiting mkSeqEmpty(cenv={Cenv})", cenv)
     mkCallSeqEmpty g m genResultTy
 
 let mkSeqUsing (cenv: TcFileState) (env: TcEnv) m resourceTy genTy resourceExpr lam =
+    capturingLogger.LogDebug(">>> Entering mkSeqUsing(cenv={Cenv})", cenv)
     let g = cenv.g
     AddCxTypeMustSubsumeType ContextInfo.NoContext env.DisplayEnv cenv.css m NoTrace g.system_IDisposableNull_ty resourceTy
     let genResultTy = NewInferenceType g
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
+    capturingLogger.LogDebug("<<< Exiting mkSeqUsing(cenv={Cenv})", cenv)
     mkCallSeqUsing cenv.g m resourceTy genResultTy resourceExpr lam
 
 let mkSeqAppend (cenv: TcFileState) env m genTy e1 e2 =
+    capturingLogger.LogDebug(">>> Entering mkSeqAppend(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
+    capturingLogger.LogDebug("<<< Exiting mkSeqAppend(cenv={Cenv})", cenv)
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
 
     let e1 =
+        capturingLogger.LogDebug(">>> Entering e1()")
         mkCoerceIfNeeded cenv.g (mkSeqTy cenv.g genResultTy) (tyOfExpr cenv.g e1) e1
 
     let e2 =
+        capturingLogger.LogDebug(">>> Entering e2()")
         mkCoerceIfNeeded cenv.g (mkSeqTy cenv.g genResultTy) (tyOfExpr cenv.g e2) e2
 
     mkCallSeqAppend cenv.g m genResultTy e1 e2
 
 let mkSeqDelay (cenv: TcFileState) env m genTy lam =
+    capturingLogger.LogDebug(">>> Entering mkSeqDelay(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
+    capturingLogger.LogDebug("<<< Exiting mkSeqDelay(cenv={Cenv})", cenv)
     mkCallSeqDelay cenv.g m genResultTy (mkUnitDelayLambda cenv.g m lam)
 
 let mkSeqCollect (cenv: TcFileState) env m enumElemTy genTy lam enumExpr =
+    capturingLogger.LogDebug(">>> Entering mkSeqCollect(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
+    capturingLogger.LogDebug("<<< Exiting mkSeqCollect(cenv={Cenv})", cenv)
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
 
     let enumExpr =
+        capturingLogger.LogDebug(">>> Entering enumExpr()")
         mkCoerceIfNeeded cenv.g (mkSeqTy cenv.g enumElemTy) (tyOfExpr cenv.g enumExpr) enumExpr
 
     mkCallSeqCollect cenv.g m enumElemTy genResultTy lam enumExpr
 
 let mkSeqFromFunctions (cenv: TcFileState) env m genTy e1 e2 =
+    capturingLogger.LogDebug(">>> Entering mkSeqFromFunctions(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
+    capturingLogger.LogDebug("<<< Exiting mkSeqFromFunctions(cenv={Cenv})", cenv)
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
 
     let e2 =
@@ -310,8 +363,10 @@ let mkSeqFromFunctions (cenv: TcFileState) env m genTy e1 e2 =
     mkCallSeqGenerated cenv.g m genResultTy e1 e2
 
 let mkSeqFinally (cenv: TcFileState) env m genTy e1 e2 =
+    capturingLogger.LogDebug(">>> Entering mkSeqFinally(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
+    capturingLogger.LogDebug("<<< Exiting mkSeqFinally(cenv={Cenv})", cenv)
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
 
     let e1 =
@@ -320,22 +375,30 @@ let mkSeqFinally (cenv: TcFileState) env m genTy e1 e2 =
     mkCallSeqFinally cenv.g m genResultTy e1 e2
 
 let mkSeqTryWith (cenv: TcFileState) env m genTy origSeq exnFilter exnHandler =
+    capturingLogger.LogDebug(">>> Entering mkSeqTryWith(cenv={Cenv})", cenv)
     let g = cenv.g
     let genResultTy = NewInferenceType g
+    capturingLogger.LogDebug("<<< Exiting mkSeqTryWith(cenv={Cenv})", cenv)
     UnifyTypes cenv env m genTy (mkSeqTy cenv.g genResultTy)
 
     let origSeq =
+        capturingLogger.LogDebug(">>> Entering origSeq()")
         mkCoerceIfNeeded cenv.g (mkSeqTy cenv.g genResultTy) (tyOfExpr cenv.g origSeq) origSeq
 
     mkCallSeqTryWith cenv.g m genResultTy origSeq exnFilter exnHandler
 
 let inline mkSeqExprMatchClauses (pat, vspecs) innerExpr =
+    capturingLogger.LogDebug(">>> Entering inline(mkOptionalParamTyBasedOnAttribute={MkOptionalParamTyBasedOnAttribute},g={G})", mkOptionalParamTyBasedOnAttribute, g)
+    capturingLogger.LogDebug("<<< Exiting inline(mkOptionalParamTyBasedOnAttribute={MkOptionalParamTyBasedOnAttribute},g={G})", mkOptionalParamTyBasedOnAttribute, g)
     [ MatchClause(pat, None, TTarget(vspecs, innerExpr, None), pat.Range) ]
 
 let compileSeqExprMatchClauses (cenv: TcFileState) env inputExprMark (pat: Pattern, vspecs) innerExpr inputExprOpt bindPatTy genInnerTy =
+    capturingLogger.LogDebug(">>> Entering compileSeqExprMatchClauses(cenv={Cenv},vspecs={Vspecs})", cenv, vspecs)
     let patMark = pat.Range
     let tclauses = mkSeqExprMatchClauses (pat, vspecs) innerExpr
+    capturingLogger.LogDebug("compileSeqExprMatchClauses(cenv={Cenv},vspecs={Vspecs}): tclauses → {Tclauses}", cenv, vspecs, tclauses)
 
+    capturingLogger.LogDebug("<<< Exiting compileSeqExprMatchClauses(cenv={Cenv},vspecs={Vspecs})", cenv, vspecs)
     CompilePatternForMatchClauses
         cenv
         env
@@ -376,11 +439,13 @@ let AnalyzeObjExprStructCaptures
 
     // Collect free variables from an expression
     let collectFreeVars expr =
+        capturingLogger.LogDebug(">>> Entering collectFreeVars(expr={Expr})", expr)
         (freeInExpr CollectLocals expr).FreeLocals |> Zset.elements
 
     // Collect all method parameters (bound variables) from object expression methods
     // These should NOT be treated as struct instance captures
     let methodParams =
+        capturingLogger.LogDebug(">>> Entering methodParams()")
         [
             for TObjExprMethod(_, _, _, paramGroups, _, _) in overrides do
                 for paramGroup in paramGroups do
@@ -392,10 +457,13 @@ let AnalyzeObjExprStructCaptures
                         for v in paramGroup do
                             yield v
         ]
-        |> List.map (fun v -> v.Stamp)
+        |> List.map (fun v ->
+          capturingLogger.LogDebug("<<< Exiting methodParams()")
+          v.Stamp)
         |> Set.ofList
 
     let allFreeVars =
+        capturingLogger.LogDebug(">>> Entering allFreeVars()")
         [
             yield! collectFreeVars ctorCall
             for TObjExprMethod(_, _, _, _, body, _) in overrides do
@@ -404,6 +472,7 @@ let AnalyzeObjExprStructCaptures
                 for TObjExprMethod(_, _, _, _, body, _) in methods do
                     yield! collectFreeVars body
         ]
+        capturingLogger.LogDebug("<<< Exiting allFreeVars()")
         |> List.distinctBy (fun v -> v.Stamp)
 
     // Filter to struct instance captures:
@@ -413,7 +482,9 @@ let AnalyzeObjExprStructCaptures
     // - The value is NOT a member or module binding (excludes property getters, etc.)
     // - The value is NOT a constructor
     let structCaptures =
+        capturingLogger.LogDebug(">>> Entering structCaptures()")
         match enclosingStructTyconRefOpt with
+            capturingLogger.LogDebug("<<< Exiting structCaptures()")
         | None -> []
         | Some _ ->
             allFreeVars
@@ -442,6 +513,7 @@ let TransformObjExprForStructByrefCaptures
 
     // Create local bindings for each captured value to avoid byref captures
     let localBindings =
+        capturingLogger.LogDebug(">>> Entering localBindings()")
         structCaptures
         |> List.map (fun v ->
             let local, _localExpr =
@@ -456,12 +528,16 @@ let TransformObjExprForStructByrefCaptures
         |> List.fold
             (fun (r: Remap) (orig, local, _) ->
                 { r with
+                    capturingLogger.LogDebug(">>> Entering remap()")
+                    capturingLogger.LogDebug("remap(): valRemap → {ValRemap}", valRemap)
+                    capturingLogger.LogDebug("<<< Exiting remap()")
                     valRemap = r.valRemap.Add orig (mkLocalValRef local)
                 })
             Remap.Empty
 
     // Helper to remap an object expression method
     let remapMethod (TObjExprMethod(slotSig, attrs, mtps, paramGroups, body, range)) =
+        capturingLogger.LogDebug(">>> Entering remapMethod(attrs={Attrs},mtps={Mtps},paramGroups={ParamGroups},body={Body})", attrs, mtps, paramGroups, body)
         TObjExprMethod(slotSig, attrs, mtps, paramGroups, remapExpr g CloneAll remap body, range)
 
     // Remap all parts of the object expression
@@ -469,10 +545,12 @@ let TransformObjExprForStructByrefCaptures
     let overrides' = overrides |> List.map remapMethod
 
     let extraImpls' =
+        capturingLogger.LogDebug(">>> Entering extraImpls()")
         extraImpls |> List.map (fun (ty, ms) -> (ty, ms |> List.map remapMethod))
 
     // Build the object expression with remapped references
     let objExpr =
+        capturingLogger.LogDebug(">>> Entering objExpr()")
         mkObjExpr (objtyR, baseValOpt, ctorCall', overrides', extraImpls', mWholeExpr)
 
     let objExpr = mkCoerceIfNeeded g realObjTy objtyR objExpr

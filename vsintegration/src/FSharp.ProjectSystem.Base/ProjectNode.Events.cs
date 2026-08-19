@@ -8,6 +8,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
     public partial class ProjectNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private EventHandler<ProjectPropertyChangedArgs> projectPropertiesListeners;
 
         internal event EventHandler<ProjectPropertyChangedArgs> OnProjectPropertyChanged
@@ -18,10 +19,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal void RaiseProjectPropertyChanged(string propertyName, string oldValue, string newValue)
         {
+			Scope.LogDebug(">>> Entering RaiseProjectPropertyChanged(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue})", propertyName, oldValue, newValue);
             if (null != projectPropertiesListeners)
             {
                 projectPropertiesListeners(this, new ProjectPropertyChangedArgs(propertyName, oldValue, newValue));
             }
+			Scope.LogDebug("<<< Exiting RaiseProjectPropertyChanged(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue})", propertyName, oldValue, newValue);
         }
     }
 

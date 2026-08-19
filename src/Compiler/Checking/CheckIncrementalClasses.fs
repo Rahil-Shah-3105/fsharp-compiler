@@ -25,6 +25,7 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type cenv = TcFileState
 
 exception ParameterlessStructCtor of range: range
@@ -53,9 +54,11 @@ type StaticCtorInfo =
         
     /// Get the type parameters of the implicit constructor, after taking equi-recursive inference into account.
     member ctorInfo.GetNormalizedIncrCtorDeclaredTypars (cenv: cenv) denv m = 
+        capturingLogger.LogDebug(">>> Entering GetNormalizedIncrCtorDeclaredTypars(cenv={Cenv})", cenv)
         let g = cenv.g
         let ctorDeclaredTypars = ctorInfo.IncrCtorDeclaredTypars
         let ctorDeclaredTypars = ChooseCanonicalDeclaredTyparsAfterInference g denv ctorDeclaredTypars m
+        capturingLogger.LogDebug("<<< Exiting GetNormalizedIncrCtorDeclaredTypars(cenv={Cenv})", cenv)
         ctorDeclaredTypars
 
 /// Typechecked info for implicit constructor and it's arguments 
@@ -88,6 +91,7 @@ type IncrClassCtorInfo =
 /// Check and elaborate the "left hand side" of the implicit class construction 
 /// syntax.
 let TcStaticImplicitCtorInfo_Phase2A(cenv: cenv, env, tcref: TyconRef, m, copyOfTyconTypars) =
+    capturingLogger.LogDebug(">>> Entering TcStaticImplicitCtorInfo_Phase2A(cenv={Cenv},env={Env},tcref={Tcref},m={M},copyOfTyconTypars={CopyOfTyconTypars})", cenv, env, tcref, m, copyOfTyconTypars)
 
     let g = cenv.g
 
@@ -96,22 +100,33 @@ let TcStaticImplicitCtorInfo_Phase2A(cenv: cenv, env, tcref: TyconRef, m, copyOf
 
     // We only generate the cctor on demand, because we don't need it if there are no cctor actions. 
     // The code below has a side-effect (MakeAndPublishVal), so we only want to run it once if at all. 
+    capturingLogger.LogDebug("<<< Exiting TcStaticImplicitCtorInfo_Phase2A(cenv={Cenv},env={Env},tcref={Tcref},m={M},copyOfTyconTypars={CopyOfTyconTypars})", cenv, env, tcref, m, copyOfTyconTypars)
     // The .cctor is never referenced by any other code.
     let cctorValInfo = 
+        capturingLogger.LogDebug(">>> Entering cctorValInfo()")
         lazy 
+        capturingLogger.LogDebug("<<< Exiting cctorValInfo()")
             let cctorArgs = [ fst(mkCompGenLocal m "unitVar" g.unit_ty) ]
+            capturingLogger.LogDebug("cctorValInfo(): cctorArgs → {CctorArgs}", cctorArgs)
 
             let cctorTy = mkFunTy g g.unit_ty g.unit_ty
             let valSynData = SynValInfo([[]], SynInfo.unnamedRetVal)
+            capturingLogger.LogDebug("cctorValInfo(): valSynData → {ValSynData}", valSynData)
             let id = ident ("cctor", m)
+            capturingLogger.LogDebug("cctorValInfo(): id → {Id}", id)
             CheckForNonAbstractInterface g ModuleOrMemberBinding tcref ClassCtorMemberFlags false id.idRange
             let memberInfo = MakeMemberDataAndMangledNameForMemberVal(g, tcref, false, [], [], ClassCtorMemberFlags, valSynData, id, false)
+            capturingLogger.LogDebug("cctorValInfo(): memberInfo → {MemberInfo}", memberInfo)
             let prelimValReprInfo = TranslateSynValInfo cenv m (TcAttributes cenv env) valSynData
+            capturingLogger.LogDebug("cctorValInfo(): prelimValReprInfo → {PrelimValReprInfo}", prelimValReprInfo)
             let prelimTyschemeG = GeneralizedType(copyOfTyconTypars, cctorTy)
+            capturingLogger.LogDebug("cctorValInfo(): prelimTyschemeG → {PrelimTyschemeG}", prelimTyschemeG)
             let valReprInfo = InferGenericArityFromTyScheme prelimTyschemeG prelimValReprInfo
             let cctorValScheme = ValScheme(id, prelimTyschemeG, Some valReprInfo, None, Some memberInfo, false, ValInline.Never, NormalVal, Some (SynAccess.Private range0), false, true, false, false)
+            capturingLogger.LogDebug("cctorValInfo(): cctorValScheme → {CctorValScheme}", cctorValScheme)
                  
             let cctorVal = MakeAndPublishVal cenv env (Parent tcref, false, ModuleOrMemberBinding, ValNotInRecScope, cctorValScheme, [(* no attributes*)], XmlDoc.Empty, None, false) 
+            capturingLogger.LogDebug("cctorValInfo(): cctorVal → {CctorVal}", cctorVal)
             cctorArgs, cctorVal, cctorValScheme
 
     {   TyconRef = tcref
@@ -123,10 +138,14 @@ let TcStaticImplicitCtorInfo_Phase2A(cenv: cenv, env, tcref: TyconRef, m, copyOf
 /// Check and elaborate the "left hand side" of the implicit class construction 
 /// syntax.
 let TcImplicitCtorInfo_Phase2A(cenv: cenv, env, tpenv, tcref: TyconRef, vis, attrs, pat: SynPat, thisIdOpt, baseValOpt: Val option, safeInitInfo, m, copyOfTyconTypars, objTy, thisTy, xmlDoc: PreXmlDoc) =
+    capturingLogger.LogDebug(">>> Entering TcImplicitCtorInfo_Phase2A(cenv={Cenv},env={Env},tpenv={Tpenv},tcref={Tcref},vis={Vis},attrs={Attrs},pat={Pat},thisIdOpt={ThisIdOpt},baseValOpt={BaseValOpt},safeInitInfo={SafeInitInfo},m={M},copyOfTyconTypars={CopyOfTyconTypars},objTy={ObjTy},thisTy={ThisTy},xmlDoc={XmlDoc})", cenv, env, tpenv, tcref, vis, attrs, pat, thisIdOpt, baseValOpt, safeInitInfo, m, copyOfTyconTypars, objTy, thisTy, xmlDoc)
 
+    capturingLogger.LogDebug("<<< Exiting TcImplicitCtorInfo_Phase2A(cenv={Cenv},env={Env},tpenv={Tpenv},tcref={Tcref},vis={Vis},attrs={Attrs},pat={Pat},thisIdOpt={ThisIdOpt},baseValOpt={BaseValOpt},safeInitInfo={SafeInitInfo},m={M},copyOfTyconTypars={CopyOfTyconTypars},objTy={ObjTy},thisTy={ThisTy},xmlDoc={XmlDoc})", cenv, env, tpenv, tcref, vis, attrs, pat, thisIdOpt, baseValOpt, safeInitInfo, m, copyOfTyconTypars, objTy, thisTy, xmlDoc)
     let g = cenv.g
     let baseValOpt = 
+        capturingLogger.LogDebug(">>> Entering baseValOpt()")
         match GetSuperTypeOfType g cenv.amap m objTy with 
+            capturingLogger.LogDebug("<<< Exiting baseValOpt()")
         | Some superTy -> MakeAndPublishBaseVal cenv env (match baseValOpt with None -> None | Some v -> Some v.Id) superTy
         | None -> None
 
@@ -137,7 +156,9 @@ let TcImplicitCtorInfo_Phase2A(cenv: cenv, env, tpenv, tcref: TyconRef, vis, att
     let ctorArgNames, patEnv, SynSimplePats.SimplePats(spats, _, _) = TcSimplePatsOfUnknownType cenv true CheckCxs env tpenv pat
 
     let rec reportGeneratedPattern spat =
+        capturingLogger.LogDebug(">>> Entering reportGeneratedPattern(spat={Spat})", spat)
         match spat with
+            capturingLogger.LogDebug("<<< Exiting reportGeneratedPattern(spat={Spat})", spat)
         | SynSimplePat.Id(_, _, isCompilerGenerated, _, _, m) ->
             if isCompilerGenerated then
                 errorR (Error(FSComp.SR.parsOnlySimplePatternsAreAllowedInConstructors(), m))
@@ -173,14 +194,19 @@ let TcImplicitCtorInfo_Phase2A(cenv: cenv, env, tpenv, tcref: TyconRef, vis, att
     // NOTE: the type scheme here is not complete!!! The ctorTy is more or less 
     // just a type variable. The type and typars get fixed-up after inference 
     let ctorValScheme, ctorVal = 
+        capturingLogger.LogDebug(">>> Entering ctorValScheme(ctorVal={CtorVal})", ctorVal)
         let argTy = mkRefTupledTy g (typesOfVals ctorArgs)
 
+        capturingLogger.LogDebug("ctorValScheme(ctorVal={CtorVal}): argTy → {ArgTy}", ctorVal, argTy)
         // Initial type has known information 
         let ctorTy = mkFunTy g argTy objTy    
 
+        capturingLogger.LogDebug("<<< Exiting ctorValScheme(ctorVal={CtorVal})", ctorVal)
         // NOTE: no attributes can currently be specified for the implicit constructor 
         let attribs =
+            capturingLogger.LogDebug(">>> Entering attribs()")
             // Implicit constructors can only target AttributeTargets.Constructor
+            capturingLogger.LogDebug("<<< Exiting attribs()")
             if g.langVersion.SupportsFeature(LanguageFeature.EnforceAttributeTargets) then
                 TcAttributes cenv env AttributeTargets.Constructor attrs
             else
@@ -211,6 +237,8 @@ let TcImplicitCtorInfo_Phase2A(cenv: cenv, env, tpenv, tcref: TyconRef, vis, att
         let thisId = ident ("this", m)
         let thisValScheme = ValScheme(thisId, NonGenericTypeScheme thisTy, None, None, None, false, ValInline.Never, CtorThisVal, None, true, false, false, false)
         let thisVal = MakeAndPublishVal cenv env (ParentNone, false, ClassLetBinding false, ValNotInRecScope, thisValScheme, [], XmlDoc.Empty, None, false)
+        capturingLogger.LogDebug(">>> Entering thisVal()")
+        capturingLogger.LogDebug("<<< Exiting thisVal()")
         thisVal
 
     {   InstanceCtorArgs = ctorArgs
@@ -231,12 +259,16 @@ let TcImplicitCtorInfo_Phase2A(cenv: cenv, env, tpenv, tcref: TyconRef, vis, att
 /// The formalTyparInst does the formal-typars/implicit-ctor-typars subst.
 /// Field specifications added to a tcref must be in terms of the tcrefs formal typars.
 let private MakeIncrClassField(g, cpath, formalTyparInst: TyparInstantiation, v: Val, isStatic, rfref: RecdFieldRef) =
+    capturingLogger.LogDebug(">>> Entering MakeIncrClassField(g={G},cpath={Cpath},formalTyparInst={FormalTyparInst},v={V},isStatic={IsStatic},rfref={Rfref})", g, cpath, formalTyparInst, v, isStatic, rfref)
     let name = rfref.FieldName
     let id = ident (name, v.Range)
+    capturingLogger.LogDebug("MakeIncrClassField(g={G},cpath={Cpath},formalTyparInst={FormalTyparInst},v={V},isStatic={IsStatic},rfref={Rfref}): id → {Id}", g, cpath, formalTyparInst, v, isStatic, rfref, id)
+    capturingLogger.LogDebug("MakeIncrClassField(g={G},cpath={Cpath},formalTyparInst={FormalTyparInst},v={V},isStatic={IsStatic},rfref={Rfref}): name → {Name}", g, cpath, formalTyparInst, v, isStatic, rfref, name)
     let ty = v.Type |> instType formalTyparInst
     let taccess = TAccess [cpath]
     let isVolatile = ValHasWellKnownAttribute g WellKnownValAttributes.VolatileFieldAttribute v
 
+    capturingLogger.LogDebug("<<< Exiting MakeIncrClassField(g={G},cpath={Cpath},formalTyparInst={FormalTyparInst},v={V},isStatic={IsStatic},rfref={Rfref})", g, cpath, formalTyparInst, v, isStatic, rfref)
     Construct.NewRecdField isStatic None id false ty v.IsMutable isVolatile [] v.Attribs v.XmlDoc taccess true
 
 /// Indicates how is a 'let' bound value in a class with implicit construction is represented in
@@ -276,7 +308,9 @@ type IncrClassReprInfo =
 
     /// Find the representation of a value
     member localRep.LookupRepr (v: Val) = 
+        capturingLogger.LogDebug(">>> Entering LookupRepr(v={V})", v)
         match Zmap.tryFind v localRep.ValReprs with 
+            capturingLogger.LogDebug("<<< Exiting LookupRepr(v={V})", v)
         | None -> error(InternalError("LookupRepr: failed to find representation for value", v.Range))
         | Some res -> res
 
@@ -319,26 +353,35 @@ type IncrClassReprInfo =
             
         let tcref = staticCtorInfo.TyconRef
         let name, takenFieldNames = 
+            capturingLogger.LogDebug(">>> Entering name(takenFieldNames={TakenFieldNames})", takenFieldNames)
 
             let isNameTaken = 
+                capturingLogger.LogDebug(">>> Entering isNameTaken()")
                 // Check if a implicit field already exists with this name
                 takenFieldNames.Contains(v.LogicalName) ||
                 // Check if a user-defined field already exists with this name. Struct fields have already been created - see bug FSharp 1.0 5304
+                capturingLogger.LogDebug("<<< Exiting isNameTaken()")
                 (tcref.GetFieldByName(v.LogicalName).IsSome && (isStatic || not tcref.IsFSharpStructOrEnumTycon)) 
 
             let nm = 
+                capturingLogger.LogDebug(">>> Entering nm()")
                 if isNameTaken then 
+                    capturingLogger.LogDebug("<<< Exiting nm()")
                     staticCtorInfo.NameGenerator.FreshCompilerGeneratedName (v.LogicalName, v.Range)
                 else 
                     v.LogicalName
             nm, takenFieldNames.Add nm
                  
         let reportIfUnused() = 
+            capturingLogger.LogDebug(">>> Entering reportIfUnused()")
             if not v.HasBeenReferenced && not (v.DisplayName.StartsWithOrdinal("_")) && not v.IsCompilerGenerated then 
+                capturingLogger.LogDebug("<<< Exiting reportIfUnused()")
                 warning (Error(FSComp.SR.chkUnusedValue(richTextOfValName cenv.g v), v.Range))
 
         let repr = 
+            capturingLogger.LogDebug(">>> Entering repr()")
             match InferValReprInfoOfBinding g AllowTypeDirectedDetupling.Yes v bind.Expr with 
+                capturingLogger.LogDebug("<<< Exiting repr()")
             | arity when arity.HasNoArgs || v.IsMutable -> 
                 // all mutable variables are forced into fields, since they may escape into closures within the implicit constructor
                 // e.g. 
@@ -352,6 +395,7 @@ type IncrClassReprInfo =
                 if v.IsMutable || relevantForcedFieldVars.Contains v || tcref.IsStructOrEnumTycon then 
                     //dprintfn "Representing %s as a field %s" v.LogicalName name
                     let rfref = RecdFieldRef(tcref, name)
+                    capturingLogger.LogDebug("repr(): rfref → {Rfref}", rfref)
                     reportIfUnused()
                     InField (isStatic, localRep.ValReprs.Count, rfref)
                 else
@@ -368,9 +412,13 @@ type IncrClassReprInfo =
                 let tps, _, argInfos, _, _ = GetValReprTypeInCompiledForm g valReprInfo 0 v.Type v.Range
 
                 let valSynInfo = SynValInfo(argInfos |> List.mapSquared (fun (_, argInfo) -> SynArgInfo([], false, argInfo.Name)), SynInfo.unnamedRetVal)
+                capturingLogger.LogDebug("repr(): valSynInfo → {ValSynInfo}", valSynInfo)
                 let memberFlags = (if isStatic then StaticMemberFlags else NonVirtualMemberFlags) SynMemberKind.Member
+                capturingLogger.LogDebug("repr(): memberFlags → {MemberFlags}", memberFlags)
                 let id = mkSynId v.Range name
+                capturingLogger.LogDebug("repr(): id → {Id}", id)
                 let memberInfo = MakeMemberDataAndMangledNameForMemberVal(g, tcref, false, [], [], memberFlags, valSynInfo, mkSynId v.Range name, true)
+                capturingLogger.LogDebug("repr(): memberInfo → {MemberInfo}", memberInfo)
 
                 let copyOfTyconTypars = staticCtorInfo.GetNormalizedIncrCtorDeclaredTypars cenv env.DisplayEnv staticCtorInfo.TyconRef.Range
                 
@@ -378,7 +426,9 @@ type IncrClassReprInfo =
 
                 // Add the 'this' pointer on to the function
                 let memberTauTy, valReprInfo = 
+                    capturingLogger.LogDebug(">>> Entering memberTauTy(valReprInfo={ValReprInfo})", valReprInfo)
                     let tauTy = v.TauType
+                    capturingLogger.LogDebug("<<< Exiting memberTauTy(valReprInfo={ValReprInfo})", valReprInfo)
                     if isStatic then 
                         tauTy, valReprInfo 
                     else 
@@ -388,11 +438,14 @@ type IncrClassReprInfo =
                             let tauTy = mkFunTy g ctorInfo.InstanceCtorThisVal.Type v.TauType
                             let (ValReprInfo(tpNames, args, ret)) = valReprInfo
                             let valReprInfo = ValReprInfo(tpNames, ValReprInfo.selfMetadata :: args, ret)
+                            capturingLogger.LogDebug("memberTauTy(valReprInfo={ValReprInfo}): valReprInfo → {ValReprInfo1}", valReprInfo, valReprInfo)
                             tauTy, valReprInfo
 
                 // Add the enclosing type parameters on to the function
                 let valReprInfo = 
+                    capturingLogger.LogDebug(">>> Entering valReprInfo()")
                     let (ValReprInfo(tpNames, args, ret)) = valReprInfo
+                    capturingLogger.LogDebug("<<< Exiting valReprInfo()")
                     ValReprInfo(tpNames@ValReprInfo.InferTyparInfo copyOfTyconTypars, args, ret)
                                           
                 let prelimTyschemeG = GeneralizedType(copyOfTyconTypars@tps, memberTauTy)
@@ -414,23 +467,33 @@ type IncrClassReprInfo =
         let repr, takenFieldNames = localRep.ChooseRepresentation (cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, localRep.TakenFieldNames, declKind, bind )
         // OK, representation chosen, now add it 
         {localRep with 
+            capturingLogger.LogDebug(">>> Entering ChooseAndAddRepresentation(cenv={Cenv},env={Env},isStatic={IsStatic},isCtorArg={IsCtorArg},staticCtorInfo={StaticCtorInfo},ctorInfoOpt={CtorInfoOpt},staticForcedFieldVars={StaticForcedFieldVars},instanceForcedFieldVars={InstanceForcedFieldVars},declKind={DeclKind},bind={Bind})", cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, declKind, bind)
+            capturingLogger.LogDebug("ChooseAndAddRepresentation(cenv={Cenv},env={Env},isStatic={IsStatic},isCtorArg={IsCtorArg},staticCtorInfo={StaticCtorInfo},ctorInfoOpt={CtorInfoOpt},staticForcedFieldVars={StaticForcedFieldVars},instanceForcedFieldVars={InstanceForcedFieldVars},declKind={DeclKind},bind={Bind}): TakenFieldNames → {TakenFieldNames}", cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, declKind, bind, TakenFieldNames)
+            capturingLogger.LogDebug("ChooseAndAddRepresentation(cenv={Cenv},env={Env},isStatic={IsStatic},isCtorArg={IsCtorArg},staticCtorInfo={StaticCtorInfo},ctorInfoOpt={CtorInfoOpt},staticForcedFieldVars={StaticForcedFieldVars},instanceForcedFieldVars={InstanceForcedFieldVars},declKind={DeclKind},bind={Bind}): ValReprs → {ValReprs}", cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, declKind, bind, ValReprs)
             TakenFieldNames=takenFieldNames 
+            capturingLogger.LogDebug("<<< Exiting ChooseAndAddRepresentation(cenv={Cenv},env={Env},isStatic={IsStatic},isCtorArg={IsCtorArg},staticCtorInfo={StaticCtorInfo},ctorInfoOpt={CtorInfoOpt},staticForcedFieldVars={StaticForcedFieldVars},instanceForcedFieldVars={InstanceForcedFieldVars},declKind={DeclKind},bind={Bind})", cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, declKind, bind)
             ValReprs = Zmap.add v repr localRep.ValReprs}  
 
     member localRep.ValNowWithRepresentation (v: Val) = 
+        capturingLogger.LogDebug(">>> Entering ValNowWithRepresentation(v={V})", v)
         {localRep with ValsWithRepresentation = Zset.add v localRep.ValsWithRepresentation}
 
     member localRep.IsValWithRepresentation (v: Val) = 
+            capturingLogger.LogDebug(">>> Entering IsValWithRepresentation(v={V})", v)
             localRep.ValsWithRepresentation.Contains v 
 
     member localRep.IsValRepresentedAsLocalVar (v: Val) =
+        capturingLogger.LogDebug(">>> Entering IsValRepresentedAsLocalVar(v={V})", v)
         match localRep.LookupRepr v with 
+            capturingLogger.LogDebug("<<< Exiting IsValRepresentedAsLocalVar(v={V})", v)
         | InVar false -> true
         | _ -> false
 
     member localRep.IsValRepresentedAsMethod (v: Val) =
+        capturingLogger.LogDebug(">>> Entering IsValRepresentedAsMethod(v={V})", v)
         localRep.IsValWithRepresentation v &&
         match localRep.LookupRepr v with 
+            capturingLogger.LogDebug("<<< Exiting IsValRepresentedAsMethod(v={V})", v)
         | InMethod _ -> true 
         | _ -> false
 
@@ -456,7 +519,9 @@ type IncrClassReprInfo =
             // Prepend the type arguments for the class
             let tyargs = tinst @ tyargs 
             let thisArgs =
+                capturingLogger.LogDebug(">>> Entering thisArgs()")
                 if isStatic then []
+                capturingLogger.LogDebug("<<< Exiting thisArgs()")
                 else Option.toList (Option.map (exprForVal m) thisValOpt)
                     
             MakeApplicationAndBetaReduce g (expr, exprTy, [tyargs], thisArgs, m) 
@@ -498,8 +563,10 @@ type IncrClassReprInfo =
     /// Mutate a type definition by adding fields 
     /// Used as part of processing "let" bindings in a type definition. 
     member localRep.PublishIncrClassFields (cenv, denv, cpath, staticCtorInfo: StaticCtorInfo, safeStaticInitInfo) =    
+        capturingLogger.LogDebug(">>> Entering PublishIncrClassFields(cenv={Cenv},denv={Denv},cpath={Cpath},staticCtorInfo={StaticCtorInfo},safeStaticInitInfo={SafeStaticInitInfo})", cenv, denv, cpath, staticCtorInfo, safeStaticInitInfo)
         let tcref = staticCtorInfo.TyconRef
         let rfspecs = 
+            capturingLogger.LogDebug(">>> Entering rfspecs()")
             [ for KeyValue(v, repr) in localRep.ValReprs do
                     match repr with 
                     | InField(isStatic, _, rfref) -> 
@@ -517,7 +584,10 @@ type IncrClassReprInfo =
                         () 
 
               match safeStaticInitInfo with 
-              | SafeInitField (_, fld) -> yield fld
+              | SafeInitField (_, fld) ->
+                capturingLogger.LogDebug("rfspecs(): revTypeInst → {RevTypeInst}", revTypeInst)
+                capturingLogger.LogDebug("<<< Exiting rfspecs()")
+                yield fld
               | NoSafeInitInfo -> () ]
 
         let allFields = rfspecs @ tcref.AllFieldsAsList
@@ -543,6 +613,7 @@ type IncrClassReprInfo =
     member localRep.FixupIncrClassExprPhase2C cenv thisValOpt safeStaticInitInfo (thisTyInst: TypeInst) expr = 
         // fixup: intercept and expr rewrite
         let FixupExprNode rw e =
+            capturingLogger.LogDebug(">>> Entering FixupExprNode(rw={Rw},e={E})", rw, e)
             //dprintfn "Fixup %s" (showL (exprL e))
             let g = localRep.RepInfoTcGlobals
             let e = NormalizeAndAdjustPossibleSubsumptionExprs g e
@@ -570,6 +641,7 @@ type IncrClassReprInfo =
             | Expr.Op (TOp.LValueOp (LSet, ValDeref v), [], [arg], m) 
                 when localRep.IsValWithRepresentation v ->
                     let arg = rw arg 
+                    capturingLogger.LogDebug("<<< Exiting FixupExprNode(rw={Rw},e={E})", rw, e)
                     Some (localRep.MakeValueAssign thisValOpt thisTyInst safeStaticInitInfo v arg m)
 
             // Rewrite taking the address of mutable values stored as fields 
@@ -608,18 +680,25 @@ let MakeCtorForIncrClassConstructionPhase2C(
     let g = cenv.g
 
     let thisValOpt =
+        capturingLogger.LogDebug(">>> Entering thisValOpt()")
         match instanceInfo with
+            capturingLogger.LogDebug("<<< Exiting thisValOpt()")
         | None -> None
         | Some (ctorInfo, _, _) -> Some ctorInfo.InstanceCtorThisVal 
 
     let ctorInfoOpt =
+        capturingLogger.LogDebug(">>> Entering ctorInfoOpt()")
         match instanceInfo with
+            capturingLogger.LogDebug("<<< Exiting ctorInfoOpt()")
         | None -> None
         | Some (ctorInfo, _, _) -> Some ctorInfo
 
     let m =
         match thisValOpt with
-        | Some thisVal -> thisVal.Range
+        | Some thisVal ->
+          capturingLogger.LogDebug(">>> Entering m()")
+          capturingLogger.LogDebug("<<< Exiting m()")
+          thisVal.Range
         | None -> staticCtorInfo.TyconRef.Range
 
     let ctorDeclaredTypars = staticCtorInfo.GetNormalizedIncrCtorDeclaredTypars cenv denv m
@@ -636,9 +715,11 @@ let MakeCtorForIncrClassConstructionPhase2C(
     let thisTyInst = List.map mkTyparTy ctorDeclaredTypars
 
     let accFreeInExpr acc expr =
+        capturingLogger.LogDebug(">>> Entering accFreeInExpr(acc={Acc},expr={Expr})", acc, expr)
         unionFreeVars acc (freeInExpr CollectLocalsNoCaching expr) 
             
     let accFreeInBinding acc (bind: Binding) = 
+        capturingLogger.LogDebug(">>> Entering accFreeInBinding(acc={Acc},bind={Bind})", acc, bind)
         accFreeInExpr acc bind.Expr
             
     let accFreeInBindings acc (binds: Binding list) = 
@@ -649,7 +730,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
     //   instanceForcedFieldVars: FreeLocals: the vars forced to be fields due to instance member bindings
                                             
     let staticForcedFieldVars, instanceForcedFieldVars = 
+            capturingLogger.LogDebug(">>> Entering staticForcedFieldVars(instanceForcedFieldVars={InstanceForcedFieldVars})", instanceForcedFieldVars)
             let staticForcedFieldVars, instanceForcedFieldVars = 
+                capturingLogger.LogDebug("<<< Exiting staticForcedFieldVars(instanceForcedFieldVars={InstanceForcedFieldVars})", instanceForcedFieldVars)
                 ((emptyFreeVars, emptyFreeVars), decs) ||> List.fold (fun (staticForcedFieldVars, instanceForcedFieldVars) dec -> 
                 match dec with 
                 | Phase2CCtorJustAfterLastLet
@@ -698,9 +781,12 @@ let MakeCtorForIncrClassConstructionPhase2C(
             error(Error(FSComp.SR.tcLocalClassBindingsCannotBeInline(), v.Range))
         let rhsExpr = reps.FixupIncrClassExprPhase2C cenv thisValOpt safeStaticInitInfo thisTyInst rhsExpr
             
+        capturingLogger.LogDebug("<<< Exiting TransBind(reps={Reps},rhsExpr={RhsExpr})", reps, rhsExpr)
         // The initialization of the 'ref cell' variable for 'this' is the only binding which comes prior to the super init
         let isPriorToSuperInit = 
+            capturingLogger.LogDebug(">>> Entering isPriorToSuperInit()")
             match instanceInfo with
+                capturingLogger.LogDebug("<<< Exiting isPriorToSuperInit()")
             | None -> false
             | Some (ctorInfo, _, _) -> 
                 match ctorInfo.InstanceCtorSafeThisValOpt with 
@@ -710,7 +796,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
         match reps.LookupRepr v with
         | InMethod(isStatic, methodVal, _) -> 
             let _, chooseTps, tauExpr, tauTy, m = 
+                capturingLogger.LogDebug(">>> Entering _(m={M})", m)
                 match rhsExpr with 
+                    capturingLogger.LogDebug("<<< Exiting _(m={M})", m)
                 | Expr.TyChoose (chooseTps, b, _) -> [], chooseTps, b, (tyOfExpr g b), m 
                 | Expr.TyLambda (_, tps, Expr.TyChoose (chooseTps, b, _), m, returnTy) -> tps, chooseTps, b, returnTy, m 
                 | Expr.TyLambda (_, tps, b, m, returnTy) -> tps, [], b, returnTy, m 
@@ -720,13 +808,16 @@ let MakeCtorForIncrClassConstructionPhase2C(
 
             // Add the 'this' variable as an argument
             let tauExpr, tauTy = 
+                capturingLogger.LogDebug(">>> Entering tauExpr(tauTy={TauTy})", tauTy)
                 if isStatic then 
+                    capturingLogger.LogDebug("<<< Exiting tauExpr(tauTy={TauTy})", tauTy)
                     tauExpr, tauTy
                 else
                     match thisValOpt with
                     | None -> tauExpr, tauTy
                     | Some thisVal ->
                         let e = mkLambda m thisVal (tauExpr, tauTy)
+                        capturingLogger.LogDebug("tauExpr(tauTy={TauTy}): e → {E}", tauTy, e)
                         e, tyOfExpr g e
 
             // Replace the type parameters that used to be on the rhs with 
@@ -743,7 +834,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
         | InField (isStatic, idx, _) ->
                 // Use spBind if it available as the span for the assignment into the field
             let m =
+                    capturingLogger.LogDebug(">>> Entering m()")
                     match spBind, rhsExpr with 
+                        capturingLogger.LogDebug("<<< Exiting m()")
                     // Don't generate big sequence points for functions in classes
                     | _, (Expr.Lambda _ | Expr.TyLambda _) -> v.Range
                     | DebugPointAtBinding.Yes m, _ -> m 
@@ -755,7 +848,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
                 let assignExpr = reps.MakeValueAssign thisValOpt thisTyInst NoSafeInitInfo v rhsExpr m
 
                 let adjustSafeInitFieldExprOpt = 
+                    capturingLogger.LogDebug(">>> Entering adjustSafeInitFieldExprOpt()")
                     if isStatic then 
+                        capturingLogger.LogDebug("<<< Exiting adjustSafeInitFieldExprOpt()")
                         match safeStaticInitInfo with 
                         | SafeInitField (rfref, _) -> 
                             let setExpr = mkStaticRecdFieldSet (rfref, thisTyInst, mkInt g m idx, m)
@@ -782,11 +877,16 @@ let MakeCtorForIncrClassConstructionPhase2C(
     /// Work out the implicit construction side effects of a 'let', 'let rec' or 'do' 
     /// binding in the implicit class construction sequence 
     let TransTrueDec isCtorArg (reps: IncrClassReprInfo) dec = 
+            capturingLogger.LogDebug(">>> Entering TransTrueDec(isCtorArg={IsCtorArg},reps={Reps})", isCtorArg, reps)
             match dec with 
+                capturingLogger.LogDebug("<<< Exiting TransTrueDec(isCtorArg={IsCtorArg},reps={Reps})", isCtorArg, reps)
             | IncrClassBindingGroup(binds, isStatic, isRec) ->
                 let actions, reps, methodBinds = 
+                    capturingLogger.LogDebug(">>> Entering actions(methodBinds={MethodBinds})", methodBinds)
                     // let reps = (reps, binds) ||> List.fold (fun rep bind -> rep.ChooseAndAddRepresentation(cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, (ClassLetBinding isStatic), bind)) // extend
                     let reps = (reps, binds) ||> List.fold (fun rep bind -> rep.ChooseAndAddRepresentation(cenv, env, isStatic, isCtorArg, staticCtorInfo, ctorInfoOpt, staticForcedFieldVars, instanceForcedFieldVars, ModuleOrMemberBinding, bind)) // extend
+                    capturingLogger.LogDebug("<<< Exiting actions(methodBinds={MethodBinds})", methodBinds)
+                    capturingLogger.LogDebug("actions(methodBinds={MethodBinds}): reps → {Reps}", methodBinds, reps)
                     if isRec then
                         // Note: the recursive calls are made via members on the object
                         // or via access to fields. This means the recursive loop is "broken", 
@@ -808,7 +908,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
                 let doExpr = reps.FixupIncrClassExprPhase2C cenv thisValOpt safeStaticInitInfo thisTyInst doExpr
                 // Extend the range of any immediate debug point to include the 'do'
                 let doExpr =
+                    capturingLogger.LogDebug(">>> Entering doExpr()")
                     match doExpr with
+                        capturingLogger.LogDebug("<<< Exiting doExpr()")
                     | Expr.DebugPoint(_, innerExpr) -> Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, mFull), innerExpr)
                     | e -> e
                 let binder = (fun e -> mkSequential mFull doExpr e)
@@ -822,7 +924,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
     /// Work out the implicit construction side effects of each declaration 
     /// in the implicit class construction sequence 
     let TransDec (reps: IncrClassReprInfo) dec = 
+        capturingLogger.LogDebug(">>> Entering TransDec(reps={Reps})", reps)
         match dec with 
+            capturingLogger.LogDebug("<<< Exiting TransDec(reps={Reps})", reps)
         // The call to the base class constructor is done so we can set the ref cell 
         | Phase2CCtorJustAfterSuperInit ->  
             let binders = 
@@ -836,6 +940,8 @@ let MakeCtorForIncrClassConstructionPhase2C(
                     let setExpr = reps.FixupIncrClassExprPhase2C cenv thisValOpt safeStaticInitInfo thisTyInst setExpr
                     let binder = (fun e -> mkSequential setExpr.Range setExpr e)
                     let isPriorToSuperInit = false
+                    capturingLogger.LogDebug(">>> Entering binders()")
+                    capturingLogger.LogDebug("<<< Exiting binders()")
                     yield (isPriorToSuperInit, binder) ]
 
             ([], binders, []), reps
@@ -844,6 +950,7 @@ let MakeCtorForIncrClassConstructionPhase2C(
         // which now allows members to be called.
         | Phase2CCtorJustAfterLastLet ->  
             let binders = 
+                capturingLogger.LogDebug(">>> Entering binders()")
                 [ match instanceInfo with
                   | None -> ()
                   | Some (ctorInfo, _, _) ->
@@ -855,6 +962,7 @@ let MakeCtorForIncrClassConstructionPhase2C(
                     let isPriorToSuperInit = false
                     yield (isPriorToSuperInit, binder)  
                   | NoSafeInitInfo ->  
+                    capturingLogger.LogDebug("binders(): binder → {Binder}", binder)
                     () ]
 
             ([], binders, []), reps
@@ -865,10 +973,12 @@ let MakeCtorForIncrClassConstructionPhase2C(
             (List.concat cctorInitActions, List.concat ctorInitActions, List.concat methodBinds), reps 
 
     let takenFieldNames = 
+        capturingLogger.LogDebug(">>> Entering takenFieldNames()")
         [ for b in memberBinds do 
             b.Var.CompiledName g.CompilerGlobalState
             b.Var.DisplayName 
             b.Var.DisplayNameCoreMangled 
+            capturingLogger.LogDebug("<<< Exiting takenFieldNames()")
             b.Var.LogicalName ] 
 
     let reps = IncrClassReprInfo.Empty(g, takenFieldNames)
@@ -880,7 +990,9 @@ let MakeCtorForIncrClassConstructionPhase2C(
     // value is being stored into a field.
     let (cctorInitActions1, ctorInitActions1, methodBinds1), reps = 
         let binds =
+            capturingLogger.LogDebug(">>> Entering binds()")
             match instanceInfo with
+                capturingLogger.LogDebug("<<< Exiting binds()")
             | None -> []
             | Some (ctorInfo, _, _) ->
                 ctorInfo.InstanceCtorArgs |> List.map (fun v -> mkInvisibleBind v (exprForVal v.Range v))
@@ -898,6 +1010,7 @@ let MakeCtorForIncrClassConstructionPhase2C(
     let methodBinds = methodBinds1 @ List.concat methodBinds2
 
     let ctorBodyOpt =
+        capturingLogger.LogDebug(">>> Entering ctorBodyOpt()")
         match instanceInfo with
         | None -> None
         | Some (ctorInfo, inheritsExpr, inheritsIsVisible) ->
@@ -910,14 +1023,17 @@ let MakeCtorForIncrClassConstructionPhase2C(
 
         // This is the return result
         let ctorBody = mkUnit g m
+        capturingLogger.LogDebug("ctorBodyOpt(): ctorBody → {CtorBody}", ctorBody)
 
         // Add <optional-this-ref-cell-init>.
         // That is, add any <let/do bindings> that come prior to the super init constructor call, 
         // This is only ever at most the init of the InstanceCtorSafeThisValOpt and InstanceCtorSafeInitInfo var/field
         let ctorBody = List.foldBack (fun (_, binder) acc -> binder acc) ctorInitActionsPost ctorBody
             
+        capturingLogger.LogDebug("<<< Exiting ctorBodyOpt()")
         // Add the <super init>
         let ctorBody = 
+            capturingLogger.LogDebug(">>> Entering ctorBody()")
             // The inheritsExpr may refer to the this variable or to incoming arguments, e.g. in closure fields.
             // References to the this variable go via the ref cell that gets created to help ensure coherent initialization.
             // This ref cell itself may be stored in a field of the object and accessed via arg0.
@@ -932,14 +1048,18 @@ let MakeCtorForIncrClassConstructionPhase2C(
             // As a result we do not rewrite the inheritsExpr and instead 
             //    (a) wrap a let binding for the ref cell around the inheritsExpr if needed
             //    (b) rely on the fact that the input arguments are in scope and can be accessed from as argument variables
+            capturingLogger.LogDebug("<<< Exiting ctorBody()")
             //    (c) rely on the fact that there are no 'let' bindings prior to the inherits expr.
             let inheritsExpr = 
+                capturingLogger.LogDebug(">>> Entering inheritsExpr()")
                 match ctorInfo.InstanceCtorSafeThisValOpt with 
+                    capturingLogger.LogDebug("<<< Exiting inheritsExpr()")
                 | Some v when not (reps.IsValRepresentedAsLocalVar v) -> 
                     // Rewrite the expression to convert it to a load of a field if needed.
                     // We are allowed to load fields from our own object even though we haven't called
                     // the super class constructor yet.
                     let ldexpr = reps.FixupIncrClassExprPhase2C cenv thisValOpt safeStaticInitInfo thisTyInst (exprForVal m v) 
+                    capturingLogger.LogDebug("inheritsExpr(): ldexpr → {Ldexpr}", ldexpr)
                     mkInvisibleLet m v ldexpr inheritsExpr
                 | _ -> 
                     inheritsExpr
@@ -962,15 +1082,19 @@ let MakeCtorForIncrClassConstructionPhase2C(
         Some ctorBody
 
     let cctorBodyOpt =
+        capturingLogger.LogDebug(">>> Entering cctorBodyOpt()")
         // Omit the .cctor if it's empty
+        capturingLogger.LogDebug("<<< Exiting cctorBodyOpt()")
         match cctorInitActions with
         | [] -> None 
         | _ -> 
             let cctorInitAction = List.foldBack (fun (_, binder) acc -> binder acc) cctorInitActions (mkUnit g m)
+            capturingLogger.LogDebug("cctorBodyOpt(): cctorInitAction → {CctorInitAction}", cctorInitAction)
             let cctorArgs, cctorVal, _ = staticCtorInfo.StaticCtorValInfo.Force()
             // Reconstitute the type of the implicit class constructor with the correct quantified type variables.
             cctorVal.SetType (mkForallTyIfNeeded ctorDeclaredTypars cctorVal.TauType)
             let cctorBody = mkMemberLambdas g m [] None None [cctorArgs] (cctorInitAction, g.unit_ty)
+            capturingLogger.LogDebug("cctorBodyOpt(): cctorBody → {CctorBody}", cctorBody)
             Some cctorBody
         
     ctorBodyOpt, cctorBodyOpt, methodBinds, reps

@@ -31,6 +31,7 @@ open FSharp.Compiler.TypedTreeBasics
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 [<AutoOpen>]
 module internal ExprConstruction =
@@ -40,20 +41,27 @@ module internal ExprConstruction =
     //---------------------------------------------------------------------------
 
     let valOrder =
+        capturingLogger.LogDebug(">>> Entering valOrder()")
         { new IComparer<Val> with
+            capturingLogger.LogDebug("<<< Exiting valOrder()")
             member _.Compare(v1, v2) = compareBy v1 v2 _.Stamp
         }
 
     let valSourceOrderKey (v: Val) =
+        capturingLogger.LogDebug(">>> Entering valSourceOrderKey(v={V})", v)
         let r = v.Range
+        capturingLogger.LogDebug("<<< Exiting valSourceOrderKey(v={V})", v)
         struct (r.FileIndex, r.StartLine, r.StartColumn, v.LogicalName)
 
     let tyconOrder =
+        capturingLogger.LogDebug(">>> Entering tyconOrder()")
         { new IComparer<Tycon> with
+            capturingLogger.LogDebug("<<< Exiting tyconOrder()")
             member _.Compare(tycon1, tycon2) = compareBy tycon1 tycon2 _.Stamp
         }
 
     let recdFieldRefOrder =
+        capturingLogger.LogDebug(">>> Entering recdFieldRefOrder()")
         { new IComparer<RecdFieldRef> with
             member _.Compare(RecdFieldRef(tcref1, nm1), RecdFieldRef(tcref2, nm2)) =
                 let c = tyconOrder.Compare(tcref1.Deref, tcref2.Deref)
@@ -61,6 +69,7 @@ module internal ExprConstruction =
         }
 
     let unionCaseRefOrder =
+        capturingLogger.LogDebug(">>> Entering unionCaseRefOrder()")
         { new IComparer<UnionCaseRef> with
             member _.Compare(UnionCaseRef(tcref1, nm1), UnionCaseRef(tcref2, nm2)) =
                 let c = tyconOrder.Compare(tcref1.Deref, tcref2.Deref)
@@ -73,7 +82,9 @@ module internal ExprConstruction =
     let mkLambdaArgTy m tys =
         match tys with
         | [] -> error (InternalError("mkLambdaArgTy", m))
-        | [ h ] -> h
+        | [ h ] ->
+          capturingLogger.LogDebug("<<< Exiting mkLambdaArgTy(m={M},tys={Tys})", m, tys)
+          h
         | _ -> mkRawRefTupleTy tys
 
     let typeOfLambdaArg m vs = mkLambdaArgTy m (typesOfVals vs)
@@ -85,7 +96,9 @@ module internal ExprConstruction =
     /// references. This function artificially forces the existence of a module or namespace at a
     /// particular point in order to do this.
     let ensureCcuHasModuleOrNamespaceAtPath (ccu: CcuThunk) path (CompPath(_, sa, cpath)) xml =
+        capturingLogger.LogDebug(">>> Entering ensureCcuHasModuleOrNamespaceAtPath(ccu={Ccu},sa={Sa})", ccu, sa)
         let scoref = ccu.ILScopeRef
+        capturingLogger.LogDebug("<<< Exiting ensureCcuHasModuleOrNamespaceAtPath(ccu={Ccu},sa={Sa})", ccu, sa)
 
         let rec loop prior_cpath (path: Ident list) cpath (modul: ModuleOrNamespace) =
             let mtype = modul.ModuleOrNamespaceType
@@ -99,6 +112,7 @@ module internal ExprConstruction =
                     let cpath = CompPath(scoref, sa, prior_cpath)
 
                     let smodul =
+                        capturingLogger.LogDebug(">>> Entering smodul()")
                         Construct.NewModuleOrNamespace (Some cpath) taccessPublic hpath xml [] (MaybeLazy.Strict mty)
 
                     mtype.AddModuleOrNamespaceByMutation smodul
@@ -116,20 +130,27 @@ module internal ExprConstruction =
 
     /// Look through the Expr.Link nodes arising from type inference
     let rec stripExpr e =
+        capturingLogger.LogDebug(">>> Entering stripExpr(e={E})", e)
         match e with
+            capturingLogger.LogDebug("<<< Exiting stripExpr(e={E})", e)
         | Expr.Link eref -> stripExpr eref.Value
         | _ -> e
 
     let rec stripDebugPoints expr =
+        capturingLogger.LogDebug(">>> Entering stripDebugPoints(expr={Expr})", expr)
         match stripExpr expr with
+            capturingLogger.LogDebug("<<< Exiting stripDebugPoints(expr={Expr})", expr)
         | Expr.DebugPoint(_, innerExpr) -> stripDebugPoints innerExpr
         | expr -> expr
 
     // Strip debug points and remember how to recreate them
     let (|DebugPoints|) expr =
         let rec loop expr debug =
+            capturingLogger.LogDebug(">>> Entering loop(expr={Expr},debug={Debug})", expr, debug)
             match stripExpr expr with
+                capturingLogger.LogDebug("<<< Exiting loop(expr={Expr},debug={Debug})", expr, debug)
             | Expr.DebugPoint(dp, innerExpr) -> loop innerExpr (debug << fun e -> Expr.DebugPoint(dp, e))
+            capturingLogger.LogDebug("<<< Exiting loop(prior_cpath={Prior_cpath},path={Path},cpath={Cpath},modul={Modul})", prior_cpath, path, cpath, modul)
             | expr -> expr, debug
 
         loop expr id
@@ -137,12 +158,16 @@ module internal ExprConstruction =
     let mkCase (a, b) = TCase(a, b)
 
     let isRefTupleExpr e =
+        capturingLogger.LogDebug(">>> Entering isRefTupleExpr(e={E})", e)
         match e with
+            capturingLogger.LogDebug("<<< Exiting isRefTupleExpr(e={E})", e)
         | Expr.Op(TOp.Tuple tupInfo, _, _, _) -> not (evalTupInfoIsStruct tupInfo)
         | _ -> false
 
     let tryDestRefTupleExpr e =
+        capturingLogger.LogDebug(">>> Entering tryDestRefTupleExpr(e={E})", e)
         match e with
+            capturingLogger.LogDebug("<<< Exiting tryDestRefTupleExpr(e={E})", e)
         | Expr.Op(TOp.Tuple tupInfo, _, es, _) when not (evalTupInfoIsStruct tupInfo) -> es
         | _ -> [ e ]
 
@@ -151,6 +176,7 @@ module internal ExprConstruction =
     //---------------------------------------------------------------------------
 
     let primMkMatch (spBind, mExpr, tree, targets, mMatch, ty) =
+        capturingLogger.LogDebug(">>> Entering primMkMatch(spBind={SpBind},mExpr={MExpr},tree={Tree},targets={Targets},mMatch={MMatch},ty={Ty})", spBind, mExpr, tree, targets, mMatch, ty)
         Expr.Match(spBind, mExpr, tree, targets, mMatch, ty)
 
     type MatchBuilder(spBind, inpRange: range) =
@@ -158,25 +184,34 @@ module internal ExprConstruction =
         let targets = ResizeArray<_>(10)
 
         member x.AddTarget tg =
+            capturingLogger.LogDebug(">>> Entering AddTarget(tg={Tg})", tg)
             let n = targets.Count
             targets.Add tg
+            capturingLogger.LogDebug("<<< Exiting AddTarget(tg={Tg})", tg)
             n
 
         member x.AddResultTarget(e) =
+            capturingLogger.LogDebug(">>> Entering AddResultTarget(e={E})", e)
             TDSuccess([], x.AddTarget(TTarget([], e, None)))
 
         member _.CloseTargets() = targets |> ResizeArray.toList
 
         member _.Close(dtree, m, ty) =
+            capturingLogger.LogDebug(">>> Entering Close(dtree={Dtree},m={M},ty={Ty})", dtree, m, ty)
             primMkMatch (spBind, inpRange, dtree, targets.ToArray(), m, ty)
 
     let mkBoolSwitch m g t e =
+        capturingLogger.LogDebug(">>> Entering mkBoolSwitch(m={M},g={G},t={T},e={E})", m, g, t, e)
         TDSwitch(g, [ TCase(DecisionTreeTest.Const(Const.Bool true), t) ], Some e, m)
 
     let primMkCond spBind m ty e1 e2 e3 =
+        capturingLogger.LogDebug(">>> Entering primMkCond(spBind={SpBind},m={M},ty={Ty},e1={E1},e2={E2},e3={E3})", spBind, m, ty, e1, e2, e3)
         let mbuilder = MatchBuilder(spBind, m)
+        capturingLogger.LogDebug("<<< Exiting primMkCond(spBind={SpBind},m={M},ty={Ty},e1={E1},e2={E2},e3={E3})", spBind, m, ty, e1, e2, e3)
+        capturingLogger.LogDebug("primMkCond(spBind={SpBind},m={M},ty={Ty},e1={E1},e2={E2},e3={E3}): mbuilder → {Mbuilder}", spBind, m, ty, e1, e2, e3, mbuilder)
 
         let dtree =
+            capturingLogger.LogDebug(">>> Entering dtree()")
             mkBoolSwitch m e1 (mbuilder.AddResultTarget(e2)) (mbuilder.AddResultTarget(e3))
 
         mbuilder.Close(dtree, m, ty)
@@ -191,7 +226,9 @@ module internal ExprConstruction =
     let exprForVal m v = exprForValRef m (mkLocalValRef v)
 
     let mkLocalAux m s ty mut compgen =
+        capturingLogger.LogDebug(">>> Entering mkLocalAux(m={M},s={S},ty={Ty},mut={Mut},compgen={Compgen})", m, s, ty, mut, compgen)
         let thisv =
+            capturingLogger.LogDebug(">>> Entering thisv()")
             Construct.NewVal(
                 s,
                 m,
@@ -214,6 +251,7 @@ module internal ExprConstruction =
                 false,
                 false,
                 None,
+                capturingLogger.LogDebug("<<< Exiting thisv()")
                 ParentNone
             )
 
@@ -225,30 +263,38 @@ module internal ExprConstruction =
 
     // Type gives return type. For type-lambdas this is the formal return type.
     let mkMultiLambda m vs (body, bodyTy) =
+        capturingLogger.LogDebug(">>> Entering mkMultiLambda(m={M},vs={Vs})", m, vs)
         Expr.Lambda(newUnique (), None, None, vs, body, m, bodyTy)
 
     let rebuildLambda m ctorThisValOpt baseValOpt vs (body, bodyTy) =
+        capturingLogger.LogDebug(">>> Entering rebuildLambda(m={M},ctorThisValOpt={CtorThisValOpt},baseValOpt={BaseValOpt},vs={Vs})", m, ctorThisValOpt, baseValOpt, vs)
         Expr.Lambda(newUnique (), ctorThisValOpt, baseValOpt, vs, body, m, bodyTy)
 
     let mkLambda m v (body, bodyTy) = mkMultiLambda m [ v ] (body, bodyTy)
 
     let mkTypeLambda m vs (body, bodyTy) =
+        capturingLogger.LogDebug(">>> Entering mkTypeLambda(m={M},vs={Vs})", m, vs)
         match vs with
+            capturingLogger.LogDebug("<<< Exiting mkTypeLambda(m={M},vs={Vs})", m, vs)
         | [] -> body
         | _ -> Expr.TyLambda(newUnique (), vs, body, m, bodyTy)
 
     let mkTypeChoose m vs body =
+        capturingLogger.LogDebug(">>> Entering mkTypeChoose(m={M},vs={Vs},body={Body})", m, vs, body)
         match vs with
+            capturingLogger.LogDebug("<<< Exiting mkTypeChoose(m={M},vs={Vs},body={Body})", m, vs, body)
         | [] -> body
         | _ -> Expr.TyChoose(vs, body, m)
 
     let mkObjExpr (ty, basev, basecall, overrides, iimpls, m) =
+        capturingLogger.LogDebug(">>> Entering mkObjExpr(ty={Ty},basev={Basev},basecall={Basecall},overrides={Overrides},iimpls={Iimpls},m={M})", ty, basev, basecall, overrides, iimpls, m)
         Expr.Obj(newUnique (), ty, basev, basecall, overrides, iimpls, m)
 
     let mkLambdas g m tps (vs: Val list) (body, bodyTy) =
         mkTypeLambda m tps (List.foldBack (fun v (e, ty) -> mkLambda m v (e, ty), mkFunTy g v.Type ty) vs (body, bodyTy))
 
     let mkMultiLambdasCore g m vsl (body, bodyTy) =
+        capturingLogger.LogDebug(">>> Entering mkMultiLambdasCore(g={G},m={M},vsl={Vsl})", g, m, vsl)
         List.foldBack (fun v (e, ty) -> mkMultiLambda m v (e, ty), mkFunTy g (typeOfLambdaArg m v) ty) vsl (body, bodyTy)
 
     let mkMultiLambdas g m tps vsl (body, bodyTy) =
@@ -256,7 +302,9 @@ module internal ExprConstruction =
 
     let mkMemberLambdas g m tps ctorThisValOpt baseValOpt vsl (body, bodyTy) =
         let expr =
+            capturingLogger.LogDebug(">>> Entering expr()")
             match ctorThisValOpt, baseValOpt with
+                capturingLogger.LogDebug("<<< Exiting expr()")
             | None, None -> mkMultiLambdasCore g m vsl (body, bodyTy)
             | _ ->
                 match vsl with
@@ -273,6 +321,7 @@ module internal ExprConstruction =
     let mkBind seqPtOpt v e = TBind(v, e, seqPtOpt)
 
     let mkLetBind m bind body =
+        capturingLogger.LogDebug(">>> Entering mkLetBind(m={M},bind={Bind},body={Body})", m, bind, body)
         Expr.Let(bind, body, m, Construct.NewFreeVarsCache())
 
     let mkLetsBind m binds body = List.foldBack (mkLetBind m) binds body
@@ -283,6 +332,7 @@ module internal ExprConstruction =
 
     /// Make sticky bindings that are compiler generated (though the variables may not be - e.g. they may be lambda arguments in a beta reduction)
     let mkCompGenBind v e =
+        capturingLogger.LogDebug(">>> Entering mkCompGenBind(v={V},e={E})", v, e)
         TBind(v, e, DebugPointAtBinding.NoneAtSticky)
 
     let mkCompGenBinds (vs: Val list) (es: Expr list) = List.map2 mkCompGenBind vs es
@@ -290,6 +340,7 @@ module internal ExprConstruction =
     let mkCompGenLet m v x body = mkLetBind m (mkCompGenBind v x) body
 
     let mkInvisibleBind v e =
+        capturingLogger.LogDebug(">>> Entering mkInvisibleBind(v={V},e={E})", v, e)
         TBind(v, e, DebugPointAtBinding.NoneAtInvisible)
 
     let mkInvisibleBinds (vs: Val list) (es: Expr list) = List.map2 mkInvisibleBind vs es
@@ -297,13 +348,17 @@ module internal ExprConstruction =
     let mkInvisibleLet m v x body = mkLetBind m (mkInvisibleBind v x) body
 
     let mkInvisibleLets m vs xs body =
+        capturingLogger.LogDebug(">>> Entering mkInvisibleLets(m={M},vs={Vs},xs={Xs},body={Body})", m, vs, xs, body)
         mkLetsBind m (mkInvisibleBinds vs xs) body
 
     let mkInvisibleLetsFromBindings m vs xs body =
+        capturingLogger.LogDebug(">>> Entering mkInvisibleLetsFromBindings(m={M},vs={Vs},xs={Xs},body={Body})", m, vs, xs, body)
         mkLetsFromBindings m (mkInvisibleBinds vs xs) body
 
     let mkLetRecBinds m binds body =
+        capturingLogger.LogDebug(">>> Entering mkLetRecBinds(m={M},binds={Binds},body={Body})", m, binds, body)
         if isNil binds then
+            capturingLogger.LogDebug("<<< Exiting mkLetRecBinds(m={M},binds={Binds},body={Body})", m, binds, body)
             body
         else
             Expr.LetRec(binds, body, m, Construct.NewFreeVarsCache())
@@ -315,7 +370,9 @@ module internal ExprConstruction =
     // Type parameters may be have been equated to other tps in equi-recursive type inference
     // and unit type inference. Normalize them here
     let NormalizeDeclaredTyparsForEquiRecursiveInference g tps =
+        capturingLogger.LogDebug(">>> Entering NormalizeDeclaredTyparsForEquiRecursiveInference(g={G},tps={Tps})", g, tps)
         match tps with
+            capturingLogger.LogDebug("<<< Exiting NormalizeDeclaredTyparsForEquiRecursiveInference(g={G},tps={Tps})", g, tps)
         | [] -> []
         | tps ->
             tps
@@ -329,10 +386,13 @@ module internal ExprConstruction =
     type GeneralizedType = GeneralizedType of Typars * TType
 
     let mkGenericBindRhs g m generalizedTyparsForRecursiveBlock typeScheme bodyExpr =
+        capturingLogger.LogDebug(">>> Entering mkGenericBindRhs(g={G},m={M},generalizedTyparsForRecursiveBlock={GeneralizedTyparsForRecursiveBlock},typeScheme={TypeScheme},bodyExpr={BodyExpr})", g, m, generalizedTyparsForRecursiveBlock, typeScheme, bodyExpr)
         let (GeneralizedType(generalizedTypars, tauTy)) = typeScheme
 
+        capturingLogger.LogDebug("<<< Exiting mkGenericBindRhs(g={G},m={M},generalizedTyparsForRecursiveBlock={GeneralizedTyparsForRecursiveBlock},typeScheme={TypeScheme},bodyExpr={BodyExpr})", g, m, generalizedTyparsForRecursiveBlock, typeScheme, bodyExpr)
         // Normalize the generalized typars
         let generalizedTypars =
+            capturingLogger.LogDebug(">>> Entering generalizedTypars()")
             NormalizeDeclaredTyparsForEquiRecursiveInference g generalizedTypars
 
         // Some recursive bindings result in free type variables, e.g.
@@ -348,12 +408,15 @@ module internal ExprConstruction =
         // We record an expression node that indicates that a free choice can be made
         // for these. This expression node effectively binds the type variables.
         let freeChoiceTypars =
+            capturingLogger.LogDebug(">>> Entering freeChoiceTypars()")
             ListSet.subtract typarEq generalizedTyparsForRecursiveBlock generalizedTypars
 
         mkTypeLambda m generalizedTypars (mkTypeChoose m freeChoiceTypars bodyExpr, tauTy)
 
     let isBeingGeneralized tp typeScheme =
+        capturingLogger.LogDebug(">>> Entering isBeingGeneralized(tp={Tp},typeScheme={TypeScheme})", tp, typeScheme)
         let (GeneralizedType(generalizedTypars, _)) = typeScheme
+        capturingLogger.LogDebug("<<< Exiting isBeingGeneralized(tp={Tp},typeScheme={TypeScheme})", tp, typeScheme)
         ListSet.contains typarRefEq tp generalizedTypars
 
     //-------------------------------------------------------------------------
@@ -367,44 +430,57 @@ module internal ExprConstruction =
     let mkFalse g m = mkBool g m false
 
     let mkLazyOr (g: TcGlobals) m e1 e2 =
+        capturingLogger.LogDebug(">>> Entering mkLazyOr(g={G})", g)
         mkCond DebugPointAtBinding.NoneAtSticky m g.bool_ty e1 (mkTrue g m) e2
 
     let mkLazyAnd (g: TcGlobals) m e1 e2 =
+        capturingLogger.LogDebug(">>> Entering mkLazyAnd(g={G})", g)
         mkCond DebugPointAtBinding.NoneAtSticky m g.bool_ty e1 e2 (mkFalse g m)
 
     let mkCoerceExpr (e, toTy, m, fromTy) =
+        capturingLogger.LogDebug(">>> Entering mkCoerceExpr(e={E},toTy={ToTy},m={M},fromTy={FromTy})", e, toTy, m, fromTy)
         Expr.Op(TOp.Coerce, [ toTy; fromTy ], [ e ], m)
 
     let mkAsmExpr (code, tinst, args, rettys, m) =
+        capturingLogger.LogDebug(">>> Entering mkAsmExpr(code={Code},tinst={Tinst},args={Args},rettys={Rettys},m={M})", code, tinst, args, rettys, m)
         Expr.Op(TOp.ILAsm(code, rettys), tinst, args, m)
 
     let mkUnionCaseExpr (uc, tinst, args, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseExpr(uc={Uc},tinst={Tinst},args={Args},m={M})", uc, tinst, args, m)
         Expr.Op(TOp.UnionCase uc, tinst, args, m)
 
     let mkExnExpr (uc, args, m) = Expr.Op(TOp.ExnConstr uc, [], args, m)
 
     let mkTupleFieldGetViaExprAddr (tupInfo, e, tinst, i, m) =
+        capturingLogger.LogDebug(">>> Entering mkTupleFieldGetViaExprAddr(tupInfo=<redacted>,e={E},tinst={Tinst},i={I},m={M})", e, tinst, i, m)
         Expr.Op(TOp.TupleFieldGet(tupInfo, i), tinst, [ e ], m)
 
     let mkAnonRecdFieldGetViaExprAddr (anonInfo, e, tinst, i, m) =
+        capturingLogger.LogDebug(">>> Entering mkAnonRecdFieldGetViaExprAddr(anonInfo={AnonInfo},e={E},tinst={Tinst},i={I},m={M})", anonInfo, e, tinst, i, m)
         Expr.Op(TOp.AnonRecdGet(anonInfo, i), tinst, [ e ], m)
 
     let mkRecdFieldGetViaExprAddr (e, fref, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkRecdFieldGetViaExprAddr(e={E},fref={Fref},tinst={Tinst},m={M})", e, fref, tinst, m)
         Expr.Op(TOp.ValFieldGet fref, tinst, [ e ], m)
 
     let mkRecdFieldGetAddrViaExprAddr (readonly, e, fref, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkRecdFieldGetAddrViaExprAddr(readonly={Readonly},e={E},fref={Fref},tinst={Tinst},m={M})", readonly, e, fref, tinst, m)
         Expr.Op(TOp.ValFieldGetAddr(fref, readonly), tinst, [ e ], m)
 
     let mkStaticRecdFieldGetAddr (readonly, fref, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkStaticRecdFieldGetAddr(readonly={Readonly},fref={Fref},tinst={Tinst},m={M})", readonly, fref, tinst, m)
         Expr.Op(TOp.ValFieldGetAddr(fref, readonly), tinst, [], m)
 
     let mkStaticRecdFieldGet (fref, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkStaticRecdFieldGet(fref={Fref},tinst={Tinst},m={M})", fref, tinst, m)
         Expr.Op(TOp.ValFieldGet fref, tinst, [], m)
 
     let mkStaticRecdFieldSet (fref, tinst, e, m) =
+        capturingLogger.LogDebug(">>> Entering mkStaticRecdFieldSet(fref={Fref},tinst={Tinst},e={E},m={M})", fref, tinst, e, m)
         Expr.Op(TOp.ValFieldSet fref, tinst, [ e ], m)
 
     let mkArrayElemAddress g (readonly, ilInstrReadOnlyAnnotation, isNativePtr, shape, elemTy, exprs, m) =
+        capturingLogger.LogDebug(">>> Entering mkArrayElemAddress(g={G})", g)
         Expr.Op(
             TOp.ILAsm(
                 [ I_ldelema(ilInstrReadOnlyAnnotation, isNativePtr, shape, mkILTyvarTy 0us) ],
@@ -412,18 +488,23 @@ module internal ExprConstruction =
             ),
             [ elemTy ],
             exprs,
+            capturingLogger.LogDebug("<<< Exiting mkArrayElemAddress(g={G})", g)
             m
         )
 
     let mkRecdFieldSetViaExprAddr (e1, fref, tinst, e2, m) =
+        capturingLogger.LogDebug(">>> Entering mkRecdFieldSetViaExprAddr(e1={E1},fref={Fref},tinst={Tinst},e2={E2},m={M})", e1, fref, tinst, e2, m)
         Expr.Op(TOp.ValFieldSet fref, tinst, [ e1; e2 ], m)
 
     let mkUnionCaseTagGetViaExprAddr (e1, cref, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseTagGetViaExprAddr(e1={E1},cref={Cref},tinst={Tinst},m={M})", e1, cref, tinst, m)
         Expr.Op(TOp.UnionCaseTagGet cref, tinst, [ e1 ], m)
 
     /// Make a 'TOp.UnionCaseProof' expression, which proves a union value is over a particular case (used only for ref-unions, not struct-unions)
     let mkUnionCaseProof (e1, cref: UnionCaseRef, tinst, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseProof(e1={E1},cref={Cref},tinst={Tinst},m={M})", e1, cref, tinst, m)
         if cref.Tycon.IsStructOrEnumTycon then
+            capturingLogger.LogDebug("<<< Exiting mkUnionCaseProof(e1={E1},cref={Cref},tinst={Tinst},m={M})", e1, cref, tinst, m)
             e1
         else
             Expr.Op(TOp.UnionCaseProof cref, tinst, [ e1 ], m)
@@ -432,34 +513,43 @@ module internal ExprConstruction =
     /// the input expression has 'TType_ucase', which is an F# compiler internal "type" corresponding to the union case. For struct-unions,
     /// the input should be the address of the expression.
     let mkUnionCaseFieldGetProvenViaExprAddr (e1, cref, tinst, j, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldGetProvenViaExprAddr(e1={E1},cref={Cref},tinst={Tinst},j={J},m={M})", e1, cref, tinst, j, m)
         Expr.Op(TOp.UnionCaseFieldGet(cref, j), tinst, [ e1 ], m)
 
     /// Build a 'TOp.UnionCaseFieldGetAddr' expression for a field of a union when we've already determined the value to be a particular union case. For ref-unions,
     /// the input expression has 'TType_ucase', which is an F# compiler internal "type" corresponding to the union case. For struct-unions,
     /// the input should be the address of the expression.
     let mkUnionCaseFieldGetAddrProvenViaExprAddr (readonly, e1, cref, tinst, j, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldGetAddrProvenViaExprAddr(readonly={Readonly},e1={E1},cref={Cref},tinst={Tinst},j={J},m={M})", readonly, e1, cref, tinst, j, m)
         Expr.Op(TOp.UnionCaseFieldGetAddr(cref, j, readonly), tinst, [ e1 ], m)
 
     /// Build a 'get' expression for something we've already determined to be a particular union case, but where
     /// the static type of the input is not yet proven to be that particular union case. This requires a type
     /// cast to 'prove' the condition.
     let mkUnionCaseFieldGetUnprovenViaExprAddr (e1, cref, tinst, j, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldGetUnprovenViaExprAddr(e1={E1},cref={Cref},tinst={Tinst},j={J},m={M})", e1, cref, tinst, j, m)
         mkUnionCaseFieldGetProvenViaExprAddr (mkUnionCaseProof (e1, cref, tinst, m), cref, tinst, j, m)
 
     let mkUnionCaseFieldSet (e1, cref, tinst, j, e2, m) =
+        capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldSet(e1={E1},cref={Cref},tinst={Tinst},j={J},e2={E2},m={M})", e1, cref, tinst, j, e2, m)
         Expr.Op(TOp.UnionCaseFieldSet(cref, j), tinst, [ e1; e2 ], m)
 
     let mkExnCaseFieldGet (e1, ecref, j, m) =
+        capturingLogger.LogDebug(">>> Entering mkExnCaseFieldGet(e1={E1},ecref={Ecref},j={J},m={M})", e1, ecref, j, m)
         Expr.Op(TOp.ExnFieldGet(ecref, j), [], [ e1 ], m)
 
     let mkExnCaseFieldSet (e1, ecref, j, e2, m) =
+        capturingLogger.LogDebug(">>> Entering mkExnCaseFieldSet(e1={E1},ecref={Ecref},j={J},e2={E2},m={M})", e1, ecref, j, e2, m)
         Expr.Op(TOp.ExnFieldSet(ecref, j), [], [ e1; e2 ], m)
 
     let mkDummyLambda (g: TcGlobals) (bodyExpr: Expr, bodyExprTy) =
+        capturingLogger.LogDebug(">>> Entering mkDummyLambda(g={G},bodyExprTy={BodyExprTy})", g, bodyExprTy)
         let m = bodyExpr.Range
+        capturingLogger.LogDebug("<<< Exiting mkDummyLambda(g={G},bodyExprTy={BodyExprTy})", g, bodyExprTy)
         mkLambda m (fst (mkCompGenLocal m "unitVar" g.unit_ty)) (bodyExpr, bodyExprTy)
 
     let mkWhile (g: TcGlobals) (spWhile, marker, guardExpr, bodyExpr, m) =
+        capturingLogger.LogDebug(">>> Entering mkWhile(g={G},marker={Marker},guardExpr={GuardExpr},bodyExpr={BodyExpr},m={M})", g, marker, guardExpr, bodyExpr, m)
         Expr.Op(
             TOp.While(spWhile, marker),
             [],
@@ -467,10 +557,12 @@ module internal ExprConstruction =
                 mkDummyLambda g (guardExpr, g.bool_ty)
                 mkDummyLambda g (bodyExpr, g.unit_ty)
             ],
+            capturingLogger.LogDebug("<<< Exiting mkWhile(g={G},marker={Marker},guardExpr={GuardExpr},bodyExpr={BodyExpr},m={M})", g, marker, guardExpr, bodyExpr, m)
             m
         )
 
     let mkIntegerForLoop (g: TcGlobals) (spFor, spIn, v, startExpr, dir, finishExpr, bodyExpr: Expr, m) =
+        capturingLogger.LogDebug(">>> Entering mkIntegerForLoop(g={G},spIn=<redacted>,v={V},startExpr={StartExpr},dir={Dir},finishExpr={FinishExpr},bodyExpr={BodyExpr},m={M})", g, v, startExpr, dir, finishExpr, bodyExpr, m)
         Expr.Op(
             TOp.IntegerForLoop(spFor, spIn, dir),
             [],
@@ -479,10 +571,12 @@ module internal ExprConstruction =
                 mkDummyLambda g (finishExpr, g.int_ty)
                 mkLambda bodyExpr.Range v (bodyExpr, g.unit_ty)
             ],
+            capturingLogger.LogDebug("<<< Exiting mkIntegerForLoop(g={G},spIn=<redacted>,v={V},startExpr={StartExpr},dir={Dir},finishExpr={FinishExpr},bodyExpr={BodyExpr},m={M})", g, v, startExpr, dir, finishExpr, bodyExpr, m)
             m
         )
 
     let mkTryWith g (bodyExpr, filterVal, filterExpr: Expr, handlerVal, handlerExpr: Expr, m, ty, spTry, spWith) =
+        capturingLogger.LogDebug(">>> Entering mkTryWith(g={G})", g)
         Expr.Op(
             TOp.TryWith(spTry, spWith),
             [ ty ],
@@ -491,24 +585,30 @@ module internal ExprConstruction =
                 mkLambda filterExpr.Range filterVal (filterExpr, ty)
                 mkLambda handlerExpr.Range handlerVal (handlerExpr, ty)
             ],
+            capturingLogger.LogDebug("<<< Exiting mkTryWith(g={G})", g)
             m
         )
 
     let mkTryFinally (g: TcGlobals) (bodyExpr, finallyExpr, m, ty, spTry, spFinally) =
+        capturingLogger.LogDebug(">>> Entering mkTryFinally(g={G},finallyExpr={FinallyExpr},m={M},ty={Ty},spTry={SpTry},spFinally={SpFinally})", g, finallyExpr, m, ty, spTry, spFinally)
         Expr.Op(TOp.TryFinally(spTry, spFinally), [ ty ], [ mkDummyLambda g (bodyExpr, ty); mkDummyLambda g (finallyExpr, g.unit_ty) ], m)
 
     let mkDefault (m, ty) = Expr.Const(Const.Zero, m, ty)
 
     let mkValSet m vref e =
+        capturingLogger.LogDebug(">>> Entering mkValSet(m={M},vref={Vref},e={E})", m, vref, e)
         Expr.Op(TOp.LValueOp(LSet, vref), [], [ e ], m)
 
     let mkAddrSet m vref e =
+        capturingLogger.LogDebug(">>> Entering mkAddrSet(m={M},vref={Vref},e={E})", m, vref, e)
         Expr.Op(TOp.LValueOp(LByrefSet, vref), [], [ e ], m)
 
     let mkAddrGet m vref =
+        capturingLogger.LogDebug(">>> Entering mkAddrGet(m={M},vref={Vref})", m, vref)
         Expr.Op(TOp.LValueOp(LByrefGet, vref), [], [], m)
 
     let mkValAddr m readonly vref =
+        capturingLogger.LogDebug(">>> Entering mkValAddr(m={M},readonly={Readonly},vref={Vref})", m, readonly, vref)
         Expr.Op(TOp.LValueOp(LAddrOf readonly, vref), [], [], m)
 
     let valOfBind (b: Binding) = b.Var
@@ -516,6 +616,7 @@ module internal ExprConstruction =
     let valsOfBinds (binds: Bindings) = binds |> List.map (fun b -> b.Var)
 
     let mkDebugPoint m expr =
+        capturingLogger.LogDebug(">>> Entering mkDebugPoint(m={M},expr={Expr})", m, expr)
         Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), expr)
 
     // Used to remove Expr.Link for inner expressions in pattern matches
@@ -533,12 +634,16 @@ module internal TypedTreeCollections =
         | ValHash of Dictionary<Stamp, 'T>
 
         member ht.Values =
+            capturingLogger.LogDebug(">>> Entering Values()")
             let (ValHash t) = ht
+            capturingLogger.LogDebug("<<< Exiting Values()")
             t.Values :> seq<'T>
 
         member ht.TryFind(v: Val) =
+            capturingLogger.LogDebug(">>> Entering TryFind(v={V})", v)
             let (ValHash t) = ht
 
+            capturingLogger.LogDebug("<<< Exiting TryFind(v={V})", v)
             match t.TryGetValue v.Stamp with
             | true, v -> Some v
             | _ -> None
@@ -555,14 +660,18 @@ module internal TypedTreeCollections =
         member _.ContainsKey(v: Val) = contents.ContainsKey v.Stamp
 
         member _.Find(v: Val) =
+            capturingLogger.LogDebug(">>> Entering Find(v={V})", v)
             match contents |> Map.tryFind v.Stamp with
+                capturingLogger.LogDebug("<<< Exiting Find(v={V})", v)
             | Some vals -> vals
             | _ -> []
 
         member m.Add(v: Val, x) =
+            capturingLogger.LogDebug(">>> Entering Add(v={V},x={X})", v, x)
             ValMultiMap<'T>(contents.Add(v.Stamp, x :: m.Find v))
 
         member _.Remove(v: Val) =
+            capturingLogger.LogDebug(">>> Entering Remove(v={V})", v)
             ValMultiMap<'T>(contents.Remove v.Stamp)
 
         member _.Contents = contents

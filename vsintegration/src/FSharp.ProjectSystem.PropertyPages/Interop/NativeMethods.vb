@@ -6,10 +6,12 @@ Imports System.Security.Permissions
 Imports System.Text
 Imports Microsoft.VisualStudio.OLE.Interop
 Imports ComTypes = System.Runtime.InteropServices.ComTypes
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.Interop
     <ComVisible(False)> _
     Friend NotInheritable Class NativeMethods
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Const VB_COMPILER_GUID As String = "019971d6-4685-11d2-b48a-0000f87572eb"
         Friend Shared ReadOnly VBCompilerGuid As System.Guid = New System.Guid(VB_COMPILER_GUID)
@@ -43,19 +45,25 @@ Namespace Microsoft.VisualStudio.Editors.Interop
 
 
         Friend Shared Function Succeeded(ByVal hr As Integer) As Boolean
+			_logger.LogDebug(">>> Entering Succeeded(hr={Hr})", hr)
+			_logger.LogDebug("<<< Exiting Succeeded(hr={Hr})", hr)
             Return hr >= 0
         End Function 'Succeeded
 
         Friend Shared Function Failed(ByVal hr As Integer) As Boolean
+			_logger.LogDebug(">>> Entering Failed(hr={Hr})", hr)
+			_logger.LogDebug("<<< Exiting Failed(hr={Hr})", hr)
             Return hr < 0
         End Function 'Failed
 
         Friend Shared Function HRESULT_FROM_WIN32(ByVal x As Integer) As Integer
+			_logger.LogDebug(">>> Entering HRESULT_FROM_WIN32(x={X})", x)
             If x <> 0 Then
                 Return (x And &HFFFF) Or (Interop.win.FACILITY_WIN32 * &H10000) Or &H80000000
             Else
                 Return 0
             End If
+			_logger.LogDebug("<<< Exiting HRESULT_FROM_WIN32(x={X})", x)
         End Function ' HRESULT_FROM_WIN32
 
         '    Friend Const HWND_TOP As Integer = 0
@@ -95,7 +103,18 @@ Namespace Microsoft.VisualStudio.Editors.Interop
             '/ which will call on a managed code sink that implements that interface.
             '/ </devdoc>
             Friend Sub New(ByVal [source] As Object, ByVal sink As Object, ByVal eventInterface As Type)
+				_logger.LogDebug(">>> Entering New(sink={Sink},eventInterface={EventInterface})", sink, eventInterface)
                 MyClass.New([source], sink, eventInterface, True)
+				_logger.LogDebug("<<< Exiting New(sink={Sink},eventInterface={EventInterface})", sink, eventInterface)
+				_logger.LogDebug(">>> Entering New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException})", sink, eventInterface, throwException)
+				_logger.LogDebug("New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): cpc → {Cpc}", sink, eventInterface, throwException, cpc)
+				_logger.LogError("Exception in New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): {Arg3}", sink, eventInterface, throwException, ex.Message)
+				_logger.LogDebug("New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): connectionPoint → {ConnectionPoint}", sink, eventInterface, throwException, connectionPoint)
+				_logger.LogError("Exception in New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): {Arg3}", sink, eventInterface, throwException, e.Message)
+				_logger.LogDebug("New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): connectionPoint2 → {ConnectionPoint2}", sink, eventInterface, throwException, connectionPoint2)
+				_logger.LogDebug("New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): callStack → {CallStack}", sink, eventInterface, throwException, callStack)
+				_logger.LogDebug("<<< Exiting New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException})", sink, eventInterface, throwException)
+				_logger.LogDebug("New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): Me.eventInterface → {Arg3}", sink, eventInterface, throwException, Me.eventInterface)
             End Sub 'New
 
 
@@ -115,6 +134,7 @@ Namespace Microsoft.VisualStudio.Editors.Interop
                         Dim tmp As Guid = eventInterface.GUID
                         cpc.FindConnectionPoint(tmp, connectionPoint)
                     Catch
+						_logger.LogError("Exception in New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): {Arg3}", sink, eventInterface, throwException, ex.Message)
                         connectionPoint = Nothing
                     End Try
 
@@ -124,6 +144,7 @@ Namespace Microsoft.VisualStudio.Editors.Interop
                         Try
                             connectionPoint.Advise(sink, cookie)
                         Catch e As Exception
+							_logger.LogError("Exception in New(sink={Sink},eventInterface={EventInterface},throwException={ThrowException}): {Arg3}", sink, eventInterface, throwException, e.Message)
                             cookie = 0
                             connectionPoint = Nothing
                             ex = New Exception(String.Format("IConnectionPoint::Advise failed for event interface '{0}'", eventInterface.Name))
@@ -176,7 +197,14 @@ Namespace Microsoft.VisualStudio.Editors.Interop
             '/ this method will do nothing.
             '/ </devdoc>
             Friend Overloads Sub Disconnect()
+				_logger.LogDebug(">>> Entering Disconnect()")
                 Disconnect(False)
+				_logger.LogDebug("<<< Exiting Disconnect()")
+				_logger.LogDebug(">>> Entering Disconnect(release={Release})", release)
+				_logger.LogDebug("Disconnect(release={Release}): connectionPoint → {ConnectionPoint}", release, connectionPoint)
+				_logger.LogDebug("Disconnect(release={Release}): connectionPoint2 → {ConnectionPoint2}", release, connectionPoint2)
+				_logger.LogDebug("Disconnect(release={Release}): cookie → {Cookie}", release, cookie)
+				_logger.LogDebug("<<< Exiting Disconnect(release={Release})", release)
             End Sub 'Disconnect
 
 
@@ -214,11 +242,13 @@ Namespace Microsoft.VisualStudio.Editors.Interop
             '/ <include file='doc\NativeMethods.uex' path='docs/doc[@for="NativeMethods.ConnectionPointCookie.Finalize"]/*' />
             '/ <internalonly/>
             Protected Overrides Sub Finalize()
+			_logger.LogDebug(">>> Entering Finalize()")
 
                 '#If DEBUG Then
                 '                System.Diagnostics.Debug.Assert(cookie = 0, "We should never finalize an active connection point. (Interface = " & eventInterface.FullName & "), allocating code (see stack) is responsible for unhooking the ConnectionPoint by calling Disconnect.  Hookup Stack =" & Microsoft.VisualBasic.vbNewLine &  callStack)
                 '#End If
                 ' We can't call Disconnect here, because connectionPoint could be finalized earlier
+				_logger.LogDebug("<<< Exiting Finalize()")
                 MyBase.Finalize()
 
             End Sub 'Finalize

@@ -6,6 +6,7 @@ open Microsoft.CodeAnalysis
 open FSharp.Compiler.Text
 open Microsoft.VisualStudio.FSharp.Editor.CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module Hints =
 
     [<RequireQualifiedAccess>]
@@ -15,6 +16,7 @@ module Hints =
         | ReturnTypeHint
 
     let allHintKinds =
+        _logBlock.LogDebug(">>> Entering allHintKinds()")
         Set [ HintKind.TypeHint; HintKind.ParameterNameHint; HintKind.ReturnTypeHint ]
 
     // Relatively convenient for testing
@@ -27,7 +29,9 @@ module Hints =
         }
 
     let inline serialize kind =
+        _logBlock.LogDebug(">>> Entering inline(serialize={Serialize},kind={Kind})", serialize, kind)
         match kind with
+            _logBlock.LogDebug("<<< Exiting inline(serialize={Serialize},kind={Kind})", serialize, kind)
         | HintKind.TypeHint -> "type"
         | HintKind.ParameterNameHint -> "parameterName"
         | HintKind.ReturnTypeHint -> "returnType"

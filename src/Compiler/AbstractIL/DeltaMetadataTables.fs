@@ -12,10 +12,13 @@ open FSharp.Compiler.AbstractIL.ILMetadataHeaps
 open FSharp.Compiler.AbstractIL.IlxDeltaStreams
 open FSharp.Compiler.AbstractIL.DeltaMetadataTypes
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module Encoding = FSharp.Compiler.AbstractIL.DeltaMetadataEncoding
 
 let traceHeapOffsets =
+    capturingLogger.LogDebug(">>> Entering traceHeapOffsets()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting traceHeapOffsets()")
         (match Environment.GetEnvironmentVariable("FSHARP_HOTRELOAD_TRACE_HEAP_OFFSETS") with
          | null
          | "" -> false
@@ -49,6 +52,7 @@ type MetadataHeapOffsets =
         }
 
 let private byteArrayComparer: IEqualityComparer<byte[]> =
+    capturingLogger.LogDebug(">>> Entering byteArrayComparer()")
     { new IEqualityComparer<byte[]> with
         member _.Equals(x, y) =
             match x, y with
@@ -85,23 +89,33 @@ let private byteArrayComparer: IEqualityComparer<byte[]> =
     }
 
 let private writeCompressedUnsigned (writer: BinaryWriter) (value: int) =
+    capturingLogger.LogDebug(">>> Entering writeCompressedUnsigned(writer={Writer})", writer)
     if value <= 0x7F then
+        capturingLogger.LogDebug("<<< Exiting writeCompressedUnsigned(writer={Writer})", writer)
         writer.Write(byte value)
     elif value <= 0x3FFF then
         let b1 = byte ((value >>> 8) ||| 0x80)
+        capturingLogger.LogDebug("writeCompressedUnsigned(writer={Writer}): b1 → {B1}", writer, b1)
         let b0 = byte (value &&& 0xFF)
+        capturingLogger.LogDebug("writeCompressedUnsigned(writer={Writer}): b0 → {B0}", writer, b0)
         writer.Write(b1)
         writer.Write(b0)
     elif value <= 0x1FFFFFFF then
         let b2 = byte ((value >>> 24) ||| 0xC0)
+        capturingLogger.LogDebug("writeCompressedUnsigned(writer={Writer}): b2 → {B2}", writer, b2)
         let b1 = byte ((value >>> 16) &&& 0xFF)
         let b0 = byte ((value >>> 8) &&& 0xFF)
         let bLowest = byte (value &&& 0xFF)
+        capturingLogger.LogDebug("writeCompressedUnsigned(writer={Writer}): bLowest → {BLowest}", writer, bLowest)
         writer.Write(b2)
         writer.Write(b1)
         writer.Write(b0)
         writer.Write(bLowest)
     else
+        capturingLogger.LogDebug(">>> Entering private()")
+        capturingLogger.LogDebug("<<< Exiting private()")
+        capturingLogger.LogDebug("private(): ms → {Ms}", ms)
+        capturingLogger.LogDebug("private(): writer → {Writer}", writer)
         invalidArg (nameof value) "Compressed integer is too large for CLI metadata."
 
 type private RowTableBuilder() =
@@ -159,7 +173,9 @@ type private StringHeapBuilder() =
         bytesCache.Value
 
     member this.EntryOffsets =
+        capturingLogger.LogDebug(">>> Entering EntryOffsets()")
         this.BuildIfNeeded()
+        capturingLogger.LogDebug("<<< Exiting EntryOffsets()")
         offsetsCache.Value
 
 type private ByteArrayHeapBuilder() =
@@ -169,7 +185,9 @@ type private ByteArrayHeapBuilder() =
     let mutable offsetsCache: int[] option = None
 
     member _.AddSharedEntry(value: byte[]) : int =
+        capturingLogger.LogDebug(">>> Entering AddSharedEntry(value={Value})", value)
         if isNull (box value) || value.Length = 0 then
+            capturingLogger.LogDebug("<<< Exiting AddSharedEntry(value={Value})", value)
             0
         else
             match lookup.TryGetValue value with
@@ -187,6 +205,7 @@ type private ByteArrayHeapBuilder() =
         | Some _, Some _ -> ()
         | _ ->
             use ms = new MemoryStream()
+            capturingLogger.LogDebug("private(): entryOffsets → {EntryOffsets}", entryOffsets)
             use writer = new BinaryWriter(ms, Encoding.UTF8, leaveOpen = true)
             let entryOffsets = Array.zeroCreate (entries.Count + 1)
             writer.Write(byte 0)
@@ -224,8 +243,10 @@ type private UserStringHeapBuilder() =
     let mutable bytesCache: byte[] option = None
 
     let ensureBuffer lengthNeeded =
+        capturingLogger.LogDebug(">>> Entering ensureBuffer(lengthNeeded={LengthNeeded})", lengthNeeded)
         let requiredLength = max lengthNeeded 1
 
+        capturingLogger.LogDebug("<<< Exiting ensureBuffer(lengthNeeded={LengthNeeded})", lengthNeeded)
         match buffer with
         | Some existing when existing.Length >= requiredLength -> existing
         | Some existing ->
@@ -240,8 +261,10 @@ type private UserStringHeapBuilder() =
             initial
 
     member _.AddEntry(offset: int, value: string) =
+        capturingLogger.LogDebug(">>> Entering AddEntry(offset={Offset},value={Value})", offset, value)
         // Use < 0 instead of <= 0 because offset 0 is valid for delta heaps
         // (the null byte at offset 0 is only in the baseline heap, not the delta)
+        capturingLogger.LogDebug("<<< Exiting AddEntry(offset={Offset},value={Value})", offset, value)
         if offset < 0 then
             ()
         elif entries.Add offset then
@@ -255,7 +278,9 @@ type private UserStringHeapBuilder() =
     member _.NextOffset = maxLength
 
     member this.Bytes =
+        capturingLogger.LogDebug(">>> Entering Bytes()")
         match buffer with
+            capturingLogger.LogDebug("<<< Exiting Bytes()")
         | Some data ->
             match bytesCache with
             | Some cached -> cached
@@ -263,7 +288,9 @@ type private UserStringHeapBuilder() =
                 let length = max maxLength 1
 
                 let trimmed =
+                    capturingLogger.LogDebug(">>> Entering trimmed()")
                     if data.Length = length then
+                        capturingLogger.LogDebug("<<< Exiting trimmed()")
                         data
                     else
                         let slice = Array.zeroCreate<byte> length
@@ -324,71 +351,99 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     let encMapRows = RowTableBuilder()
 
     let rowElement tag value =
+        capturingLogger.LogDebug(">>> Entering rowElement(tag={Tag},value={Value})", tag, value)
         {
             Tag = tag
             Value = value
+            capturingLogger.LogDebug("rowElement(tag={Tag},value={Value}): IsAbsolute → {IsAbsolute}", tag, value, IsAbsolute)
+            capturingLogger.LogDebug("rowElement(tag={Tag},value={Value}): Tag → {Tag1}", tag, value, Tag)
+            capturingLogger.LogDebug("rowElement(tag={Tag},value={Value}): Value → {Value1}", tag, value, Value)
+            capturingLogger.LogDebug("<<< Exiting rowElement(tag={Tag},value={Value})", tag, value)
             IsAbsolute = false
         }
 
     let rowElementAbsolute tag value =
         {
             Tag = tag
+        capturingLogger.LogDebug(">>> Entering rowElementAbsolute(tag={Tag},value={Value})", tag, value)
             Value = value
+            capturingLogger.LogDebug("rowElementAbsolute(tag={Tag},value={Value}): Value → {Value1}", tag, value, Value)
+            capturingLogger.LogDebug("rowElementAbsolute(tag={Tag},value={Value}): IsAbsolute → {IsAbsolute}", tag, value, IsAbsolute)
+            capturingLogger.LogDebug("rowElementAbsolute(tag={Tag},value={Value}): Tag → {Tag1}", tag, value, Tag)
+            capturingLogger.LogDebug("<<< Exiting rowElementAbsolute(tag={Tag},value={Value})", tag, value)
             IsAbsolute = true
         }
 
     let rowElementUShort (value: uint16) =
+        capturingLogger.LogDebug(">>> Entering rowElementUShort(value={Value})", value)
         rowElement Encoding.RowElementTags.UShort (int value)
 
     let rowElementULong (value: int) =
+        capturingLogger.LogDebug(">>> Entering rowElementULong(value={Value})", value)
         rowElement Encoding.RowElementTags.ULong value
 
     let rowElementString value =
+        capturingLogger.LogDebug(">>> Entering rowElementString(value={Value})", value)
         rowElement Encoding.RowElementTags.String value
 
     let rowElementBlob value =
+        capturingLogger.LogDebug(">>> Entering rowElementBlob(value={Value})", value)
         rowElement Encoding.RowElementTags.Blob value
 
     let rowElementStringAbsolute value =
+        capturingLogger.LogDebug(">>> Entering rowElementStringAbsolute(value={Value})", value)
         rowElementAbsolute Encoding.RowElementTags.String value
 
     let rowElementBlobAbsolute value =
+        capturingLogger.LogDebug(">>> Entering rowElementBlobAbsolute(value={Value})", value)
         rowElementAbsolute Encoding.RowElementTags.Blob value
 
     let rowElementGuidAbsolute value =
+        capturingLogger.LogDebug(">>> Entering rowElementGuidAbsolute(value={Value})", value)
         rowElementAbsolute Encoding.RowElementTags.Guid value
 
     let rowElementSimpleIndex table value =
+        capturingLogger.LogDebug(">>> Entering rowElementSimpleIndex(table={Table},value={Value})", table, value)
         rowElement (Encoding.RowElementTags.SimpleIndex table) value
 
     let rowElementTypeDefOrRef tag value =
+        capturingLogger.LogDebug(">>> Entering rowElementTypeDefOrRef(tag={Tag},value={Value})", tag, value)
         rowElement (Encoding.RowElementTags.TypeDefOrRefOrSpec tag) value
 
     let rowElementHasSemantics tag value =
+        capturingLogger.LogDebug(">>> Entering rowElementHasSemantics(tag={Tag},value={Value})", tag, value)
         rowElement (Encoding.RowElementTags.HasSemantics tag) value
 
     let rowElementMethodDefOrRef (methodRef: MethodDefOrRef) =
+        capturingLogger.LogDebug(">>> Entering rowElementMethodDefOrRef(methodRef={MethodRef})", methodRef)
         rowElement (Encoding.RowElementTags.MethodDefOrRef(mkMethodDefOrRefTag methodRef.CodedTag)) methodRef.RowId
 
     let rowElementTypeOrMethodDef (owner: TypeOrMethodDef) =
+        capturingLogger.LogDebug(">>> Entering rowElementTypeOrMethodDef(owner={Owner})", owner)
         rowElement (Encoding.RowElementTags.TypeOrMethodDef(mkTypeOrMethodDefTag owner.CodedTag)) owner.RowId
 
     let rowElementResolutionScope (scope: ResolutionScope) =
+        capturingLogger.LogDebug(">>> Entering rowElementResolutionScope(scope={Scope})", scope)
         rowElement (Encoding.RowElementTags.ResolutionScopeMin + scope.CodedTag) scope.RowId
 
     let rowElementMemberRefParent (parent: MemberRefParent) =
+        capturingLogger.LogDebug(">>> Entering rowElementMemberRefParent(parent={Parent})", parent)
         rowElement (Encoding.RowElementTags.MemberRefParentMin + parent.CodedTag) parent.RowId
 
     /// HasCustomAttribute coded index per ECMA-335 II.24.2.6.
     /// Uses the HasCustomAttribute DU from ILDeltaHandles.
     let rowElementHasCustomAttribute (parent: HasCustomAttribute) =
+        capturingLogger.LogDebug(">>> Entering rowElementHasCustomAttribute(parent={Parent})", parent)
         rowElement (Encoding.RowElementTags.HasCustomAttributeMin + parent.CodedTag) parent.RowId
 
     /// HasConstant coded index per ECMA-335 II.24.2.6 (Field=0, Param=1, Property=2).
     /// Uses the HasConstant DU from ILDeltaHandles.
     let rowElementHasConstant (parent: HasConstant) =
+        capturingLogger.LogDebug(">>> Entering rowElementHasConstant(parent={Parent})", parent)
         let tag =
+            capturingLogger.LogDebug(">>> Entering tag()")
             match parent with
+                capturingLogger.LogDebug("<<< Exiting tag()")
             | HC_Field _ -> 0
             | HC_Param _ -> 1
             | HC_Property _ -> 2
@@ -398,17 +453,23 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// CustomAttributeType coded index per ECMA-335 II.24.2.6.
     /// Uses the CustomAttributeType DU from ILDeltaHandles.
     let rowElementCustomAttributeType (ctor: CustomAttributeType) =
+        capturingLogger.LogDebug(">>> Entering rowElementCustomAttributeType(ctor={Ctor})", ctor)
         let tag = mkILCustomAttributeTypeTag ctor.CodedTag
+        capturingLogger.LogDebug("<<< Exiting rowElementCustomAttributeType(ctor={Ctor})", ctor)
         rowElement (Encoding.RowElementTags.CustomAttributeType tag) ctor.RowId
 
     let addStringValue (value: string) =
+        capturingLogger.LogDebug(">>> Entering addStringValue(value={Value})", value)
         if String.IsNullOrEmpty value then
+            capturingLogger.LogDebug("<<< Exiting addStringValue(value={Value})", value)
             0
         else
             strings.AddSharedEntry value
 
     let addUserStringValue (value: string) =
+        capturingLogger.LogDebug(">>> Entering addUserStringValue(value={Value})", value)
         if String.IsNullOrEmpty value then
+            capturingLogger.LogDebug("<<< Exiting addUserStringValue(value={Value})", value)
             0
         else
             match userStringLookup.TryGetValue value with
@@ -424,14 +485,18 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
                 absoluteOffset
 
     let addExistingStringOffset (offsetOpt: StringOffset option) (value: string) : int * bool =
+        capturingLogger.LogDebug(">>> Entering addExistingStringOffset(offsetOpt={OffsetOpt})", offsetOpt)
         match offsetOpt with
+            capturingLogger.LogDebug("<<< Exiting addExistingStringOffset(offsetOpt={OffsetOpt})", offsetOpt)
         | Some(StringOffset offset) -> offset, true
         | None ->
             let idx = addStringValue value
             idx, false
 
     let addExistingStringOffsetOption (offsetOpt: StringOffset option) (valueOpt: string option) : int * bool =
+        capturingLogger.LogDebug(">>> Entering addExistingStringOffsetOption(offsetOpt={OffsetOpt})", offsetOpt)
         match offsetOpt with
+            capturingLogger.LogDebug("<<< Exiting addExistingStringOffsetOption(offsetOpt={OffsetOpt})", offsetOpt)
         | Some(StringOffset offset) -> offset, true
         | None ->
             match valueOpt with
@@ -439,13 +504,17 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
             | _ -> 0, false
 
     let addBlobBytes (bytes: byte[]) =
+        capturingLogger.LogDebug(">>> Entering addBlobBytes(bytes={Bytes})", bytes)
         if obj.ReferenceEquals(bytes, null) || bytes.Length = 0 then
+            capturingLogger.LogDebug("<<< Exiting addBlobBytes(bytes={Bytes})", bytes)
             0
         else
             blobs.AddSharedEntry bytes
 
     let addExistingBlobOffset (offsetOpt: BlobOffset option) (value: byte[]) : int * bool =
+        capturingLogger.LogDebug(">>> Entering addExistingBlobOffset(offsetOpt={OffsetOpt})", offsetOpt)
         match offsetOpt with
+            capturingLogger.LogDebug("<<< Exiting addExistingBlobOffset(offsetOpt={OffsetOpt})", offsetOpt)
         | Some(BlobOffset offset) -> offset, true
         | None ->
             let idx = addBlobBytes value
@@ -454,22 +523,29 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Force-adds a GUID to this generation and returns its 1-based index in the
     /// cumulative GUID heap address space used by metadata handles.
     let forceAddGuidValue (value: Guid) =
+        capturingLogger.LogDebug(">>> Entering forceAddGuidValue(value={Value})", value)
         priorGuidEntryCount + guids.AddSharedEntry(value.ToByteArray())
 
     let stringElement (token, isAbsolute) =
+        capturingLogger.LogDebug(">>> Entering stringElement(token=<redacted>,isAbsolute={IsAbsolute})", isAbsolute)
         if isAbsolute then
+            capturingLogger.LogDebug("<<< Exiting stringElement(token=<redacted>,isAbsolute={IsAbsolute})", isAbsolute)
             rowElementStringAbsolute token
         else
             rowElementString token
 
     let blobElement (token, isAbsolute) =
+        capturingLogger.LogDebug(">>> Entering blobElement(token=<redacted>,isAbsolute={IsAbsolute})", isAbsolute)
         if isAbsolute then
+            capturingLogger.LogDebug("<<< Exiting blobElement(token=<redacted>,isAbsolute={IsAbsolute})", isAbsolute)
             rowElementBlobAbsolute token
         else
             rowElementBlob token
 
     let encodeTypeDefOrRef (typeRef: TypeDefOrRef) =
+        capturingLogger.LogDebug(">>> Entering encodeTypeDefOrRef(typeRef={TypeRef})", typeRef)
         match typeRef with
+            capturingLogger.LogDebug("<<< Exiting encodeTypeDefOrRef(typeRef={TypeRef})", typeRef)
         | TDR_TypeDef(TypeDefHandle rowId) -> tdor_TypeDef, rowId
         | TDR_TypeRef(TypeRefHandle rowId) -> tdor_TypeRef, rowId
         | TDR_TypeSpec(TypeSpecHandle rowId) -> tdor_TypeSpec, rowId
@@ -480,6 +556,8 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
 
     let buildGuidHeapBytes () =
         use ms = new MemoryStream()
+        capturingLogger.LogDebug("buildGuidHeapBytes(): ms → {Ms}", ms)
+        capturingLogger.LogDebug("buildGuidHeapBytes(): writer → {Writer}", writer)
         use writer = new BinaryWriter(ms, Encoding.UTF8, leaveOpen = true)
 
         // Roslyn zero-fills each delta #GUID stream through the prior cumulative heap
@@ -492,11 +570,14 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
             if entry.Length = 16 then
                 writer.Write(entry)
             else
+                capturingLogger.LogDebug("<<< Exiting buildGuidHeapBytes()")
                 invalidArg "entry" "GUID entries must be 16 bytes."
 
         if Environment.GetEnvironmentVariable("FSHARP_HOTRELOAD_TRACE_METADATA") = "1" then
             let dumpGuid (bytes: byte[]) =
+                capturingLogger.LogDebug(">>> Entering dumpGuid(bytes={Bytes})", bytes)
                 if bytes.Length >= 16 then
+                    capturingLogger.LogDebug("<<< Exiting dumpGuid(bytes={Bytes})", bytes)
                     BitConverter.ToString(bytes, 0, 16)
                 else
                     "<invalid>"
@@ -513,9 +594,12 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     let buildUserStringHeapBytes () = userStrings.Bytes
 
     member _.AddModuleRow(name: string, nameOffsetOpt: StringOffset option, generation: int, moduleId: Guid, encId: Guid, encBaseId: Guid) =
+        capturingLogger.LogDebug(">>> Entering AddModuleRow(name={Name},nameOffsetOpt={NameOffsetOpt},generation={Generation},moduleId={ModuleId},encId={EncId},encBaseId={EncBaseId})", name, nameOffsetOpt, generation, moduleId, encId, encBaseId)
         if moduleRows.Count = 0 then
             let nameToken =
+                capturingLogger.LogDebug(">>> Entering nameToken()")
                 match nameOffsetOpt with
+                    capturingLogger.LogDebug("<<< Exiting nameToken()")
                 | Some(StringOffset offset) -> offset, true
                 | None -> addStringValue name, false
             // EnC Module rows use cumulative GUID handles. The delta stream is zero-padded
@@ -525,7 +609,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
 
             // EncBaseId is handle 0 for generation 1; later generations append the previous EncId.
             let encBaseIdIndex =
+                capturingLogger.LogDebug(">>> Entering encBaseIdIndex()")
                 if encBaseId = System.Guid.Empty then
+                    capturingLogger.LogDebug("<<< Exiting encBaseIdIndex()")
                     0
                 else
                     forceAddGuidValue encBaseId
@@ -552,11 +638,15 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// MethodList (simple indices). The member-list columns are written as 0 (Roslyn
     /// EnC parity): members are linked via the AddField/AddMethod EncLog entries.
     member _.AddTypeDefinitionRow(row: TypeDefinitionRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddTypeDefinitionRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
+        capturingLogger.LogDebug("<<< Exiting AddTypeDefinitionRow(row={Row})", row)
         let namespaceToken = addExistingStringOffset row.NamespaceOffset row.Namespace
 
         let extendsTag, extendsRow =
+            capturingLogger.LogDebug(">>> Entering extendsTag(extendsRow={ExtendsRow})", extendsRow)
             match row.Extends with
+                capturingLogger.LogDebug("<<< Exiting extendsTag(extendsRow={ExtendsRow})", extendsRow)
             | Some extends -> encodeTypeDefOrRef extends
             | None -> tdor_TypeDef, 0
 
@@ -575,6 +665,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Add a NestedClass table row per ECMA-335 II.22.32: NestedClass and
     /// EnclosingClass are both TypeDef row indices.
     member _.AddNestedClassRow(row: NestedClassRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddNestedClassRow(row={Row})", row)
         let rowElements =
             [|
                 rowElementSimpleIndex TableNames.TypeDef row.NestedTypeDefRowId
@@ -586,7 +677,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Add an InterfaceImpl table row per ECMA-335 II.22.23: Class (TypeDef row index)
     /// and Interface (TypeDefOrRef coded index).
     member _.AddInterfaceImplRow(row: InterfaceImplRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddInterfaceImplRow(row={Row})", row)
         let interfaceTag, interfaceRow = encodeTypeDefOrRef row.Interface
+        capturingLogger.LogDebug("<<< Exiting AddInterfaceImplRow(row={Row})", row)
 
         let rowElements =
             [|
@@ -602,7 +695,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// enters the DELTA blob heap (fresh-compile heap offsets are meaningless against
     /// the baseline+delta layout).
     member _.AddConstantRow(row: ConstantRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddConstantRow(row={Row})", row)
         let valueToken = addExistingBlobOffset None row.Value
+        capturingLogger.LogDebug("<<< Exiting AddConstantRow(row={Row})", row)
 
         let rowElements =
             [|
@@ -616,6 +711,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Add a MethodImpl table row per ECMA-335 II.22.27: Class (TypeDef row index),
     /// MethodBody and MethodDeclaration (MethodDefOrRef coded indexes).
     member _.AddMethodImplRow(row: MethodImplRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddMethodImplRow(row={Row})", row)
         let rowElements =
             [|
                 rowElementSimpleIndex TableNames.TypeDef row.ClassTypeDefRowId
@@ -626,12 +722,16 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         methodImplRows.Add rowElements
 
     member _.AddMethodRow(row: MethodDefinitionRowInfo, body: MethodBodyUpdate) =
+        capturingLogger.LogDebug(">>> Entering AddMethodRow(row={Row},body={Body})", row, body)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
 
+        capturingLogger.LogDebug("<<< Exiting AddMethodRow(row={Row},body={Body})", row, body)
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
 
         let codeRva =
+            capturingLogger.LogDebug(">>> Entering codeRva()")
             if body.CodeLength > 0 then
+                capturingLogger.LogDebug("<<< Exiting codeRva()")
                 body.CodeOffset
             else
                 match row.CodeRva with
@@ -653,7 +753,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Add a Field table row per ECMA-335 II.22.15: Flags (2 bytes), Name (string
     /// heap), Signature (blob heap, FieldSig per II.23.2.4).
     member _.AddFieldRow(row: FieldDefinitionRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddFieldRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
+        capturingLogger.LogDebug("<<< Exiting AddFieldRow(row={Row})", row)
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
 
         let rowElements =
@@ -666,11 +768,13 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         fieldRows.Add rowElements
 
     member _.AddParameterRow(row: ParameterDefinitionRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddParameterRow(row={Row})", row)
         // Validate parameter row per ECMA-335 II.22.33
         if row.RowId <= 0 then
             invalidArg "row" $"Parameter RowId must be > 0, got {row.RowId}"
 
         if row.SequenceNumber < 0 then
+            capturingLogger.LogDebug("<<< Exiting AddParameterRow(row={Row})", row)
             invalidArg "row" $"Parameter SequenceNumber must be >= 0, got {row.SequenceNumber}"
 
         let nameToken = addExistingStringOffsetOption row.NameOffset row.Name
@@ -685,7 +789,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         paramRows.Add rowElements
 
     member _.AddTypeReferenceRow(row: TypeReferenceRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddTypeReferenceRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
+        capturingLogger.LogDebug("<<< Exiting AddTypeReferenceRow(row={Row})", row)
         let namespaceToken = addExistingStringOffset row.NamespaceOffset row.Namespace
 
         let rowElements =
@@ -698,7 +804,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         typeRefRows.Add rowElements
 
     member _.AddMemberReferenceRow(row: MemberReferenceRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddMemberReferenceRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
+        capturingLogger.LogDebug("<<< Exiting AddMemberReferenceRow(row={Row})", row)
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
 
         let rowElements =
@@ -711,7 +819,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         memberRefRows.Add rowElements
 
     member _.AddMethodSpecificationRow(row: MethodSpecificationRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddMethodSpecificationRow(row={Row})", row)
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
+        capturingLogger.LogDebug("<<< Exiting AddMethodSpecificationRow(row={Row})", row)
 
         let rowElements =
             [| rowElementMethodDefOrRef row.Method; blobElement signatureToken |]
@@ -719,18 +829,22 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         methodSpecRows.Add rowElements
 
     member _.AddTypeSpecificationRow(row: TypeSpecificationRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddTypeSpecificationRow(row={Row})", row)
         // TypeSpec row per ECMA-335 II.22.39: a single #Blob signature column.
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
         let rowElements = [| blobElement signatureToken |]
+        capturingLogger.LogDebug("<<< Exiting AddTypeSpecificationRow(row={Row})", row)
         typeSpecRows.Add rowElements
 
     member _.AddGenericParamRow(row: GenericParamRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddGenericParamRow(row={Row})", row)
         // GenericParam row per ECMA-335 II.22.20: Number, Flags, Owner
         // (TypeOrMethodDef coded index), Name.
         if row.RowId <= 0 then
             invalidArg "row" $"GenericParam RowId must be > 0, got {row.RowId}"
 
         if row.Number < 0 then
+            capturingLogger.LogDebug("<<< Exiting AddGenericParamRow(row={Row})", row)
             invalidArg "row" $"GenericParam Number must be >= 0, got {row.Number}"
 
         let nameToken = addExistingStringOffset row.NameOffset row.Name
@@ -748,18 +862,24 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// Add a GenericParamConstraint table row per ECMA-335 II.22.21: Owner (GenericParam
     /// row index) and Constraint (TypeDefOrRef coded index).
     member _.AddGenericParamConstraintRow(row: GenericParamConstraintRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddGenericParamConstraintRow(row={Row})", row)
         let constraintTag, constraintRow = encodeTypeDefOrRef row.Constraint
+        capturingLogger.LogDebug("<<< Exiting AddGenericParamConstraintRow(row={Row})", row)
 
         let rowElements =
             [|
                 rowElementSimpleIndex TableNames.GenericParam row.OwnerGenericParamRowId
+            capturingLogger.LogDebug(">>> Entering rowElements()")
+            capturingLogger.LogDebug("<<< Exiting rowElements()")
                 rowElementTypeDefOrRef constraintTag constraintRow
             |]
 
         genericParamConstraintRows.Add rowElements
 
     member _.AddAssemblyReferenceRow(row: AssemblyReferenceRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddAssemblyReferenceRow(row={Row})", row)
         let publicKeyToken =
+            capturingLogger.LogDebug(">>> Entering publicKeyToken()")
             addExistingBlobOffset row.PublicKeyOrTokenOffset row.PublicKeyOrToken
 
         let nameToken = addExistingStringOffset row.NameOffset row.Name
@@ -767,6 +887,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         let hashToken = addExistingBlobOffset row.HashValueOffset row.HashValue
 
         let versionComponent value =
+            capturingLogger.LogDebug(">>> Entering versionComponent(value={Value})", value)
             if value >= 0 && value <= 0xFFFF then uint16 value else 0us
 
         let rowElements =
@@ -785,13 +906,18 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         assemblyRefRows.Add rowElements
 
     member _.AddStandaloneSignatureRow(signatureBytes: byte[]) =
+        capturingLogger.LogDebug(">>> Entering AddStandaloneSignatureRow(signatureBytes=<redacted>)")
         if not (isNull (box signatureBytes)) && signatureBytes.Length > 0 then
+            capturingLogger.LogDebug("<<< Exiting AddStandaloneSignatureRow(signatureBytes=<redacted>)")
             let blobIndex = addBlobBytes signatureBytes
             let rowElements = [| blobElement (blobIndex, false) |]
+            capturingLogger.LogDebug("AddStandaloneSignatureRow(signatureBytes=<redacted>): rowElements → {RowElements}", rowElements)
             standAloneSigRows.Add rowElements
 
     member _.AddCustomAttributeRow(row: CustomAttributeRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddCustomAttributeRow(row={Row})", row)
         let valueToken = addExistingBlobOffset row.ValueOffset row.Value
+        capturingLogger.LogDebug("<<< Exiting AddCustomAttributeRow(row={Row})", row)
 
         let rowElements =
             [|
@@ -803,8 +929,10 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         customAttributeRows.Add rowElements
 
     member _.AddPropertyRow(row: PropertyDefinitionRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddPropertyRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
 
+        capturingLogger.LogDebug("<<< Exiting AddPropertyRow(row={Row})", row)
         let signatureToken = addExistingBlobOffset row.SignatureOffset row.Signature
 
         let rowElements =
@@ -817,7 +945,9 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         propertyRows.Add rowElements
 
     member _.AddEventRow(row: EventDefinitionRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddEventRow(row={Row})", row)
         let tdorTag, tdorRow = encodeTypeDefOrRef row.EventType
+        capturingLogger.LogDebug("<<< Exiting AddEventRow(row={Row})", row)
         let nameToken = addExistingStringOffset row.NameOffset row.Name
 
         let rowElements =
@@ -830,6 +960,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         eventRows.Add rowElements
 
     member _.AddPropertyMapRow(row: PropertyMapRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddPropertyMapRow(row={Row})", row)
         let rowElements =
             [|
                 rowElementSimpleIndex TableNames.TypeDef row.TypeDefRowId
@@ -839,6 +970,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         propertyMapRows.Add rowElements
 
     member _.AddEventMapRow(row: EventMapRowInfo) =
+        capturingLogger.LogDebug(">>> Entering AddEventMapRow(row={Row})", row)
         let rowElements =
             [|
                 rowElementSimpleIndex TableNames.TypeDef row.TypeDefRowId
@@ -848,10 +980,14 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         eventMapRows.Add rowElements
 
     member _.AddMethodSemanticsRow(row: MethodSemanticsMetadataUpdate) =
+        capturingLogger.LogDebug(">>> Entering AddMethodSemanticsRow(row={Row})", row)
         let methodRowId = DeltaTokens.getRowNumber row.MethodToken
+        capturingLogger.LogDebug("<<< Exiting AddMethodSemanticsRow(row={Row})", row)
 
         let assocTag, assocRowId =
+            capturingLogger.LogDebug(">>> Entering assocTag(assocRowId={AssocRowId})", assocRowId)
             match row.AssociationInfo with
+                capturingLogger.LogDebug("<<< Exiting assocTag(assocRowId={AssocRowId})", assocRowId)
             | MethodSemanticsAssociation.PropertyAssociation(_, propertyRowId) -> hs_Property, propertyRowId
             | MethodSemanticsAssociation.EventAssociation(_, eventRowId) -> hs_Event, eventRowId
 
@@ -868,51 +1004,69 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// The EncLog records each modification made in this delta generation.
     /// Per ECMA-335 II.22.7, each entry contains a token and operation.
     member _.AddEncLogRow(table: TableName, rowId: int, operation: EditAndContinueOperation) =
+        capturingLogger.LogDebug(">>> Entering AddEncLogRow(table={Table},rowId={RowId},operation={Operation})", table, rowId, operation)
         let token = DeltaTokens.makeToken table rowId
         let rowElements = [| rowElementULong token; rowElementULong operation.Value |]
+        capturingLogger.LogDebug("<<< Exiting AddEncLogRow(table={Table},rowId={RowId},operation={Operation})", table, rowId, operation)
+        capturingLogger.LogWarning("AddEncLogRow(table={Table},rowId={RowId},operation={Operation}): token → {Token}", table, rowId, operation, token)
         encLogRows.Add rowElements
 
     /// Add an entry to the EncMap table.
     /// The EncMap provides a sorted list of all tokens present in this delta.
     /// Per ECMA-335 II.22.6, entries are sorted by table then row.
     member _.AddEncMapRow(table: TableName, rowId: int) =
+        capturingLogger.LogDebug(">>> Entering AddEncMapRow(table={Table},rowId={RowId})", table, rowId)
         let token = DeltaTokens.makeToken table rowId
         let rowElements = [| rowElementULong token |]
+        capturingLogger.LogDebug("<<< Exiting AddEncMapRow(table={Table},rowId={RowId})", table, rowId)
+        capturingLogger.LogWarning("AddEncMapRow(table={Table},rowId={RowId}): token → {Token}", table, rowId, token)
         encMapRows.Add rowElements
 
     member _.StringHeapBytes =
+        capturingLogger.LogDebug(">>> Entering StringHeapBytes()")
         match stringHeapBytesCache with
+            capturingLogger.LogDebug("<<< Exiting StringHeapBytes()")
         | Some bytes -> bytes
         | None ->
             let bytes = buildStringHeapBytes ()
+            capturingLogger.LogDebug("StringHeapBytes(): bytes → {Bytes}", bytes)
             stringHeapBytesCache <- Some bytes
             bytes
 
     member _.StringHeapOffsets = strings.EntryOffsets
 
     member _.BlobHeapBytes =
+        capturingLogger.LogDebug(">>> Entering BlobHeapBytes()")
         match blobHeapBytesCache with
+            capturingLogger.LogDebug("<<< Exiting BlobHeapBytes()")
         | Some bytes -> bytes
         | None ->
             let bytes = buildBlobHeapBytes ()
+            capturingLogger.LogDebug("BlobHeapBytes(): bytes → {Bytes}", bytes)
             blobHeapBytesCache <- Some bytes
             bytes
 
     member _.BlobHeapOffsets = blobs.EntryOffsets
 
     member _.GuidHeapBytes =
+        capturingLogger.LogDebug(">>> Entering GuidHeapBytes()")
         match guidHeapBytesCache with
+            capturingLogger.LogDebug("<<< Exiting GuidHeapBytes()")
         | Some bytes -> bytes
         | None ->
             let bytes = buildGuidHeapBytes ()
+            capturingLogger.LogDebug("GuidHeapBytes(): bytes → {Bytes}", bytes)
             guidHeapBytesCache <- Some bytes
             bytes
 
     member _.UserStringHeapBytes =
+        capturingLogger.LogDebug(">>> Entering UserStringHeapBytes()")
         match userStringHeapBytesCache with
+            capturingLogger.LogDebug("<<< Exiting UserStringHeapBytes()")
         | Some bytes -> bytes
         | None ->
             let bytes = buildUserStringHeapBytes ()
+            capturingLogger.LogDebug("UserStringHeapBytes(): bytes → {Bytes}", bytes)
             userStringHeapBytesCache <- Some bytes
             bytes
 
@@ -923,17 +1077,24 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     member this.GuidHeapSize = this.GuidHeapBytes.Length
 
     member this.HeapSizes: MetadataHeapSizes =
+        capturingLogger.LogDebug(">>> Entering HeapSizes(MetadataHeapSizes={MetadataHeapSizes})", MetadataHeapSizes)
         {
             StringHeapSize = this.StringHeapSize
             UserStringHeapSize = this.UserStringHeapBytes.Length
             BlobHeapSize = this.BlobHeapSize
             GuidHeapSize = this.GuidHeapSize
+        capturingLogger.LogDebug("HeapSizes(MetadataHeapSizes={MetadataHeapSizes}): BlobHeapSize → {BlobHeapSize}", MetadataHeapSizes, BlobHeapSize)
+        capturingLogger.LogDebug("HeapSizes(MetadataHeapSizes={MetadataHeapSizes}): GuidHeapSize → {GuidHeapSize}", MetadataHeapSizes, GuidHeapSize)
+        capturingLogger.LogDebug("HeapSizes(MetadataHeapSizes={MetadataHeapSizes}): StringHeapSize → {StringHeapSize}", MetadataHeapSizes, StringHeapSize)
+        capturingLogger.LogDebug("HeapSizes(MetadataHeapSizes={MetadataHeapSizes}): UserStringHeapSize → {UserStringHeapSize}", MetadataHeapSizes, UserStringHeapSize)
+        capturingLogger.LogDebug("<<< Exiting HeapSizes(MetadataHeapSizes={MetadataHeapSizes})", MetadataHeapSizes)
         }
 
     member _.TableRows: TableRows =
         {
             Module = moduleRows.Entries
             TypeDef = typeDefRows.Entries
+            capturingLogger.LogDebug(">>> Entering TableRows(TableRows={TableRows})", TableRows)
             NestedClass = nestedClassRows.Entries
             InterfaceImpl = interfaceImplRows.Entries
             Constant = constantRows.Entries
@@ -956,7 +1117,33 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
             EventMap = eventMapRows.Entries
             MethodSemantics = methodSemanticsRows.Entries
             EncLog = encLogRows.Entries
+            capturingLogger.LogDebug("<<< Exiting TableRows(TableRows={TableRows})", TableRows)
             EncMap = encMapRows.Entries
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): Field → {Field}", TableRows, Field)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): TypeRef → {TypeRef}", TableRows, TypeRef)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): MethodSpec → {MethodSpec}", TableRows, MethodSpec)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): GenericParamConstraint → {GenericParamConstraint}", TableRows, GenericParamConstraint)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): MemberRef → {MemberRef}", TableRows, MemberRef)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): Event → {Event}", TableRows, Event)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): MethodSemantics → {MethodSemantics}", TableRows, MethodSemantics)
+        capturingLogger.LogInformation("TableRows(TableRows={TableRows}): Property → {Property}", TableRows, Property)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): MethodDef → {MethodDef}", TableRows, MethodDef)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): CustomAttribute → {CustomAttribute}", TableRows, CustomAttribute)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): TypeDef → {TypeDef}", TableRows, TypeDef)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): GenericParam → {GenericParam}", TableRows, GenericParam)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): TypeSpec → {TypeSpec}", TableRows, TypeSpec)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): PropertyMap → {PropertyMap}", TableRows, PropertyMap)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): NestedClass → {NestedClass}", TableRows, NestedClass)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): Param → {Param}", TableRows, Param)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): EncMap → {EncMap}", TableRows, EncMap)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): EncLog → {EncLog}", TableRows, EncLog)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): Constant → {Constant}", TableRows, Constant)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): AssemblyRef → {AssemblyRef}", TableRows, AssemblyRef)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): Module → {Module}", TableRows, Module)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): MethodImpl → {MethodImpl}", TableRows, MethodImpl)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): InterfaceImpl → {InterfaceImpl}", TableRows, InterfaceImpl)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): StandAloneSig → {StandAloneSig}", TableRows, StandAloneSig)
+        capturingLogger.LogDebug("TableRows(TableRows={TableRows}): EventMap → {EventMap}", TableRows, EventMap)
         }
 
     member _.HeapOffsets = heapOffsets
@@ -984,12 +1171,14 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
         counts[TableNames.StandAloneSig.Index] <- standAloneSigRows.Count
         counts[TableNames.CustomAttribute.Index] <- customAttributeRows.Count
         counts[TableNames.Property.Index] <- propertyRows.Count
+        capturingLogger.LogDebug(">>> Entering TableRowCounts()")
         counts[TableNames.Event.Index] <- eventRows.Count
         counts[TableNames.PropertyMap.Index] <- propertyMapRows.Count
         counts[TableNames.EventMap.Index] <- eventMapRows.Count
         counts[TableNames.MethodSemantics.Index] <- methodSemanticsRows.Count
         counts[TableNames.ENCLog.Index] <- encLogRows.Count
         counts[TableNames.ENCMap.Index] <- encMapRows.Count
+        capturingLogger.LogDebug("<<< Exiting TableRowCounts()")
         counts
 
     /// Add a user string literal to the delta's #US heap.
@@ -998,6 +1187,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
     /// but the stream header will indicate it represents data starting at heapOffsets.UserStringHeapStart.
     /// This matches how the runtime resolves tokens: absolute_token - stream_header_offset = position_in_delta_bytes.
     member _.AddUserStringLiteral(offset: int, value: string) =
+        capturingLogger.LogDebug(">>> Entering AddUserStringLiteral(offset={Offset},value={Value})", offset, value)
         let start = heapOffsets.UserStringHeapStart
         // Use >= to properly compute relative offset when offset equals the heap start
         let relativeOffset = if offset >= start then offset - start else offset
@@ -1018,6 +1208,7 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
                     start
 
         userStrings.AddEntry(relativeOffset, value)
+        capturingLogger.LogDebug("<<< Exiting AddUserStringLiteral(offset={Offset},value={Value})", offset, value)
         userStringHeapBytesCache <- None
 
     // =========================================================================
@@ -1028,9 +1219,11 @@ type DeltaMetadataTables(?heapOffsets: MetadataHeapOffsets) =
 
     /// Get the IMetadataHeaps interface for unified heap access.
     member this.AsMetadataHeaps() : IMetadataHeaps =
+        capturingLogger.LogDebug(">>> Entering AsMetadataHeaps()")
         { new IMetadataHeaps with
             member _.GetStringHeapIdx s = addStringValue s
             member _.GetBlobHeapIdx bytes = addBlobBytes bytes
             member _.GetGuidIdx info = guids.AddSharedEntry info
             member _.GetUserStringHeapIdx s = addUserStringValue s
+        capturingLogger.LogDebug("<<< Exiting AsMetadataHeaps()")
         }

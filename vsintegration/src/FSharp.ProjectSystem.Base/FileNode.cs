@@ -29,14 +29,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// Note: This is a monadic bind where the first two arguments comprise M<A>.
         public static B Try<A, B>(Func<A> stepWithEffect, Action<A> compensatingEffect, Func<A, B> k)
         {
+			Scope.LogDebug(">>> Entering Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K})", stepWithEffect, compensatingEffect, k);
             var stepCompleted = false;
             var allOk = false;
+			Scope.LogDebug("Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K}): allOk → {AllOk}", stepWithEffect, compensatingEffect, k, allOk);
             A a = default(A);
+			Scope.LogDebug("Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K}): a → {A}", stepWithEffect, compensatingEffect, k, a);
+			Scope.LogDebug("Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K}): stepCompleted → {StepCompleted}", stepWithEffect, compensatingEffect, k, stepCompleted);
             try
             {
                 a = stepWithEffect();
                 stepCompleted = true;
                 var r = k(a);
+				Scope.LogDebug("Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K}): r → {R}", stepWithEffect, compensatingEffect, k, r);
                 allOk = true;
                 return r;
             }
@@ -47,6 +52,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     compensatingEffect(a);
                 }
             }
+			Scope.LogDebug("<<< Exiting Try(stepWithEffect={StepWithEffect},compensatingEffect={CompensatingEffect},k={K})", stepWithEffect, compensatingEffect, k);
         }
         // if A == void, this is the overload
         public static B Try<B>(Action stepWithEffect, Action compensatingEffect, Func<B> k)
@@ -70,6 +76,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [ComVisible(true)]
     public class FileNode : HierarchyNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private static Dictionary<string, int> extensionIcons;
 
         /// <summary>
@@ -154,10 +161,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         static FileNode()
         {
+			Scope.LogDebug(">>> Entering FileNode()");
             // Build the dictionary with the mapping between some well known extensions
             // and the index of the icons inside the standard image list.
             extensionIcons = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             extensionIcons.Add(".aspx", (int)ProjectNode.ImageName.WebForm);
+			Scope.LogDebug("FileNode(): extensionIcons → {ExtensionIcons}", extensionIcons);
             extensionIcons.Add(".asax", (int)ProjectNode.ImageName.GlobalApplicationClass);
             extensionIcons.Add(".asmx", (int)ProjectNode.ImageName.WebService);
             extensionIcons.Add(".ascx", (int)ProjectNode.ImageName.WebUserControl);
@@ -193,6 +202,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             extensionIcons.Add(".xml", (int)ProjectNode.ImageName.XMLFile);
             extensionIcons.Add(".pfx", (int)ProjectNode.ImageName.PFX);
             extensionIcons.Add(".snk", (int)ProjectNode.ImageName.SNK);
+			Scope.LogDebug("<<< Exiting FileNode()");
         }
 
         /// <summary>
@@ -206,6 +216,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (this.ProjectMgr.NodeHasDesigner(this.ItemNode.GetMetadata(ProjectFileConstants.Include)))
             {
                 this.HasDesigner = true;
+				Scope.LogDebug("FileNode(root={Root},element={Element},hierarchyId={HierarchyId}): this.HasDesigner → {Arg3}", root, element, hierarchyId, this.HasDesigner);
             } 
         } 
 
@@ -219,15 +230,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return new FileNodeProperties(this);
         }
 
         public override object GetIconHandle(bool open)
         {
+			Scope.LogDebug(">>> Entering GetIconHandle(open={Open})", open);
             int index = this.ImageIndex;
             if (NoImage == index)
             {
                 // There is no image for this file; let the base class handle this case.
+			Scope.LogDebug("<<< Exiting GetIconHandle(open={Open})", open);
                 return base.GetIconHandle(open);
             }
             // Return the handle for the image.
@@ -240,8 +255,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An instance of the Automation.OAFileNode if succeeded</returns>
         public override object GetAutomationObject()
         {
+			Scope.LogDebug(">>> Entering GetAutomationObject()");
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
+			Scope.LogDebug("<<< Exiting GetAutomationObject()");
                 return null;
             }
 
@@ -262,6 +279,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override int SetEditLabel(string label)
         {
+			Scope.LogDebug(">>> Entering SetEditLabel(label={Label})", label);
             // IMPORTANT NOTE: This code will be called when a parent folder is renamed. As such, it is
             //                 expected that we can be called with a label which is the same as the current
             //                 label and this should not be considered a NO-OP.
@@ -274,6 +292,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Validate the filename. 
             if (String.IsNullOrEmpty(label))
             {
+				Scope.LogWarning("Throwing InvalidOperationException from SetEditLabel(label={Label})", label);
                 throw new InvalidOperationException(SR.GetString(SR.ErrorInvalidFileName, CultureInfo.CurrentUICulture));
             }
             else if (label.Length > NativeMethods.MAX_PATH)
@@ -304,6 +323,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Verify that the file extension is unchanged
             string strRelPath = Path.GetFileName(this.ItemNode.GetMetadata(ProjectFileConstants.Include));
+			Scope.LogDebug("SetEditLabel(label={Label}): strRelPath → {StrRelPath}", label, strRelPath);
             if (String.Compare(Path.GetExtension(strRelPath), Path.GetExtension(label), StringComparison.OrdinalIgnoreCase) != 0)
             {
                 // Don't prompt if we are in automation function.
@@ -312,6 +332,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     // Prompt to confirm that they really want to change the extension of the file
                     string message = SR.GetString(SR.ConfirmExtensionChange, CultureInfo.CurrentUICulture, new string[] { label });
                     IVsUIShell shell = this.ProjectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+					Scope.LogDebug("SetEditLabel(label={Label}): shell → {Shell}", label, shell);
 
                     Debug.Assert(shell != null, "Could not get the ui shell from the project");
                     if (shell == null)
@@ -331,6 +352,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Build the relative path by looking at folder names above us as one scenarios
             // where we get called is when a folder above us gets renamed (in which case our path is invalid)
             HierarchyNode parent = this.Parent;
+			Scope.LogDebug("SetEditLabel(label={Label}): parent → {Parent}", label, parent);
             while (parent != null && (parent is FolderNode))
             {
                 strRelPath = Path.Combine(parent.Caption, strRelPath);
@@ -338,6 +360,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var result = SetEditLabel(label, strRelPath);
+			Scope.LogDebug("SetEditLabel(label={Label}): result → {Result}", label, result);
+			Scope.LogDebug("<<< Exiting SetEditLabel(label={Label})", label);
+			Scope.LogDebug("<<< Exiting SetEditLabel(label={Label},relativePath={RelativePath})", label, relativePath);
             return result;
         }
 
@@ -345,8 +370,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         // Difference: Yes button is default
         private static bool PromptYesNoWithYesSelected(string message, string title, OLEMSGICON icon, IVsUIShell uiShell)
         {
+			Scope.LogDebug(">>> Entering PromptYesNoWithYesSelected(message={Message},title={Title},icon={Icon},uiShell={UiShell})", message, title, icon, uiShell);
             Guid emptyGuid = Guid.Empty;
             int result = 0;
+			Scope.LogDebug("<<< Exiting PromptYesNoWithYesSelected(message={Message},title={Title},icon={Icon},uiShell={UiShell})", message, title, icon, uiShell);
+			Scope.LogDebug("PromptYesNoWithYesSelected(message={Message},title={Title},icon={Icon},uiShell={UiShell}): result → {Result}", message, title, icon, uiShell, result);
 #pragma warning disable VSTHRD001 // Avoid legacy thread switching APIs
             ThreadHelper.Generic.Invoke(() =>
 #pragma warning restore VSTHRD001 // Avoid legacy thread switching APIs
@@ -358,8 +386,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override string GetMkDocument()
         {
+			Scope.LogDebug(">>> Entering GetMkDocument()");
             Debug.Assert(this.Url != null, "No url specified for this node");
 
+			Scope.LogDebug("<<< Exiting GetMkDocument()");
             return this.Url;
         }
 
@@ -369,11 +399,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="path"></param>
         public override void DeleteFromStorage(string path)
         {
+			Scope.LogDebug(">>> Entering DeleteFromStorage(path={Path})", path);
             if (File.Exists(path))
             {
                 File.SetAttributes(path, FileAttributes.Normal); // make sure it's not readonly.
                 File.Delete(path);
             }
+			Scope.LogDebug("<<< Exiting DeleteFromStorage(path={Path})", path);
         }
 
         /// <summary>
@@ -438,6 +470,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Document manager object</returns>
         internal override DocumentManager GetDocumentManager()
         {
+			Scope.LogDebug(">>> Entering GetDocumentManager()");
+			Scope.LogDebug("<<< Exiting GetDocumentManager()");
             return new FileDocumentManager(this);
         }
 
@@ -452,17 +486,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override HierarchyNode GetDragTargetHandlerNode()
         {
+			Scope.LogDebug(">>> Entering GetDragTargetHandlerNode()");
             Debug.Assert(this.ProjectMgr != null, " The project manager is null for the filenode");
             HierarchyNode handlerNode = this;
+			Scope.LogDebug("GetDragTargetHandlerNode(): handlerNode → {HandlerNode}", handlerNode);
             while (handlerNode != null && !(handlerNode is ProjectNode || handlerNode is FolderNode))
                 handlerNode = handlerNode.Parent;
             if (handlerNode == null)
                 handlerNode = this.ProjectMgr;
+			Scope.LogDebug("<<< Exiting GetDragTargetHandlerNode()");
             return handlerNode;
         }
 
         public override int ExecCommandOnNode(Guid cmdGroup, uint cmd, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut)
         {
+			Scope.LogDebug(">>> Entering ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
                 return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
@@ -489,12 +527,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             return base.ExecCommandOnNode(cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
         }
 
 
         internal override int QueryStatusOnNode(Guid cmdGroup, uint cmd, IntPtr pCmdText, ref QueryStatusResult result)
         {
+			Scope.LogDebug(">>> Entering QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
             if (cmdGroup == VsMenus.guidStandardCommandSet97)
             {
                 switch ((VsCommands)cmd)
@@ -523,6 +563,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+			Scope.LogDebug("<<< Exiting QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
                 return (int)OleConstants.OLECMDERR_E_UNKNOWNGROUP;
             }
             return base.QueryStatusOnNode(cmdGroup, cmd, pCmdText, ref result);
@@ -531,10 +572,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override void DoDefaultAction()
         {
+			Scope.LogDebug(">>> Entering DoDefaultAction()");
             CCITracing.TraceCall();
             FileDocumentManager manager = this.GetDocumentManager() as FileDocumentManager;
+			Scope.LogDebug("DoDefaultAction(): manager → {Manager}", manager);
             Debug.Assert(manager != null, "Could not get the FileDocumentManager");
             manager.Open(false, false, WindowFrameShowAction.Show);
+			Scope.LogDebug("<<< Exiting DoDefaultAction()");
         }
 
         /// <summary>
@@ -545,36 +589,46 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override int AfterSaveItemAs(IntPtr docData, string newFilePath)
         {
+			Scope.LogDebug(">>> Entering AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath})", docData, newFilePath);
             if (String.IsNullOrEmpty(newFilePath))
             {
+				Scope.LogWarning("Throwing ArgumentException from AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath})", docData, newFilePath);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "newFilePath");
             }
 
             int returnCode = VSConstants.S_OK;
             newFilePath = newFilePath.Trim();
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): newFilePath → {NewFilePath1}", docData, newFilePath, newFilePath);
 
             //Identify if Path or FileName are the same for old and new file
             string newDirectoryName = Path.GetDirectoryName(newFilePath);
             Uri newDirectoryUri = new Uri(newDirectoryName);
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): newDirectoryUri → {NewDirectoryUri}", docData, newFilePath, newDirectoryUri);
             string newCanonicalDirectoryName = newDirectoryUri.LocalPath;
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): newCanonicalDirectoryName → {NewCanonicalDirectoryName}", docData, newFilePath, newCanonicalDirectoryName);
             newCanonicalDirectoryName = newCanonicalDirectoryName.TrimEnd(Path.DirectorySeparatorChar);
             string oldCanonicalDirectoryName = new Uri(Path.GetDirectoryName(this.GetMkDocument())).LocalPath;
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): oldCanonicalDirectoryName → {OldCanonicalDirectoryName}", docData, newFilePath, oldCanonicalDirectoryName);
             oldCanonicalDirectoryName = oldCanonicalDirectoryName.TrimEnd(Path.DirectorySeparatorChar);
             string errorMessage = String.Empty;
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): errorMessage → {ErrorMessage}", docData, newFilePath, errorMessage);
             bool isSamePath = NativeMethods.IsSamePath(newCanonicalDirectoryName, oldCanonicalDirectoryName);
             bool isSameFile = NativeMethods.IsSamePath(newFilePath, this.Url);
 
             // Currently we do not support if the new directory is located outside the project cone
             string projectCanonicalDirectoryName = new Uri(this.ProjectMgr.ProjectFolder).LocalPath;
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): projectCanonicalDirectoryName → {ProjectCanonicalDirectoryName}", docData, newFilePath, projectCanonicalDirectoryName);
             projectCanonicalDirectoryName = projectCanonicalDirectoryName.TrimEnd(Path.DirectorySeparatorChar);
             if (!isSamePath && newCanonicalDirectoryName.IndexOf(projectCanonicalDirectoryName, StringComparison.OrdinalIgnoreCase) == -1)
             {
                 errorMessage = String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.LinkedItemsAreNotSupported, CultureInfo.CurrentUICulture), Path.GetFileNameWithoutExtension(newFilePath));
+				Scope.LogWarning("Throwing InvalidOperationException from AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath})", docData, newFilePath);
                 throw new InvalidOperationException(errorMessage);
             }
 
             //Get target container
             HierarchyNode targetContainer = null;
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): targetContainer → {TargetContainer}", docData, newFilePath, targetContainer);
             if (isSamePath)
             {
                 targetContainer = this.Parent;
@@ -609,6 +663,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             string oldrelPath = this.ItemNode.GetMetadata(ProjectFileConstants.Include);
             string oldName = Path.Combine(this.ProjectMgr.ProjectFolder, oldrelPath);
             SuspendFileChanges sfc = new SuspendFileChanges(this.ProjectMgr.Site, oldName);
+			Scope.LogDebug("AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath}): sfc → {Sfc}", docData, newFilePath, sfc);
             sfc.Suspend();
 
             try
@@ -642,6 +697,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 sfc.Resume();
             }
 
+			Scope.LogDebug("<<< Exiting AfterSaveItemAs(docData={DocData},newFilePath={NewFilePath})", docData, newFilePath);
             return returnCode;
         }
 
@@ -651,10 +707,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override bool CanShowDefaultIcon()
         {
+			Scope.LogDebug(">>> Entering CanShowDefaultIcon()");
             string moniker = this.GetMkDocument();
 
             if (String.IsNullOrEmpty(moniker) || !File.Exists(moniker))
             {
+			Scope.LogDebug("<<< Exiting CanShowDefaultIcon()");
                 return false;
             }
 
@@ -680,6 +738,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if file is on disk</returns>
         public virtual bool IsFileOnDisk(bool showMessage)
         {
+			Scope.LogDebug(">>> Entering IsFileOnDisk(showMessage={ShowMessage})", showMessage);
             bool fileExist = IsFileOnDisk(this.Url);
 
             if (!fileExist && showMessage && !Utilities.IsInAutomationFunction(this.ProjectMgr.Site))
@@ -692,6 +751,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 VsShellUtilities.ShowMessageBox(this.ProjectMgr.Site, title, message, icon, buttons, defaultButton);
             }
 
+			Scope.LogDebug("<<< Exiting IsFileOnDisk(showMessage={ShowMessage})", showMessage);
             return fileExist;
         }
 
@@ -703,6 +763,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>True if the file exist</returns>
         public virtual bool IsFileOnDisk(string path)
         {
+			Scope.LogDebug(">>> Entering IsFileOnDisk(path={Path})", path);
+			Scope.LogDebug("<<< Exiting IsFileOnDisk(path={Path})", path);
             return File.Exists(path);
         }
 
@@ -716,6 +778,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>While a new node will be used to represent the item, the underlying MSBuild item will be the same and as a result file properties saved in the project file will not be lost.</remarks>
         public virtual FileNode RenameFileNode(string oldFileName, string newFileName, uint newParentId)
         {
+			Scope.LogDebug(">>> Entering RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId})", oldFileName, newFileName, newParentId);
             if (string.Compare(oldFileName, newFileName, StringComparison.Ordinal) == 0)
             {
                 // We do not want to rename the same file
@@ -728,6 +791,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             Guid emptyGuid = Guid.Empty;
 
             FileNode childAdded = null;
+			Scope.LogDebug("RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId}): childAdded → {ChildAdded}", oldFileName, newFileName, newParentId, childAdded);
             string originalInclude = this.ItemNode.Item.UnevaluatedInclude;
 
             return Transactional.Try(
@@ -786,6 +850,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                     // Assign existing msbuild item to the new childnode
                     childAdded.ItemNode = this.ItemNode;
+					Scope.LogDebug("RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId}): childAdded.ItemNode → {Arg3}", oldFileName, newFileName, newParentId, childAdded.ItemNode);
                     childAdded.ItemNode.Item.ItemType = this.ItemNode.ItemName;
                     childAdded.ItemNode.Item.Xml.Include = newInclude;
                     if (!string.IsNullOrEmpty(dependentOf))
@@ -803,14 +868,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         // The current automation node is renamed, but the hierarchy ID is now pointing to the old item, which
                         // is invalid. Update it.
                         this.ID = childAdded.ID;
+						Scope.LogDebug("RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId}): this.ID → {Arg3}", oldFileName, newFileName, newParentId, this.ID);
 
                         //Update FirstChild
                         childAdded.FirstChild = this.FirstChild;
+						Scope.LogDebug("RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId}): childAdded.FirstChild → {Arg3}", oldFileName, newFileName, newParentId, childAdded.FirstChild);
 
                         //Update ChildNodes
                         SetNewParentOnChildNodes(childAdded);
                         RenameChildNodes(childAdded);
 
+						Scope.LogDebug("<<< Exiting RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName},newParentId={NewParentId})", oldFileName, newFileName, newParentId);
+						Scope.LogDebug("<<< Exiting RenameFileNode(oldFileName={OldFileName},newFileName={NewFileName})", oldFileName, newFileName);
                         return childAdded;
                     }
                     finally
@@ -828,6 +897,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="parentNode">The newly added Parent node.</param>
         public virtual void RenameChildNodes(FileNode parentNode)
         {
+			Scope.LogDebug(">>> Entering RenameChildNodes(parentNode={ParentNode})", parentNode);
             foreach (HierarchyNode child in GetChildNodes())
             {
                 FileNode childNode = child as FileNode;
@@ -857,7 +927,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 {
                     childNode.ItemNode.SetMetadata(ProjectFileConstants.DependentUpon, childNode.Parent.ItemNode.GetMetadata(ProjectFileConstants.Include));
                 }
+				Scope.LogDebug("<<< Exiting GetChildNodes()");
             }
+			Scope.LogDebug("<<< Exiting RenameChildNodes(parentNode={ParentNode})", parentNode);
         }
 
 
@@ -868,18 +940,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="originalFileName">The original filename</param>
         public virtual void RecoverFromRenameFailure(string fileThatFailed, string originalFileName)
         {
+			Scope.LogDebug(">>> Entering RecoverFromRenameFailure(fileThatFailed={FileThatFailed},originalFileName={OriginalFileName})", fileThatFailed, originalFileName);
             // TODO does this do anything useful?  did it ever change in the first place?
             if (this.ItemNode != null && !String.IsNullOrEmpty(originalFileName))
             {
                 this.ItemNode.Rename(originalFileName);
                 this.ItemNode.RefreshProperties();
             }
+			Scope.LogDebug("<<< Exiting RecoverFromRenameFailure(fileThatFailed={FileThatFailed},originalFileName={OriginalFileName})", fileThatFailed, originalFileName);
         }
 
         public override bool CanDeleteItem(__VSDELETEITEMOPERATION deleteOperation)
         {
+			Scope.LogDebug(">>> Entering CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
             if (deleteOperation == __VSDELETEITEMOPERATION.DELITEMOP_DeleteFromStorage)
             {
+			Scope.LogDebug("<<< Exiting CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
                 return this.ProjectMgr.CanProjectDeleteItems;
             }
             return false;
@@ -892,7 +968,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="newName">New name in storage</param>
         public virtual void RenameInStorage(string oldName, string newName)
         {
+			Scope.LogDebug(">>> Entering RenameInStorage(oldName={OldName},newName={NewName})", oldName, newName);
             File.Move(oldName, newName);
+			Scope.LogDebug("<<< Exiting RenameInStorage(oldName={OldName},newName={NewName})", oldName, newName);
         }
 
         /// <summary>
@@ -905,6 +983,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "scc")]
         public override void GetSccSpecialFiles(string sccFile, IList<string> files, IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
             if (this.ExcludeNodeFromScc)
             {
                 return;
@@ -912,6 +991,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (files == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
                 throw new ArgumentNullException("files");
             }
 
@@ -924,6 +1004,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 files.Add(node.GetMkDocument());
             }
+			Scope.LogDebug("<<< Exiting GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
         }
 
         /// <summary>
@@ -932,14 +1013,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// returns FALSE if the doc cannot be renamed
         public bool RenameDocument(string oldName, string newName)
         {
+			Scope.LogDebug(">>> Entering RenameDocument(oldName={OldName},newName={NewName})", oldName, newName);
             IVsRunningDocumentTable pRDT = this.GetService(typeof(IVsRunningDocumentTable)) as IVsRunningDocumentTable;
             if (pRDT == null) return false;
+			Scope.LogDebug("RenameDocument(oldName={OldName},newName={NewName}): pRDT → {PRDT}", oldName, newName, pRDT);
             IntPtr docData = IntPtr.Zero;
             IVsHierarchy pIVsHierarchy;
             uint itemId;
             uint uiVsDocCookie;
 
             SuspendFileChanges sfc = new SuspendFileChanges(this.ProjectMgr.Site, oldName);
+			Scope.LogDebug("RenameDocument(oldName={OldName},newName={NewName}): sfc → {Sfc}", oldName, newName, sfc);
             sfc.Suspend();
 
             try
@@ -985,6 +1069,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                     // Check out the project file if necessary.
                                     if (!this.ProjectMgr.QueryEditProjectFile(false))
                                     {
+										Scope.LogWarning("Throwing GetExceptionForHR from RenameDocument(oldName={OldName},newName={NewName})", oldName, newName);
                                         throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
                                     }
                                     this.RenameFileNode(oldName, newName);
@@ -1012,6 +1097,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 sfc.Resume(); // can throw, e.g. when RenameFileNode failed, but file was renamed on disk and now editor cannot find file
             }
 
+			Scope.LogDebug("<<< Exiting RenameDocument(oldName={OldName},newName={NewName})", oldName, newName);
             return true;
         }
 
@@ -1026,6 +1112,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="newFileName">The new file name.</param>
         private void RenameCaseOnlyChange(string newFileName)
         {
+			Scope.LogDebug(">>> Entering RenameCaseOnlyChange(newFileName={NewFileName})", newFileName);
             //Update the include for this item.
             string include = this.ItemNode.Item.UnevaluatedInclude;
             if (String.Compare(include, newFileName, StringComparison.OrdinalIgnoreCase) == 0)
@@ -1044,9 +1131,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Refresh the property browser.
             IVsUIShell shell = this.ProjectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+			Scope.LogDebug("RenameCaseOnlyChange(newFileName={NewFileName}): shell → {Shell}", newFileName, shell);
             Debug.Assert(shell != null, "Could not get the ui shell from the project");
             if (shell == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from RenameCaseOnlyChange(newFileName={NewFileName})", newFileName);
                 throw new InvalidOperationException();
             }
 
@@ -1054,7 +1143,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             //Select the new node in the hierarchy
             IVsUIHierarchyWindow uiWindow = UIHierarchyUtilities.GetUIHierarchyWindow(this.ProjectMgr.Site, SolutionExplorer);
+			Scope.LogDebug("RenameCaseOnlyChange(newFileName={NewFileName}): uiWindow → {UiWindow}", newFileName, uiWindow);
             uiWindow.ExpandItem(this.ProjectMgr.InteropSafeIVsUIHierarchy, this.ID, EXPANDFLAGS.EXPF_SelectItem);
+			Scope.LogDebug("<<< Exiting RenameCaseOnlyChange(newFileName={NewFileName})", newFileName);
         }
 
         /// <summary>
@@ -1063,16 +1154,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="newFileNode">The new FileNode created as part of the rename of this node</param>
         private void SetNewParentOnChildNodes(FileNode newFileNode)
         {
+			Scope.LogDebug(">>> Entering SetNewParentOnChildNodes(newFileNode={NewFileNode})", newFileNode);
             foreach (HierarchyNode childNode in GetChildNodes())
             {
                 childNode.Parent = newFileNode;
+				Scope.LogDebug(">>> Entering GetChildNodes()");
             }
+			Scope.LogDebug("<<< Exiting SetNewParentOnChildNodes(newFileNode={NewFileNode})", newFileNode);
         }
 
         private List<HierarchyNode> GetChildNodes()
         {
+			Scope.LogDebug(">>> Entering GetChildNodes()");
             List<HierarchyNode> childNodes = new List<HierarchyNode>();
             HierarchyNode childNode = this.FirstChild;
+			Scope.LogDebug("GetChildNodes(): childNode → {ChildNode}", childNode);
+			Scope.LogDebug("GetChildNodes(): childNodes → {ChildNodes}", childNodes);
             while (childNode != null)
             {
                 childNodes.Add(childNode);

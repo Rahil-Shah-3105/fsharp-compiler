@@ -17,6 +17,7 @@ open FSharp.Compiler.Text.Range
 open Microsoft.VisualStudio.FSharp.Editor.DebugHelpers
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type RoslynTaggedText = Microsoft.CodeAnalysis.TaggedText
 
 [<RequireQualifiedAccess>]
@@ -30,33 +31,44 @@ module internal RoslynHelpers =
             xs
             |> List.reduce (fun acc elem ->
                 seq {
+                    _logBlock.LogDebug(">>> Entering joinWithLineBreaks(segments={Segments})", segments)
                     yield! acc
+                    _logBlock.LogDebug("<<< Exiting joinWithLineBreaks(segments={Segments})", segments)
                     yield lineBreak
                     yield! elem
                 })
 
     let FSharpRangeToTextSpan (sourceText: SourceText, range: range) =
+        _logBlock.LogDebug(">>> Entering FSharpRangeToTextSpan(sourceText={SourceText},range={Range})", sourceText, range)
         // Roslyn TextLineCollection is zero-based, F# range lines are one-based
         let startPosition =
+            _logBlock.LogDebug(">>> Entering startPosition()")
             sourceText.Lines.[max 0 (range.StartLine - 1)].Start + range.StartColumn
 
         let endPosition =
+            _logBlock.LogDebug(">>> Entering endPosition()")
             sourceText.Lines.[min (range.EndLine - 1) (sourceText.Lines.Count - 1)].Start
+            _logBlock.LogDebug("<<< Exiting endPosition()")
             + range.EndColumn
 
         TextSpan(startPosition, endPosition - startPosition)
 
     let TryFSharpRangeToTextSpan (sourceText: SourceText, range: range) : TextSpan voption =
+        _logBlock.LogDebug(">>> Entering TryFSharpRangeToTextSpan(sourceText={SourceText},range={Range})", sourceText, range)
         try
+            _logBlock.LogDebug("<<< Exiting TryFSharpRangeToTextSpan(sourceText={SourceText},range={Range})", sourceText, range)
             ValueSome(FSharpRangeToTextSpan(sourceText, range))
         with e ->
+            _logBlock.LogError("Exception in TryFSharpRangeToTextSpan(sourceText={SourceText},range={Range}): {Arg2}", sourceText, range, e.Message)
             //Assert.Exception(e)
             ValueNone
 
     let TextSpanToFSharpRange (fileName: string, textSpan: TextSpan, sourceText: SourceText) : range =
+        _logBlock.LogDebug(">>> Entering TextSpanToFSharpRange(fileName={FileName},textSpan={TextSpan},sourceText={SourceText})", fileName, textSpan, sourceText)
         let startLine = sourceText.Lines.GetLineFromPosition textSpan.Start
         let endLine = sourceText.Lines.GetLineFromPosition textSpan.End
 
+        _logBlock.LogDebug("<<< Exiting TextSpanToFSharpRange(fileName={FileName},textSpan={TextSpan},sourceText={SourceText})", fileName, textSpan, sourceText)
         mkRange
             fileName
             (Position.fromZ startLine.LineNumber (textSpan.Start - startLine.Start))
@@ -64,7 +76,9 @@ module internal RoslynHelpers =
 
     /// maps from `TextTag` of the F# Compiler to Roslyn `TextTags` for use in tooltips
     let roslynTag =
+        _logBlock.LogDebug(">>> Entering roslynTag()")
         function
+            _logBlock.LogDebug("<<< Exiting roslynTag()")
         | TextTag.ActivePatternCase
         | TextTag.ActivePatternResult
         | TextTag.UnionCase
@@ -102,6 +116,7 @@ module internal RoslynHelpers =
         | TextTag.UnknownEntity -> TextTags.Text
 
     let CollectTaggedText (list: List<_>) (t: TaggedText) =
+        _logBlock.LogDebug(">>> Entering CollectTaggedText(list={List})", list)
         list.Add(RoslynTaggedText(roslynTag t.Tag, t.Text))
 
     type VolatileBarrier() =
@@ -131,7 +146,11 @@ module internal RoslynHelpers =
             | null -> computation
             | _ ->
                 async {
+                _logBlock.LogDebug(">>> Entering StartAsyncAsTask(cancellationToken=<redacted>)")
                     do! Async.SwitchToThreadPool()
+                    _logBlock.LogDebug(">>> Entering computation()")
+                    _logBlock.LogError("Exception in computation(): {Arg0}", e.Message)
+                    _logBlock.LogDebug("<<< Exiting computation()")
                     return! computation
                 }
 
@@ -139,15 +158,19 @@ module internal RoslynHelpers =
         let barrier = VolatileBarrier()
 
         let reg =
+            _logBlock.LogDebug(">>> Entering reg()")
             cancellationToken.Register(fun _ ->
                 if barrier.Proceed then
+                    _logBlock.LogDebug("<<< Exiting reg()")
                     tcs.TrySetCanceled(cancellationToken) |> ignore)
 
         let task = tcs.Task
 
         let disposeReg () =
+            _logBlock.LogDebug(">>> Entering disposeReg()")
             barrier.Stop()
 
+            _logBlock.LogDebug("<<< Exiting disposeReg()")
             if not task.IsCanceled then
                 reg.Dispose()
 
@@ -177,15 +200,20 @@ module internal RoslynHelpers =
         task
 
     let StartAsyncUnitAsTask cancellationToken (computation: Async<unit>) =
+        _logBlock.LogDebug(">>> Entering StartAsyncUnitAsTask(cancellationToken=<redacted>,computation={Computation})", computation)
         StartAsyncAsTask cancellationToken computation :> Task
 
     let ConvertError (error: FSharpDiagnostic, location: Location) =
+        _logBlock.LogDebug(">>> Entering ConvertError(error={Error},location={Location})", error, location)
         // Normalize the error message into the same format that we will receive it from the compiler.
         // This ensures that IntelliSense and Compiler errors in the 'Error List' are de-duplicated.
+        _logBlock.LogDebug("<<< Exiting ConvertError(error={Error},location={Location})", error, location)
         // (i.e the same error does not appear twice, where the only difference is the line endings.)
         let normalizedMessage =
+            _logBlock.LogDebug(">>> Entering normalizedMessage()")
             error.Message
             |> FSharpDiagnostic.NormalizeErrorString
+            _logBlock.LogDebug("<<< Exiting normalizedMessage()")
             |> FSharpDiagnostic.NewlineifyErrorString
 
         let id = error.ErrorNumberText
@@ -193,24 +221,31 @@ module internal RoslynHelpers =
         let description = LocalizableString.op_Implicit (normalizedMessage)
 
         let severity =
+            _logBlock.LogDebug(">>> Entering severity()")
             match error.Severity with
+                _logBlock.LogDebug("<<< Exiting severity()")
             | FSharpDiagnosticSeverity.Error -> DiagnosticSeverity.Error
             | FSharpDiagnosticSeverity.Warning -> DiagnosticSeverity.Warning
             | FSharpDiagnosticSeverity.Info -> DiagnosticSeverity.Info
             | FSharpDiagnosticSeverity.Hidden -> DiagnosticSeverity.Hidden
 
         let customTags =
+            _logBlock.LogDebug(">>> Entering customTags()")
             match error.ErrorNumber with
+                _logBlock.LogDebug("<<< Exiting customTags()")
             | 1182 -> FSharpDiagnosticCustomTags.Unnecessary
             | _ -> null
 
         let descriptor =
+            _logBlock.LogDebug(">>> Entering descriptor()")
             new DiagnosticDescriptor(id, emptyString, description, error.Subcategory, severity, true, emptyString, String.Empty, customTags)
 
         Diagnostic.Create(descriptor, location)
 
     let RangeToLocation (r: range, sourceText: SourceText, filePath: string) : Location =
+        _logBlock.LogDebug(">>> Entering RangeToLocation(r={R},sourceText={SourceText},filePath={FilePath})", r, sourceText, filePath)
         let linePositionSpan =
+            _logBlock.LogDebug(">>> Entering linePositionSpan()")
             LinePositionSpan(LinePosition(Line.toZ r.StartLine, r.StartColumn), LinePosition(Line.toZ r.EndLine, r.EndColumn))
 
         let textSpan = sourceText.Lines.GetTextSpan linePositionSpan
@@ -219,9 +254,12 @@ module internal RoslynHelpers =
     let StartAsyncSafe cancellationToken context computation =
         let computation =
             async {
+            _logBlock.LogDebug(">>> Entering StartAsyncSafe(cancellationToken=<redacted>,context={Context},computation={Computation})", context, computation)
                 try
+                    _logBlock.LogDebug(">>> Entering computation()")
                     return! computation
                 with e ->
+                    _logBlock.LogError("Exception in computation(): {Arg0}", e.Message)
                     FSharpOutputPane.logExceptionWithContext (e, context)
                     return Unchecked.defaultof<_>
             }
@@ -236,7 +274,9 @@ module internal OpenDeclarationHelper =
     /// <param name="ctx">Insertion context. Typically returned from tryGetInsertionContext</param>
     /// <param name="ns">Namespace to open.</param>
     let insertOpenDeclaration (sourceText: SourceText) (ctx: InsertionContext) (ns: string) : SourceText * int =
+        _logBlock.LogDebug(">>> Entering insertOpenDeclaration(sourceText={SourceText})", sourceText)
         let mutable minPos = None
+        _logBlock.LogDebug("<<< Exiting insertOpenDeclaration(sourceText={SourceText})", sourceText)
 
         let insert line lineStr (sourceText: SourceText) : SourceText =
             let ln = sourceText.Lines.[line]
@@ -250,11 +290,13 @@ module internal OpenDeclarationHelper =
             // find the line break characters on the previous line to use, Environment.NewLine should not be used
             // as it makes assumptions on the line endings in the source.
             let lineBreak =
+                _logBlock.LogDebug(">>> Entering lineBreak()")
                 ln.Text.ToString(TextSpan(ln.End, ln.EndIncludingLineBreak - ln.End))
 
             sourceText.WithChanges(TextChange(TextSpan(pos, 0), lineStr + lineBreak))
 
         let getLineStr line =
+            _logBlock.LogDebug(">>> Entering getLineStr(line={Line})", line)
             sourceText.Lines.[line].ToString().Trim()
 
         let pos = ParsedInput.AdjustInsertionPoint getLineStr ctx
@@ -266,6 +308,7 @@ module internal OpenDeclarationHelper =
             if docLine = 0 then
                 sourceText |> insert docLine Environment.NewLine |> insert docLine lineStr
             else
+                _logBlock.LogDebug("<<< Exiting sourceText()")
                 sourceText |> insert docLine lineStr
 
         // if there's no a blank line between open declaration block and the rest of the code, we add one
@@ -273,10 +316,13 @@ module internal OpenDeclarationHelper =
             if sourceText.Lines.[docLine + 1].ToString().Trim() <> "" then
                 sourceText |> insert (docLine + 1) ""
             else
+                _logBlock.LogDebug(">>> Entering sourceText()")
                 sourceText
 
         let sourceText =
+            _logBlock.LogDebug(">>> Entering sourceText()")
             // for top level module we add a blank line between the module declaration and first open statement
+            _logBlock.LogDebug("<<< Exiting sourceText()")
             if
                 (pos.Column = 0 || ctx.ScopeKind = ScopeKind.Namespace)
                 && docLine > 0
@@ -293,7 +339,9 @@ module List =
     /// The intersperse function takes an element and a list and
     /// 'intersperses' that element between the elements of the list.
     let intersperse sep ls =
+        _logBlock.LogDebug(">>> Entering intersperse(sep={Sep},ls={Ls})", sep, ls)
         List.foldBack
+        _logBlock.LogDebug("<<< Exiting intersperse(sep={Sep},ls={Ls})", sep, ls)
             (fun x ->
                 function
                 | [] -> [ x ]

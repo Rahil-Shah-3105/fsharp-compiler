@@ -11,6 +11,7 @@ open Microsoft.VisualStudio.Utilities
 
 open Microsoft.VisualStudio.FSharp
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FSharpStyle =
     | Separator
     | Paragraph
@@ -29,8 +30,11 @@ type internal FSharpStyle =
 [<TypeConversion(typeof<FSharpStyle>, typeof<UIElement>)>]
 type internal WpfFSharpStyleFactory [<ImportingConstructor>] (settings: Editor.EditorOptions) =
     let linkStyleUpdater () =
+        _logBlock.LogDebug(">>> Entering linkStyleUpdater()")
         let key =
+            _logBlock.LogDebug(">>> Entering key()")
             if settings.QuickInfo.DisplayLinks then
+                _logBlock.LogDebug("<<< Exiting key()")
                 $"{settings.QuickInfo.UnderlineStyle.ToString().ToLower()}_underline"
             else
                 "no_underline"
@@ -41,13 +45,17 @@ type internal WpfFSharpStyleFactory [<ImportingConstructor>] (settings: Editor.E
         // If some future VS update were to render QuickInfo with different WPF elements
         // the links will still work, just without their custom styling.
         let rec styleLinks (element: DependencyObject) =
+            _logBlock.LogDebug(">>> Entering styleLinks(element={Element})", element)
             match element with
+                _logBlock.LogDebug("<<< Exiting styleLinks(element={Element})", element)
             | :? TextBlock as t ->
                 for run in t.Inlines do
+                    _logBlock.LogError("Exception in styleLinks(element={Element}): {Arg1}", element, t.getMessage())
                     if run :? Documents.Hyperlink then
                         run.Style <- style
             | :? Panel as p ->
                 for e in p.Children do
+                    _logBlock.LogError("Exception in styleLinks(element={Element}): {Arg1}", element, p.getMessage())
                     styleLinks e
             | _ -> ()
 
@@ -59,8 +67,11 @@ type internal WpfFSharpStyleFactory [<ImportingConstructor>] (settings: Editor.E
 
     interface IViewElementFactory with
         member _.CreateViewElement(_, model: obj) =
+            _logBlock.LogDebug(">>> Entering CreateViewElement(model={Model})", model)
             match model with
+                _logBlock.LogDebug("<<< Exiting CreateViewElement(model={Model})", model)
             | :? FSharpStyle as fSharpStyle ->
+                _logBlock.LogError("Exception in CreateViewElement(model={Model}): {Arg1}", model, fSharpStyle.getMessage())
                 match fSharpStyle with
                 | CustomLinkStyle -> linkStyleUpdater ()
                 | Separator -> Controls.Separator(Opacity = 0.3, Margin = Thickness(0, 8, 0, 8))

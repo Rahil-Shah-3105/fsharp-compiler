@@ -17,7 +17,9 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Text
 open FSharp.Compiler.Tokenization
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "45" // This method will be made public in the underlying IL because it may implement an interface or override a method
 
 
@@ -38,11 +40,14 @@ module internal ColorStateLookup_DEPRECATED =
         let toLexState = Dictionary<int,FSharpTokenizerLexState>()
 
         let Add(lexState) =
+            LogRiteLogging._logger.LogDebug(">>> Entering Add(lexState={LexState})", lexState)
             let result = nextInt
             nextInt <- nextInt+1
+            LogRiteLogging._logger.LogDebug("Add(lexState={LexState}): result → {Result}", lexState, result)
             System.Diagnostics.Debug.Assert(nextInt<1000, "ColorStateTable exceeded 1000.")
             toInt.Add(lexState,result)
             toLexState.Add(result,lexState)
+            LogRiteLogging._logger.LogDebug("<<< Exiting Add(lexState={LexState})", lexState)
             result
 
         do Add(FSharpTokenizerLexState.Initial)|>ignore // Add the 'unknown' state.
@@ -259,8 +264,11 @@ type internal FSharpColorizer_DEPRECATED
         scanner.SetLineText lineText
         let rec tokens() =
             seq { match scanner.ScanTokenWithDetails(refState) with
+                  LogRiteLogging._logger.LogDebug(">>> Entering tokens()")
                   | Some tok ->
+                      LogRiteLogging._logger.LogDebug(">>> Entering GetFullLineInfo(lineText={LineText},lastColorState={LastColorState})", lineText, lastColorState)
                       yield tok
+                      LogRiteLogging._logger.LogDebug("<<< Exiting tokens()")
                       yield! tokens()
                   | None -> () }
         tokens() |> Array.ofSeq

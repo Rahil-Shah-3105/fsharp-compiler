@@ -14,15 +14,18 @@ Imports System.Runtime.InteropServices
 Imports Microsoft.VisualStudio.Shell
 
 Imports VSHelp = Microsoft.VisualStudio.VSHelp
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
     Friend NotInheritable Class BuildEventCommandLineDialog
         Inherits System.Windows.Forms.Form
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 #Region " Windows Form Designer generated code "
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
@@ -31,18 +34,21 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             'Add any initialization after the InitializeComponent() call
 
             '// When we load the macros panel is hidden so don't show the Insert button
+			_logger.LogDebug("<<< Exiting New()")
             SetInsertButtonState(False)
 
         End Sub
 
         'Form overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
                 End If
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
 
@@ -240,14 +246,21 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Private m_helpTopic As String
 
         Public Function SetFormTitleText(ByVal TitleText As String) As Boolean
+			_logger.LogDebug(">>> Entering SetFormTitleText(TitleText={TitleText})", TitleText)
+			_logger.LogDebug("SetFormTitleText(TitleText={TitleText}): Me.Text → {Arg1}", TitleText, Me.Text)
             Me.Text = TitleText
+			_logger.LogDebug("<<< Exiting SetFormTitleText(TitleText={TitleText})", TitleText)
             Return True
         End Function
 
         Public Function SetTokensAndValues(ByVal Tokens() As String, ByVal Values() As String) As Boolean
+			_logger.LogDebug(">>> Entering SetTokensAndValues()")
+			_logger.LogDebug("SetTokensAndValues(): m_Tokens → {M_Tokens}", m_Tokens)
+			_logger.LogDebug("SetTokensAndValues(): m_Values → {M_Values}", m_Values)
             m_Tokens = Tokens
             m_Values = Values
 
+			_logger.LogDebug("<<< Exiting SetTokensAndValues()")
             Return ParseAndPopulateTokens()
         End Function
 
@@ -308,112 +321,149 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         End Property
 
         Private Sub OKButton_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles OKButton.Click
+			_logger.LogDebug(">>> Entering OKButton_Click(sender={Sender},e={E})", sender, e)
             '// Store the command line
             m_CommandLine = Me.CommandLine.Text
+			_logger.LogDebug("OKButton_Click(sender={Sender},e={E}): m_CommandLine → {M_CommandLine}", sender, e, m_CommandLine)
 
             Me.Close()
+			_logger.LogDebug("<<< Exiting OKButton_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub CancelButton_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles Cancel_Button.Click
+			_logger.LogDebug(">>> Entering CancelButton_Click(sender={Sender},e={E})", sender, e)
             Me.Close()
+			_logger.LogDebug("<<< Exiting CancelButton_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub UpdateDialog_HelpButtonClicked(ByVal sender As System.Object, ByVal e As System.ComponentModel.CancelEventArgs) Handles MyBase.HelpButtonClicked
+			_logger.LogDebug(">>> Entering UpdateDialog_HelpButtonClicked(sender={Sender},e={E})", sender, e)
             InvokeHelp()
             e.Cancel = True
+			_logger.LogDebug("UpdateDialog_HelpButtonClicked(sender={Sender},e={E}): e.Cancel → {Arg2}", sender, e, e.Cancel)
+			_logger.LogDebug("<<< Exiting UpdateDialog_HelpButtonClicked(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Function ParseAndPopulateTokens() As Boolean
+			_logger.LogDebug(">>> Entering ParseAndPopulateTokens()")
             '// Walk through the array and add each row to the listview
             Dim i As Integer
             Dim NameItem As ListViewItem
 
             For i = 0 To m_Tokens.Length - 1
                 NameItem = New ListViewItem(m_Tokens(i))
+				_logger.LogDebug("ParseAndPopulateTokens(): NameItem → {NameItem}", NameItem)
 
                 NameItem.SubItems.Add(m_Values(i))
                 Me.TokenList.Items.Add(NameItem)
             Next
 
+			_logger.LogDebug("<<< Exiting ParseAndPopulateTokens()")
             Return True
         End Function
 
         Private Sub HideMacrosButton_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles HideMacrosButton.Click
+			_logger.LogDebug(">>> Entering HideMacrosButton_Click(sender={Sender},e={E})", sender, e)
             ShowCollapsedForm()
+			_logger.LogDebug("<<< Exiting HideMacrosButton_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub ShowMacrosButton_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles ShowMacrosButton.Click
+			_logger.LogDebug(">>> Entering ShowMacrosButton_Click(sender={Sender},e={E})", sender, e)
             ShowExpandedForm()
+			_logger.LogDebug("<<< Exiting ShowMacrosButton_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub BuildEventCommandLineDialog_Load(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles MyBase.Load
+			_logger.LogDebug(">>> Entering BuildEventCommandLineDialog_Load(sender={Sender},e={E})", sender, e)
             InitializeControlLocations()
 
             '// Never let them resize to something smaller than the default form size
             Me.MinimumSize = Me.Size
+			_logger.LogDebug("BuildEventCommandLineDialog_Load(sender={Sender},e={E}): Me.MinimumSize → {Arg2}", sender, e, Me.MinimumSize)
+			_logger.LogDebug("<<< Exiting BuildEventCommandLineDialog_Load(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Function InitializeControlLocations() As Boolean
+			_logger.LogDebug(">>> Entering InitializeControlLocations()")
             ShowCollapsedForm()
+			_logger.LogDebug("<<< Exiting InitializeControlLocations()")
         End Function
 
         Private Function ShowCollapsedForm() As Boolean
+			_logger.LogDebug(">>> Entering ShowCollapsedForm()")
             '// Show the ShowMacros button
             Me.ShowMacrosButton.Visible = True
 
             Me.MacrosPanel.Visible = False
             overarchingTableLayoutPanel.RowStyles.Item(1).SizeType = SizeType.AutoSize
             Me.Height = Me.Height - MacrosPanel.Height
+			_logger.LogDebug("ShowCollapsedForm(): Me.Height → {Arg0}", Me.Height)
 
             '// Disable and hide the Insert button
             SetInsertButtonState(False)
 
+			_logger.LogDebug("<<< Exiting ShowCollapsedForm()")
             Return True
         End Function
 
         Private Function ShowExpandedForm() As Boolean
+			_logger.LogDebug(">>> Entering ShowExpandedForm()")
             '// Hide this button
             Me.ShowMacrosButton.Visible = False
 
             Me.MacrosPanel.Visible = True
             overarchingTableLayoutPanel.RowStyles.Item(1).SizeType = SizeType.Percent
             Me.Height = Me.Height + MacrosPanel.Height
+			_logger.LogDebug("ShowExpandedForm(): Me.Height → {Arg0}", Me.Height)
 
             '// Show the Insert button
             SetInsertButtonState(True)
+			_logger.LogDebug("<<< Exiting ShowExpandedForm()")
             Return True
         End Function
 
         Private Sub InsertButton_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles InsertButton.Click
+			_logger.LogDebug(">>> Entering InsertButton_Click(sender={Sender},e={E})", sender, e)
             AddCurrentMacroToCommandLine()
+			_logger.LogDebug("<<< Exiting InsertButton_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub TokenList_SelectedIndexChanged(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles TokenList.SelectedIndexChanged
+			_logger.LogDebug(">>> Entering TokenList_SelectedIndexChanged(sender={Sender},e={E})", sender, e)
             SetInsertButtonEnableState()
+			_logger.LogDebug("<<< Exiting TokenList_SelectedIndexChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
 
 
         Private Sub TokenList_DoubleClick(ByVal sender As Object, ByVal e As System.EventArgs) Handles TokenList.DoubleClick
+			_logger.LogDebug(">>> Entering TokenList_DoubleClick(sender={Sender},e={E})", sender, e)
             AddCurrentMacroToCommandLine()
+			_logger.LogDebug("<<< Exiting TokenList_DoubleClick(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Function AddCurrentMacroToCommandLine() As Boolean
+			_logger.LogDebug(">>> Entering AddCurrentMacroToCommandLine()")
             Dim selectedRowsCollection As ListView.SelectedListViewItemCollection
             Dim selectedItem As ListViewItem
             Dim textToInsertStringBuilder As StringBuilder = New StringBuilder()
+			_logger.LogDebug("AddCurrentMacroToCommandLine(): textToInsertStringBuilder → {TextToInsertStringBuilder}", textToInsertStringBuilder)
 
             selectedRowsCollection = Me.TokenList.SelectedItems
+			_logger.LogDebug("AddCurrentMacroToCommandLine(): selectedRowsCollection → {SelectedRowsCollection}", selectedRowsCollection)
             For Each selectedItem In selectedRowsCollection
                 textToInsertStringBuilder.Append("$(" + selectedItem.Text + ")")
             Next
 
             Me.CommandLine.SelectedText = textToInsertStringBuilder.ToString()
 
+			_logger.LogDebug("<<< Exiting AddCurrentMacroToCommandLine()")
             Return True
         End Function
 
         Private Sub InvokeHelp()
+			_logger.LogDebug(">>> Entering InvokeHelp()")
             If Not IsNothing(m_Page) Then
                 m_Page.Help(HelpTopic)
             Else
@@ -422,37 +472,47 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Dim sp As IServiceProvider = ServiceProvider
                     If sp IsNot Nothing Then
                         Dim vshelp As VsHelp.Help = CType(sp.GetService(GetType(VsHelp.Help)), VsHelp.Help)
+						_logger.LogDebug("InvokeHelp(): vshelp → {Vshelp}", vshelp)
                         vshelp.DisplayTopicFromF1Keyword(HelpTopic)
                     Else
                         System.Diagnostics.Debug.Fail("Cannot find ServiceProvider")
                     End If
 
                 Catch ex as System.Exception
+					_logger.LogError("Exception in InvokeHelp(): {Arg0}", ex.getMessage())
                      System.Diagnostics.Debug.Fail("Unexpected exception during Help invocation " + ex.Message)
                 End Try
             End If
+			_logger.LogDebug("<<< Exiting InvokeHelp()")
         End Sub
 
         Private Sub BuildEventCommandLineDialog_HelpRequested(ByVal sender As System.Object, ByVal hlpevent As System.Windows.Forms.HelpEventArgs) Handles MyBase.HelpRequested
+			_logger.LogDebug(">>> Entering BuildEventCommandLineDialog_HelpRequested(sender={Sender},hlpevent={Hlpevent})", sender, hlpevent)
             InvokeHelp()
+			_logger.LogDebug("<<< Exiting BuildEventCommandLineDialog_HelpRequested(sender={Sender},hlpevent={Hlpevent})", sender, hlpevent)
         End Sub
 
         Private Function SetInsertButtonEnableState() As Boolean
+			_logger.LogDebug(">>> Entering SetInsertButtonEnableState()")
             Dim selectedRowsCollection As ListView.SelectedListViewItemCollection
 
             selectedRowsCollection = Me.TokenList.SelectedItems
+			_logger.LogDebug("SetInsertButtonEnableState(): selectedRowsCollection → {SelectedRowsCollection}", selectedRowsCollection)
             If selectedRowsCollection.Count > 0 Then
                 Me.InsertButton.Enabled = True
             Else
                 Me.InsertButton.Enabled = False
             End If
+			_logger.LogDebug("<<< Exiting SetInsertButtonEnableState()")
         End Function
 
         Private Function SetInsertButtonState(ByVal bEnable As Boolean) As Boolean
+			_logger.LogDebug(">>> Entering SetInsertButtonState(bEnable={BEnable})", bEnable)
             'Me.InsertButton.Enabled = bEnable
             SetInsertButtonEnableState()
 
             Me.InsertButton.Visible = bEnable
+			_logger.LogDebug("<<< Exiting SetInsertButtonState(bEnable={BEnable})", bEnable)
             Return True
         End Function
 

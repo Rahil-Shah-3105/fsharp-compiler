@@ -8,7 +8,9 @@ open System.IO
 open System.Text
 open Microsoft.Build.Framework
 open Microsoft.Build.Utilities
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 [<Struct>]
 type EscapedValue = { Escaped: string; Raw: string }
 
@@ -20,7 +22,9 @@ type WriteCodeFragment() as this =
     let mutable _assemblyAttributes: ITaskItem[] = [||]
 
     let failTask fmt =
+        LogRiteLogging._logger.LogDebug(">>> Entering failTask(fmt={Fmt})", fmt)
         Printf.ksprintf
+        LogRiteLogging._logger.LogDebug("<<< Exiting failTask(fmt={Fmt})", fmt)
             (fun msg ->
                 this.Log.LogError msg
                 raise TaskFailed)
@@ -28,8 +32,10 @@ type WriteCodeFragment() as this =
 
     static let escapeString (str: string) =
         let sb =
+            LogRiteLogging._logger.LogDebug(">>> Entering sb()")
             str.ToCharArray()
             |> Seq.fold
+            LogRiteLogging._logger.LogDebug("<<< Exiting sb()")
                 (fun (sb: StringBuilder) (c: char) ->
                     match c with
                     | '\n'
@@ -50,7 +56,9 @@ type WriteCodeFragment() as this =
         }
 
     member _.GenerateAttribute(item: ITaskItem, language: string) =
+        LogRiteLogging._logger.LogDebug(">>> Entering GenerateAttribute(item={Item},language={Language})", item, language)
         let attributeName = item.ItemSpec
+        LogRiteLogging._logger.LogDebug("<<< Exiting GenerateAttribute(item={Item},language={Language})", item, language)
 
         let args =
             // mimicking the behavior from https://github.com/Microsoft/msbuild/blob/70ce7e9ccb891b63f0859f1f7f0b955693ed3742/src/Tasks/WriteCodeFragment.cs#L355-L415
@@ -75,20 +83,27 @@ type WriteCodeFragment() as this =
                     (key, value))
 
             let orderedParameters, namedParameters =
+                LogRiteLogging._logger.LogDebug(">>> Entering orderedParameters(namedParameters={NamedParameters})", namedParameters)
                 parameterPairs |> List.partition (fun (key, _) -> key.StartsWith("_Parameter"))
 
             let orderedParametersWithIndex =
+                LogRiteLogging._logger.LogDebug(">>> Entering orderedParametersWithIndex()")
                 orderedParameters
                 |> List.map (fun (key, value) ->
                     let indexString = key.Substring("_Parameter".Length)
 
                     match Int32.TryParse indexString with
                     | (true, index) -> (index, value)
-                    | (false, _) -> failTask "Unable to parse '%s' as an index" indexString)
+                    | (false, _) ->
+                      LogRiteLogging._logger.LogDebug("orderedParametersWithIndex(): indexString → {IndexString}", indexString)
+                      LogRiteLogging._logger.LogDebug("<<< Exiting orderedParametersWithIndex()")
+                      failTask "Unable to parse '%s' as an index" indexString)
                 |> List.sortBy fst
             // assign ordered parameters to array
             let orderedParametersArray =
+                LogRiteLogging._logger.LogDebug(">>> Entering orderedParametersArray()")
                 if List.isEmpty orderedParametersWithIndex then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting orderedParametersArray()")
                     [||]
                 else
                     Array.create (List.last orderedParametersWithIndex |> fst) "null"
@@ -98,19 +113,25 @@ type WriteCodeFragment() as this =
             let combinedOrderedParameters = String.Join(", ", orderedParametersArray)
 
             let combinedNamedParameters =
+                LogRiteLogging._logger.LogDebug(">>> Entering combinedNamedParameters()")
                 // Define "_IsLiteral" suffix to match MSBuild behavior
                 let isLiteralSuffix = "_IsLiteral"
+                LogRiteLogging._logger.LogDebug("combinedNamedParameters(): isLiteralSuffix → {IsLiteralSuffix}", isLiteralSuffix)
 
+                LogRiteLogging._logger.LogDebug("<<< Exiting combinedNamedParameters()")
                 // Process named parameters to handle IsLiteral suffix
                 let processedNamedParameters =
+                    LogRiteLogging._logger.LogDebug(">>> Entering processedNamedParameters()")
                     // First identify all parameters with _IsLiteral suffix
                     let isLiteralParams =
+                        LogRiteLogging._logger.LogDebug(">>> Entering isLiteralParams()")
                         namedParameters
                         |> List.choose (fun (key, value) ->
                             if key.EndsWith(isLiteralSuffix) && (value.Raw = "true" || value.Raw = "True") then
                                 // Extract the base parameter name by removing the suffix
                                 Some(key.Substring(0, key.Length - isLiteralSuffix.Length))
                             else
+                                LogRiteLogging._logger.LogDebug("<<< Exiting isLiteralParams()")
                                 None)
                         |> Set.ofList
 
@@ -171,7 +192,9 @@ type WriteCodeFragment() as this =
             | Null -> failTask "Output location must be specified"
             | NonNull outputFile ->
                 let boilerplate =
+                    LogRiteLogging._logger.LogDebug(">>> Entering boilerplate()")
                     match _language.ToLowerInvariant() with
+                        LogRiteLogging._logger.LogDebug("<<< Exiting boilerplate()")
                     | "f#" ->
                         "// <auto-generated>\n//     Generated by the FSharp WriteCodeFragment class.\n// </auto-generated>\nnamespace FSharp\n\nopen System\nopen System.Reflection\n"
                     | "c#" ->
@@ -183,8 +206,10 @@ type WriteCodeFragment() as this =
                 let sb = StringBuilder().AppendLine(boilerplate).AppendLine()
 
                 let code =
+                    LogRiteLogging._logger.LogDebug(">>> Entering code()")
                     (sb, _assemblyAttributes)
                     ||> Array.fold (fun (sb: StringBuilder) (item: ITaskItem) ->
+                        LogRiteLogging._logger.LogDebug("<<< Exiting code()")
                         sb.AppendLine(this.GenerateAttribute(item, _language.ToLowerInvariant())))
 
                 if _language.ToLowerInvariant() = "f#" then
@@ -193,7 +218,9 @@ type WriteCodeFragment() as this =
                 let fileName = outputFile.ItemSpec
 
                 let outputFileItem =
+                    LogRiteLogging._logger.LogDebug(">>> Entering outputFileItem()")
                     match _outputDirectory with
+                        LogRiteLogging._logger.LogDebug("<<< Exiting outputFileItem()")
                     | Null -> outputFile
                     | NonNull outputDirectory ->
                         if Path.IsPathRooted(fileName) then

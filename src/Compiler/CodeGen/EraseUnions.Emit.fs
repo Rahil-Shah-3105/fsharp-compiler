@@ -15,12 +15,15 @@ open FSharp.Compiler.TcGlobals
 open FSharp.Compiler.AbstractIL.IL
 open FSharp.Compiler.AbstractIL.ILX.Types
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // Nullary cases on types with helpers do not reveal their underlying type even when
 // using runtime type discrimination, because the underlying type is never needed from
 // C# code and pollutes the visible API surface. In this case we must discriminate by
 // calling the IsFoo helper. This only applies when accessing via helpers (inter-assembly).
 let mkRuntimeTypeDiscriminate (ilg: ILGlobals) (access: DataAccess) cuspec (alt: IlxUnionCase) altName altTy =
+    capturingLogger.LogDebug(">>> Entering mkRuntimeTypeDiscriminate(ilg={Ilg})", ilg)
     if alt.IsNullary && access = DataAccess.ViaHelpers then
+        capturingLogger.LogDebug("<<< Exiting mkRuntimeTypeDiscriminate(ilg={Ilg})", ilg)
         let baseTy = baseTyOfUnionSpec cuspec
 
         [
@@ -34,69 +37,90 @@ let mkRuntimeTypeDiscriminateThen ilg (access: DataAccess) cuspec (alt: IlxUnion
 
     match after with
     | I_brcmp(BI_brfalse, _)
-    | I_brcmp(BI_brtrue, _) when not useHelper -> [ I_isinst altTy; after ]
+    | I_brcmp(BI_brtrue, _) when not useHelper ->
+      capturingLogger.LogDebug("<<< Exiting mkRuntimeTypeDiscriminateThen(ilg={Ilg},access={Access},cuspec={Cuspec},alt={Alt})", ilg, access, cuspec, alt)
+      [ I_isinst altTy; after ]
     | _ -> mkRuntimeTypeDiscriminate ilg access cuspec alt altName altTy @ [ after ]
 
 let mkGetTagFromField ilg _cuspec baseTy =
+    capturingLogger.LogDebug(">>> Entering mkGetTagFromField(ilg={Ilg},_cuspec={_cuspec},baseTy={BaseTy})", ilg, _cuspec, baseTy)
     mkNormalLdfld (refToFieldInTy baseTy (mkTagFieldId ilg))
 
 let mkSetTagToField ilg _cuspec baseTy =
+    capturingLogger.LogDebug(">>> Entering mkSetTagToField(ilg={Ilg},_cuspec={_cuspec},baseTy={BaseTy})", ilg, _cuspec, baseTy)
     mkNormalStfld (refToFieldInTy baseTy (mkTagFieldId ilg))
 
 let adjustFieldNameForTypeDef hasHelpers nm =
+    capturingLogger.LogDebug(">>> Entering adjustFieldNameForTypeDef(hasHelpers=<redacted>,nm={Nm})", nm)
     match hasHelpers with
+        capturingLogger.LogDebug("<<< Exiting adjustFieldNameForTypeDef(hasHelpers=<redacted>,nm={Nm})", nm)
     | SpecialFSharpListHelpers -> adjustFieldNameForList nm
     | _ -> nm
 
 let adjustFieldName access nm =
+    capturingLogger.LogDebug(">>> Entering adjustFieldName(access={Access},nm={Nm})", access, nm)
     match access with
+        capturingLogger.LogDebug("<<< Exiting adjustFieldName(access={Access},nm={Nm})", access, nm)
     | DataAccess.ViaListHelpers -> adjustFieldNameForList nm
     | _ -> nm
 
 let mkLdData (access, cuspec, cidx, fidx) =
+    capturingLogger.LogDebug(">>> Entering mkLdData(access={Access},cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", access, cuspec, cidx, fidx)
     let alt = altOfUnionSpec cuspec cidx
     let altTy = tyForAltIdx cuspec alt cidx
     let fieldDef = alt.FieldDef fidx
 
+    capturingLogger.LogDebug("<<< Exiting mkLdData(access={Access},cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", access, cuspec, cidx, fidx)
     match access with
     | DataAccess.RawFields -> mkNormalLdfld (mkILFieldSpecInTy (altTy, fieldDef.LowerName, fieldDef.Type))
     | _ -> mkNormalCall (mkILNonGenericInstanceMethSpecInTy (altTy, "get_" + adjustFieldName access fieldDef.Name, [], fieldDef.Type))
 
 let mkLdDataAddr (access, cuspec, cidx, fidx) =
+    capturingLogger.LogDebug(">>> Entering mkLdDataAddr(access={Access},cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", access, cuspec, cidx, fidx)
     let alt = altOfUnionSpec cuspec cidx
     let altTy = tyForAltIdx cuspec alt cidx
     let fieldDef = alt.FieldDef fidx
 
+    capturingLogger.LogDebug("<<< Exiting mkLdDataAddr(access={Access},cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", access, cuspec, cidx, fidx)
     match access with
     | DataAccess.RawFields -> mkNormalLdflda (mkILFieldSpecInTy (altTy, fieldDef.LowerName, fieldDef.Type))
     | _ -> failwith (sprintf "can't load address using helpers, for fieldDef %s" fieldDef.LowerName)
 
 let mkGetTailOrNull access cuspec =
+    capturingLogger.LogDebug(">>> Entering mkGetTailOrNull(access={Access},cuspec={Cuspec})", access, cuspec)
     mkLdData (access, cuspec, 1, 1) (* tail is in alternative 1, field number 1 *)
 
 let mkGetTagFromHelpers ilg (cuspec: IlxUnionSpec) =
+    capturingLogger.LogDebug(">>> Entering mkGetTagFromHelpers(ilg={Ilg},cuspec={Cuspec})", ilg, cuspec)
     let baseTy = baseTyOfUnionSpec cuspec
 
+    capturingLogger.LogDebug("<<< Exiting mkGetTagFromHelpers(ilg={Ilg},cuspec={Cuspec})", ilg, cuspec)
     match classifyFromSpec cuspec with
     | UnionLayout.SmallRefWithNullAsTrueValue _ ->
         mkNormalCall (mkILNonGenericStaticMethSpecInTy (baseTy, "Get" + tagPropertyName, [ baseTy ], mkTagFieldType ilg))
     | _ -> mkNormalCall (mkILNonGenericInstanceMethSpecInTy (baseTy, "get_" + tagPropertyName, [], mkTagFieldType ilg))
 
 let mkGetTag ilg (cuspec: IlxUnionSpec) =
+    capturingLogger.LogDebug(">>> Entering mkGetTag(ilg={Ilg},cuspec={Cuspec})", ilg, cuspec)
     match cuspec.HasHelpers with
+        capturingLogger.LogDebug("<<< Exiting mkGetTag(ilg={Ilg},cuspec={Cuspec})", ilg, cuspec)
     | AllHelpers -> mkGetTagFromHelpers ilg cuspec
     | _hasHelpers -> mkGetTagFromField ilg cuspec (baseTyOfUnionSpec cuspec)
 
 let mkCeqThen after =
+    capturingLogger.LogDebug(">>> Entering mkCeqThen(after={After})", after)
     match after with
+        capturingLogger.LogDebug("<<< Exiting mkCeqThen(after={After})", after)
     | I_brcmp(BI_brfalse, a) -> [ I_brcmp(BI_bne_un, a) ]
     | I_brcmp(BI_brtrue, a) -> [ I_brcmp(BI_beq, a) ]
     | _ -> [ AI_ceq; after ]
 
 let mkTagDiscriminate ilg cuspec _baseTy cidx =
+    capturingLogger.LogDebug(">>> Entering mkTagDiscriminate(ilg={Ilg},cuspec={Cuspec},_baseTy={_baseTy},cidx={Cidx})", ilg, cuspec, _baseTy, cidx)
     [ mkGetTag ilg cuspec; mkLdcInt32 cidx; AI_ceq ]
 
 let mkTagDiscriminateThen ilg cuspec cidx after =
+    capturingLogger.LogDebug(">>> Entering mkTagDiscriminateThen(ilg={Ilg},cuspec={Cuspec},cidx={Cidx},after={After})", ilg, cuspec, cidx, after)
     [ mkGetTag ilg cuspec; mkLdcInt32 cidx ] @ mkCeqThen after
 
 let private emitRawConstruction ilg cuspec (layout: UnionLayout) cidx =
@@ -130,25 +154,32 @@ let private emitRawConstruction ilg cuspec (layout: UnionLayout) cidx =
         // Case lives in a nested subtype
         [
             mkNormalNewobj (mkILCtorMethSpecForTy (ci.CaseType, Array.toList ci.Case.FieldTypes))
+        capturingLogger.LogDebug("<<< Exiting emitRawConstruction(ilg={Ilg},cuspec={Cuspec},layout={Layout})", ilg, cuspec, layout)
         ]
 
 let emitRawNewData ilg cuspec cidx =
+    capturingLogger.LogDebug(">>> Entering emitRawNewData(ilg={Ilg},cuspec={Cuspec},cidx={Cidx})", ilg, cuspec, cidx)
     emitRawConstruction ilg cuspec (classifyFromSpec cuspec) cidx
 
 // The stdata 'instruction' is only ever used for the F# "List" type within FSharp.Core.dll
 let mkStData (cuspec, cidx, fidx) =
+    capturingLogger.LogDebug(">>> Entering mkStData(cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", cuspec, cidx, fidx)
     let alt = altOfUnionSpec cuspec cidx
     let altTy = tyForAltIdx cuspec alt cidx
     let fieldDef = alt.FieldDef fidx
+    capturingLogger.LogDebug("<<< Exiting mkStData(cuspec={Cuspec},cidx={Cidx},fidx={Fidx})", cuspec, cidx, fidx)
     mkNormalStfld (mkILFieldSpecInTy (altTy, fieldDef.LowerName, fieldDef.Type))
 
 let mkNewData ilg (cuspec, cidx) =
+    capturingLogger.LogDebug(">>> Entering mkNewData(ilg={Ilg})", ilg)
     let alt = altOfUnionSpec cuspec cidx
     let altName = alt.Name
     let baseTy = baseTyOfUnionSpec cuspec
+    capturingLogger.LogDebug("<<< Exiting mkNewData(ilg={Ilg})", ilg)
     let layout = classifyFromSpec cuspec
 
     let viaMakerCall () =
+        capturingLogger.LogDebug(">>> Entering viaMakerCall()")
         [
             mkNormalCall (
                 mkILNonGenericStaticMethSpecInTy (
@@ -157,12 +188,15 @@ let mkNewData ilg (cuspec, cidx) =
                     Array.toList alt.FieldTypes,
                     constFormalFieldTy baseTy
                 )
+            capturingLogger.LogDebug("<<< Exiting viaMakerCall()")
             )
         ]
 
     let viaGetAltNameProperty () =
+        capturingLogger.LogDebug(">>> Entering viaGetAltNameProperty()")
         [
             mkNormalCall (mkILNonGenericStaticMethSpecInTy (baseTy, "get_" + altName, [], constFormalFieldTy baseTy))
+        capturingLogger.LogDebug("<<< Exiting viaGetAltNameProperty()")
         ]
 
     // If helpers exist, use them
@@ -191,10 +225,12 @@ let mkNewData ilg (cuspec, cidx) =
             | _ -> emitRawConstruction ilg cuspec layout cidx
 
 let private emitIsCase ilg access cuspec (layout: UnionLayout) cidx =
+    capturingLogger.LogDebug(">>> Entering emitIsCase(ilg={Ilg},access={Access},cuspec={Cuspec},layout={Layout})", ilg, access, cuspec, layout)
     let baseTy = baseTyOfUnionSpec cuspec
     let ci = resolveCaseWith layout baseTy cuspec cidx
     let storage = classifyCaseStorage layout cuspec cidx ci.Case
 
+    capturingLogger.LogDebug("<<< Exiting emitIsCase(ilg={Ilg},access={Access},cuspec={Cuspec},layout={Layout})", ilg, access, cuspec, layout)
     match storage with
     | CaseStorage.Null ->
         // Null-represented case: compare with null
@@ -213,7 +249,9 @@ let private emitIsCase ilg access cuspec (layout: UnionLayout) cidx =
             | _ -> failwith "emitIsCase - unexpected list case index"
 
 let mkIsData ilg (access, cuspec, cidx) =
+    capturingLogger.LogDebug(">>> Entering mkIsData(ilg={Ilg})", ilg)
     let layout = classifyFromSpec cuspec
+    capturingLogger.LogDebug("<<< Exiting mkIsData(ilg={Ilg})", ilg)
     emitIsCase ilg access cuspec layout cidx
 
 type ICodeGen<'Mark> =
@@ -231,9 +269,11 @@ let genWith g : ILCode =
 
     g
         { new ICodeGen<ILCodeLabel> with
+            capturingLogger.LogDebug(">>> Entering genWith(g={G},ILCode={ILCode})", g, ILCode)
             member _.CodeLabel(m) = m
             member _.GenerateDelayMark() = generateCodeLabel ()
             member _.GenLocal(ilTy) = failwith "not needed"
+            capturingLogger.LogDebug("<<< Exiting genWith(g={G},ILCode={ILCode})", g, ILCode)
             member _.SetMarkToHere(m) = lab2pc[m] <- instrs.Count
             member _.EmitInstr x = instrs.Add x
 
@@ -245,19 +285,25 @@ let genWith g : ILCode =
         }
 
     {
+    capturingLogger.LogDebug(">>> Entering EmitInstrs(xs={Xs})", xs)
         Labels = lab2pc
+        capturingLogger.LogDebug("<<< Exiting EmitInstrs(xs={Xs})", xs)
         Instrs = instrs.ToArray()
         Exceptions = []
         Locals = []
     }
 
 let private emitBranchOnCase ilg sense access cuspec (layout: UnionLayout) cidx tg =
+    capturingLogger.LogDebug(">>> Entering emitBranchOnCase(ilg={Ilg},sense={Sense},access={Access},cuspec={Cuspec},layout={Layout})", ilg, sense, access, cuspec, layout)
     let neg = (if sense then BI_brfalse else BI_brtrue)
     let pos = (if sense then BI_brtrue else BI_brfalse)
+    capturingLogger.LogDebug("emitBranchOnCase(ilg={Ilg},sense={Sense},access={Access},cuspec={Cuspec},layout={Layout}): pos → {Pos}", ilg, sense, access, cuspec, layout, pos)
+    capturingLogger.LogDebug("emitBranchOnCase(ilg={Ilg},sense={Sense},access={Access},cuspec={Cuspec},layout={Layout}): neg → {Neg}", ilg, sense, access, cuspec, layout, neg)
     let baseTy = baseTyOfUnionSpec cuspec
     let ci = resolveCaseWith layout baseTy cuspec cidx
     let storage = classifyCaseStorage layout cuspec cidx ci.Case
 
+    capturingLogger.LogDebug("<<< Exiting emitBranchOnCase(ilg={Ilg},sense={Sense},access={Access},cuspec={Cuspec},layout={Layout})", ilg, sense, access, cuspec, layout)
     match storage with
     | CaseStorage.Null ->
         // Null-represented case: branch on null
@@ -277,7 +323,9 @@ let private emitBranchOnCase ilg sense access cuspec (layout: UnionLayout) cidx 
             | _ -> failwith "emitBranchOnCase - unexpected list case index"
 
 let mkBrIsData ilg sense (access, cuspec, cidx, tg) =
+    capturingLogger.LogDebug(">>> Entering mkBrIsData(ilg={Ilg},sense={Sense})", ilg, sense)
     let layout = classifyFromSpec cuspec
+    capturingLogger.LogDebug("<<< Exiting mkBrIsData(ilg={Ilg},sense={Sense})", ilg, sense)
     emitBranchOnCase ilg sense access cuspec layout cidx tg
 
 let emitLdDataTagPrim ilg ldOpt (cg: ICodeGen<'Mark>) (access, cuspec: IlxUnionSpec) =

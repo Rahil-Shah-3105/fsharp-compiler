@@ -7,7 +7,9 @@ open System.IO
 open System.Text
 open Microsoft.Build.Framework
 open Microsoft.Build.Utilities
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 /// <summary>
 /// MSBuild task that generates ILLink.Substitutions.xml file to remove F# metadata resources during IL linking.
 /// </summary>
@@ -36,6 +38,7 @@ type GenerateILLinkSubstitutions() =
         try
             // Define the resource prefixes that need to be removed
             let resourcePrefixes =
+                LogRiteLogging._logger.LogDebug(">>> Entering resourcePrefixes()")
                 [|
                     // Signature variants
                     yield!
@@ -55,6 +58,7 @@ type GenerateILLinkSubstitutions() =
 
                     // Info variants
                     yield "FSharpOptimizationInfo"
+                    LogRiteLogging._logger.LogDebug("<<< Exiting resourcePrefixes()")
                     yield "FSharpSignatureInfo"
                 |]
 
@@ -77,6 +81,7 @@ type GenerateILLinkSubstitutions() =
 
             // Create a file in the intermediate output path
             let outputFileName =
+                LogRiteLogging._logger.LogDebug(">>> Entering outputFileName()")
                 Path.Combine(this.IntermediateOutputPath, "ILLink.Substitutions.xml")
 
             Directory.CreateDirectory(this.IntermediateOutputPath) |> ignore

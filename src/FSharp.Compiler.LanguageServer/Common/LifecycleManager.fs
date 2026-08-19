@@ -13,9 +13,12 @@ type LspServiceLifeCycleManager() =
     interface ILifeCycleManager with
         member _.ShutdownAsync(_message: string) =
             task {
+            logger.LogDebug(">>> Entering ShutdownAsync(_message={_message})", _message)
                 try
+                    logger.LogDebug("<<< Exiting ShutdownAsync(_message={_message})", _message)
                     printfn "Shutting down"
                 with
+                    logger.LogError("Exception in ShutdownAsync(_message={_message}): {Arg1}", _message, ex.Message)
                 | :? ObjectDisposedException
                 | :? ConnectionLostException -> ()
             }
@@ -38,7 +41,9 @@ type FSharpLspServices(serviceCollection: IServiceCollection) as this =
         member _.Dispose() = serviceProvider.Dispose()
 
         member _.TryGetService(``type``, service) =
+            logger.LogDebug(">>> Entering TryGetService(service={Service})", service)
             match serviceProvider.GetService(``type``) with
+                logger.LogDebug("<<< Exiting TryGetService(service={Service})", service)
             | NonNull x ->
                 service <- x
                 true

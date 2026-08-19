@@ -29,6 +29,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [ComVisible(true)]
     public class GroupingReferenceNode : ReferenceNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         public string Name { get; private set; }
         public string Identity { get; private set; }
         public string ResolutionPath { get; private set; }
@@ -38,12 +39,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public GroupingReferenceNode(ProjectNode project, string name, string identity, string resolutionPath, string version, string[] groupedItems) 
             : base(project)
         {
+			Scope.LogDebug(">>> Entering GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems})", project, name, identity, resolutionPath, version, groupedItems);
             Name = name;
             Identity = identity;
+			Scope.LogDebug("GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems}): Name → {Name1}", project, name, identity, resolutionPath, version, groupedItems, Name);
+			Scope.LogDebug("GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems}): Identity → {Identity1}", project, name, identity, resolutionPath, version, groupedItems, Identity);
             ResolutionPath = resolutionPath;
             Version = version;
+			Scope.LogDebug("GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems}): ResolutionPath → {ResolutionPath1}", project, name, identity, resolutionPath, version, groupedItems, ResolutionPath);
+			Scope.LogDebug("GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems}): Version → {Version1}", project, name, identity, resolutionPath, version, groupedItems, Version);
+			Scope.LogDebug("<<< Exiting GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems})", project, name, identity, resolutionPath, version, groupedItems);
             GroupedItems = groupedItems;
         }
+		Scope.LogDebug("GroupingReferenceNode(project={Project},name={Name},identity={Identity},resolutionPath={ResolutionPath},version={Version},groupedItems={GroupedItems}): GroupedItems → {GroupedItems1}", project, name, identity, resolutionPath, version, groupedItems, GroupedItems);
 
         public override string Caption
         {
@@ -52,32 +60,44 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         
         public override bool CanShowDefaultIcon()
         {
+			Scope.LogDebug(">>> Entering CanShowDefaultIcon()");
+			Scope.LogDebug("<<< Exiting CanShowDefaultIcon()");
             return true;
         }
 
         public override NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return new GroupingReferenceNodeProperties(this);
         }
 
         public override void BindReferenceData()
         {
+			Scope.LogDebug(">>> Entering BindReferenceData()");
             // this is a synthetic node that is not bound to any particular reference - do nothing
+			Scope.LogDebug("<<< Exiting BindReferenceData()");
         }
 
         // 'Show in object browser' action for this menu item will just open ObjectBrowser (similar to C#)
         public override Guid GetBrowseLibraryGuid()
         {
+			Scope.LogDebug(">>> Entering GetBrowseLibraryGuid()");
+			Scope.LogDebug("<<< Exiting GetBrowseLibraryGuid()");
             return VSConstants.guidCOMPLUSLibrary;
         }
 
         public override bool CanDeleteItem(__VSDELETEITEMOPERATION deleteOperation)
         {
+			Scope.LogDebug(">>> Entering CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
+			Scope.LogDebug("<<< Exiting CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
             return false;
         }
 
         protected override bool CanShowUrlInOnObjectBrowser()
         {
+			Scope.LogDebug(">>> Entering CanShowUrlInOnObjectBrowser()");
+			Scope.LogDebug("<<< Exiting CanShowUrlInOnObjectBrowser()");
             return !string.IsNullOrEmpty(Url) && Directory.Exists(Url);
         }
 
@@ -97,7 +117,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public GroupingReferenceNodeProperties(GroupingReferenceNode owner)
             : base(owner)
         {
+			Scope.LogDebug(">>> Entering GroupingReferenceNodeProperties(owner={Owner})", owner);
             this.owner = owner;
+			Scope.LogDebug("GroupingReferenceNodeProperties(owner={Owner}): this.owner → {Arg1}", owner, this.owner);
+			Scope.LogDebug("GroupingReferenceNodeProperties(owner={Owner}): owner → {Owner1}", owner, owner);
+			Scope.LogDebug("<<< Exiting GroupingReferenceNodeProperties(owner={Owner})", owner);
         }
         [SRCategoryAttribute(SR.Misc)]
         [LocDisplayName(SR.RefName)]
@@ -145,6 +169,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override string GetClassName()
         {
+			Scope.LogDebug(">>> Entering GetClassName()");
+			Scope.LogDebug("<<< Exiting GetClassName()");
             return SR.GetString(SR.ReferenceProperties, CultureInfo.CurrentUICulture);
         }
     }

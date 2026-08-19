@@ -299,4 +299,7 @@
     </ItemGroup>
   </Target>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
 </Project>

@@ -25,6 +25,7 @@ open FSharp.Compiler.TypeHierarchy
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 type TypeMismatchSource = NullnessOnlyMismatch | RegularMismatch
 
@@ -94,11 +95,14 @@ module private AttributeConformance =
     let private enforcedEntitiesMask : E = List.reduce Flags.union enforcedEntities
 
     let inline private displayName< ^T when ^T : enum<uint64> > (flag: ^T) : string =
+        capturingLogger.LogDebug(">>> Entering inline(private={Private},when={When},flag={Flag})", private, when, flag)
         let v = LanguagePrimitives.EnumToValue flag
         let lsb : ^T = LanguagePrimitives.EnumOfValue (v &&& (0uL - v))
         let s = string lsb
+        capturingLogger.LogDebug("inline(private={Private},when={When},flag={Flag}): s → {S}", private, when, flag, s)
         let s = if s.EndsWith "_True"  then s.Substring(0, s.Length - 5)
                 elif s.EndsWith "_False" then s.Substring(0, s.Length - 6)
+                capturingLogger.LogDebug("<<< Exiting inline(private={Private},when={When},flag={Flag})", private, when, flag)
                 else s
         if s.EndsWith "Attribute" then s.Substring(0, s.Length - 9) else s
 

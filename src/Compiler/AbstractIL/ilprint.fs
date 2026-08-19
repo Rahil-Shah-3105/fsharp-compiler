@@ -11,14 +11,17 @@ open Internal.Utilities.Library
 open FSharp.Compiler.AbstractIL.ILX.Types
 open FSharp.Compiler.AbstractIL.IL
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #if DEBUG
 // --------------------------------------------------------------------
 // Pretty printing
 // --------------------------------------------------------------------
 
 let tyvar_generator =
+    capturingLogger.LogDebug(">>> Entering tyvar_generator()")
     let mutable i = 0
 
+    capturingLogger.LogDebug("<<< Exiting tyvar_generator()")
     fun n ->
         i <- i + 1
         n + string i
@@ -34,25 +37,39 @@ type ppenv =
 
 let ppenv_enter_method mgparams env =
     { env with
+        capturingLogger.LogDebug("<<< Exiting ppenv_enter_method(mgparams={Mgparams},env={Env})", mgparams, env)
         ppenvMethodFormals = mgparams
     }
 
 let ppenv_enter_tdef gparams env =
+    capturingLogger.LogDebug(">>> Entering ppenv_enter_tdef(gparams={Gparams},env={Env})", gparams, env)
     { env with
         ppenvClassFormals = List.length gparams
+        capturingLogger.LogDebug("ppenv_enter_tdef(gparams={Gparams},env={Env}): ppenvMethodFormals → {PpenvMethodFormals}", gparams, env, ppenvMethodFormals)
+        capturingLogger.LogDebug("ppenv_enter_tdef(gparams={Gparams},env={Env}): ppenvClassFormals → {PpenvClassFormals}", gparams, env, ppenvClassFormals)
+        capturingLogger.LogDebug("<<< Exiting ppenv_enter_tdef(gparams={Gparams},env={Env})", gparams, env)
         ppenvMethodFormals = 0
     }
 
 let mk_ppenv ilg =
     {
+    capturingLogger.LogDebug(">>> Entering mk_ppenv(ilg={Ilg})", ilg)
         ilGlobals = ilg
         ppenvClassFormals = 0
+        capturingLogger.LogDebug("mk_ppenv(ilg={Ilg}): ppenvClassFormals → {PpenvClassFormals}", ilg, ppenvClassFormals)
+        capturingLogger.LogDebug("mk_ppenv(ilg={Ilg}): ilGlobals → {IlGlobals}", ilg, ilGlobals)
+        capturingLogger.LogDebug("mk_ppenv(ilg={Ilg}): ppenvMethodFormals → {PpenvMethodFormals}", ilg, ppenvMethodFormals)
+        capturingLogger.LogDebug("<<< Exiting mk_ppenv(ilg={Ilg})", ilg)
         ppenvMethodFormals = 0
     }
 
 let ppenv_enter_modul env =
     { env with
         ppenvClassFormals = 0
+        capturingLogger.LogDebug(">>> Entering ppenv_enter_modul(env={Env})", env)
+        capturingLogger.LogDebug("ppenv_enter_modul(env={Env}): ppenvMethodFormals → {PpenvMethodFormals}", env, ppenvMethodFormals)
+        capturingLogger.LogDebug("ppenv_enter_modul(env={Env}): ppenvClassFormals → {PpenvClassFormals}", env, ppenvClassFormals)
+        capturingLogger.LogDebug("<<< Exiting ppenv_enter_modul(env={Env})", env)
         ppenvMethodFormals = 0
     }
 
@@ -67,14 +84,17 @@ let output_char (os: TextWriter) (c: char) = os.Write c
 let output_int os (i: int) = output_string os (string i)
 
 let output_hex_digit os i =
+    capturingLogger.LogDebug(">>> Entering output_hex_digit(os={Os},i={I})", os, i)
     assert (i >= 0 && i < 16)
 
+    capturingLogger.LogDebug("<<< Exiting output_hex_digit(os={Os},i={I})", os, i)
     if i > 9 then
         output_char os (char (int32 'A' + (i - 10)))
     else
         output_char os (char (int32 '0' + i))
 
 let output_qstring os s =
+    capturingLogger.LogDebug(">>> Entering output_qstring(os={Os},s={S})", os, s)
     output_char os '"'
 
     for i = 0 to String.length s - 1 do

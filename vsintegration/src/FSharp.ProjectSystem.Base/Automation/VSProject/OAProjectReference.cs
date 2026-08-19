@@ -18,7 +18,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true)]
     public class OAProjectReference : OAReferenceBase<ProjectReferenceNode>
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAProjectReference(ProjectReferenceNode projectReference) : 
+			Scope.LogDebug(">>> Entering OAProjectReference(projectReference={ProjectReference})", projectReference);
+			Scope.LogDebug("<<< Exiting OAProjectReference(projectReference={ProjectReference})", projectReference);
             base(projectReference)
         {
         }

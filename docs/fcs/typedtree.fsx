@@ -37,7 +37,9 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 (**
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 
 ### Checking code
 
@@ -49,11 +51,16 @@ One difference is that we set keepAssemblyContents to true.
 let checker = FSharpChecker.Create(keepAssemblyContents=true)
 
 let parseAndCheckSingleFile (input) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering parseAndCheckSingleFile(input={Input})", input)
     let file = Path.ChangeExtension(System.IO.Path.GetTempFileName(), "fsx")  
     File.WriteAllText(file, input)
+    LogRiteLogging._logger.LogDebug("<<< Exiting parseAndCheckSingleFile(input={Input})", input)
+    LogRiteLogging._logger.LogDebug("parseAndCheckSingleFile(input={Input}): file → {File}", input, file)
     // Get context representing a stand-alone (script) file
     let projOptions, _errors = 
+        LogRiteLogging._logger.LogDebug(">>> Entering projOptions(_errors={_errors})", _errors)
         checker.GetProjectOptionsFromScript(file, SourceText.ofString input, assumeDotNetFramework=false)
+        LogRiteLogging._logger.LogDebug("<<< Exiting projOptions(_errors={_errors})", _errors)
         |> Async.RunSynchronously
 
     checker.ParseAndCheckProject(projOptions) 
@@ -67,6 +74,7 @@ After type checking a file, you can access the declarations and contents of the 
 *)
 
 let input2 = 
+      LogRiteLogging._logger.LogDebug(">>> Entering input2()")
       """
 module MyLibrary 
 
@@ -83,6 +91,7 @@ type MyClass() =
     member x.MyMethod() = 1
       """
 let checkProjectResults = 
+    LogRiteLogging._logger.LogDebug(">>> Entering checkProjectResults()")
     parseAndCheckSingleFile(input2)
 
 checkProjectResults.Diagnostics // should be empty
@@ -106,7 +115,9 @@ In this case there is only one implementation file in the project:
 *)
 
 let rec printDecl prefix d = 
+    LogRiteLogging._logger.LogDebug(">>> Entering printDecl(prefix={Prefix},d={D})", prefix, d)
     match d with 
+       LogRiteLogging._logger.LogDebug("<<< Exiting printDecl(prefix={Prefix},d={D})", prefix, d)
     | FSharpImplementationFileDeclaration.Entity (e, subDecls) -> 
         printfn "%sEntity %s was declared and contains %d sub-declarations" prefix e.CompiledName subDecls.Length
         for subDecl in subDecls do 
@@ -138,7 +149,9 @@ contains fours sub-declarations.
 *)
 
 let myLibraryEntity, myLibraryDecls =    
+   LogRiteLogging._logger.LogDebug(">>> Entering myLibraryEntity(myLibraryDecls={MyLibraryDecls})", myLibraryDecls)
    match checkedFile.Declarations.[0] with 
+      LogRiteLogging._logger.LogDebug("<<< Exiting myLibraryEntity(myLibraryDecls={MyLibraryDecls})", myLibraryDecls)
    | FSharpImplementationFileDeclaration.Entity (e, subDecls) -> (e, subDecls)
    | _ -> failwith "unexpected"
 
@@ -177,7 +190,9 @@ Here is a generic expression visitor:
 *)
 
 let rec visitExpr f (e:FSharpExpr) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering visitExpr(f={F},e={E})", f, e)
     f e
+    LogRiteLogging._logger.LogDebug("<<< Exiting visitExpr(f={F},e={E})", f, e)
     match e with 
     | FSharpExprPatterns.AddressOf(lvalueExpr) -> 
         visitExpr f lvalueExpr

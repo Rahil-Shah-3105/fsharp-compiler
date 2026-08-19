@@ -14,6 +14,7 @@ open FSharp.Compiler.Symbols
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.RenameUnusedValue); Shared>]
 type internal RenameUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstructor>] () =
 
@@ -35,7 +36,9 @@ type internal RenameUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstruc
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! symbol = UnusedCodeFixHelper.getUnusedSymbol context.Span context.Document sourceText CodeFix.RenameUnusedValue
 
                 return
@@ -46,6 +49,10 @@ type internal RenameUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstruc
                         | _ -> true)
                     |> ValueOption.map (fun symbol ->
                         {
+                            _logBlock.LogError("Exception in GetCodeFixIfAppliesAsync(context={Context}): {Arg1}", context, _.Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                             Name = CodeFix.RenameUnusedValue
                             Message = getTitle symbol.DisplayName
                             Changes = [ TextChange(context.Span, "_") ]

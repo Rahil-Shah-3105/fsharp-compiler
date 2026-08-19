@@ -21,6 +21,7 @@ using System.Security.Permissions;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     [CLSCompliant(false), ComVisible(true)]
     public abstract class ReferenceNode : HierarchyNode
     {
@@ -29,7 +30,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ReferenceNode(ProjectNode root, ProjectElement element)
             : base(root, element)
         {
+			Scope.LogDebug(">>> Entering ReferenceNode(root={Root},element={Element})", root, element);
             this.ExcludeNodeFromScc = true;
+			Scope.LogDebug("ReferenceNode(root={Root}): this.ExcludeNodeFromScc → {Arg1}", root, this.ExcludeNodeFromScc);
+			Scope.LogDebug("<<< Exiting ReferenceNode(root={Root},element={Element})", root, element);
+			Scope.LogDebug("ReferenceNode(root={Root},element={Element}): this.ExcludeNodeFromScc → {Arg2}", root, element, this.ExcludeNodeFromScc);
         }
 
         internal ReferenceNode(ProjectNode root)
@@ -66,6 +71,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return new ReferenceNodeProperties(this);
         }
 
@@ -75,8 +82,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An instance of Automation.OAReferenceItem type if succeeded</returns>
         public override object GetAutomationObject()
         {
+			Scope.LogDebug(">>> Entering GetAutomationObject()");
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
+			Scope.LogDebug("<<< Exiting GetAutomationObject()");
                 return null;
             }
 
@@ -89,13 +98,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>null</returns>
         public override string GetEditLabel()
         {
+			Scope.LogDebug(">>> Entering GetEditLabel()");
+			Scope.LogDebug("<<< Exiting GetEditLabel()");
             return null;
         }
 
 
         public override object GetIconHandle(bool open)
         {
+			Scope.LogDebug(">>> Entering GetIconHandle(open={Open})", open);
             int offset = (this.CanShowDefaultIcon() ? (int)ProjectNode.ImageName.Reference : (int)ProjectNode.ImageName.DanglingReference);
+			Scope.LogDebug("GetIconHandle(open={Open}): offset → {Offset}", open, offset);
+			Scope.LogDebug("<<< Exiting GetIconHandle(open={Open})", open);
             return this.ProjectMgr.ImageHandler.GetIconHandle(offset);
         }
 
@@ -105,6 +119,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>The moniker for this item</returns>
         public override string GetMkDocument()
         {
+			Scope.LogDebug(">>> Entering GetMkDocument()");
+			Scope.LogDebug("<<< Exiting GetMkDocument()");
             return this.Url;
         }
 
@@ -113,6 +129,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override int ExcludeFromProject()
         {
+			Scope.LogDebug(">>> Entering ExcludeFromProject()");
+			Scope.LogDebug("<<< Exiting ExcludeFromProject()");
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -122,26 +140,35 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A stringbuilder.</returns>
         public override StringBuilder PrepareSelectedNodesForClipBoard()
         {
+			Scope.LogDebug(">>> Entering PrepareSelectedNodesForClipBoard()");
+			Scope.LogDebug("<<< Exiting PrepareSelectedNodesForClipBoard()");
             return null;
         }
 
         public override void DoDefaultAction()
         {
+			Scope.LogDebug(">>> Entering DoDefaultAction()");
             this.ShowObjectBrowser();
+			Scope.LogDebug("<<< Exiting DoDefaultAction()");
         }
 
         public virtual bool CanBeReferencedFromFSI()
         {
+			Scope.LogDebug(">>> Entering CanBeReferencedFromFSI()");
+			Scope.LogDebug("<<< Exiting CanBeReferencedFromFSI()");
             return false;
         }
 
         public virtual string GetReferenceForFSI()
         {
+			Scope.LogDebug(">>> Entering GetReferenceForFSI()");
+			Scope.LogDebug("<<< Exiting GetReferenceForFSI()");
             return null;
         }
 
         internal override int QueryStatusOnNode(Guid cmdGroup, uint cmd, IntPtr pCmdText, ref QueryStatusResult result)
         {
+			Scope.LogDebug(">>> Entering QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
             if (cmdGroup == VsMenus.guidStandardCommandSet2K)
             {
                 if ((VsCommands2K)cmd == VsCommands2K.QUICKOBJECTSEARCH)
@@ -165,6 +192,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+			Scope.LogDebug("<<< Exiting QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
                 return (int)OleConstants.OLECMDERR_E_UNKNOWNGROUP;
             }
             return base.QueryStatusOnNode(cmdGroup, cmd, pCmdText, ref result);
@@ -172,6 +200,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override int ExecCommandOnNode(Guid cmdGroup, uint cmd, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut)
         {
+			Scope.LogDebug(">>> Entering ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             if (cmdGroup == VsMenus.guidStandardCommandSet2K)
             {
                 if ((VsCommands2K)cmd == VsCommands2K.QUICKOBJECTSEARCH)
@@ -182,10 +211,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             else if (cmdGroup == VSProjectConstants.FSharpSendThisReferenceToInteractiveCmd.Guid && cmd == VSProjectConstants.FSharpSendThisReferenceToInteractiveCmd.ID)
             {
                 var reference = GetReferenceForFSI();
+				Scope.LogDebug("ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): reference → {Reference}", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut, reference);
                 if (reference != null)
                 {
                     ProjectMgr.SendReferencesToFSI(new[] { reference });
                 }
+			Scope.LogDebug("<<< Exiting ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
                 return VSConstants.S_OK;
             }
             return base.ExecCommandOnNode(cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
@@ -209,15 +240,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual bool AddReference()
         {
+			Scope.LogDebug(">>> Entering AddReference()");
             ReferenceContainerNode referencesFolder = this.ProjectMgr.FindChild(ReferenceContainerNode.ReferencesNodeVirtualName) as ReferenceContainerNode;
             Debug.Assert(referencesFolder != null, "Could not find the References node");
+			Scope.LogDebug("AddReference(): referencesFolder → {ReferencesFolder}", referencesFolder);
 
 
             var checkResult = CheckIfCanAddReference();
+			Scope.LogDebug("AddReference(): checkResult → {CheckResult}", checkResult);
             if (!checkResult.Ok)
             {
                 if (!string.IsNullOrEmpty(checkResult.Message))
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from AddReference()");
                     throw new InvalidOperationException(checkResult.Message);
                 }
                 return false;
@@ -231,6 +266,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             referencesFolder.AddChild(this);
 
+			Scope.LogDebug("<<< Exiting AddReference()");
             return true;
         }
 
@@ -239,8 +275,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         internal virtual void RefreshReference(BuildResult buildResult)
         {
+			Scope.LogDebug(">>> Entering RefreshReference(buildResult={BuildResult})", buildResult);
             this.ResolveReference(buildResult);
             this.ReDraw(UIHierarchyElement.Icon);
+			Scope.LogDebug("<<< Exiting RefreshReference(buildResult={BuildResult})", buildResult);
         }
 
         /// <summary>
@@ -248,7 +286,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         internal virtual void ResolveReference(BuildResult buildResult)
         {
+		Scope.LogDebug(">>> Entering ResolveReference(buildResult={BuildResult})", buildResult);
 
+		Scope.LogDebug("<<< Exiting ResolveReference(buildResult={BuildResult})", buildResult);
         }
 
         /// <summary>
@@ -257,10 +297,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Success if the reference can be added.</returns>
         internal virtual AddReferenceCheckResult CheckIfCanAddReference()
         {
+			Scope.LogDebug(">>> Entering CheckIfCanAddReference()");
             // When this method is called this reference has not yet been added to the hierarchy, only instantiated.
             ReferenceNode existingNode;
             if (this.IsAlreadyAdded(out existingNode))
             {
+			Scope.LogDebug("<<< Exiting CheckIfCanAddReference()");
                 return AddReferenceCheckResult.Failed();
             }
 
@@ -274,8 +316,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the assembly has already been added.</returns>
         public virtual bool IsAlreadyAdded(out ReferenceNode existingNode)
         {
+			Scope.LogDebug(">>> Entering IsAlreadyAdded()");
             ReferenceContainerNode referencesFolder = this.ProjectMgr.FindChild(ReferenceContainerNode.ReferencesNodeVirtualName) as ReferenceContainerNode;
             Debug.Assert(referencesFolder != null, "Could not find the References node");
+			Scope.LogDebug("IsAlreadyAdded(): referencesFolder → {ReferencesFolder}", referencesFolder);
 
             for (HierarchyNode n = referencesFolder.FirstChild; n != null; n = n.NextSibling)
             {
@@ -285,12 +329,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (!string.IsNullOrEmpty(referenceNode.SimpleName) && 0==string.CompareOrdinal(referenceNode.SimpleName, this.SimpleName))
                     {
                         existingNode = referenceNode;
+						Scope.LogDebug("IsAlreadyAdded(): existingNode → {ExistingNode}", existingNode);
                         return true;
                     }
                 }
             }
 
             existingNode = null;
+			Scope.LogDebug("<<< Exiting IsAlreadyAdded()");
             return false;
         }
 
@@ -299,11 +345,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual Guid GetBrowseLibraryGuid()
         {
+			Scope.LogDebug(">>> Entering GetBrowseLibraryGuid()");
+			Scope.LogDebug("<<< Exiting GetBrowseLibraryGuid()");
             return Guid.Empty;
         }
 
         protected virtual bool CanShowUrlInOnObjectBrowser()
         {
+			Scope.LogDebug(">>> Entering CanShowUrlInOnObjectBrowser()");
+			Scope.LogDebug("<<< Exiting CanShowUrlInOnObjectBrowser()");
             return !string.IsNullOrEmpty(Url) && File.Exists(Url);
         }
 
@@ -313,6 +363,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual int ShowObjectBrowser()
         {
+			Scope.LogDebug(">>> Entering ShowObjectBrowser()");
             if (!CanShowUrlInOnObjectBrowser())
             {
                 return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
@@ -322,10 +373,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             new SecurityPermission(SecurityPermissionFlag.UnmanagedCode).Demand();
 
             Guid guid = GetBrowseLibraryGuid();
+			Scope.LogDebug("ShowObjectBrowser(): guid → {Guid}", guid);
             IntPtr ptr = System.Runtime.InteropServices.Marshal.AllocCoTaskMem(guid.ToByteArray().Length);
+			Scope.LogDebug("ShowObjectBrowser(): ptr → {Ptr}", ptr);
             System.Runtime.InteropServices.Marshal.StructureToPtr(guid, ptr, false);
 
             int returnValue = VSConstants.S_OK;
+			Scope.LogDebug("ShowObjectBrowser(): returnValue → {ReturnValue}", returnValue);
             try
             {
                 VSOBJECTINFO[] objInfo = new VSOBJECTINFO[1];
@@ -334,6 +388,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 objInfo[0].pszLibName = this.Url;
 
                 IVsObjBrowser objBrowser = this.ProjectMgr.Site.GetService(typeof(SVsObjBrowser)) as IVsObjBrowser;
+				Scope.LogDebug("ShowObjectBrowser(): objBrowser → {ObjBrowser}", objBrowser);
 
                 ErrorHandler.ThrowOnFailure(objBrowser.NavigateTo(objInfo, 0));
             }
@@ -350,13 +405,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ShowObjectBrowser()");
             return returnValue;
         }
 
         public override bool CanDeleteItem(__VSDELETEITEMOPERATION deleteOperation)
         {
+			Scope.LogDebug(">>> Entering CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
             if (deleteOperation == __VSDELETEITEMOPERATION.DELITEMOP_RemoveFromProject)
             {
+			Scope.LogDebug("<<< Exiting CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
                 return true;
             }
             return false;
@@ -374,12 +432,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private AddReferenceCheckResult(bool ok, string message)
         {
+			Scope.LogDebug(">>> Entering AddReferenceCheckResult(ok={Ok},message={Message})", ok, message);
             Ok = ok;
             Message = message;
+			Scope.LogDebug("AddReferenceCheckResult(ok={Ok},message={Message}): Message → {Message1}", ok, message, Message);
+			Scope.LogDebug("<<< Exiting AddReferenceCheckResult(ok={Ok},message={Message})", ok, message);
         }
 
         public static AddReferenceCheckResult Failed(string message = null)
         {
+			Scope.LogDebug(">>> Entering Failed(message={Message})", message);
+			Scope.LogDebug("<<< Exiting Failed(message={Message})", message);
             return new AddReferenceCheckResult(false, message);
         }
     }

@@ -10,6 +10,7 @@ Imports System.Drawing
 Imports System.IO
 Imports System.Windows.Forms
 Imports System.Windows.Forms.Design
+Imports Microsoft.Extensions.Logging
 
 
 Namespace Microsoft.VisualStudio.Editors.Common
@@ -19,6 +20,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
     ''' </summary>
     ''' <remarks></remarks>
     Friend NotInheritable Class ShellUtil
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 
         ''' <summary>
@@ -31,6 +33,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function GetColor(ByVal VsUIShell As IVsUIShell, ByVal VsSysColorIndex As __VSSYSCOLOREX, ByVal DefaultColor As Color) As Color
+			_logger.LogDebug("<<< Exiting GetColor(VsUIShell2={VsUIShell2},VsSysColorIndex={VsSysColorIndex},DefaultColor={DefaultColor})", VsUIShell2, VsSysColorIndex, DefaultColor)
             Return GetColor(TryCast(VsUIShell, IVsUIShell2), VsSysColorIndex, DefaultColor)
         End Function
 
@@ -65,6 +68,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>The System.Drawing.Color equivalent.</returns>
         ''' <remarks></remarks>
         Private Shared Function COLORREFToColor(ByVal abgrValue As System.UInt32) As Color
+			_logger.LogDebug(">>> Entering COLORREFToColor(abgrValue={AbgrValue})", abgrValue)
+			_logger.LogDebug("<<< Exiting COLORREFToColor(abgrValue={AbgrValue})", abgrValue)
             Return Color.FromArgb(CInt(abgrValue And &HFFUI), CInt((abgrValue And &HFF00UI) >> 8), CInt((abgrValue And &HFF0000UI) >> 16))
         End Function
 
@@ -94,6 +99,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="PlatformName">[out] The platform name.</param>
         ''' <remarks></remarks>
         Public Shared Sub GetConfigAndPlatformFromIVsCfg(ByVal Config As IVsCfg, ByRef ConfigName As String, ByRef PlatformName As String)
+			_logger.LogDebug(">>> Entering GetConfigAndPlatformFromIVsCfg(Config={Config},ConfigName={ConfigName},PlatformName={PlatformName})", Config, ConfigName, PlatformName)
             Dim DisplayName As String = Nothing
 
             VSErrorHandler.ThrowOnFailure(Config.get_DisplayName(DisplayName))
@@ -115,6 +121,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             Debug.Assert(ConfigName <> "" AndAlso PlatformName <> "")
+			_logger.LogDebug("<<< Exiting GetConfigAndPlatformFromIVsCfg(Config={Config},ConfigName={ConfigName},PlatformName={PlatformName})", Config, ConfigName, PlatformName)
         End Sub
 
 
@@ -125,18 +132,22 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="ProjectHierarchy">The hierarchy to check</param>
         ''' <remarks></remarks>
         Public Shared Function GetIsSimplifiedConfigMode(ByVal ProjectHierarchy As IVsHierarchy) As Boolean
+			_logger.LogDebug(">>> Entering GetIsSimplifiedConfigMode(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
             Try
                 If ProjectHierarchy IsNot Nothing Then
                     Dim Project As Project = DTEProjectFromHierarchy(ProjectHierarchy)
+					_logger.LogDebug("GetIsSimplifiedConfigMode(ProjectHierarchy={ProjectHierarchy}): Project → {Project}", ProjectHierarchy, Project)
                     If Project IsNot Nothing Then
                         Return CanHideConfigurationsForProject(ProjectHierarchy) AndAlso Not ToolsOptionsShowAdvancedBuildConfigurations(Project.DTE)
                     End If
                 End If
             Catch ex As Exception
+				_logger.LogError("Exception in GetIsSimplifiedConfigMode(ProjectHierarchy={ProjectHierarchy}): {Arg1}", ProjectHierarchy, ex.getMessage())
                 Common.RethrowIfUnrecoverable(ex)
                 Debug.Fail("Exception determining if we're in simplified configuration mode - default to advanced configs mode")
             End Try
 
+			_logger.LogDebug("<<< Exiting GetIsSimplifiedConfigMode(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
             Return False 'Default to advanced configs
         End Function
 
@@ -150,12 +161,15 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="ProjectHierarchy">The project hierarchy to check</param>
         ''' <remarks></remarks>
         Private Shared Function CanHideConfigurationsForProject(ByVal ProjectHierarchy As IVsHierarchy) As Boolean
+			_logger.LogDebug(">>> Entering CanHideConfigurationsForProject(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
+			_logger.LogDebug("CanHideConfigurationsForProject(ProjectHierarchy={ProjectHierarchy}): ReturnValue → {ReturnValue}", ProjectHierarchy, ReturnValue)
             Dim ReturnValue As Boolean = False 'If failed to get config value, default to not hiding configs
 
             Dim ConfigProviderObject As Object = Nothing
             Dim ConfigProvider As IVsCfgProvider2 = Nothing
             If VSErrorHandler.Succeeded(ProjectHierarchy.GetProperty(VSITEMID.ROOT, __VSHPROPID.VSHPROPID_ConfigurationProvider, ConfigProviderObject)) Then
                 ConfigProvider = TryCast(ConfigProviderObject, IVsCfgProvider2)
+				_logger.LogDebug("CanHideConfigurationsForProject(ProjectHierarchy={ProjectHierarchy}): ConfigProvider → {ConfigProvider}", ProjectHierarchy, ConfigProvider)
             End If
 
             If ConfigProvider IsNot Nothing Then
@@ -163,6 +177,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
                 'Ask the project system if configs can be hidden
                 Dim hr As Integer = ConfigProvider.GetCfgProviderProperty(__VSCFGPROPID2.VSCFGPROPID_HideConfigurations, ValueObject)
+				_logger.LogDebug("CanHideConfigurationsForProject(ProjectHierarchy={ProjectHierarchy}): hr → {Hr}", ProjectHierarchy, hr)
 
                 If VSErrorHandler.Succeeded(hr) AndAlso TypeOf ValueObject Is Boolean Then
                     ReturnValue = CBool(ValueObject)
@@ -172,6 +187,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             End If
 
+			_logger.LogDebug("<<< Exiting CanHideConfigurationsForProject(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
             Return ReturnValue
         End Function
 
@@ -182,28 +198,35 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="DTE">The DTE extensibility object</param>
         ''' <remarks></remarks>
         Private Shared Function ToolsOptionsShowAdvancedBuildConfigurations(ByVal DTE As DTE) As Boolean
+			_logger.LogDebug(">>> Entering ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE})", DTE)
             'Now check for if the Tools option setting to show Advanced Config Settings is on
             Dim ShowAdvancedBuildIntValue As Integer = -1
 
             Dim ShowValue As Boolean
             Dim ProjAndSolutionProperties As EnvDTE.Properties
             Const EnvironmentCategory As String = "Environment"
+			_logger.LogDebug("ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE}): EnvironmentCategory → {EnvironmentCategory}", DTE, EnvironmentCategory)
+			_logger.LogDebug("ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE}): ProjectsAndSolution → {ProjectsAndSolution}", DTE, ProjectsAndSolution)
             Const ProjectsAndSolution As String = "ProjectsandSolution"
 
             Try
                 ProjAndSolutionProperties = DTE.Properties(EnvironmentCategory, ProjectsAndSolution)
+				_logger.LogDebug("ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE}): ProjAndSolutionProperties → {ProjAndSolutionProperties}", DTE, ProjAndSolutionProperties)
                 If ProjAndSolutionProperties IsNot Nothing Then
                     ShowValue = CBool(ProjAndSolutionProperties.Item("ShowAdvancedBuildConfigurations").Value)
+					_logger.LogDebug("ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE}): ShowValue → {ShowValue}", DTE, ShowValue)
                 Else
                     Debug.Fail("Couldn't get ProjAndSolutionProperties property from DTE.Properties")
                     ShowValue = True 'If can't get to the property, assume advanced mode
                 End If
             Catch ex As Exception
+				_logger.LogError("Exception in ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE}): {Arg1}", DTE, ex.getMessage())
                 Common.RethrowIfUnrecoverable(ex)
                 Debug.Fail("Couldn't get ShowAdvancedBuildConfigurations property from tools.options")
                 Return True 'default to showing advanced
             End Try
 
+			_logger.LogDebug("<<< Exiting ToolsOptionsShowAdvancedBuildConfigurations(DTE={DTE})", DTE)
             Return ShowValue
         End Function
 
@@ -239,12 +262,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function VsHierarchyFromDTEProject(ByVal sp As IServiceProvider, ByVal project As Project) As IVsHierarchy
+			_logger.LogDebug(">>> Entering VsHierarchyFromDTEProject(sp={Sp},project={Project})", sp, project)
             Debug.Assert(sp IsNot Nothing)
             If sp Is Nothing OrElse project Is Nothing Then
                 Return Nothing
             End If
 
             Dim vssolution As IVsSolution = TryCast(sp.GetService(GetType(IVsSolution)), IVsSolution)
+			_logger.LogDebug("VsHierarchyFromDTEProject(sp={Sp},project={Project}): vssolution → {Vssolution}", sp, project, vssolution)
             If vssolution IsNot Nothing Then
                 Dim hierarchy As IVsHierarchy = Nothing
                 If VSErrorHandler.Succeeded(vssolution.GetProjectOfUniqueName(project.UniqueName, hierarchy)) Then
@@ -254,6 +279,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             End If
 
+			_logger.LogDebug("<<< Exiting VsHierarchyFromDTEProject(sp={Sp},project={Project})", sp, project)
             Return Nothing
         End Function
 
@@ -264,11 +290,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function GetConfigProvider(ByVal ProjectHierarchy As IVsHierarchy) As IVsCfgProvider2
+			_logger.LogDebug(">>> Entering GetConfigProvider(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
             'CONSIDER: This will not work for all project types because they do not support this property.
             Dim ConfigProvider As Object = Nothing
             If VSErrorHandler.Failed(ProjectHierarchy.GetProperty(VSITEMID.ROOT, __VSHPROPID.VSHPROPID_ConfigurationProvider, ConfigProvider)) Then
                 Return Nothing
             End If
+			_logger.LogDebug("<<< Exiting GetConfigProvider(ProjectHierarchy={ProjectHierarchy})", ProjectHierarchy)
             Return TryCast(ConfigProvider, IVsCfgProvider2)
         End Function
 
@@ -279,6 +307,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function IsDeviceProject(ByVal hierarchy As IVsHierarchy) As Boolean
+			_logger.LogDebug(">>> Entering IsDeviceProject(hierarchy={Hierarchy})", hierarchy)
             If hierarchy Is Nothing Then
                 Debug.Fail("I can't determine if this is a devices project from a NULL hierarchy!?")
                 Return False
@@ -286,9 +315,11 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
             Dim vsdProperty As Object = Nothing
             Dim hr As Integer = hierarchy.GetProperty(VSITEMID.ROOT, 8000, vsdProperty)
+			_logger.LogDebug("IsDeviceProject(hierarchy={Hierarchy}): hr → {Hr}", hierarchy, hr)
             If Interop.NativeMethods.Succeeded(hr) AndAlso vsdProperty IsNot Nothing AndAlso TryCast(vsdProperty, IVSDProjectProperties) IsNot Nothing Then
                 Return True
             End If
+			_logger.LogDebug("<<< Exiting IsDeviceProject(hierarchy={Hierarchy})", hierarchy)
             Return False
         End Function
         ''' <summary>
@@ -298,6 +329,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Friend Shared Function IsWebProject(ByVal hierarchy As IVsHierarchy) As [Boolean]
+			_logger.LogDebug(">>> Entering IsWebProject(hierarchy={Hierarchy})", hierarchy)
+			_logger.LogDebug("IsWebProject(hierarchy={Hierarchy}): WebAppProjectGuid → {WebAppProjectGuid}", hierarchy, WebAppProjectGuid)
             Const WebAppProjectGuid As String = "{349c5851-65df-11da-9384-00065b846f21}"
 
             If hierarchy Is Nothing Then
@@ -314,6 +347,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Dim WAPGuid As New Guid(WebAppProjectGuid)
 
                 Dim aggregatableProject As IVsAggregatableProject = TryCast(hierarchy, IVsAggregatableProject)
+				_logger.LogDebug("IsWebProject(hierarchy={Hierarchy}): aggregatableProject → {AggregatableProject}", hierarchy, aggregatableProject)
                 If aggregatableProject IsNot Nothing Then
                     Dim guidStrings As String = Nothing
                     '  The project guids string looks like "{Guid 1};{Guid 2};...{Guid n}" with Guid n the inner most
@@ -328,6 +362,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                                     Return True
                                 End If
                             Catch ex As Exception
+								_logger.LogError("Exception in IsWebProject(hierarchy={Hierarchy}): {Arg1}", hierarchy, ex.getMessage())
                                 System.Diagnostics.Debug.Fail(String.Format("We received a broken guid string from IVsAggregatableProject: '{0}'", guidStrings))
                             End Try
                         End If
@@ -343,6 +378,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Catch ex As Exception
                 ' We failed. Assume that this isn't a web project...
             End Try
+			_logger.LogDebug("<<< Exiting IsWebProject(hierarchy={Hierarchy})", hierarchy)
             Return False
         End Function
 
@@ -421,6 +457,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                                                             Optional ByVal requireExactlyOneChild As Boolean = True, _
                                                             Optional ByVal exclude As Predicate(Of String) = Nothing) _
                                As Collections.Generic.List(Of String)
+							_logger.LogDebug(">>> Entering FileNameAndGeneratedFileName(projectitem={Projectitem},_={_},_={_1},_={_2})", projectitem, _, _, _)
 
             Dim result As New List(Of String)
 
@@ -436,6 +473,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                     For childNo As Integer = 1 To projectitem.ProjectItems.Count
                         Try
                             Dim childItemName As String = DTEUtils.FileNameFromProjectItem(projectitem.ProjectItems.Item(childNo))
+							_logger.LogDebug("FileNameAndGeneratedFileName(projectitem={Projectitem},_={_},_={_1},_={_2}): childItemName → {ChildItemName}", projectitem, _, _, _, childItemName)
 
                             ' Make sure that the filename matches what we expect.
                             If String.Equals( _
@@ -446,11 +484,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
                                 ' If we've got a filter predicate, we remove anything that we've been
                                 ' told we shouldn't check out...
                                 Dim isExcluded As Boolean = exclude IsNot Nothing AndAlso exclude.Invoke(childItemName)
+								_logger.LogDebug("FileNameAndGeneratedFileName(projectitem={Projectitem},_={_},_={_1},_={_2}): isExcluded → {IsExcluded}", projectitem, _, _, _, isExcluded)
                                 If Not isExcluded Then
                                     result.Add(childItemName)
                                 End If
                             End If
                         Catch ex As ArgumentException
+							_logger.LogError("Exception in FileNameAndGeneratedFileName(projectitem={Projectitem},_={_},_={_1},_={_2}): {Arg4}", projectitem, _, _, _, ex.getMessage())
                             ' If the child name wasn't a file moniker, then we may throw an argument exception here...
                             '
                             ' Don't really care about that scenario!
@@ -459,6 +499,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             End If
 
+			_logger.LogDebug("<<< Exiting FileNameAndGeneratedFileName(projectitem={Projectitem},_={_},_={_1},_={_2})", projectitem, _, _, _)
             Return result
 
         End Function
@@ -538,6 +579,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
             ''' <remarks></remarks>
             Protected Overridable Sub OnBroadcastMessage(ByVal msg As UInteger, ByVal wParam As System.IntPtr, ByVal lParam As System.IntPtr)
                 RaiseEvent BroadcastMessage(msg, wParam, lParam)
+				_logger.LogDebug(">>> Entering OnBroadcastMessage(msg={Msg},wParam={WParam},lParam={LParam})", msg, wParam, lParam)
+				_logger.LogDebug("OnBroadcastMessage(msg={Msg},wParam={WParam},lParam={LParam}): newFont → {NewFont}", msg, wParam, lParam, newFont)
+				_logger.LogDebug("OnBroadcastMessage(msg={Msg},wParam={WParam},lParam={LParam}): m_Control.Font → {Arg3}", msg, wParam, lParam, m_Control.Font)
+				_logger.LogDebug("<<< Exiting OnBroadcastMessage(msg={Msg},wParam={WParam},lParam={LParam})", msg, wParam, lParam)
             End Sub
 
 #Region "Standard dispose pattern - the only thing we need to do is to unadvise events..."
@@ -546,12 +591,17 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
             ' IDisposable
             Private Overloads Sub Dispose(ByVal disposing As Boolean)
+				_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
                 If Not Me.disposed Then
                     If disposing Then
                         DisconnectBroadcastMessages()
                     End If
                 End If
                 Me.disposed = True
+				_logger.LogDebug("Dispose(disposing={Disposing}): Me.disposed → {Arg1}", disposing, Me.disposed)
+				_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
+				_logger.LogDebug(">>> Entering Dispose()")
+				_logger.LogDebug("<<< Exiting Dispose()")
             End Sub
 
 
@@ -565,9 +615,11 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End Sub
 
             Protected Overrides Sub Finalize()
+				_logger.LogDebug(">>> Entering Finalize()")
                 ' Do not change this code.  Put cleanup code in Dispose(ByVal disposing As Boolean) above.
                 Dispose(False)
                 MyBase.Finalize()
+				_logger.LogDebug("<<< Exiting Finalize()")
             End Sub
 #End Region
 #End Region
@@ -658,6 +710,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>True if registered, false otherwise</returns>
         ''' <remarks></remarks>
         Friend Shared Function IsCustomToolRegistered(ByVal hierarchy As IVsHierarchy, ByVal customToolName As String) As Boolean
+			_logger.LogDebug(">>> Entering IsCustomToolRegistered(hierarchy={Hierarchy},customToolName={CustomToolName})", hierarchy, customToolName)
             If hierarchy Is Nothing Then Throw New ArgumentNullException("hierarchy")
             If customToolName Is Nothing Then Throw New ArgumentNullException("customToolName")
 
@@ -665,6 +718,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             If customToolName.Length = 0 Then Return True
 
             Dim sfgFactory As IVsSingleFileGeneratorFactory = TryCast(hierarchy, IVsSingleFileGeneratorFactory)
+			_logger.LogDebug("IsCustomToolRegistered(hierarchy={Hierarchy},customToolName={CustomToolName}): sfgFactory → {SfgFactory}", hierarchy, customToolName, sfgFactory)
             If sfgFactory Is Nothing Then
                 ' If the hierarchy doesn't support IVsSingleFileGeneratorFactory, then we assume that
                 ' the custom tools aren't supported by the project system.
@@ -677,12 +731,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Dim pguidGenerator As System.Guid
 
             Dim hr As Integer = sfgFactory.GetGeneratorInformation(customToolName, pbGeneratesDesignTimeSource, pbGeneratesSharedDesignTimeSource, pbUseTempPEFlag, pguidGenerator)
+			_logger.LogDebug("IsCustomToolRegistered(hierarchy={Hierarchy},customToolName={CustomToolName}): hr → {Hr}", hierarchy, customToolName, hr)
 
             If VSErrorHandler.Succeeded(hr) Then
                 Return True
             Else
                 Return False
             End If
+			_logger.LogDebug("<<< Exiting IsCustomToolRegistered(hierarchy={Hierarchy},customToolName={CustomToolName})", hierarchy, customToolName)
         End Function
 
     End Class

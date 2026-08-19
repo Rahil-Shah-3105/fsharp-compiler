@@ -4,6 +4,7 @@ open System.Collections.Immutable
 open FSharp.Compiler.Syntax
 open System
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// The index of a file inside a project.
 type internal FileIndex = int
 
@@ -27,7 +28,9 @@ type internal FileInProject =
     }
 
     member x.IsScript =
+        capturingLogger.LogDebug(">>> Entering IsScript()")
         match x.ParsedInput with
+            capturingLogger.LogDebug("<<< Exiting IsScript()")
         | ParsedInput.ImplFile impl -> impl.IsScript
         | _ -> false
 
@@ -44,7 +47,9 @@ type internal TrieNodeInfo =
         filesDefiningNamespaceWithoutTypes: ImmutableHashSet<FileIndex>
 
     member x.Files: Set<FileIndex> =
+        capturingLogger.LogDebug(">>> Entering Files()")
         match x with
+            capturingLogger.LogDebug("<<< Exiting Files()")
         | Root files -> set files
         | Module(file = file) -> Set.singleton file
         | Namespace(filesThatExposeTypes = files) -> set files
@@ -124,6 +129,10 @@ type internal FileContentQueryState =
         match files with
         | None ->
             { x with
+                capturingLogger.LogDebug(">>> Entering AddOpenNamespace(path={Path})", path)
+                capturingLogger.LogDebug("AddOpenNamespace(path={Path}): FoundDependencies → {FoundDependencies}", path, FoundDependencies)
+                capturingLogger.LogDebug("AddOpenNamespace(path={Path}): OpenedNamespaces → {OpenedNamespaces}", path, OpenedNamespaces)
+                capturingLogger.LogDebug("<<< Exiting AddOpenNamespace(path={Path})", path)
                 OpenedNamespaces = Set.add path x.OpenedNamespaces
             }
         | Some files ->
@@ -135,7 +144,9 @@ type internal FileContentQueryState =
             }
 
     member x.OpenNamespaces =
+        capturingLogger.LogDebug(">>> Entering OpenNamespaces()")
         match x.OwnNamespace with
+            capturingLogger.LogDebug("<<< Exiting OpenNamespaces()")
         | None -> x.OpenedNamespaces
         | Some ownNs -> Set.add ownNs x.OpenedNamespaces
 
@@ -155,13 +166,17 @@ type internal FilePairMap(files: FileInProject array) =
     let sigFiles, implFiles = files |> Array.partition _.ParsedInput.IsSigFile
 
     let buildBiDirectionalMaps pairs =
+        capturingLogger.LogDebug(">>> Entering buildBiDirectionalMaps(pairs={Pairs})", pairs)
         Map.ofArray pairs, Map.ofArray (pairs |> Array.map (fun (a, b) -> (b, a)))
 
     let matchFileNames (sigFile: FileInProject) (implFile: FileInProject) =
+        capturingLogger.LogDebug(">>> Entering matchFileNames(sigFile={SigFile})", sigFile)
         implFile.FileName.Length = sigFile.FileName.Length - 1
+        capturingLogger.LogDebug("<<< Exiting matchFileNames(sigFile={SigFile})", sigFile)
         && sigFile.FileName.StartsWith(implFile.FileName, StringComparison.Ordinal)
 
     let pairs =
+        capturingLogger.LogDebug(">>> Entering pairs()")
         sigFiles
         |> Array.map (fun sigFile ->
             // First, try to match the immediately following file.
@@ -170,10 +185,13 @@ type internal FilePairMap(files: FileInProject array) =
             |> Option.filter (fun f -> f.ParsedInput.IsImplFile && matchFileNames sigFile f)
             // Only if not a match, search all impl files.
             |> Option.orElseWith (fun () -> implFiles |> Array.tryFind (matchFileNames sigFile))
-            |> Option.map (fun (implFile: FileInProject) -> (sigFile.Idx, implFile.Idx)))
+            |> Option.map (fun (implFile: FileInProject) ->
+              capturingLogger.LogDebug("<<< Exiting pairs()")
+              (sigFile.Idx, implFile.Idx)))
         |> Array.choose id
 
     let goodPairs, misorderedPairs =
+        capturingLogger.LogDebug(">>> Entering goodPairs(misorderedPairs={MisorderedPairs})", misorderedPairs)
         pairs |> Array.partition (fun (sigIdx, implIdx) -> sigIdx < implIdx)
 
     let sigToImpl, implToSig = buildBiDirectionalMaps goodPairs
@@ -186,10 +204,13 @@ type internal FilePairMap(files: FileInProject array) =
     member x.GetImplementationIndex(signatureIndex: FileIndex) = Map.find signatureIndex sigToImpl
 
     member x.HasSignature(implementationIndex: FileIndex) =
+        capturingLogger.LogDebug(">>> Entering HasSignature(implementationIndex={ImplementationIndex})", implementationIndex)
         Map.containsKey implementationIndex implToSig
 
     member x.TryGetSignatureIndex(implementationIndex: FileIndex) =
+        capturingLogger.LogDebug(">>> Entering TryGetSignatureIndex(implementationIndex={ImplementationIndex})", implementationIndex)
         if x.HasSignature implementationIndex then
+            capturingLogger.LogDebug("<<< Exiting TryGetSignatureIndex(implementationIndex={ImplementationIndex})", implementationIndex)
             Some(x.GetSignatureIndex implementationIndex)
         else
             None
@@ -197,6 +218,7 @@ type internal FilePairMap(files: FileInProject array) =
     member x.IsSignature(index: FileIndex) = Map.containsKey index sigToImpl
 
     member x.TryGetOutOfOrderImplementationIndex(signatureIndex: FileIndex) =
+        capturingLogger.LogDebug(">>> Entering TryGetOutOfOrderImplementationIndex(signatureIndex=<redacted>)")
         misordered |> Map.tryFind signatureIndex
 
 /// Callback that returns a previously calculated 'Result and updates 'State accordingly.

@@ -16,6 +16,7 @@ open FSharp.Compiler.Diagnostics
 open CancellableTasks
 open Microsoft.VisualStudio.FSharp.Editor.Telemetry
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Struct; NoComparison; NoEquality; RequireQualifiedAccess>]
 type internal DiagnosticsType =
     | Syntax
@@ -25,6 +26,7 @@ type internal DiagnosticsType =
 type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
 
     let shouldProduceDiagnostics (document: Document) =
+        _logBlock.LogDebug(">>> Entering shouldProduceDiagnostics(document={Document})", document)
         document.Project.Solution.GetFSharpExtensionConfig().ShouldProduceDiagnostics()
 
     static let diagnosticEqualityComparer =
@@ -58,13 +60,16 @@ type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
         cancellableTask {
 
             let eventProps: (string * obj) array =
+                _logBlock.LogDebug(">>> Entering eventProps(string={String})", string)
                 [|
                     "context.document.project.id", document.Project.Id.Id.ToString()
                     "context.document.id", document.Id.Id.ToString()
                     "context.diagnostics.type",
                     match diagnosticType with
                     | DiagnosticsType.Syntax -> "syntax"
-                    | DiagnosticsType.Semantic -> "semantic"
+                    | DiagnosticsType.Semantic ->
+                      _logBlock.LogDebug("<<< Exiting eventProps(string={String})", string)
+                      "semantic"
                 |]
 
             use _eventDuration =
@@ -106,8 +111,10 @@ type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
                 for diagnostic in errors do
                     if diagnostic.StartLine <> 0 && diagnostic.EndLine <> 0 then
                         let linePositionSpan =
+                            _logBlock.LogDebug(">>> Entering linePositionSpan()")
                             LinePositionSpan(
                                 LinePosition(diagnostic.StartLine - 1, diagnostic.StartColumn),
+                            _logBlock.LogDebug("<<< Exiting linePositionSpan()")
                                 LinePosition(diagnostic.EndLine - 1, diagnostic.EndColumn)
                             )
 
@@ -115,7 +122,9 @@ type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
 
                         // F# compiler report errors at end of file if parsing fails. It should be corrected to match Roslyn boundaries
                         let correctedTextSpan =
+                            _logBlock.LogDebug(">>> Entering correctedTextSpan()")
                             if textSpan.End <= sourceText.Length then
+                                _logBlock.LogDebug("<<< Exiting correctedTextSpan()")
                                 textSpan
                             else
                                 let start = min textSpan.Start (sourceText.Length - 1) |> max 0
@@ -132,7 +141,9 @@ type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
     interface IFSharpDocumentDiagnosticAnalyzer with
 
         member _.AnalyzeSyntaxAsync(document: Document, cancellationToken: CancellationToken) : Task<ImmutableArray<Diagnostic>> =
+            _logBlock.LogDebug(">>> Entering AnalyzeSyntaxAsync(document={Document},cancellationToken=<redacted>)", document)
             if
+            _logBlock.LogDebug("<<< Exiting AnalyzeSyntaxAsync(document={Document},cancellationToken=<redacted>)", document)
                 document.Project.IsFSharpMetadata
                 || (not (document |> shouldProduceDiagnostics))
             then
@@ -142,7 +153,9 @@ type internal FSharpDocumentDiagnosticAnalyzer [<ImportingConstructor>] () =
                 |> CancellableTask.start cancellationToken
 
         member _.AnalyzeSemanticsAsync(document: Document, cancellationToken: CancellationToken) : Task<ImmutableArray<Diagnostic>> =
+            _logBlock.LogDebug(">>> Entering AnalyzeSemanticsAsync(document={Document},cancellationToken=<redacted>)", document)
             if
+            _logBlock.LogDebug("<<< Exiting AnalyzeSemanticsAsync(document={Document},cancellationToken=<redacted>)", document)
                 document.Project.IsFSharpMiscellaneousOrMetadata && not document.IsFSharpScript
                 || (not (document |> shouldProduceDiagnostics))
             then

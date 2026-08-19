@@ -11,6 +11,7 @@ open FSharp.Compiler.Text
 open Hints
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
 
     let getTooltip (symbol: FSharpSymbol) _ =
@@ -35,16 +36,25 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
             //
             // Some alignment with C# also needs to be kept in mind,
             // e.g. taking the type in braces would be opposite to what C# does which can be confusing.
+            _logBlock.LogDebug(">>> Entering getTooltip(symbol={Symbol})", symbol)
             let text = symbol.ToString()
+            _logBlock.LogDebug("getTooltip(symbol={Symbol}): text → {Text}", symbol, text)
 
+            _logBlock.LogDebug("<<< Exiting getTooltip(symbol={Symbol})", symbol)
             return [ TaggedText(TextTag.Text, text) ]
         }
 
     let getParameterHint (range: range, parameter: FSharpParameter) =
+        _logBlock.LogDebug(">>> Entering getParameterHint(range={Range},parameter={Parameter})", range, parameter)
         {
             Kind = HintKind.ParameterNameHint
             Range = range.StartRange
             Parts = [ TaggedText(TextTag.Text, $"{parameter.DisplayName} = ") ]
+            _logBlock.LogDebug("getParameterHint(range={Range},parameter={Parameter}): Parts → {Parts}", range, parameter, Parts)
+            _logBlock.LogDebug("getParameterHint(range={Range},parameter={Parameter}): GetTooltip → {GetTooltip}", range, parameter, GetTooltip)
+            _logBlock.LogDebug("getParameterHint(range={Range},parameter={Parameter}): Range → {Range1}", range, parameter, Range)
+            _logBlock.LogDebug("getParameterHint(range={Range},parameter={Parameter}): Kind → {Kind}", range, parameter, Kind)
+            _logBlock.LogDebug("<<< Exiting getParameterHint(range={Range},parameter={Parameter})", range, parameter)
             GetTooltip = getTooltip parameter
         }
 
@@ -52,7 +62,13 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
         {
             Kind = HintKind.ParameterNameHint
             Range = range.StartRange
+            _logBlock.LogDebug(">>> Entering getFieldHint(range={Range},field={Field})", range, field)
             Parts = [ TaggedText(TextTag.Text, $"{field.Name} = ") ]
+            _logBlock.LogDebug("getFieldHint(range={Range},field={Field}): Range → {Range1}", range, field, Range)
+            _logBlock.LogDebug("getFieldHint(range={Range},field={Field}): Kind → {Kind}", range, field, Kind)
+            _logBlock.LogDebug("getFieldHint(range={Range},field={Field}): GetTooltip → {GetTooltip}", range, field, GetTooltip)
+            _logBlock.LogDebug("getFieldHint(range={Range},field={Field}): Parts → {Parts}", range, field, Parts)
+            _logBlock.LogDebug("<<< Exiting getFieldHint(range={Range},field={Field})", range, field)
             GetTooltip = getTooltip field
         }
 
@@ -61,8 +77,10 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
     let fieldNameExists (field: FSharpField) = not field.IsNameGenerated
 
     let getArgumentLocations (symbolUse: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering getArgumentLocations(symbolUse={SymbolUse})", symbolUse)
 
         let position =
+            _logBlock.LogDebug(">>> Entering position()")
             Position.mkPos (symbolUse.Range.End.Line) (symbolUse.Range.End.Column + 1)
 
         parseResults.FindParameterLocations position
@@ -75,26 +93,36 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
     let getTupleRanges = Seq.map (fun location -> location.ArgumentRange)
 
     let getCurryRanges (symbolUse: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering getCurryRanges(symbolUse={SymbolUse})", symbolUse)
 
+        _logBlock.LogDebug("<<< Exiting getCurryRanges(symbolUse={SymbolUse})", symbolUse)
         parseResults.GetAllArgumentsForFunctionApplicationAtPosition symbolUse.Range.Start
         |> Option.defaultValue []
 
     let isNamedArgument range =
+        _logBlock.LogDebug(">>> Entering isNamedArgument(range={Range})", range)
         Seq.filter (fun location -> location.IsNamedArgument)
         >> Seq.map (fun location -> location.ArgumentRange)
+        _logBlock.LogDebug("<<< Exiting isNamedArgument(range={Range})", range)
         >> Seq.contains range
 
     let isCustomOperation (symbol: FSharpMemberOrFunctionOrValue) =
+        _logBlock.LogDebug(">>> Entering isCustomOperation(symbol={Symbol})", symbol)
         symbol.HasAttribute<CustomOperationAttribute>()
 
     let getSourceTextAtRange (sourceText: SourceText) (range: range) =
+        _logBlock.LogDebug(">>> Entering getSourceTextAtRange(sourceText={SourceText})", sourceText)
         (RoslynHelpers.FSharpRangeToTextSpan(sourceText, range) |> sourceText.GetSubText).ToString()
 
     let isMemberOrFunctionOrValueValidForHint (symbol: FSharpMemberOrFunctionOrValue) (symbolUse: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering isMemberOrFunctionOrValueValidForHint(symbol={Symbol})", symbol)
 
+        _logBlock.LogDebug("<<< Exiting isMemberOrFunctionOrValueValidForHint(symbol={Symbol})", symbol)
         if symbolUse.IsFromUse then
             let isNotBuiltInOperator =
+                _logBlock.LogDebug(">>> Entering isNotBuiltInOperator()")
                 symbol.DeclaringEntity
+                _logBlock.LogDebug("<<< Exiting isNotBuiltInOperator()")
                 |> Option.exists (fun entity -> entity.CompiledName <> "Operators")
 
             (symbol.IsFunction && isNotBuiltInOperator) // arguably, hints for those would be rather useless
@@ -104,9 +132,11 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
             false
 
     let isUnionCaseValidForHint (symbol: FSharpUnionCase) (symbolUse: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering isUnionCaseValidForHint(symbol={Symbol})", symbol)
         symbolUse.IsFromUse
         && symbol.DisplayName <> "(::)"
         // If a case does not use field names, don't even bother getting applied argument ranges
+        _logBlock.LogDebug("<<< Exiting isUnionCaseValidForHint(symbol={Symbol})", symbol)
         && symbol.Fields |> Seq.exists fieldNameExists
 
     member _.GetHintsForMemberOrFunctionOrValue
@@ -123,7 +153,9 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
             let curryRanges = getCurryRanges symbolUse
 
             let ranges =
+                _logBlock.LogDebug(">>> Entering ranges()")
                 if symbol.IsFunction || Seq.isEmpty tupleRanges then
+                    _logBlock.LogDebug("<<< Exiting ranges()")
                     curryRanges |> List.toSeq
                 else
                     tupleRanges
@@ -147,7 +179,9 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
             []
 
     member _.GetHintsForUnionCase (sourceText: SourceText) (symbol: FSharpUnionCase) (symbolUse: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering GetHintsForUnionCase(sourceText={SourceText})", sourceText)
         if isUnionCaseValidForHint symbol symbolUse then
+            _logBlock.LogDebug("<<< Exiting GetHintsForUnionCase(sourceText={SourceText})", sourceText)
 
             let fields = Seq.toList symbol.Fields
 
@@ -155,7 +189,9 @@ type InlayParameterNameHints(parseResults: FSharpParseFileResults) =
                 parseResults.GetAllArgumentsForFunctionApplicationAtPosition symbolUse.Range.Start
 
             let argumentNames =
+                _logBlock.LogDebug(">>> Entering argumentNames()")
                 match ranges with
+                    _logBlock.LogDebug("<<< Exiting argumentNames()")
                 | Some ranges -> (List.map (getSourceTextAtRange sourceText)) ranges
                 | None -> []
             // When not all field values are provided (as the user is typing), don't show anything yet

@@ -3,6 +3,7 @@
 Imports Microsoft.VisualBasic
 Imports System
 Imports System.ComponentModel
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.Package
 
@@ -16,6 +17,7 @@ Namespace Microsoft.VisualStudio.Editors.Package
     <Serializable()> _
     Friend Class InternalException
         Inherits ApplicationException
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         ''' <summary>
         ''' Constructor
@@ -23,6 +25,8 @@ Namespace Microsoft.VisualStudio.Editors.Package
         ''' <remarks>Message defaults to "Unexpected error."</remarks>
         Public Sub New()
             Me.New(SR.GetString(SR.RSE_Err_InternalException), Nothing)
+			_logger.LogDebug(">>> Entering New(Message={Message})", Message)
+			_logger.LogDebug("<<< Exiting New(Message={Message})", Message)
         End Sub
 
 

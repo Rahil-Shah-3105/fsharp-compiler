@@ -9,7 +9,9 @@ open FSharp.Text.Parsing.ParseHelpers
 
 open FsLexYacc.FsLex
 open FsLexYacc.FsLex.AST
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 
 # 14 "fslexpars.fs"
 // This type is the type of tokens accepted by the parser
@@ -84,7 +86,9 @@ type nonTerminalId =
 
 // This function maps tokens to integer indexes
 let tagOfToken (t:token) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering tagOfToken(t={T})", t)
   match t with
+    LogRiteLogging._logger.LogDebug("<<< Exiting tagOfToken(t={T})", t)
   | EOF  -> 0 
   | BAR  -> 1 
   | DOT  -> 2 
@@ -112,7 +116,9 @@ let tagOfToken (t:token) =
 
 // This function maps integer indexes to symbolic token ids
 let tokenTagToTokenId (tokenIdx:int) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering tokenTagToTokenId(tokenIdx=<redacted>)")
   match tokenIdx with
+    LogRiteLogging._logger.LogDebug("<<< Exiting tokenTagToTokenId(tokenIdx=<redacted>)")
   | 0 -> TOKEN_EOF 
   | 1 -> TOKEN_BAR 
   | 2 -> TOKEN_DOT 
@@ -143,7 +149,9 @@ let tokenTagToTokenId (tokenIdx:int) =
 
 /// This function maps production indexes returned in syntax errors to strings representing the non terminal that would be produced by that production
 let prodIdxToNonTerminal (prodIdx:int) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering prodIdxToNonTerminal(prodIdx={ProdIdx})", prodIdx)
   match prodIdx with
+    LogRiteLogging._logger.LogDebug("<<< Exiting prodIdxToNonTerminal(prodIdx={ProdIdx})", prodIdx)
     | 0 -> NONTERM__startspec 
     | 1 -> NONTERM_spec 
     | 2 -> NONTERM_codeopt 
@@ -186,7 +194,9 @@ let _fsyacc_tagOfErrorTerminal = 24
 
 // This function gets the name of a token as a string
 let token_to_string (t:token) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering token_to_string(t={T})", t)
   match t with 
+    LogRiteLogging._logger.LogDebug("<<< Exiting token_to_string(t={T})", t)
   | EOF  -> "EOF" 
   | BAR  -> "BAR" 
   | DOT  -> "DOT" 
@@ -214,7 +224,9 @@ let token_to_string (t:token) =
 
 // This function gets the data carried by a token as an object
 let _fsyacc_dataOfToken (t:token) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering _fsyacc_dataOfToken(t={T})", t)
   match t with 
+    LogRiteLogging._logger.LogDebug("<<< Exiting _fsyacc_dataOfToken(t={T})", t)
   | EOF  -> (null : System.Object) 
   | BAR  -> (null : System.Object) 
   | DOT  -> (null : System.Object) 

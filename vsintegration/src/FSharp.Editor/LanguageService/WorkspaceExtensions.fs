@@ -22,6 +22,7 @@ open Newtonsoft.Json
 open Newtonsoft.Json.Linq
 open System.Text.Json.Nodes
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 #nowarn "57" // Experimental stuff
 
 [<RequireQualifiedAccess>]
@@ -31,6 +32,7 @@ module internal ProjectCache =
     /// The Roslyn Project is held weakly meaning when it is cleaned up by the GC, the FSharParsingOptions and FSharpProjectOptions will be cleaned up by the GC.
     /// At some point, this will be the main caching mechanism for FCS projects instead of FCS itself.
     let Projects =
+        _logBlock.LogDebug(">>> Entering Projects()")
         ConditionalWeakTable<Project, FSharpChecker * FSharpProjectOptionsManager * FSharpParsingOptions * FSharpProjectOptions>()
 
 module internal SolutionConfigCache =
@@ -52,17 +54,22 @@ module internal SolutionConfigCache =
             }
 
         member this.ShouldProduceDiagnostics() =
+            _logBlock.LogDebug(">>> Entering ShouldProduceDiagnostics()")
             Set.contains this.GetDiagnosticsFrom (set [ FSharpExtensionConfig.Old; FSharpExtensionConfig.Both ])
 
         member this.ShouldProduceSemanticHighlighting() =
+            _logBlock.LogDebug(">>> Entering ShouldProduceSemanticHighlighting()")
             Set.contains this.GetSemanticHighlightingFrom (set [ FSharpExtensionConfig.Old; FSharpExtensionConfig.Both ])
 
     let readFSharpExtensionConfig (solutionPath: string) =
+        _logBlock.LogDebug(">>> Entering readFSharpExtensionConfig(solutionPath={SolutionPath})", solutionPath)
         if String.IsNullOrEmpty(solutionPath) then
+            _logBlock.LogDebug("<<< Exiting readFSharpExtensionConfig(solutionPath={SolutionPath})", solutionPath)
             System.Diagnostics.Trace.TraceWarning("Solution path is null or empty. Using default config.")
             FSharpExtensionConfig.Default
         else
             let configFilePath =
+                _logBlock.LogDebug(">>> Entering configFilePath()")
                 Path.Combine(solutionPath, "extensibility.settings.VisualStudio.json")
 
             if File.Exists configFilePath then
@@ -93,35 +100,46 @@ type Solution with
         this.Workspace.Services.GetRequiredService<IFSharpWorkspaceService>()
 
     member internal this.GetFSharpExtensionConfig() =
+        _logBlock.LogDebug(">>> Entering internal()")
         SolutionConfigCache.ExtensionConfig.GetValue(
             this,
             ConditionalWeakTable<_, _>.CreateValueCallback(fun _ ->
                 SolutionConfigCache.readFSharpExtensionConfig (Path.GetDirectoryName this.FilePath))
+        _logBlock.LogDebug("<<< Exiting internal()")
         )
 
 module internal FSharpProjectSnapshotSerialization =
 
     let serializeFileSnapshot (snapshot: FSharpFileSnapshot) =
+        _logBlock.LogDebug(">>> Entering serializeFileSnapshot(snapshot={Snapshot})", snapshot)
         let output = JObject()
         output.Add("FileName", snapshot.FileName)
+        _logBlock.LogDebug("serializeFileSnapshot(snapshot={Snapshot}): output → {Output}", snapshot, output)
         output.Add("Version", snapshot.Version)
+        _logBlock.LogDebug("<<< Exiting serializeFileSnapshot(snapshot={Snapshot})", snapshot)
         output
 
     let serializeReferenceOnDisk (reference: ReferenceOnDisk) =
+        _logBlock.LogDebug(">>> Entering serializeReferenceOnDisk(reference={Reference})", reference)
         let output = JObject()
         output.Add("Path", reference.Path)
+        _logBlock.LogDebug("serializeReferenceOnDisk(reference={Reference}): output → {Output}", reference, output)
         output.Add("LastModified", reference.LastModified)
+        _logBlock.LogDebug("<<< Exiting serializeReferenceOnDisk(reference={Reference})", reference)
         output
 
     let rec serializeReferencedProject (reference: FSharpReferencedProjectSnapshot) =
+        _logBlock.LogDebug(">>> Entering serializeReferencedProject(reference={Reference})", reference)
         let output = JObject()
 
+        _logBlock.LogDebug("serializeReferencedProject(reference={Reference}): output → {Output}", reference, output)
         match reference with
         | FSharpReference(projectOutputFile, snapshot) ->
             output.Add("projectOutputFile", projectOutputFile)
             output.Add("snapshot", serializeSnapshot snapshot)
         | _ -> ()
 
+        _logBlock.LogDebug("<<< Exiting serializeReferencedProject(reference={Reference})", reference)
         output
 
     and serializeSnapshot (snapshot: FSharpProjectSnapshot) =
@@ -151,11 +169,14 @@ module internal FSharpProjectSnapshotSerialization =
         output
 
     let dumpToJson (snapshot) =
+        _logBlock.LogDebug(">>> Entering dumpToJson(snapshot={Snapshot})", snapshot)
 
         let jObject = serializeSnapshot snapshot
 
         let json = jObject.ToString(Formatting.Indented)
+        _logBlock.LogDebug("dumpToJson(snapshot={Snapshot}): json → {Json}", snapshot, json)
 
+        _logBlock.LogDebug("<<< Exiting dumpToJson(snapshot={Snapshot})", snapshot)
         json
 
 open FSharpProjectSnapshotSerialization
@@ -179,15 +200,19 @@ module private CheckerExtensions =
             | _ ->
                 cancellableTask {
 
+                _logBlock.LogDebug(">>> Entering getFSharpOptionsForProject(this={This})", this)
                     let! ct = CancellableTask.getCancellationToken ()
+                    _logBlock.LogDebug("<<< Exiting getFSharpOptionsForProject(this={This})", this)
 
                     let service = this.Solution.GetFSharpWorkspaceService()
+                    _logBlock.LogDebug("getFSharpOptionsForProject(this={This}): service → {Service}", this, service)
                     let projectOptionsManager = service.FSharpProjectOptionsManager
 
                     match! projectOptionsManager.TryGetOptionsByProject(this, ct) with
                     | ValueNone -> return raise (OperationCanceledException("FSharp project options not found."))
                     | ValueSome(parsingOptions, projectOptions) ->
                         let result =
+                            _logBlock.LogDebug(">>> Entering result()")
                             (service.Checker, projectOptionsManager, parsingOptions, projectOptions)
 
                         return ProjectCache.Projects.GetValue(this, ConditionalWeakTable<_, _>.CreateValueCallback(fun _ -> result))
@@ -195,11 +220,16 @@ module private CheckerExtensions =
 
     let documentToSnapshot (document: Document) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering result()")
             let! version = document.GetTextVersionAsync()
+            _logBlock.LogDebug(">>> Entering documentToSnapshot(document={Document})", document)
 
+            _logBlock.LogDebug("<<< Exiting documentToSnapshot(document={Document})", document)
             let getSource () =
                 task {
                     let! sourceText = document.GetTextAsync()
+                _logBlock.LogDebug(">>> Entering getSource()")
+                _logBlock.LogDebug("<<< Exiting getSource()")
                     return sourceText.ToFSharpSourceText()
                 }
 
@@ -207,9 +237,11 @@ module private CheckerExtensions =
         }
 
     let getReferencedProjectVersions (project: Project) =
+        _logBlock.LogDebug(">>> Entering getReferencedProjectVersions(project={Project})", project)
         project.GetAllProjectsThisProjectDependsOn()
         |> Seq.map (fun r ct -> r.GetDependentSemanticVersionAsync(ct))
         |> CancellableTask.whenAll
+        _logBlock.LogDebug("<<< Exiting getReferencedProjectVersions(project={Project})", project)
         |> CancellableTask.map (Seq.map (fun x -> x.ToString()) >> Set)
 
     let getOnDiskReferences (options: FSharpProjectOptions) =
@@ -219,13 +251,18 @@ module private CheckerExtensions =
             let path = x.Substring(3)
 
             {
+            _logBlock.LogDebug(">>> Entering getOnDiskReferences(options={Options})", options)
+            _logBlock.LogDebug("getOnDiskReferences(options={Options}): Path → {Path}", options, Path)
+            _logBlock.LogDebug("getOnDiskReferences(options={Options}): LastModified → {LastModified}", options, LastModified)
                 Path = path
+                _logBlock.LogDebug("<<< Exiting getOnDiskReferences(options={Options})", options)
                 LastModified = System.IO.File.GetLastWriteTimeUtc path
             })
         |> Seq.toList
 
     let createProjectSnapshot (snapshotAccumulatorOpt) (project: Project) (options: FSharpProjectOptions option) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering createProjectSnapshot()")
 
             let! options =
                 match options with
@@ -241,7 +278,9 @@ module private CheckerExtensions =
             let! referenceVersions = getReferencedProjectVersions project
 
             let updatedSnapshot =
+                _logBlock.LogDebug(">>> Entering updatedSnapshot()")
                 match project.IsTransparentCompilerSnapshotReuseEnabled, latestSnapshots.TryGetValue project.Id with
+                    _logBlock.LogDebug("<<< Exiting updatedSnapshot()")
                 | true, (true, (_, _, oldReferenceVersions, _, _)) when referenceVersions <> oldReferenceVersions ->
                     System.Diagnostics.Trace.TraceWarning "Reference versions changed"
                     None
@@ -260,6 +299,7 @@ module private CheckerExtensions =
                     ->
 
                     let changes = project.GetChanges(oldProject)
+                    _logBlock.LogDebug("updatedSnapshot(): changes → {Changes}", changes)
 
                     if
                         changes.GetAddedDocuments() |> exist
@@ -277,6 +317,7 @@ module private CheckerExtensions =
                         // we build it from the previous one
 
                         let changedDocuments = changes.GetChangedDocuments() |> Seq.toList
+                        _logBlock.LogDebug("updatedSnapshot(): changedDocuments → {ChangedDocuments}", changedDocuments)
 
                         System.Diagnostics.Trace.TraceInformation
                             $"Incremental update of FSharpProjectSnapshot ({oldSnapshot.Label}) - {changedDocuments.Length} changed documents"
@@ -284,6 +325,7 @@ module private CheckerExtensions =
                         if changedDocuments.Length = 0 then
                             // this is suspicious
                             let _breakpoint = "here"
+                            _logBlock.LogDebug("updatedSnapshot(): _breakpoint → {_breakpoint}", _breakpoint)
                             ()
 
                         changedDocuments
@@ -305,13 +347,18 @@ module private CheckerExtensions =
 
                         let projects =
                             solution.Projects
-                            |> Seq.map (fun p -> p.FilePath, p.Documents |> Seq.map (fun d -> d.FilePath, d) |> Map)
+                            |> Seq.map (fun p ->
+                              _logBlock.LogDebug(">>> Entering projects()")
+                              _logBlock.LogDebug("<<< Exiting projects()")
+                              p.FilePath, p.Documents |> Seq.map (fun d -> d.FilePath, d) |> Map)
                             |> Map
 
                         let getFileSnapshot (options: FSharpProjectOptions) path =
                             async {
+                            _logBlock.LogDebug(">>> Entering getFileSnapshot(options={Options})", options)
                                 let project = projects.TryFind options.ProjectFileName
 
+                                _logBlock.LogDebug("<<< Exiting getFileSnapshot(options={Options})", options)
                                 if project.IsNone then
                                     System.Diagnostics.Trace.TraceError(
                                         "Could not find project {0} in solution {1}",
@@ -320,6 +367,7 @@ module private CheckerExtensions =
                                     )
 
                                 let documentOpt = project |> Option.bind (Map.tryFind path)
+                                _logBlock.LogDebug("getFileSnapshot(options={Options}): documentOpt → {DocumentOpt}", options, documentOpt)
 
                                 let! version, getSource =
                                     match documentOpt with
@@ -330,7 +378,9 @@ module private CheckerExtensions =
 
                                             let getSource () =
                                                 task {
+                                                _logBlock.LogDebug(">>> Entering getSource()")
                                                     let! sourceText = document.GetTextAsync()
+                                                    _logBlock.LogDebug("<<< Exiting getSource()")
                                                     return sourceText.ToFSharpSourceText()
                                                 }
 
@@ -360,20 +410,25 @@ module private CheckerExtensions =
                     }
 
             let latestSnapshotData =
+                _logBlock.LogDebug(">>> Entering latestSnapshotData()")
                 project, projectVersion, referenceVersions, options, newSnapshot
 
             latestSnapshots.AddOrUpdate(project.Id, latestSnapshotData, (fun _ _ -> latestSnapshotData))
             |> ignore
 
             return newSnapshot
+        _logBlock.LogDebug("<<< Exiting createProjectSnapshot()")
         }
 
     let getOrCreateSnapshotForProject (project: Project) options snapshotAccumulatorOpt =
+        _logBlock.LogDebug(">>> Entering getOrCreateSnapshotForProject(project={Project})", project)
 
         let key =
             { new ICacheKey<_, _> with
                 member _.GetKey() = project.Id
                 member _.GetVersion() = project
+                _logBlock.LogDebug(">>> Entering key()")
+                _logBlock.LogDebug("<<< Exiting key()")
                 member _.GetLabel() = project.FilePath
             }
 
@@ -389,6 +444,7 @@ module private CheckerExtensions =
         )
 
     let getProjectSnapshotForDocument (document: Document, options: FSharpProjectOptions) =
+        _logBlock.LogDebug(">>> Entering getProjectSnapshotForDocument(document={Document},options={Options})", document, options)
         getOrCreateSnapshotForProject document.Project (Some options) None
 
     type FSharpChecker with
@@ -396,6 +452,7 @@ module private CheckerExtensions =
         /// Parse the source text from the Roslyn document.
         member checker.ParseDocument(document: Document, parsingOptions: FSharpParsingOptions, userOpName: string) =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering ParseDocument(document={Document},parsingOptions={ParsingOptions},userOpName={UserOpName})", document, parsingOptions, userOpName)
                 let! ct = CancellableTask.getCancellationToken ()
                 let! sourceText = document.GetTextAsync(ct)
 
@@ -404,6 +461,7 @@ module private CheckerExtensions =
 
         member checker.ParseDocumentUsingTransparentCompiler(document: Document, options: FSharpProjectOptions, userOpName: string) =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering ParseDocumentUsingTransparentCompiler(document={Document},options={Options},userOpName={UserOpName})", document, options, userOpName)
                 let! projectSnapshot = getProjectSnapshotForDocument (document, options)
                 return! checker.ParseFile(document.FilePath, projectSnapshot, userOpName = userOpName)
             }
@@ -440,6 +498,7 @@ module private CheckerExtensions =
 
                 let parseAndCheckFile =
                     cancellableTask {
+                    _logBlock.LogDebug(">>> Entering parseAndCheckFile()")
                         let! (parseResults, checkFileAnswer) =
                             checker.ParseAndCheckFileInProject(
                                 filePath,
@@ -447,22 +506,29 @@ module private CheckerExtensions =
                                 sourceText.ToFSharpSourceText(),
                                 options,
                                 userOpName = userOpName
+                            _logBlock.LogDebug("parseAndCheckFile(): userOpName → {UserOpName}", userOpName)
                             )
 
                         return
                             match checkFileAnswer with
                             | FSharpCheckFileAnswer.Aborted -> None
-                            | FSharpCheckFileAnswer.Succeeded(checkFileResults) -> Some(parseResults, checkFileResults)
+                            | FSharpCheckFileAnswer.Succeeded(checkFileResults) ->
+                              _logBlock.LogDebug("<<< Exiting parseAndCheckFile()")
+                              Some(parseResults, checkFileResults)
                     }
 
                 let tryGetFreshResultsWithTimeout () =
                     cancellableTask {
+                    _logBlock.LogDebug(">>> Entering tryGetFreshResultsWithTimeout()")
                         let! worker =
+                            _logBlock.LogDebug("<<< Exiting tryGetFreshResultsWithTimeout()")
                             Async.StartChild(
                                 async {
                                     try
                                         return! parseAndCheckFile
                                     with _ ->
+                                        _logBlock.LogError("Exception in tryGetFreshResultsWithTimeout(): {Arg0}", _.Message)
+                                        _logBlock.LogDebug("tryGetFreshResultsWithTimeout(): millisecondsTimeout → {MillisecondsTimeout}", millisecondsTimeout)
                                         return None
                                 },
                                 millisecondsTimeout = document.Project.FSharpTimeUntilStaleCompletion
@@ -502,7 +568,9 @@ module private CheckerExtensions =
                     return! checker.ParseAndCheckDocumentUsingTransparentCompiler(document, options, userOpName)
                 else
                     let allowStaleResults =
+                        _logBlock.LogDebug(">>> Entering allowStaleResults()")
                         match allowStaleResults with
+                            _logBlock.LogDebug("<<< Exiting allowStaleResults()")
                         | Some b -> b
                         | _ -> document.Project.IsFSharpStaleCompletionResultsEnabled
 
@@ -521,7 +589,10 @@ type Document with
             | true, result -> CancellableTask.singleton result
             | _ ->
                 cancellableTask {
+                _logBlock.LogDebug(">>> Entering GetFSharpCompilationOptionsAsync(userOpName={UserOpName})", userOpName)
                     let service = this.Project.Solution.GetFSharpWorkspaceService()
+                    _logBlock.LogDebug("<<< Exiting GetFSharpCompilationOptionsAsync(userOpName={UserOpName})", userOpName)
+                    _logBlock.LogDebug("GetFSharpCompilationOptionsAsync(userOpName={UserOpName}): service → {Service}", userOpName, service)
                     let projectOptionsManager = service.FSharpProjectOptionsManager
                     let! ct = CancellableTask.getCancellationToken ()
 
@@ -537,6 +608,7 @@ type Document with
     /// Get the compilation defines and language version from F# project that is associated with the given F# document.
     member this.GetFsharpParsingOptionsAsync(userOpName) =
         async {
+        _logBlock.LogDebug(">>> Entering GetFsharpParsingOptionsAsync(userOpName={UserOpName})", userOpName)
             let! _, _, parsingOptions, _ = this.GetFSharpCompilationOptionsAsync(userOpName)
 
             return CompilerEnvironment.GetConditionalDefinesForEditing parsingOptions, parsingOptions.LangVersionText
@@ -544,24 +616,36 @@ type Document with
 
     /// Get the instance of the FSharpChecker from the workspace by the given F# document.
     member this.GetFSharpChecker() =
+        _logBlock.LogDebug(">>> Entering GetFSharpChecker()")
         let workspaceService = this.Project.Solution.GetFSharpWorkspaceService()
+        _logBlock.LogDebug("<<< Exiting GetFSharpChecker()")
+        _logBlock.LogDebug("GetFSharpChecker(): workspaceService → {WorkspaceService}", workspaceService)
         workspaceService.Checker
 
     /// Get the instance of the FSharpMetadataAsSourceService from the workspace by the given F# document.
     member this.GetFSharpMetadataAsSource() =
+        _logBlock.LogDebug(">>> Entering GetFSharpMetadataAsSource()")
         let workspaceService = this.Project.Solution.GetFSharpWorkspaceService()
+        _logBlock.LogDebug("<<< Exiting GetFSharpMetadataAsSource()")
+        _logBlock.LogDebug("GetFSharpMetadataAsSource(): workspaceService → {WorkspaceService}", workspaceService)
         workspaceService.MetadataAsSource
 
     /// A non-async call that quickly gets FSharpParsingOptions of the given F# document.
     /// This tries to get the FSharpParsingOptions by looking at an internal cache; if it doesn't exist in the cache it will create an inaccurate but usable form of the FSharpParsingOptions.
     member this.GetFSharpQuickParsingOptions() =
+        _logBlock.LogDebug(">>> Entering GetFSharpQuickParsingOptions()")
         let workspaceService = this.Project.Solution.GetFSharpWorkspaceService()
+        _logBlock.LogDebug("<<< Exiting GetFSharpQuickParsingOptions()")
+        _logBlock.LogDebug("GetFSharpQuickParsingOptions(): workspaceService → {WorkspaceService}", workspaceService)
         workspaceService.FSharpProjectOptionsManager.TryGetQuickParsingOptionsForEditingDocumentOrProject(this.Id, this.FilePath)
 
     /// A non-async call that quickly gets the defines and F# language version of the given F# document.
     /// This tries to get the data by looking at an internal cache; if it doesn't exist in the cache it will create an inaccurate but usable form of the defines and the language version.
     member this.GetFsharpParsingOptions() =
+        _logBlock.LogDebug(">>> Entering GetFsharpParsingOptions()")
         let workspaceService = this.Project.Solution.GetFSharpWorkspaceService()
+        _logBlock.LogDebug("<<< Exiting GetFsharpParsingOptions()")
+        _logBlock.LogDebug("GetFsharpParsingOptions(): workspaceService → {WorkspaceService}", workspaceService)
         workspaceService.FSharpProjectOptionsManager.GetCompilationDefinesAndLangVersionForEditingDocument(this)
 
     /// A non-async call that quickly gets the defines of the given F# document.
@@ -573,8 +657,11 @@ type Document with
     /// Parses the given F# document.
     member this.GetFSharpParseResultsAsync(userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering GetFSharpQuickDefines()")
             let! checker, _, parsingOptions, options = this.GetFSharpCompilationOptionsAsync(userOpName)
+            _logBlock.LogDebug(">>> Entering GetFSharpParseResultsAsync(userOpName={UserOpName})", userOpName)
 
+            _logBlock.LogDebug("<<< Exiting GetFSharpQuickDefines()")
             if this.Project.UseTransparentCompiler then
                 return! checker.ParseDocumentUsingTransparentCompiler(this, options, userOpName)
             else
@@ -584,7 +671,9 @@ type Document with
     /// Parses and checks the given F# document.
     member this.GetFSharpParseAndCheckResultsAsync(userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering GetFSharpParseAndCheckResultsAsync(userOpName={UserOpName})", userOpName)
             let! checker, _, _, projectOptions = this.GetFSharpCompilationOptionsAsync(userOpName)
+            _logBlock.LogDebug("<<< Exiting GetFSharpParseAndCheckResultsAsync(userOpName={UserOpName})", userOpName)
 
             match! checker.ParseAndCheckDocument(this, projectOptions, userOpName, allowStaleResults = false) with
             | Some results -> return results
@@ -594,6 +683,7 @@ type Document with
     /// Get the semantic classifications of the given F# document.
     member this.GetFSharpSemanticClassificationAsync(userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering GetFSharpSemanticClassificationAsync(userOpName={UserOpName})", userOpName)
             let! checker, _, _, projectOptions = this.GetFSharpCompilationOptionsAsync(userOpName)
 
             let! result =
@@ -613,7 +703,9 @@ type Document with
     /// Find F# references in the given F# document.
     member inline this.FindFSharpReferencesAsync(symbol, projectSnapshot: FSharpProjectSnapshot, [<InlineIfLambda>] onFound, userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering inline(projectSnapshot={ProjectSnapshot},userOpName={UserOpName})", projectSnapshot, userOpName)
             let! checker, _, _, projectOptions = this.GetFSharpCompilationOptionsAsync(userOpName)
+            _logBlock.LogDebug("<<< Exiting inline(projectSnapshot={ProjectSnapshot},userOpName={UserOpName})", projectSnapshot, userOpName)
 
             let! symbolUses =
 
@@ -626,6 +718,8 @@ type Document with
                         symbol,
                         canInvalidateProject = false,
                         fastCheck = this.Project.IsFastFindReferencesEnabled
+                    _logBlock.LogDebug("inline(projectSnapshot={ProjectSnapshot},userOpName={UserOpName}): canInvalidateProject → {CanInvalidateProject}", projectSnapshot, userOpName, canInvalidateProject)
+                    _logBlock.LogDebug("inline(projectSnapshot={ProjectSnapshot},userOpName={UserOpName}): fastCheck → {FastCheck}", projectSnapshot, userOpName, fastCheck)
                     )
 
             do!
@@ -638,6 +732,7 @@ type Document with
     /// Try to find a F# lexer/token symbol of the given F# document and position.
     member this.TryFindFSharpLexerSymbolAsync(position, lookupKind, wholeActivePattern, allowStringToken, userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering TryFindFSharpLexerSymbolAsync(position={Position},lookupKind={LookupKind},wholeActivePattern={WholeActivePattern},allowStringToken=<redacted>,userOpName={UserOpName})", position, lookupKind, wholeActivePattern, userOpName)
             let! defines, langVersion = this.GetFsharpParsingOptionsAsync(userOpName)
             let! ct = CancellableTask.getCancellationToken ()
             let! sourceText = this.GetTextAsync(ct)
@@ -662,10 +757,13 @@ type Project with
     /// Find F# references in the given project.
     member this.FindFSharpReferencesAsync(symbol: FSharpSymbol, projectSnapshot, onFound, userOpName) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering FindFSharpReferencesAsync(symbol={Symbol},projectSnapshot={ProjectSnapshot},onFound={OnFound},userOpName={UserOpName})", symbol, projectSnapshot, onFound, userOpName)
 
             let declarationLocation =
+                _logBlock.LogDebug(">>> Entering declarationLocation()")
                 symbol.SignatureLocation
                 |> Option.map Some
+                _logBlock.LogDebug("<<< Exiting declarationLocation()")
                 |> Option.defaultValue symbol.DeclarationLocation
 
             let declarationDocument =
@@ -676,10 +774,13 @@ type Project with
                 match declarationDocument with
                 | Some document when this.IsFastFindReferencesEnabled && document.Project = this ->
                     cancellableTask {
+                    _logBlock.LogDebug(">>> Entering declarationDocument()")
                         let! _, _, _, options = document.GetFSharpCompilationOptionsAsync(userOpName)
 
                         let signatureFile =
+                            _logBlock.LogDebug(">>> Entering signatureFile()")
                             if not (document.FilePath |> isSignatureFile) then
+                                _logBlock.LogDebug("<<< Exiting signatureFile()")
                                 document.FilePath + "i"
                             else
                                 null
@@ -694,8 +795,11 @@ type Project with
                 | _ -> CancellableTask.singleton Set.empty
 
             let documents =
+                _logBlock.LogDebug(">>> Entering documents()")
                 this.Documents
-                |> Seq.filter (fun document -> isFSharpSourceFile document.FilePath)
+                |> Seq.filter (fun document ->
+                  _logBlock.LogDebug("<<< Exiting documents()")
+                  isFSharpSourceFile document.FilePath)
                 |> Seq.filter (fun document -> not (canSkipDocuments.Contains document.FilePath))
 
             if this.IsFastFindReferencesEnabled then
@@ -707,6 +811,7 @@ type Project with
             else
                 for doc in documents do
                     do! doc.FindFSharpReferencesAsync(symbol, projectSnapshot, (onFound doc), userOpName)
+        _logBlock.LogDebug("<<< Exiting FindFSharpReferencesAsync(symbol={Symbol},projectSnapshot={ProjectSnapshot},onFound={OnFound},userOpName={UserOpName})", symbol, projectSnapshot, onFound, userOpName)
         }
 
     member this.GetFSharpCompilationOptionsAsync() = this |> getFSharpOptionsForProject

@@ -13,26 +13,34 @@ open Microsoft.CodeAnalysis.Text
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.RemoveExtraAttributeFromImplementation); Shared>]
 type internal RemoveExtraAttributeFromImplementationCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
 
     // Expand `attribSpan` (one attribute body, no brackets) to the smallest deletable chunk; None on layouts we won't touch.
     let computeDeletionSpan (text: SourceText) (attribSpan: TextSpan) : TextSpan option =
+        _logBlock.LogDebug(">>> Entering computeDeletionSpan(text={Text})", text)
         let s = text.ToString()
+        _logBlock.LogDebug("<<< Exiting computeDeletionSpan(text={Text})", text)
+        _logBlock.LogDebug("computeDeletionSpan(text={Text}): s → {S}", text, s)
 
         let nextNonWhitespaceForward pos =
+            _logBlock.LogDebug(">>> Entering nextNonWhitespaceForward(pos={Pos})", pos)
             let mutable i = pos
 
             while i < s.Length && (s.[i] = ' ' || s.[i] = '\t') do
+                _logBlock.LogDebug("<<< Exiting nextNonWhitespaceForward(pos={Pos})", pos)
                 i <- i + 1
 
             i
 
         let nextNonWhitespaceBackward pos =
+            _logBlock.LogDebug(">>> Entering nextNonWhitespaceBackward(pos={Pos})", pos)
             let mutable i = pos
 
             while i > 0 && (s.[i - 1] = ' ' || s.[i - 1] = '\t') do
+                _logBlock.LogDebug("<<< Exiting nextNonWhitespaceBackward(pos={Pos})", pos)
                 i <- i - 1
 
             i
@@ -44,9 +52,11 @@ type internal RemoveExtraAttributeFromImplementationCodeFixProvider [<ImportingC
         let hasRightSemi = rightTrim < s.Length && s.[rightTrim] = ';'
 
         let lookingAtBracketOpen pos =
+            _logBlock.LogDebug(">>> Entering lookingAtBracketOpen(pos={Pos})", pos)
             pos >= 2 && s.[pos - 2] = '[' && s.[pos - 1] = '<'
 
         let lookingAtBracketClose pos =
+            _logBlock.LogDebug(">>> Entering lookingAtBracketClose(pos={Pos})", pos)
             pos + 1 < s.Length && s.[pos] = '>' && s.[pos + 1] = ']'
 
         if hasLeftSemi then
@@ -108,8 +118,11 @@ type internal RemoveExtraAttributeFromImplementationCodeFixProvider [<ImportingC
                                 title,
                                 System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Document>>(fun ct ->
                                     task {
+                                        _logBlock.LogDebug(">>> Entering action()")
                                         let! current = document.GetTextAsync(ct)
+                                        _logBlock.LogDebug("<<< Exiting action()")
                                         let updated = current.WithChanges(TextChange(deletion, ""))
+                                        _logBlock.LogDebug("action(): updated → {Updated}", updated)
                                         return document.WithText(updated)
                                     }),
                                 equivalenceKey =

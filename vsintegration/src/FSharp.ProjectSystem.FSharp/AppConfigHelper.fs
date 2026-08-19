@@ -2,6 +2,7 @@
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
+let logger = new Microsoft.Build.Logging.ConsoleLogger(Microsoft.Build.Framework.LoggerVerbosity.Diagnostic,
     open Helpers 
     open System
     open System.Threading
@@ -48,8 +49,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         let mutable rdtCookie : uint32 = 0u
         
         member private x.InitDocData(itemid, filename) =
+            logger.LogDebug(">>> Entering private(filename={Filename})", filename)
             let mutable hr = VSConstants.E_FAIL
             let rdt = site.GetService(typeof<SVsRunningDocumentTable>) :?> IVsRunningDocumentTable
+            logger.LogDebug("private(filename={Filename}): rdt → {Rdt}", filename, rdt)
             
             let (hrres, docData, cookie) =
                 let (hrres, _, _, docData, cookie) = rdt.FindAndLockDocument(uint32 rdtFlags, filename)
@@ -58,6 +61,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if docData <> IntPtr.Zero then Marshal.Release(docData) |> ignore
                     
                     let file = project.NodeFromItemId(itemid)
+                    logger.LogDebug("private(filename={Filename}): file → {File}", filename, file)
                     let projectResources = file :> IVsProjectResources
                     if projectResources = null then
                         (VSConstants.E_NOINTERFACE, IntPtr.Zero, 0u)
@@ -79,6 +83,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 try
                     hr <- VSConstants.S_OK
                     let o =  Marshal.GetObjectForIUnknown(docData)
+                    logger.LogDebug("private(filename={Filename}): o → {O}", filename, o)
                     buffer <- o :?> IVsTextLines
                     if buffer = null then
                         // try IVsTextBufferProvider
@@ -91,6 +96,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         else
                             hr <- VSConstants.E_NOINTERFACE
                 finally
+                    logger.LogDebug("<<< Exiting private(filename={Filename})", filename)
                     Marshal.Release(docData) |> ignore
             hr
 
@@ -112,6 +118,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 (hrres, "")
 
         member x.Init(p : ProjectNode, forceCreate : bool) =
+            logger.LogDebug(">>> Entering Init(p={P},forceCreate={ForceCreate})", p, forceCreate)
         
             // We shouldn't call init more then once
             Debug.Assert(project = null && document = null && buffer = null, "Init already called?")
@@ -139,10 +146,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 if ErrorHandler.Succeeded(hrres) then
                                     document <- System.Xml.Linq.XDocument.Load(new System.IO.StringReader(docText))
             with
-            | e -> let icon = OLEMSGICON.OLEMSGICON_CRITICAL
+            | e ->
+              logger.LogError("Exception in Init(p={P},forceCreate={ForceCreate}): {Arg2}", p, forceCreate, e.Message)
+              let icon = OLEMSGICON.OLEMSGICON_CRITICAL
                    let buttons = OLEMSGBUTTON.OLEMSGBUTTON_OK
                    let defaultButton = OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST
                    VsShellUtilities.ShowMessageBox(site, null, e.Message, icon, buttons, defaultButton) |> ignore
+                   logger.LogDebug("<<< Exiting Init(p={P},forceCreate={ForceCreate})", p, forceCreate)
                    reraise()
             hr
             
@@ -157,14 +167,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 null
             
         member x.SaveChanges() =
+            logger.LogDebug(">>> Entering SaveChanges()")
             Debug.Assert(buffer <> null, "Unexpected null buffer")
             Debug.Assert(document <> null, "Unexpected null document")
             let xml = document.Declaration.ToString() + "\r\n" + document.ToString()
+            logger.LogDebug("SaveChanges(): xml → {Xml}", xml)
             let stream = x.GetBufferStream()
+            logger.LogDebug("SaveChanges(): stream → {Stream}", stream)
             let (hr, size) = stream.GetSize()
             let mutable hr = hr
+            logger.LogDebug("<<< Exiting SaveChanges()")
             if ErrorHandler.Succeeded(hr) then
                 let dest = Marshal.AllocCoTaskMem(xml.Length * 2)
+                logger.LogDebug("SaveChanges(): dest → {Dest}", dest)
                 try
                     Marshal.Copy(System.Text.Encoding.Unicode.GetBytes(xml), 0, dest, xml.Length * 2)
                     hr <- stream.ReplaceStream(0, size, dest, xml.Length)
@@ -175,13 +190,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 hr
             
         member x.GetXml() =
+            logger.LogDebug(">>> Entering GetXml()")
             Debug.Assert(document <> null, "Null XmlDocument?")
+            logger.LogDebug("<<< Exiting GetXml()")
             document
             
         interface IDisposable with
             member x.Dispose() =
+                logger.LogDebug(">>> Entering Dispose()")
                 if rdtCookie <> 0u && rdtFlags <> _VSRDTFLAGS.RDT_NoLock then
+                    logger.LogDebug("<<< Exiting Dispose()")
                     let rdt = site.GetService(typeof<SVsRunningDocumentTable>) :?> IVsRunningDocumentTable
+                    logger.LogDebug("Dispose(): rdt → {Rdt}", rdt)
                     rdt.UnlockDocument((uint32 rdtFlags) ||| (uint32 _VSRDTFLAGS.RDT_Unlock_SaveIfDirty), rdtCookie) |> ignore
                     rdtCookie <- 0u
         
@@ -194,6 +214,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         let mutable isDirty = false
         
         member x.Open(project : ProjectNode) =
+            logger.LogDebug(">>> Entering Open(project={Project})", project)
             fileHolder.Init(project, false)
             
         static member EnsureChildElement(node : System.Xml.Linq.XElement, name : string) =
@@ -244,11 +265,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 let mutable foundExistingNode = false
                
                 let fixupSku (n : System.Xml.Linq.XElement) =
+                    logger.LogDebug(">>> Entering fixupSku(n={N})", n)
                     // Figure out what to do with the SKU.  A NULL passed-in SKU parameter
                     // means to remove the SKU attribute altogether; otherwise, we set the
                     // desired SKU attribute on the node.                                    
                     
                     let skuAttribute = n.Attribute(System.Xml.Linq.XName.Get(APPCFG_SKU))   
+                    logger.LogDebug("<<< Exiting fixupSku(n={N})", n)
+                    logger.LogDebug("fixupSku(n={N}): skuAttribute → {SkuAttribute}", n, skuAttribute)
                     if sku = null  then
                         if skuAttribute <> null then
                             skuAttribute.Remove()
@@ -262,6 +286,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 dirty <- true
                         else
                             let newAttribute = new System.Xml.Linq.XAttribute(System.Xml.Linq.XName.Get(APPCFG_SKU), sku)
+                            logger.LogDebug("fixupSku(n={N}): newAttribute → {NewAttribute}", n, newAttribute)
                             n.Add(newAttribute)
                             dirty <- true                
                 
@@ -302,23 +327,30 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             dirty
 
         member x.EnsureSupportedRuntimeElement(version : string, sku : string) =
+            logger.LogDebug(">>> Entering EnsureSupportedRuntimeElement(version={Version},sku={Sku})", version, sku)
 
             let document = fileHolder.GetXml()
+            logger.LogDebug("EnsureSupportedRuntimeElement(version={Version},sku={Sku}): document → {Document}", version, sku, document)
 
             // First, add the <startup> node.  We assume that the root element is the
             // <configuration> element.
 
             let root = document.Root
             let dirty = LangConfigFile.PatchUpXml(root, version, sku)
+            logger.LogDebug("<<< Exiting EnsureSupportedRuntimeElement(version={Version},sku={Sku})", version, sku)
+            logger.LogDebug("EnsureSupportedRuntimeElement(version={Version},sku={Sku}): dirty → {Dirty}", version, sku, dirty)
             if dirty then isDirty <- dirty
 
         /// Updates list of binding redirects to the config file. Content of list is governed by the major version of target framework.
         member x.EnsureHasBindingRedirects(targetFSharpCoreVersion, autoGenerateBindingRedirects) =
+            logger.LogDebug(">>> Entering EnsureHasBindingRedirects(targetFSharpCoreVersion={TargetFSharpCoreVersion},autoGenerateBindingRedirects={AutoGenerateBindingRedirects})", targetFSharpCoreVersion, autoGenerateBindingRedirects)
 
+            logger.LogDebug("<<< Exiting EnsureHasBindingRedirects(targetFSharpCoreVersion={TargetFSharpCoreVersion},autoGenerateBindingRedirects={AutoGenerateBindingRedirects})", targetFSharpCoreVersion, autoGenerateBindingRedirects)
             if not autoGenerateBindingRedirects then
 
                 // Binding redirects depend on target framework
                 let bindingRedirects =
+                    logger.LogDebug(">>> Entering bindingRedirects()")
                     [
                         // How to compute the binding redirects for an app.config file
                         // ===========================================================
@@ -362,6 +394,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         "4.3.0.0",    "4.4.3.0",    ["2.0.0.0";    "2.3.0.0";   "2.3.5.0";    "4.0.0.0";   "4.3.0.0"]
                         "4.3.1.0",    "4.4.3.0",    ["3.3.1.0";    "2.3.5.1";   "3.78.3.1";   "3.259.3.1"; "4.3.1.0"]
                         "4.4.0.0",    "4.4.3.0",    ["3.47.4.0";   "3.78.4.0";  "3.259.4.0";  "4.4.0.0"]
+                        logger.LogDebug("<<< Exiting bindingRedirects()")
                         "4.4.1.0",    "4.4.3.0",    ["3.47.41.0";  "3.78.41.0"; "3.259.41.0"; "4.4.1.0";   "4.4.3.0"]
                     ] |> Seq.where(fun (min, max, _) -> targetFSharpCoreVersion >= min && targetFSharpCoreVersion <= max)
 
@@ -370,9 +403,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 let xnameAsmV1 name = xname ("{urn:schemas-microsoft-com:asm.v1}" + name)
 
                 let fsCoreAttributes = 
+                    logger.LogDebug(">>> Entering fsCoreAttributes()")
                     [
                         xname "name", "FSharp.Core"
                         xname "publicKeyToken", Microsoft.VisualStudio.FSharp.ProjectSystem.Utilities.FsCorePublicKeyToken
+                        logger.LogDebug("<<< Exiting fsCoreAttributes()")
                         xname "culture", "neutral"
                     ]
 
@@ -384,18 +419,25 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 let AssemblyIdentity = "assemblyIdentity"
 
                 let create (p : System.Xml.Linq.XElement) name attrs = 
+                    logger.LogDebug(">>> Entering create(p={P})", p)
                     let el = new System.Xml.Linq.XElement(name : System.Xml.Linq.XName)
                     p.Add(el)
+                    logger.LogDebug("create(p={P}): el → {El}", p, el)
                     for (name, value) in attrs do
                         let attr = new System.Xml.Linq.XAttribute(name, value)
+                        logger.LogDebug("create(p={P}): attr → {Attr}", p, attr)
+                        logger.LogDebug("<<< Exiting create(p={P})", p)
                         el.Add(attr)
                     el
 
                 let createRedirect p (oldVersion, newVersion) =
+                    logger.LogDebug(">>> Entering createRedirect(p={P})", p)
                     if oldVersion < newVersion then create p (xnameAsmV1 BindingRedirect) [xname OldVersion, oldVersion; xname NewVersion, newVersion] |> ignore
 
                 let getOrCreate(p : System.Xml.Linq.XElement) name =
+                    logger.LogDebug(">>> Entering getOrCreate(p={P})", p)
                     match p.Element(name) with
+                        logger.LogDebug("<<< Exiting getOrCreate(p={P})", p)
                     | null -> create p name []
                     | el -> el
 
@@ -405,7 +447,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // find dependentAssembly node with attributes that corresponds to the FSharp.Core
                 let fsharpCoreDependentAssemblyElement =
+                    logger.LogDebug(">>> Entering fsharpCoreDependentAssemblyElement()")
                     let n =
+                        logger.LogDebug(">>> Entering n()")
                         assemblyBinding.Elements(xnameAsmV1 DependentAssembly)
                         |> Seq.tryFind(
                             fun da -> 
@@ -418,6 +462,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                             match x.Attribute attr with
                                             | null -> false
                                             | v -> v.Value = value
+                                    logger.LogDebug("<<< Exiting n()")
                                     )
                             )
                     match n with
@@ -434,7 +479,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 let redirects =
                     seq {
+                    logger.LogDebug(">>> Entering redirects()")
                             for _,_,redirects in bindingRedirects do 
+                                logger.LogDebug("<<< Exiting redirects()")
                                 yield! redirects
                         }
 
@@ -443,8 +490,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         member x.IsDirty() = isDirty
 
         member x.Save() =
+            logger.LogDebug(">>> Entering Save()")
             let hr = fileHolder.SaveChanges()
             if ErrorHandler.Succeeded(hr) then
+                logger.LogDebug("<<< Exiting Save()")
+                logger.LogDebug("Save(): hr → {Hr}", hr)
                 isDirty <- false
             hr
 

@@ -7,6 +7,7 @@ Imports System.Collections.Generic
 Imports System.Diagnostics
 Imports System.Drawing
 Imports System.IO
+Imports Microsoft.Extensions.Logging
 
 
 Namespace Microsoft.VisualStudio.Editors.Common
@@ -16,6 +17,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
     ''' </summary>
     ''' <remarks></remarks>
     Friend NotInheritable Class DTEUtils
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 
         'The relevant project property names
@@ -30,6 +32,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' </summary>
         ''' <remarks></remarks>
         Private Sub New()
+		_logger.LogDebug(">>> Entering New()")
         End Sub
 
         ''' <summary>
@@ -63,9 +66,11 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function ProjectItemFromItemId(ByVal VsHierarchy As IVsHierarchy, ByVal ItemId As UInteger) As ProjectItem
+			_logger.LogDebug(">>> Entering ProjectItemFromItemId(VsHierarchy={VsHierarchy},ItemId={ItemId})", VsHierarchy, ItemId)
             Dim ExtensibilityObject As Object = Nothing
             VSErrorHandler.ThrowOnFailure(VsHierarchy.GetProperty(CUInt(ItemId), CInt(__VSHPROPID.VSHPROPID_ExtObject), ExtensibilityObject))
             Debug.Assert(ExtensibilityObject IsNot Nothing AndAlso TypeOf ExtensibilityObject Is ProjectItem)
+			_logger.LogDebug("<<< Exiting ProjectItemFromItemId(VsHierarchy={VsHierarchy},ItemId={ItemId})", VsHierarchy, ItemId)
             Return DirectCast(ExtensibilityObject, ProjectItem)
         End Function
 
@@ -79,6 +84,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function FindAllFilesWithExtension(ByVal ProjectItems As ProjectItems, ByVal Extension As String, ByVal SearchChildren As Boolean) As List(Of ProjectItem)
+			_logger.LogDebug(">>> Entering FindAllFilesWithExtension(ProjectItems={ProjectItems},Extension={Extension},SearchChildren={SearchChildren})", ProjectItems, Extension, SearchChildren)
             Dim ResXFiles As New List(Of ProjectItem)
             For Each Item As ProjectItem In ProjectItems
                 If IO.Path.GetExtension(Item.FileNames(1)).Equals(Extension, StringComparison.OrdinalIgnoreCase) Then
@@ -90,6 +96,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             Next
 
+			_logger.LogDebug("<<< Exiting FindAllFilesWithExtension(ProjectItems={ProjectItems},Extension={Extension},SearchChildren={SearchChildren})", ProjectItems, Extension, SearchChildren)
             Return ResXFiles
         End Function
 
@@ -101,6 +108,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks>If the item contains of multiple files, the first one is returned</remarks>
         Public Shared Function FileNameFromProjectItem(ByVal ProjectItem As EnvDTE.ProjectItem) As String
+			_logger.LogDebug(">>> Entering FileNameFromProjectItem(ProjectItem={ProjectItem})", ProjectItem)
             If ProjectItem Is Nothing Then
                 System.Diagnostics.Debug.Fail("Can't get file name for NULL project item!")
                 Throw New System.ArgumentNullException()
@@ -112,6 +120,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             ' The ProjectItem.FileNames collection is 1 based...
+			_logger.LogDebug("<<< Exiting FileNameFromProjectItem(ProjectItem={ProjectItem})", ProjectItem)
             Return ProjectItem.FileNames(1)
         End Function
 
@@ -123,6 +132,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function GetProjectItemProperty(ByVal ProjectItem As ProjectItem, ByVal PropertyName As String) As [Property]
+			_logger.LogDebug(">>> Entering GetProjectItemProperty(ProjectItem={ProjectItem},PropertyName={PropertyName})", ProjectItem, PropertyName)
             If ProjectItem.Properties Is Nothing Then
                 Return Nothing
             End If
@@ -133,6 +143,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             Next
 
+			_logger.LogDebug("<<< Exiting GetProjectItemProperty(ProjectItem={ProjectItem},PropertyName={PropertyName})", ProjectItem, PropertyName)
             Return Nothing
         End Function
 
@@ -144,6 +155,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function GetProjectProperty(ByVal Project As Project, ByVal PropertyName As String) As [Property]
+			_logger.LogDebug(">>> Entering GetProjectProperty(Project={Project},PropertyName={PropertyName})", Project, PropertyName)
             If Project.Properties Is Nothing Then
                 Return Nothing
             End If
@@ -154,6 +166,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             Next
 
+			_logger.LogDebug("<<< Exiting GetProjectProperty(Project={Project},PropertyName={PropertyName})", Project, PropertyName)
             Return Nothing
         End Function
 
@@ -233,11 +246,15 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '''   recent build actions, such as the WPF build actions, that weren't available in the original enumeration.
         ''' </remarks>
         Public Shared Sub SetBuildActionAsString(ByVal item As ProjectItem, ByVal buildAction As String)
+		_logger.LogDebug(">>> Entering SetBuildActionAsString(item={Item},buildAction={BuildAction})", item, buildAction)
 
             Dim BuildActionProperty As [Property] = GetProjectItemProperty(item, PROJECTPROPERTY_MSBUILD_ITEMTYPE)
+			_logger.LogDebug("SetBuildActionAsString(item={Item},buildAction={BuildAction}): BuildActionProperty → {BuildActionProperty}", item, buildAction, BuildActionProperty)
             If BuildActionProperty IsNot Nothing Then
                 BuildActionProperty.Value = buildAction
+				_logger.LogDebug("SetBuildActionAsString(item={Item},buildAction={BuildAction}): BuildActionProperty.Value → {Arg2}", item, buildAction, BuildActionProperty.Value)
             End If
+			_logger.LogDebug("<<< Exiting SetBuildActionAsString(item={Item},buildAction={BuildAction})", item, buildAction)
         End Sub
 
         ''' <summary>
@@ -247,11 +264,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="Item">The ProjectItem on which to set the property</param>
         ''' <remarks></remarks>
         Public Shared Function GetBuildActionAsString(ByVal Item As ProjectItem) As String
+			_logger.LogDebug(">>> Entering GetBuildActionAsString(Item={Item})", Item)
+			_logger.LogDebug("GetBuildActionAsString(Item={Item}): BuildActionProperty → {BuildActionProperty}", Item, BuildActionProperty)
             Dim BuildActionProperty As [Property] = GetProjectItemProperty(Item, PROJECTPROPERTY_MSBUILD_ITEMTYPE)
             If BuildActionProperty IsNot Nothing Then
                 Return CType(BuildActionProperty.Value, String)
             End If
 
+			_logger.LogDebug("<<< Exiting GetBuildActionAsString(Item={Item})", Item)
             Return String.Empty
         End Function
 

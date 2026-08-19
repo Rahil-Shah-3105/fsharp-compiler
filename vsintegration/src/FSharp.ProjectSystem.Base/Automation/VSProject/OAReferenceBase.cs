@@ -18,11 +18,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     public class OAReferenceBase<RefType> : Reference
         where RefType : ReferenceNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private RefType referenceNode;
 
         internal OAReferenceBase(RefType referenceNode)
         {
+			Scope.LogDebug(">>> Entering OAReferenceBase(referenceNode={ReferenceNode})", referenceNode);
             this.referenceNode = referenceNode;
+			Scope.LogDebug("OAReferenceBase(referenceNode={ReferenceNode}): referenceNode → {ReferenceNode1}", referenceNode, referenceNode);
+			Scope.LogDebug("OAReferenceBase(referenceNode={ReferenceNode}): this.referenceNode → {Arg1}", referenceNode, this.referenceNode);
+			Scope.LogDebug("<<< Exiting OAReferenceBase(referenceNode={ReferenceNode})", referenceNode);
         }
 
         public RefType BaseReferenceNode
@@ -156,9 +161,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         public virtual void Remove()
         {
+			Scope.LogDebug(">>> Entering Remove()");
             UIThread.DoOnUIThread(delegate(){
                 BaseReferenceNode.Remove(removeFromStorage: false);
             });
+			Scope.LogDebug("<<< Exiting Remove()");
         }
 
         public virtual int RevisionNumber
@@ -188,6 +195,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         public virtual object get_Extender(string ExtenderName)
         {
+			Scope.LogDebug(">>> Entering get_Extender(ExtenderName={ExtenderName})", ExtenderName);
+				Scope.LogDebug("<<< Exiting get_Extender(ExtenderName={ExtenderName})", ExtenderName);
             return UIThread.DoOnUIThread(delegate(){
                 return ((ReferenceNodeProperties)referenceNode.NodeProperties).Extender(ExtenderName);
             });

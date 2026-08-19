@@ -23,6 +23,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OANavigableProjectItems : EnvDTE.ProjectItems
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private OAProject project;
         private IList<EnvDTE.ProjectItem> items;
         private HierarchyNode nodeWithItems;
@@ -67,12 +68,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="nodeWithItems">The node that defines the items.</param>
         internal OANavigableProjectItems(OAProject project, HierarchyNode nodeWithItems)
         {
+			Scope.LogDebug(">>> Entering OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems})", project, nodeWithItems);
             this.project = project;
             this.nodeWithItems = nodeWithItems;
+			Scope.LogDebug("OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems}): this.project → {Arg2}", project, nodeWithItems, this.project);
+			Scope.LogDebug("OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems}): this.nodeWithItems → {Arg2}", project, nodeWithItems, this.nodeWithItems);
+			Scope.LogDebug("OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems}): nodeWithItems → {NodeWithItems1}", project, nodeWithItems, nodeWithItems);
+			Scope.LogDebug("OANavigableProjectItems(project={Project},items={Items},nodeWithItems={NodeWithItems}): this.project → {Arg3}", project, items, nodeWithItems, this.project);
             this.items = this.GetListOfProjectItems();
+			Scope.LogDebug("<<< Exiting OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems})", project, nodeWithItems);
         }
 
         /// <summary>
+		Scope.LogDebug("<<< Exiting OANavigableProjectItems(project={Project},nodeWithItems={NodeWithItems})", project, nodeWithItems);
         /// Constructor.
         /// </summary>
         /// <param name="project">The associated project.</param>
@@ -80,8 +88,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="nodeWithItems">The node that defines the items.</param>
         internal OANavigableProjectItems(OAProject project, IList<EnvDTE.ProjectItem> items, HierarchyNode nodeWithItems)
         {
+			Scope.LogDebug(">>> Entering OANavigableProjectItems(project={Project},items={Items},nodeWithItems={NodeWithItems})", project, items, nodeWithItems);
             this.items = items;
             this.project = project;
+			Scope.LogDebug("OANavigableProjectItems(project={Project},items={Items},nodeWithItems={NodeWithItems}): this.items → {Arg3}", project, items, nodeWithItems, this.items);
+			Scope.LogDebug("OANavigableProjectItems(project={Project},items={Items},nodeWithItems={NodeWithItems}): project → {Project1}", project, items, nodeWithItems, project);
             this.nodeWithItems = nodeWithItems;
         }
 
@@ -145,6 +156,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object.</returns>
         public virtual EnvDTE.ProjectItem AddFromDirectory(string directory)
         {
+			Scope.LogDebug(">>> Entering AddFromDirectory(directory={Directory})", directory);
+			Scope.LogWarning("Throwing NotImplementedException from AddFromDirectory(directory={Directory})", directory);
+			Scope.LogDebug("<<< Exiting AddFromDirectory(directory={Directory})", directory);
             throw new NotImplementedException();
         }
 
@@ -156,6 +170,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public virtual EnvDTE.ProjectItem AddFromTemplate(string fileName, string name)
         {
+			Scope.LogDebug(">>> Entering AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
+			Scope.LogWarning("Throwing NotImplementedException from AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
+			Scope.LogDebug("<<< Exiting AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
             throw new NotImplementedException();
         }
 
@@ -167,6 +184,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object.</returns>
         public virtual EnvDTE.ProjectItem AddFolder(string name, string kind)
         {
+			Scope.LogDebug(">>> Entering AddFolder(name={Name},kind={Kind})", name, kind);
+			Scope.LogWarning("Throwing NotImplementedException from AddFolder(name={Name},kind={Kind})", name, kind);
+			Scope.LogDebug("<<< Exiting AddFolder(name={Name},kind={Kind})", name, kind);
             throw new NotImplementedException();
         }
 
@@ -177,6 +197,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public virtual EnvDTE.ProjectItem AddFromFileCopy(string filePath)
         {
+			Scope.LogDebug(">>> Entering AddFromFileCopy(filePath={FilePath})", filePath);
+			Scope.LogWarning("Throwing NotImplementedException from AddFromFileCopy(filePath={FilePath})", filePath);
+			Scope.LogDebug("<<< Exiting AddFromFileCopy(filePath={FilePath})", filePath);
             throw new NotImplementedException();
         }
 
@@ -187,6 +210,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public virtual EnvDTE.ProjectItem AddFromFile(string fileName)
         {
+			Scope.LogDebug(">>> Entering AddFromFile(fileName={FileName})", fileName);
+			Scope.LogWarning("Throwing NotImplementedException from AddFromFile(fileName={FileName})", fileName);
+			Scope.LogDebug("<<< Exiting AddFromFile(fileName={FileName})", fileName);
             throw new NotImplementedException();
         }
 
@@ -197,9 +223,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>Project Item. null is return if invalid index is specified</returns>
         public virtual EnvDTE.ProjectItem Item(object index)
         {
+			Scope.LogDebug(">>> Entering Item(index={Index})", index);
             if (index is int)
             {
                 int realIndex = (int)index - 1;
+				Scope.LogDebug("Item(index={Index}): realIndex → {RealIndex}", index, realIndex);
                 if (realIndex >= 0 && realIndex < this.items.Count)
                 {
                     return (EnvDTE.ProjectItem)items[realIndex];
@@ -217,11 +245,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting Item(index={Index})", index);
             return null;
         }
 
         public virtual IEnumerator GetEnumerator()
         {
+			Scope.LogDebug(">>> Entering GetEnumerator()");
             if (this.items == null)
             {
                 yield return null;
@@ -229,10 +259,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
             }
 
             int count = items.Count;
+			Scope.LogDebug("GetEnumerator(): count → {Count}", count);
             for (int i = 0; i < count; i++)
             {
                 yield return items[i];
             }
+			Scope.LogDebug("<<< Exiting GetEnumerator()");
         }
 
         /// <summary>
@@ -241,13 +273,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A List of project items</returns>
         public IList<EnvDTE.ProjectItem> GetListOfProjectItems()
         {
+			Scope.LogDebug(">>> Entering GetListOfProjectItems()");
             return UIThread.DoOnUIThread(delegate() {
                 List<EnvDTE.ProjectItem> list = new List<EnvDTE.ProjectItem>();
+				Scope.LogDebug("GetListOfProjectItems(): list → {List}", list);
                 for (HierarchyNode child = this.NodeWithItems.FirstChild; child != null; child = child.NextSibling)
                 {
                     if (!(child is ReferenceContainerNode))  // skip 'references' node when navigating over project items, to behave more like C#/VB
                     {
                         EnvDTE.ProjectItem item = child.GetAutomationObject() as EnvDTE.ProjectItem;
+						Scope.LogDebug("GetListOfProjectItems(): item → {Item}", item);
                         if (null != item)
                         {
                             list.Add(item);
@@ -255,6 +290,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     }
                 }
 
+			Scope.LogDebug("<<< Exiting GetListOfProjectItems()");
                 return list;
             });
         }

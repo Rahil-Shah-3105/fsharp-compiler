@@ -8,12 +8,14 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
     using System.IO;
     using System.Text;
     using System.Diagnostics.CodeAnalysis;
+	using Microsoft.Extensions.Logging;
 
 
     [
     System.Security.SuppressUnmanagedCodeSecurityAttribute()
     ]
     internal class UnsafeNativeMethods {
+	private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
         // APIS
 
@@ -39,8 +41,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         //it'll be OK.
         public static IntPtr GetWindowLong(IntPtr hWnd, int nIndex)
         {
+			_logger.LogDebug(">>> Entering GetWindowLong(hWnd={HWnd},nIndex={NIndex})", hWnd, nIndex);
             if (IntPtr.Size == 4)
             {
+			_logger.LogDebug("<<< Exiting GetWindowLong(hWnd={HWnd},nIndex={NIndex})", hWnd, nIndex);
                 return GetWindowLong32(hWnd, nIndex);
             }
             return GetWindowLongPtr64(hWnd, nIndex);
@@ -83,6 +87,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         {
             if (IntPtr.Size == 4)
             {
+			_logger.LogDebug("<<< Exiting SetWindowLong(hWnd={HWnd},nIndex={NIndex},dwNewLong={DwNewLong})", hWnd, nIndex, dwNewLong);
                 return SetWindowLongPtr32(hWnd, nIndex, dwNewLong);
             }
             return SetWindowLongPtr64(hWnd, nIndex, dwNewLong);

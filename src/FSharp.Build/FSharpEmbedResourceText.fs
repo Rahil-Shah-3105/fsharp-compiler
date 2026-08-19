@@ -19,12 +19,16 @@ type FSharpEmbedResourceText() as this =
     let mutable _outputPath: string = ""
 
     let PrintErr (fileName, line, msg) =
+        Log.LogDebug(">>> Entering PrintErr(fileName={FileName},line={Line},msg={Msg})", fileName, line, msg)
         this.Log.LogError(null, null, null, fileName, line, 0, 0, 0, msg, Array.empty)
 
     let Err (fileName, line, msg) =
+        Log.LogDebug(">>> Entering Err(fileName={FileName},line={Line},msg={Msg})", fileName, line, msg)
         PrintErr(fileName, line, msg)
+        Log.LogDebug("<<< Exiting Err(fileName={FileName},line={Line},msg={Msg})", fileName, line, msg)
 
         let hint =
+            Log.LogDebug(">>> Entering hint()")
             "Note that the syntax of each line is one of these three alternatives:
 # comment
 ident,\"string\"
@@ -34,6 +38,7 @@ errNum,ident,\"string\""
         raise TaskFailed
 
     let xmlBoilerPlateString =
+        Log.LogDebug(">>> Entering xmlBoilerPlateString()")
         @"<?xml version=""1.0"" encoding=""utf-8""?>
 <root>
     <!--

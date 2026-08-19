@@ -22,6 +22,7 @@ open FSharp.Compiler.Text.Range
 open FSharp.Compiler.Tokenization
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type SignatureHelpParameterInfo =
     {
         ParameterName: string
@@ -61,6 +62,7 @@ type SignatureHelpData =
 type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvider: SVsServiceProvider, editorOptions: EditorOptions) =
 
     let documentationBuilder =
+        _logBlock.LogDebug(">>> Entering documentationBuilder()")
         XmlDocumentation.CreateDocumentationBuilder(serviceProvider.XMLMemberIndexService)
 
     static let oneColAfter (lp: LinePosition) = LinePosition(lp.Line, lp.Character + 1)
@@ -88,6 +90,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
             let lidEnd = paramLocations.LongIdEndLocation
 
             let methodGroup =
+                _logBlock.LogDebug(">>> Entering methodGroup()")
                 checkFileResults.GetMethods(lidEnd.Line, lidEnd.Column, "", Some names)
 
             let methods = methodGroup.Methods
@@ -95,28 +98,37 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
             do! Option.guard (methods.Length > 0 && not (methodGroup.MethodName.EndsWith("> )")))
 
             let isStaticArgTip =
+                _logBlock.LogDebug(">>> Entering isStaticArgTip()")
                 let parenLine, parenCol = Position.toZ paramLocations.OpenParenLocation
                 assert (parenLine < textLines.Count)
                 let parenLineText = sourceText.GetSubText(textLines.[parenLine].Span)
+                _logBlock.LogDebug("<<< Exiting isStaticArgTip()")
+                _logBlock.LogDebug("isStaticArgTip(): parenLineText → {ParenLineText}", parenLineText)
                 parenCol < parenLineText.Length && parenLineText.[parenCol] = '<'
 
             let filteredMethods =
+                _logBlock.LogDebug(">>> Entering filteredMethods()")
                 [|
                     for m in methods do
                         if
                             (isStaticArgTip && m.StaticParameters.Length > 0)
                             || (not isStaticArgTip && m.HasParameters)
                         then // need to distinguish TP<...>(...)  angle brackets tip from parens tip
+                            _logBlock.LogDebug("<<< Exiting filteredMethods()")
                             m
                 |]
 
             do! Option.guard (filteredMethods.Length > 0)
 
             let posToLinePosition pos =
+                _logBlock.LogDebug(">>> Entering posToLinePosition(pos={Pos})", pos)
                 let (l, c) = Position.toZ pos
+                _logBlock.LogDebug("<<< Exiting posToLinePosition(pos={Pos})", pos)
                 let result = LinePosition(l, c)
+                _logBlock.LogDebug("posToLinePosition(pos={Pos}): result → {Result}", pos, result)
 
                 let lastPosInDocument =
+                    _logBlock.LogDebug(">>> Entering lastPosInDocument()")
                     textLines.GetLinePosition(textLines.[textLines.Count - 1].End)
 
                 if lastPosInDocument.CompareTo(result) > 0 then
@@ -127,8 +139,11 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
             let startPos = paramLocations.LongIdStartLocation |> posToLinePosition
 
             let endPos =
+                _logBlock.LogDebug(">>> Entering endPos()")
                 let last =
+                    _logBlock.LogDebug(">>> Entering last()")
                     paramLocations.TupleEndLocations.[paramLocations.TupleEndLocations.Length - 1]
+                    _logBlock.LogDebug("<<< Exiting last()")
                     |> posToLinePosition
 
                 (if paramLocations.IsThereACloseParen then
@@ -141,13 +156,16 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
             let applicableSpan = textLines.GetTextSpan(LinePositionSpan(startPos, endPos))
 
             let startOfArgs =
+                _logBlock.LogDebug(">>> Entering startOfArgs()")
                 paramLocations.OpenParenLocation |> posToLinePosition |> oneColAfter
 
             let tupleEnds =
+                _logBlock.LogDebug(">>> Entering tupleEnds()")
                 [|
                     startOfArgs
                     for i in 0 .. paramLocations.TupleEndLocations.Length - 2 do
                         paramLocations.TupleEndLocations.[i] |> posToLinePosition
+                    _logBlock.LogDebug("<<< Exiting tupleEnds()")
                     endPos
                 |]
 
@@ -167,9 +185,12 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
 
                 // Compute the argument index by working out where the caret is between the various commas.
                 let argumentIndex =
+                    _logBlock.LogDebug(">>> Entering argumentIndex()")
                     let computedTextSpans =
+                        _logBlock.LogDebug(">>> Entering computedTextSpans()")
                         tupleEnds
                         |> Array.pairwise
+                        _logBlock.LogDebug("<<< Exiting computedTextSpans()")
                         |> Array.map (fun (lp1, lp2) -> textLines.GetTextSpan(LinePositionSpan(lp1, lp2)))
 
                     match (computedTextSpans |> Array.tryFindIndex (fun t -> t.Contains(caretPosition))) with
@@ -185,7 +206,9 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                     | Some n -> n
 
                 let argumentCount =
+                    _logBlock.LogDebug(">>> Entering argumentCount()")
                     match paramLocations.TupleEndLocations.Length with
+                        _logBlock.LogDebug("<<< Exiting argumentCount()")
                     | 1 when caretLinePos.Character = startOfArgs.Character -> 0 // count "WriteLine(" as zero arguments
                     | n -> n
 
@@ -194,6 +217,8 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                     if argumentIndex < paramLocations.NamedParamNames.Length then
                         paramLocations.NamedParamNames.[argumentIndex]
                     else
+                        _logBlock.LogDebug(">>> Entering namedArgumentName()")
+                        _logBlock.LogDebug("<<< Exiting namedArgumentName()")
                         None
 
                 let results =
@@ -234,17 +259,28 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                                         p.Display.Parts |> Seq.iter (RoslynHelpers.CollectTaggedText parts)
 
                                         {
+                                        _logBlock.LogDebug(">>> Entering results()")
                                             ParameterName = p.ParameterName
+                                            _logBlock.LogDebug(">>> Entering parameters()")
                                             IsOptional = p.IsOptional
                                             CanonicalTypeTextForSorting = p.CanonicalTypeTextForSorting
                                             Documentation = doc
+                                            _logBlock.LogDebug("<<< Exiting parameters()")
                                             DisplayParts = parts
+                                        _logBlock.LogDebug("parameters(): ParameterName → {ParameterName}", ParameterName)
+                                        _logBlock.LogDebug("parameters(): IsOptional → {IsOptional}", IsOptional)
+                                        _logBlock.LogDebug("parameters(): CanonicalTypeTextForSorting → {CanonicalTypeTextForSorting}", CanonicalTypeTextForSorting)
+                                        _logBlock.LogDebug("parameters(): Documentation → {Documentation}", Documentation)
+                                        _logBlock.LogDebug("parameters(): DisplayParts → {DisplayParts}", DisplayParts)
+                                        _logBlock.LogDebug("<<< Exiting results()")
                                         }
                                 |]
 
                             let prefixParts =
                                 [|
                                     RoslynTaggedText(TextTags.Method, methodGroup.MethodName)
+                                _logBlock.LogDebug(">>> Entering prefixParts()")
+                                _logBlock.LogDebug("<<< Exiting prefixParts()")
                                     RoslynTaggedText(TextTags.Punctuation, (if isStaticArgTip then "<" else "("))
                                 |]
 
@@ -257,6 +293,8 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                             let suffixParts =
                                 [|
                                     RoslynTaggedText(TextTags.Punctuation, (if isStaticArgTip then ">" else ")"))
+                                _logBlock.LogDebug(">>> Entering suffixParts()")
+                                _logBlock.LogDebug("<<< Exiting suffixParts()")
                                 |]
 
                             {
@@ -277,6 +315,8 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                         ArgumentIndex = argumentIndex
                         ArgumentCount = argumentCount
                         ArgumentName = namedArgumentName
+                        _logBlock.LogDebug(">>> Entering data()")
+                        _logBlock.LogDebug("<<< Exiting data()")
                         CurrentSignatureHelpSessionKind = MethodCall
                     }
 
@@ -340,18 +380,22 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                 )
 
             let isValid (mfv: FSharpMemberOrFunctionOrValue) =
+                _logBlock.LogDebug(">>> Entering isValid(mfv={Mfv})", mfv)
                 not (PrettyNaming.IsOperatorDisplayName mfv.DisplayName)
                 && not mfv.IsProperty
+                _logBlock.LogDebug("<<< Exiting isValid(mfv={Mfv})", mfv)
                 && mfv.CurriedParameterGroups.Count > 0
 
             match symbolUse.Symbol with
             | :? FSharpMemberOrFunctionOrValue as mfv when isValid mfv ->
                 let tooltip =
+                    _logBlock.LogDebug(">>> Entering tooltip()")
                     checkFileResults.GetToolTip(
                         fcsTextLineNumber,
                         lexerSymbol.Ident.idRange.EndColumn,
                         textLineText,
                         lexerSymbol.FullIsland,
+                        _logBlock.LogDebug("<<< Exiting tooltip()")
                         FSharpTokenTag.IDENT
                     )
 
@@ -360,10 +404,13 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                 | ToolTipText [ ToolTipElement.None ] -> return! None
                 | _ ->
                     let possiblePipelineIdent =
+                        _logBlock.LogDebug(">>> Entering possiblePipelineIdent()")
                         parseResults.TryIdentOfPipelineContainingPosAndNumArgsApplied symbolUse.Range.Start
 
                     let numArgsAlreadyAppliedViaPipeline =
+                        _logBlock.LogDebug(">>> Entering numArgsAlreadyAppliedViaPipeline()")
                         match possiblePipelineIdent with
+                            _logBlock.LogDebug("<<< Exiting numArgsAlreadyAppliedViaPipeline()")
                         | None -> 0
                         | Some(_, numArgsApplied) -> numArgsApplied
 
@@ -372,8 +419,10 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                     let numDefinedArgs = definedArgs.Length
 
                     let curriedArgsInSource =
+                        _logBlock.LogDebug(">>> Entering curriedArgsInSource()")
                         parseResults.GetAllArgumentsForFunctionApplicationAtPosition symbolUse.Range.Start
                         |> Option.defaultValue []
+                        _logBlock.LogDebug("<<< Exiting curriedArgsInSource()")
                         |> Array.ofList
 
                     do! Option.guard (numDefinedArgs >= curriedArgsInSource.Length)
@@ -404,14 +453,18 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                         let caretPos = mkPos (Line.fromZ caretTextLinePos.Line) caretTextLinePos.Character
 
                         let possibleExactIndex =
+                            _logBlock.LogDebug(">>> Entering possibleExactIndex()")
                             curriedArgsInSource
+                            _logBlock.LogDebug("<<< Exiting possibleExactIndex()")
                             |> Array.tryFindIndex (fun argRange -> rangeContainsPos argRange caretPos)
 
                         match possibleExactIndex with
                         | Some index -> Some index
                         | None ->
                             let possibleNextIndex =
+                                _logBlock.LogDebug(">>> Entering possibleNextIndex()")
                                 curriedArgsInSource
+                                _logBlock.LogDebug("<<< Exiting possibleNextIndex()")
                                 |> Array.tryFindIndex (fun argRange -> Position.posGeq argRange.Start caretPos)
 
                             match possibleNextIndex with
@@ -423,6 +476,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                                     None
 
                     let mainDescription, documentation, typeParameterMap, usage, exceptions =
+                        _logBlock.LogDebug(">>> Entering mainDescription(exceptions={Exceptions})", exceptions)
                         ResizeArray(), ResizeArray(), ResizeArray(), ResizeArray(), ResizeArray()
 
                     XmlDocumentation.BuildDataTipText(
@@ -437,6 +491,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                     )
 
                     let fsharpDocs =
+                        _logBlock.LogDebug(">>> Entering fsharpDocs()")
                         RoslynHelpers.joinWithLineBreaks [ documentation; typeParameterMap; usage; exceptions ]
 
                     let docs = ResizeArray()
@@ -555,6 +610,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                     do! Option.guard (displayArgs.Count > 0)
 
                     let prefixParts =
+                        _logBlock.LogDebug(">>> Entering prefixParts()")
                         [|
                             if mfv.IsMember then
                                 RoslynTaggedText(TextTags.Keyword, "member")
@@ -563,6 +619,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                             RoslynTaggedText(TextTags.Space, " ")
                             RoslynTaggedText(TextTags.Method, mfv.DisplayName)
                             RoslynTaggedText(TextTags.Punctuation, ":")
+                            _logBlock.LogDebug("<<< Exiting prefixParts()")
                             RoslynTaggedText(TextTags.Space, " ")
                         |]
 
@@ -574,6 +631,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                         |]
 
                     let sigHelpItem =
+                        _logBlock.LogDebug(">>> Entering sigHelpItem()")
                         {
                             HasParamArrayArg = false
                             Documentation = docs
@@ -581,6 +639,14 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                             SeparatorParts = separatorParts
                             SuffixParts = [||]
                             Parameters = displayArgs.ToArray()
+                            _logBlock.LogDebug("sigHelpItem(): SeparatorParts → {SeparatorParts}", SeparatorParts)
+                            _logBlock.LogDebug("sigHelpItem(): SuffixParts → {SuffixParts}", SuffixParts)
+                            _logBlock.LogDebug("sigHelpItem(): MainDescription → {MainDescription}", MainDescription)
+                            _logBlock.LogDebug("sigHelpItem(): Parameters → {Parameters}", Parameters)
+                            _logBlock.LogDebug("sigHelpItem(): Documentation → {Documentation}", Documentation)
+                            _logBlock.LogDebug("sigHelpItem(): PrefixParts → {PrefixParts}", PrefixParts)
+                            _logBlock.LogDebug("sigHelpItem(): HasParamArrayArg → {HasParamArrayArg}", HasParamArrayArg)
+                            _logBlock.LogDebug("<<< Exiting sigHelpItem()")
                             MainDescription = ResizeArray()
                         }
 
@@ -591,8 +657,16 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                             SignatureHelpItems = [| sigHelpItem |]
                             ApplicableSpan = TextSpan(symbolSpan.End, caretPosition - symbolSpan.End)
                             ArgumentIndex = argumentIndex
+                            _logBlock.LogDebug(">>> Entering data()")
                             ArgumentCount = displayArgs.Count
                             ArgumentName = None
+                            _logBlock.LogDebug("data(): ArgumentName → {ArgumentName}", ArgumentName)
+                            _logBlock.LogDebug("data(): CurrentSignatureHelpSessionKind → {CurrentSignatureHelpSessionKind}", CurrentSignatureHelpSessionKind)
+                            _logBlock.LogDebug("data(): ApplicableSpan → {ApplicableSpan}", ApplicableSpan)
+                            _logBlock.LogDebug("data(): ArgumentCount → {ArgumentCount}", ArgumentCount)
+                            _logBlock.LogDebug("data(): ArgumentIndex → {ArgumentIndex}", ArgumentIndex)
+                            _logBlock.LogDebug("data(): SignatureHelpItems → {SignatureHelpItems}", SignatureHelpItems)
+                            _logBlock.LogDebug("<<< Exiting data()")
                             CurrentSignatureHelpSessionKind = FunctionApplication
                         }
 
@@ -626,8 +700,11 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
             let caretLineColumn = caretLinePos.Character
 
             let adjustedColumnInSource =
+                _logBlock.LogDebug(">>> Entering adjustedColumnInSource()")
                 let rec loop pos =
+                    _logBlock.LogDebug(">>> Entering loop(pos={Pos})", pos)
                     if pos = 0 then
+                        _logBlock.LogDebug("<<< Exiting loop(pos={Pos})", pos)
                         pos
                     else
                         let nextPos = pos - 1
@@ -708,10 +785,14 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
 
         member _.GetItemsAsync(document, position, triggerInfo, cancellationToken) =
             asyncMaybe {
+            _logBlock.LogDebug(">>> Entering IsTriggerCharacter(c={C})", c)
                 let defines, langVersion = document.GetFsharpParsingOptions()
+                _logBlock.LogDebug(">>> Entering GetItemsAsync(document={Document},position={Position},triggerInfo={TriggerInfo},cancellationToken=<redacted>)", document, position, triggerInfo)
 
                 let triggerTypedChar =
+                    _logBlock.LogDebug(">>> Entering triggerTypedChar()")
                     if
+                    _logBlock.LogDebug("<<< Exiting triggerTypedChar()")
                         triggerInfo.TriggerCharacter.HasValue
                         && triggerInfo.TriggerReason = FSharpSignatureHelpTriggerReason.TypeCharCommand
                     then
@@ -721,7 +802,9 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
 
                 let doWork () =
                     async {
+                    _logBlock.LogDebug(">>> Entering doWork()")
                         let! signatureHelpDataOpt =
+                            _logBlock.LogDebug("<<< Exiting doWork()")
                             FSharpSignatureHelpProvider.ProvideSignatureHelp(
                                 document,
                                 defines,
@@ -739,6 +822,7 @@ type internal FSharpSignatureHelpProvider [<ImportingConstructor>] (serviceProvi
                             return None
                         | Some signatureHelpData ->
                             let items =
+                                _logBlock.LogDebug(">>> Entering items()")
                                 signatureHelpData.SignatureHelpItems
                                 |> Array.map (fun item ->
                                     let parameters =

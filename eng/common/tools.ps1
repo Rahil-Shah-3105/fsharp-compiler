@@ -74,18 +74,23 @@ $ErrorActionPreference = 'Stop'
 [bool]$disablePipelineSetResult = if (Test-Path variable:disablePipelineSetResult) { $disablePipelineSetResult } else { $false }
 
 function Create-Directory ([string[]] $path) {
+	Write-Host "[DEBUG] >>> Entering Create-Directory($path=$path)"
+	Write-Host "[DEBUG] <<< Exiting Create-Directory($path=$path)"
     New-Item -Path $path -Force -ItemType 'Directory' | Out-Null
 }
 
 function Unzip([string]$zipfile, [string]$outpath) {
+Write-Host "[DEBUG] >>> Entering Unzip()"
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   [System.IO.Compression.ZipFile]::ExtractToDirectory($zipfile, $outpath)
+Write-Host "[DEBUG] <<< Exiting Unzip()"
 }
 
 # This will exec a process using the console and return it's exit code.
 # This will not throw when the process fails.
 # Returns process exit code.
 function Exec-Process([string]$command, [string]$commandArgs) {
+Write-Host "[DEBUG] >>> Entering Exec-Process()"
   $startInfo = New-Object System.Diagnostics.ProcessStartInfo
   $startInfo.FileName = $command
   $startInfo.Arguments = $commandArgs
@@ -112,6 +117,7 @@ function Exec-Process([string]$command, [string]$commandArgs) {
       $process.Kill()
     }
   }
+Write-Host "[DEBUG] <<< Exiting Exec-Process()"
 }
 
 # Take the given block, print it, print what the block probably references from the current set of
@@ -132,6 +138,7 @@ function Exec-Process([string]$command, [string]$commandArgs) {
 # doesn't print any info about the variables being used by the command, which is normally the
 # interesting part to diagnose.
 function Exec-BlockVerbosely([scriptblock] $block) {
+Write-Host "[DEBUG] >>> Entering Exec-BlockVerbosely($block=$block)"
   Write-Host "--- Running script block:"
   $blockString = $block.ToString().Trim()
   Write-Host $blockString
@@ -139,6 +146,7 @@ function Exec-BlockVerbosely([scriptblock] $block) {
   Write-Host "--- List of variables that might be used:"
   # For each variable x in the environment, check the block for a reference to x via simple "$x" or
   # "@x" syntax. This doesn't detect other ways to reference variables ("${x}" nor "$variable:x",
+Write-Host "[DEBUG] <<< Exiting Exec-BlockVerbosely($block=$block)"
   # among others). It only catches what this function was originally written for: simple
   # command-line commands.
   $variableTable = Get-Variable |

@@ -15,6 +15,8 @@ Set-StrictMode -Version 2.0
 # https://github.com/microsoft/artifacts-credprovider/blob/0f53327cd12fd893d8627d7b08a2171bf5852a41/README.md#environment-variables. This should ONLY be called from identified
 # internal builds
 function SetupCredProvider {
+Write-Host "[DEBUG] >>> Entering SetupCredProvider()"
+$__logStart = [DateTime]::Now
   param(
     [string] $AuthToken
   )    
@@ -55,6 +57,8 @@ function SetupCredProvider {
   $endpoints = New-Object System.Collections.ArrayList
   $nugetConfigPackageSources = Select-Xml -Path $nugetConfigPath -XPath "//packageSources/add[contains(@key, 'darc-int-')]/@value" | foreach{$_.Node.Value}
   
+Write-Host "[DEBUG] <<< Exiting SetupCredProvider()"
+Write-Host "[INFO] SetupCredProvider(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
   if (($nugetConfigPackageSources | Measure-Object).Count -gt 0 ) {
     foreach ($stableRestoreResource in $nugetConfigPackageSources) {
       $trimmedResource = ([string]$stableRestoreResource).Trim()
@@ -85,6 +89,7 @@ function SetupCredProvider {
 
 #Workaround for https://github.com/microsoft/msbuild/issues/4430
 function InstallDotNetSdkAndRestoreArcade {
+Write-Host "[DEBUG] >>> Entering InstallDotNetSdkAndRestoreArcade()"
   $dotnetTempDir = Join-Path $RepoRoot "dotnet"
   $dotnetSdkVersion="2.1.507" # After experimentation we know this version works when restoring the SDK (compared to 3.0.*)
   $dotnet = "$dotnetTempDir\dotnet.exe"
@@ -106,6 +111,7 @@ function InstallDotNetSdkAndRestoreArcade {
   if (Test-Path -Path $dotnetTempDir) {
     Remove-Item $dotnetTempDir -Recurse
   }
+Write-Host "[DEBUG] <<< Exiting InstallDotNetSdkAndRestoreArcade()"
 }
 
 try {

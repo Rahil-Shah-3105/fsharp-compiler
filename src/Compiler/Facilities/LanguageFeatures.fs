@@ -3,6 +3,7 @@
 /// Coordinating compiler operations - configuration, loading initial context, reporting errors etc.
 module internal FSharp.Compiler.Features
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //------------------------------------------------------------------------------------------------------------------
 // Language version command line switch
 //------------------------------------------------------------------------------------------------------------------
@@ -302,7 +303,9 @@ type LanguageVersion(versionText, ?disabledFeaturesArray: LanguageFeature array)
 
     /// Check if this feature is supported by the selected langversion
     member _.SupportsFeature featureId =
+        capturingLogger.LogDebug(">>> Entering SupportsFeature(featureId={FeatureId})", featureId)
         if Array.contains featureId disabledFeatures then
+            capturingLogger.LogDebug("<<< Exiting SupportsFeature(featureId={FeatureId})", featureId)
             false
         else
             match features.TryGetValue featureId with
@@ -314,7 +317,9 @@ type LanguageVersion(versionText, ?disabledFeaturesArray: LanguageFeature array)
 
     /// Has preview been explicitly specified
     member _.IsExplicitlySpecifiedAs50OrBefore() =
+        capturingLogger.LogDebug(">>> Entering IsExplicitlySpecifiedAs50OrBefore()")
         let v = getVersionFromString versionText
+        capturingLogger.LogDebug("<<< Exiting IsExplicitlySpecifiedAs50OrBefore()")
         v <> 0.0m && v <= 5.0m
 
     /// Has preview been explicitly specified
@@ -465,7 +470,9 @@ type LanguageVersion(versionText, ?disabledFeaturesArray: LanguageFeature array)
         let normalized = featureName.Trim()
 
         let bindingFlags =
+            capturingLogger.LogDebug(">>> Entering bindingFlags()")
             System.Reflection.BindingFlags.Public
+            capturingLogger.LogDebug("<<< Exiting bindingFlags()")
             ||| System.Reflection.BindingFlags.NonPublic
 
         Microsoft.FSharp.Reflection.FSharpType.GetUnionCases(typeof<LanguageFeature>, bindingFlags)

@@ -18,6 +18,7 @@ using Microsoft.VisualStudio;
 using System.Globalization;
 using IOleServiceProvider = Microsoft.VisualStudio.OLE.Interop.IServiceProvider;
 using IServiceProvider = System.IServiceProvider;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService {
     internal enum IndentingStyle {
@@ -50,6 +51,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
     /// </summary>
     [CLSCompliant(false), ComVisible(true), Guid("934a92fd-b63a-49c7-9284-11aec8c1e03f")]
     public class LanguagePreferences : IVsTextManagerEvents2, IDisposable {
+		private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         IServiceProvider site;
         Guid langSvc;
         LANGPREFERENCES2 prefs;
@@ -73,9 +75,14 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// Gets the language preferences.
         /// </summary>
         internal LanguagePreferences(IServiceProvider site, Guid langSvc, string name) {
+			_logger.LogDebug(">>> Entering LanguagePreferences(site={Site},langSvc={LangSvc},name={Name})", site, langSvc, name);
             this.site = site;
             this.langSvc = langSvc;
+			_logger.LogDebug("LanguagePreferences(site={Site},langSvc={LangSvc},name={Name}): this.site → {Arg3}", site, langSvc, name, this.site);
+			_logger.LogDebug("LanguagePreferences(site={Site},langSvc={LangSvc},name={Name}): langSvc → {LangSvc1}", site, langSvc, name, langSvc);
             this.name = name;
+			_logger.LogDebug("LanguagePreferences(site={Site},langSvc={LangSvc},name={Name}): this.name → {Arg3}", site, langSvc, name, this.name);
+			_logger.LogDebug("<<< Exiting LanguagePreferences(site={Site},langSvc={LangSvc},name={Name})", site, langSvc, name);
         }
 
         internal LanguagePreferences() { }
@@ -96,6 +103,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public IServiceProvider GetSite() {
+			_logger.LogDebug(">>> Entering GetSite()");
+			_logger.LogDebug("<<< Exiting GetSite()");
             return this.site;
         }
 
@@ -175,8 +184,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public virtual void Init() {
+			_logger.LogDebug(">>> Entering Init()");
             ILocalRegistry3 localRegistry = site.GetService(typeof(SLocalRegistry)) as ILocalRegistry3;
             string root = null;
+			_logger.LogDebug("Init(): localRegistry → {LocalRegistry}", localRegistry);
             if (localRegistry != null) {
                 NativeMethods.ThrowOnFailure(localRegistry.GetLocalRegistryRoot(out root));
             }
@@ -194,25 +205,35 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             }
             Connect();
             localRegistry = null;
+			_logger.LogDebug("<<< Exiting Init()");
         }
 
         public virtual void InitUserPreferences(RegistryKey key, string name) {
+			_logger.LogDebug(">>> Entering InitUserPreferences(key={Key},name={Name})", key, name);
             this.GetLanguagePreferences();
+			_logger.LogDebug("<<< Exiting InitUserPreferences(key={Key},name={Name})", key, name);
         }
         public int GetIntegerValue(RegistryKey key, string name, int def) {
+			_logger.LogDebug(">>> Entering GetIntegerValue(key={Key},name={Name},def={Def})", key, name, def);
             object o = key.GetValue(name);
             if (o is int) return (int)o;
+			_logger.LogDebug("GetIntegerValue(key={Key},name={Name},def={Def}): o → {O}", key, name, def, o);
             if (o is string) return int.Parse((string)o, CultureInfo.InvariantCulture);
+			_logger.LogDebug("<<< Exiting GetIntegerValue(key={Key},name={Name},def={Def})", key, name, def);
             return def;
         }
         public bool GetBooleanValue(RegistryKey key, string name, bool def) {
+			_logger.LogDebug(">>> Entering GetBooleanValue(key={Key},name={Name},def={Def})", key, name, def);
             object o = key.GetValue(name);
             if (o is int) return ((int)o != 0);
+			_logger.LogDebug("GetBooleanValue(key={Key},name={Name},def={Def}): o → {O}", key, name, def, o);
             if (o is string) return bool.Parse((string)o);
+			_logger.LogDebug("<<< Exiting GetBooleanValue(key={Key},name={Name},def={Def})", key, name, def);
             return def;
         }
 
         public virtual void InitMachinePreferences(RegistryKey key, string name) {
+			_logger.LogDebug(">>> Entering InitMachinePreferences(key={Key},name={Name})", key, name);
             using (RegistryKey keyLanguage = key.OpenSubKey("languages\\language services\\" + name, false)) {
                 if (keyLanguage != null) {
                     this.EnableCodeSense = GetBooleanValue(keyLanguage, "CodeSense", true);
@@ -229,12 +250,16 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                     this.MaxRegionTime = GetIntegerValue(keyLanguage, "MaxRegionTime", 2000); // 2 seconds
                     this.braceFlags = (_HighlightMatchingBraceFlags)GetIntegerValue(keyLanguage, "HighlightMatchingBraceFlags", (int)_HighlightMatchingBraceFlags.HMB_USERECTANGLEBRACES);
                 }
+				_logger.LogDebug("<<< Exiting InitMachinePreferences(key={Key},name={Name})", key, name);
             }
         }
 
         public virtual void Dispose() {
+			_logger.LogDebug(">>> Entering Dispose()");
             Disconnect();
             site = null;
+			_logger.LogDebug("Dispose(): site → {Site}", site);
+			_logger.LogDebug("<<< Exiting Dispose()");
         }
 
         // General tab
@@ -329,10 +354,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public virtual void GetLanguagePreferences() {
+			_logger.LogDebug(">>> Entering GetLanguagePreferences()");
             IVsTextManager textMgr = site.GetService(typeof(SVsTextManager)) as IVsTextManager;
             if (textMgr != null) {
+				_logger.LogDebug("GetLanguagePreferences(): textMgr → {TextMgr}", textMgr);
                 this.prefs.guidLang = langSvc;
                 IVsTextManager2 textMgr2 = site.GetService(typeof(SVsTextManager)) as IVsTextManager2;
+				_logger.LogDebug("GetLanguagePreferences(): textMgr2 → {TextMgr2}", textMgr2);
                 if (textMgr2 != null) {
                     LANGPREFERENCES2[] langPrefs2 = new LANGPREFERENCES2[1];
                     langPrefs2[0] = this.prefs;
@@ -343,11 +371,14 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                     }
                 }
             }
+			_logger.LogDebug("<<< Exiting GetLanguagePreferences()");
         }
 
         public virtual void Apply() {
+			_logger.LogDebug(">>> Entering Apply()");
             IVsTextManager2 textMgr2 = site.GetService(typeof(SVsTextManager)) as IVsTextManager2;
             if (textMgr2 != null) {
+				_logger.LogDebug("Apply(): textMgr2 → {TextMgr2}", textMgr2);
                 this.prefs.guidLang = langSvc;
                 LANGPREFERENCES2[] langPrefs2 = new LANGPREFERENCES2[1];
                 langPrefs2[0] = this.prefs;
@@ -355,44 +386,67 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                     Debug.Assert(false, "textMgr2.SetUserPreferences2");
                 }
             }
+			_logger.LogDebug("<<< Exiting Apply()");
         }
 
         private void Connect() {
+			_logger.LogDebug(">>> Entering Connect()");
             if (this.connection == null && this.site != null) {
                 IVsTextManager2 textMgr2 = this.site.GetService(typeof(SVsTextManager)) as IVsTextManager2;
+				_logger.LogDebug("Connect(): textMgr2 → {TextMgr2}", textMgr2);
                 if (textMgr2 != null) {
                     this.connection = new NativeMethods.ConnectionPointCookie(textMgr2, (IVsTextManagerEvents2)this, typeof(IVsTextManagerEvents2));
+					_logger.LogDebug("Connect(): connection → {Connection}", connection);
                 }
             }
+			_logger.LogDebug("<<< Exiting Connect()");
         }
 
         private void Disconnect() {
+			_logger.LogDebug(">>> Entering Disconnect()");
             if (this.connection != null) {
                 this.connection.Dispose();
                 this.connection = null;
+				_logger.LogDebug("Disconnect(): connection → {Connection}", connection);
+				_logger.LogDebug("Disconnect(): this.connection → {Arg0}", this.connection);
             }
+			_logger.LogDebug("<<< Exiting Disconnect()");
         }
 
         public virtual int OnRegisterMarkerType(int iMarkerType) {
+			_logger.LogDebug(">>> Entering OnRegisterMarkerType(iMarkerType={IMarkerType})", iMarkerType);
+			_logger.LogDebug("<<< Exiting OnRegisterMarkerType(iMarkerType={IMarkerType})", iMarkerType);
             return NativeMethods.S_OK;
         }
         public virtual int OnRegisterView(IVsTextView view) {
+			_logger.LogDebug(">>> Entering OnRegisterView(view={View})", view);
+			_logger.LogDebug("<<< Exiting OnRegisterView(view={View})", view);
             return NativeMethods.S_OK;
         }
         public virtual int OnUnregisterView(IVsTextView view) {
+			_logger.LogDebug(">>> Entering OnUnregisterView(view={View})", view);
+			_logger.LogDebug("<<< Exiting OnUnregisterView(view={View})", view);
             return NativeMethods.S_OK;
         }
         public virtual int OnReplaceAllInFilesBegin() {
+			_logger.LogDebug(">>> Entering OnReplaceAllInFilesBegin()");
+			_logger.LogDebug("<<< Exiting OnReplaceAllInFilesBegin()");
             return NativeMethods.S_OK;
         }
         public virtual int OnReplaceAllInFilesEnd() {
+			_logger.LogDebug(">>> Entering OnReplaceAllInFilesEnd()");
+			_logger.LogDebug("<<< Exiting OnReplaceAllInFilesEnd()");
             return NativeMethods.S_OK;
         }
 
         public virtual int OnUserPreferencesChanged2(VIEWPREFERENCES2[] viewPrefs, FRAMEPREFERENCES2[] framePrefs, LANGPREFERENCES2[] langPrefs, FONTCOLORPREFERENCES2[] fontColorPrefs) {
+			_logger.LogDebug(">>> Entering OnUserPreferencesChanged2(viewPrefs={ViewPrefs},framePrefs={FramePrefs},langPrefs={LangPrefs},fontColorPrefs={FontColorPrefs})", viewPrefs, framePrefs, langPrefs, fontColorPrefs);
             if (langPrefs != null && langPrefs.Length > 0 && langPrefs[0].guidLang == this.langSvc) {
                 this.prefs = langPrefs[0];
+				_logger.LogDebug("OnUserPreferencesChanged2(viewPrefs={ViewPrefs},framePrefs={FramePrefs},langPrefs={LangPrefs},fontColorPrefs={FontColorPrefs}): prefs → {Prefs}", viewPrefs, framePrefs, langPrefs, fontColorPrefs, prefs);
+				_logger.LogDebug("OnUserPreferencesChanged2(viewPrefs={ViewPrefs},framePrefs={FramePrefs},langPrefs={LangPrefs},fontColorPrefs={FontColorPrefs}): this.prefs → {Arg4}", viewPrefs, framePrefs, langPrefs, fontColorPrefs, this.prefs);
             }
+			_logger.LogDebug("<<< Exiting OnUserPreferencesChanged2(viewPrefs={ViewPrefs},framePrefs={FramePrefs},langPrefs={LangPrefs},fontColorPrefs={FontColorPrefs})", viewPrefs, framePrefs, langPrefs, fontColorPrefs);
             return NativeMethods.S_OK;
         }
     }

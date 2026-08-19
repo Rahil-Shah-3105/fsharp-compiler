@@ -4,6 +4,7 @@ namespace Internal.Utilities.Collections
 
 open System
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<StructuralEquality; NoComparison>]
 type internal ValueStrength<'T when 'T: not struct> =
     | Strong of 'T
@@ -26,10 +27,13 @@ type internal AgedLookup<'Token, 'Key, 'Value when 'Value: not struct>(keepStron
 
     /// Look up the given key, return <c>None</c> if not found.
     let TryPeekKeyValueImpl (data, key) =
+        capturingLogger.LogDebug(">>> Entering TryPeekKeyValueImpl(data={Data},key={Key})", data, key)
         let rec Lookup key =
+            capturingLogger.LogDebug(">>> Entering Lookup(key={Key})", key)
             function
             // Treat a list of key-value pairs as a lookup collection.
             // This function returns true if two keys are the same according to the predicate
+            capturingLogger.LogDebug("<<< Exiting Lookup(key={Key})", key)
             // function passed in.
             | [] -> None
             | (similarKey, value) :: t ->
@@ -48,18 +52,24 @@ type internal AgedLookup<'Token, 'Key, 'Value when 'Value: not struct>(keepStron
 
     /// Promote a particular key value.
     let Promote (data, key, value) =
+        capturingLogger.LogDebug(">>> Entering Promote(data={Data},key={Key},value={Value})", data, key, value)
         (data |> List.filter (fun (similarKey, _) -> not (areSimilar (key, similarKey))))
+        capturingLogger.LogDebug("<<< Exiting Promote(data={Data},key={Key},value={Value})", data, key, value)
         @ [ (key, value) ]
 
     /// Remove a particular key value.
     let RemoveImpl (data, key) =
+        capturingLogger.LogDebug(">>> Entering RemoveImpl(data={Data},key={Key})", data, key)
         let keep =
+            capturingLogger.LogDebug(">>> Entering keep()")
             data |> List.filter (fun (similarKey, _) -> not (areSimilar (key, similarKey)))
 
         keep
 
     let TryGetKeyValueImpl (data, key) =
+        capturingLogger.LogDebug(">>> Entering TryGetKeyValueImpl(data={Data},key={Key})", data, key)
         match TryPeekKeyValueImpl(data, key) with
+            capturingLogger.LogDebug("<<< Exiting TryGetKeyValueImpl(data={Data},key={Key})", data, key)
         | Some(similarKey, value) as result ->
             // If the result existed, move it to the end of the list (more likely to keep it)
             result, Promote(data, similarKey, value)
@@ -162,6 +172,9 @@ type internal MruCache<'Token, 'Key, 'Value when 'Value: not struct>
             keepStrongly = keepStrongly,
             areSimilar = areSimilar,
             ?keepMax = keepMax,
+            capturingLogger.LogDebug("cache(): areSimilar → {AreSimilar}", areSimilar)
+            capturingLogger.LogDebug("cache(): keepStrongly → {KeepStrongly}", keepStrongly)
+            capturingLogger.LogDebug("<<< Exiting cache()")
             ?requiredToKeep = requiredToKeep
         )
 
@@ -169,17 +182,23 @@ type internal MruCache<'Token, 'Key, 'Value when 'Value: not struct>
     let isStillValid = defaultArg isStillValid (fun _ -> true)
 
     member bc.ContainsSimilarKey(tok, key) =
+        capturingLogger.LogDebug(">>> Entering ContainsSimilarKey(tok={Tok},key={Key})", tok, key)
         match cache.TryPeekKeyValue(tok, key) with
+            capturingLogger.LogDebug("<<< Exiting ContainsSimilarKey(tok={Tok},key={Key})", tok, key)
         | Some(_similarKey, _value) -> true
         | None -> false
 
     member bc.TryGetAny(tok, key) =
+        capturingLogger.LogDebug(">>> Entering TryGetAny(tok={Tok},key={Key})", tok, key)
         match cache.TryPeekKeyValue(tok, key) with
+            capturingLogger.LogDebug("<<< Exiting TryGetAny(tok={Tok},key={Key})", tok, key)
         | Some(similarKey, value) -> if areSame (similarKey, key) then Some(value) else None
         | None -> None
 
     member bc.TryGet(tok, key) =
+        capturingLogger.LogDebug(">>> Entering TryGet(tok={Tok},key={Key})", tok, key)
         match cache.TryGetKeyValue(tok, key) with
+            capturingLogger.LogDebug("<<< Exiting TryGet(tok={Tok},key={Key})", tok, key)
         | Some(similarKey, value) ->
             if areSame (similarKey, key) && isStillValid (key, value) then
                 Some value
@@ -188,12 +207,16 @@ type internal MruCache<'Token, 'Key, 'Value when 'Value: not struct>
         | None -> None
 
     member bc.TryGetSimilarAny(tok, key) =
+        capturingLogger.LogDebug(">>> Entering TryGetSimilarAny(tok={Tok},key={Key})", tok, key)
         match cache.TryGetKeyValue(tok, key) with
+            capturingLogger.LogDebug("<<< Exiting TryGetSimilarAny(tok={Tok},key={Key})", tok, key)
         | Some(_, value) -> Some value
         | None -> None
 
     member bc.TryGetSimilar(tok, key) =
+        capturingLogger.LogDebug(">>> Entering TryGetSimilar(tok={Tok},key={Key})", tok, key)
         match cache.TryGetKeyValue(tok, key) with
+            capturingLogger.LogDebug("<<< Exiting TryGetSimilar(tok={Tok},key={Key})", tok, key)
         | Some(_, value) -> if isStillValid (key, value) then Some value else None
         | None -> None
 

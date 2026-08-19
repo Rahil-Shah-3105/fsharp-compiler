@@ -13,6 +13,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Position
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<RequireQualifiedAccess>]
 type SyntaxNode =
     | SynPat of SynPat
@@ -31,7 +32,9 @@ type SyntaxNode =
     | SynMemberSig of SynMemberSig
 
     member this.Range =
+        capturingLogger.LogDebug(">>> Entering Range()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting Range()")
         | SynPat pat -> pat.Range
         | SynType ty -> ty.Range
         | SynExpr expr -> expr.Range
@@ -382,7 +385,9 @@ module SyntaxTraversal =
             /// since traverseSynExpr itself is not tail-recursive.
             let rec traverseSequentials path expr =
                 seq {
+                capturingLogger.LogDebug(">>> Entering traverseSequentials(path={Path},expr={Expr})", path, expr)
                     match expr with
+                        capturingLogger.LogDebug("<<< Exiting traverseSequentials(path={Path},expr={Expr})", path, expr)
                     | SynExpr.Sequential(expr1 = expr1; expr2 = SynExpr.Sequential _ as expr2) ->
                         let path = SyntaxNode.SynExpr expr :: path
                         yield dive expr1 expr1.Range (traverseSynExpr path)

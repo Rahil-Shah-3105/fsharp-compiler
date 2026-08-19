@@ -218,10 +218,12 @@ function CheckJobResult(
   $packagePath,
   [ref]$DupedSymbols,
   [ref]$TotalFailures) {
+Write-Host "[DEBUG] >>> Entering CheckJobResult($result=$result,$packagePath=$packagePath)"
   if ($result -eq $ERROR_BADEXTRACT) {
     Write-PipelineTelemetryError -Category 'CheckSymbols' -Message "$packagePath has duplicated symbol files"
     $DupedSymbols.Value++
   } 
+Write-Host "[DEBUG] <<< Exiting CheckJobResult($result=$result,$packagePath=$packagePath)"
   elseif ($result -eq $ERROR_FILEDOESNOTEXIST) {
     Write-PipelineTelemetryError -Category 'CheckSymbols' -Message "$packagePath does not exist"
     $TotalFailures.Value++
@@ -236,6 +238,7 @@ function CheckJobResult(
 }
 
 function CheckSymbolsAvailable {
+Write-Host "[DEBUG] >>> Entering CheckSymbolsAvailable()"
   if (Test-Path $ExtractPath) {
     Remove-Item $ExtractPath -Force  -Recurse -ErrorAction SilentlyContinue
   }
@@ -255,6 +258,7 @@ function CheckSymbolsAvailable {
       if ($FileName -Match 'Microsoft\.DotNet\.Darc\.') {
         Write-Host "Ignoring Arcade-services file: $FileName"
         Write-Host
+		Write-Host "[DEBUG] <<< Exiting CheckSymbolsAvailable()"
         return
       }
       elseif ($FileName -Match 'Microsoft\.DotNet\.Maestro\.Tasks\.') {
@@ -319,6 +323,7 @@ function InstallDotnetSymbol {
     Write-Host 'You may need to restart your command window if this is the first dotnet tool you have installed.'
     & "$dotnet" tool install $dotnetSymbolPackageName --version $dotnetSymbolVersion --verbosity "minimal" --global
   }
+Write-Host "[DEBUG] <<< Exiting InstallDotnetSymbol()"
 }
 
 try {

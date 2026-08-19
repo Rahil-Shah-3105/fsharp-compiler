@@ -20,6 +20,7 @@ open FSharp.Compiler.Tokenization
 open Microsoft.VisualStudio.Core.Imaging
 open Microsoft.VisualStudio.Imaging
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type private FSharpGlyph = FSharp.Compiler.EditorServices.FSharpGlyph
 type private Glyph = Microsoft.CodeAnalysis.ExternalAccess.FSharp.FSharpGlyph
 
@@ -64,7 +65,9 @@ module internal Tokenizer =
         else Protected
 
     let FSharpGlyphToRoslynGlyph (glyph: FSharpGlyph, accessibility: FSharpAccessibility) =
+        _logBlock.LogDebug(">>> Entering FSharpGlyphToRoslynGlyph(glyph={Glyph},accessibility={Accessibility})", glyph, accessibility)
         match glyph with
+            _logBlock.LogDebug("<<< Exiting FSharpGlyphToRoslynGlyph(glyph={Glyph},accessibility={Accessibility})", glyph, accessibility)
         | FSharpGlyph.Class
         | FSharpGlyph.Exception
         | FSharpGlyph.Typedef
@@ -149,8 +152,11 @@ module internal Tokenizer =
         | FSharpGlyph.TypeParameter -> Glyph.TypeParameter
 
     let GetImageIdForSymbol (symbolOpt: FSharpSymbol option, kind: LexerSymbolKind) =
+        _logBlock.LogDebug(">>> Entering GetImageIdForSymbol(symbolOpt={SymbolOpt},kind={Kind})", symbolOpt, kind)
         let imageId =
+            _logBlock.LogDebug(">>> Entering imageId()")
             match kind with
+                _logBlock.LogDebug("<<< Exiting imageId()")
             | LexerSymbolKind.Keyword -> KnownImageIds.IntellisenseKeyword
             | LexerSymbolKind.Operator -> KnownImageIds.Operator
             | _ ->
@@ -160,6 +166,7 @@ module internal Tokenizer =
                     match symbol with
                     | :? FSharpUnionCase as x ->
                         match x.Accessibility with
+                            _logBlock.LogError("Exception in imageId(): {Arg0}", x.getMessage())
                         | Public -> KnownImageIds.EnumerationPublic
                         | Internal -> KnownImageIds.EnumerationInternal
                         | Protected -> KnownImageIds.EnumerationProtected
@@ -168,6 +175,7 @@ module internal Tokenizer =
                     | :? FSharpField as x ->
                         if x.IsLiteral then
                             match x.Accessibility with
+                                _logBlock.LogError("Exception in imageId(): {Arg0}", x.Message)
                             | Public -> KnownImageIds.ConstantPublic
                             | Internal -> KnownImageIds.ConstantInternal
                             | Protected -> KnownImageIds.ConstantProtected
@@ -245,7 +253,9 @@ module internal Tokenizer =
                             | Internal -> KnownImageIds.ClassInternal
                             | Protected -> KnownImageIds.ClassProtected
                             | Private -> KnownImageIds.ClassPrivate
-                    | :? FSharpGenericParameter -> KnownImageIds.Type
+                    | :? FSharpGenericParameter ->
+                      _logBlock.LogError("Exception in imageId(): {Arg0}", _.Message)
+                      KnownImageIds.Type
                     | _ -> KnownImageIds.None
 
         if imageId = KnownImageIds.None then
@@ -254,11 +264,14 @@ module internal Tokenizer =
             Some(ImageId(KnownImageIds.ImageCatalogGuid, imageId))
 
     let GetGlyphForSymbol (symbol: FSharpSymbol, kind: LexerSymbolKind) =
+        _logBlock.LogDebug(">>> Entering GetGlyphForSymbol(symbol={Symbol},kind={Kind})", symbol, kind)
         match kind with
+            _logBlock.LogDebug("<<< Exiting GetGlyphForSymbol(symbol={Symbol},kind={Kind})", symbol, kind)
         | LexerSymbolKind.Operator -> Glyph.Operator
         | _ ->
             match symbol with
             | :? FSharpUnionCase as x ->
+                _logBlock.LogError("Exception in GetGlyphForSymbol(symbol={Symbol},kind={Kind}): {Arg2}", symbol, kind, x.getMessage())
                 match x.Accessibility with
                 | Public -> Glyph.EnumPublic
                 | Internal -> Glyph.EnumInternal
@@ -266,6 +279,7 @@ module internal Tokenizer =
                 | Private -> Glyph.EnumPrivate
             | :? FSharpActivePatternCase -> Glyph.EnumPublic
             | :? FSharpField as x ->
+                _logBlock.LogError("Exception in GetGlyphForSymbol(symbol={Symbol},kind={Kind}): {Arg2}", symbol, kind, x.Message)
                 if x.IsLiteral then
                     match x.Accessibility with
                     | Public -> Glyph.ConstantPublic
@@ -349,7 +363,9 @@ module internal Tokenizer =
                     | Internal -> Glyph.ClassInternal
                     | Protected -> Glyph.ClassProtected
                     | Private -> Glyph.ClassPrivate
-            | :? FSharpGenericParameter -> Glyph.TypeParameter
+            | :? FSharpGenericParameter ->
+              _logBlock.LogError("Exception in GetGlyphForSymbol(symbol={Symbol},kind={Kind}): {Arg2}", symbol, kind, _.Message)
+              Glyph.TypeParameter
             | _ -> Glyph.None
 
     type FSharpTokenInfo with
@@ -396,7 +412,9 @@ module internal Tokenizer =
 
         static member inline Create(token: FSharpTokenInfo) =
             let kind =
+                _logBlock.LogDebug(">>> Entering kind()")
                 if token.IsOperator then LexerSymbolKind.Operator
+                _logBlock.LogDebug("<<< Exiting kind()")
                 elif token.IsIdentifier then LexerSymbolKind.Ident
                 elif token.IsPunctuation then LexerSymbolKind.Punctuation
                 elif token.IsString then LexerSymbolKind.String
@@ -455,15 +473,19 @@ module internal Tokenizer =
         member val SavedTokens = savedTokens
 
         member data.IsValid(textLine: TextLine) =
+            _logBlock.LogDebug(">>> Entering IsValid(textLine={TextLine})", textLine)
             data.LineStart = textLine.Start
             && let lineContents = textLine.Text.ToString(textLine.Span) in
+            _logBlock.LogDebug("<<< Exiting IsValid(textLine={TextLine})", textLine)
                data.HashCode = lineContents.GetHashCode()
 
     type private SourceTextData(approxLines: int) =
         let data = ResizeArray<SourceLineData option>(approxLines)
 
         let extendTo i =
+            _logBlock.LogDebug(">>> Entering extendTo(i={I})", i)
             if i >= data.Count then
+                _logBlock.LogDebug("<<< Exiting extendTo(i={I})", i)
                 data.Capacity <- i + 1
 
                 for j in data.Count .. i do
@@ -478,8 +500,10 @@ module internal Tokenizer =
                 data.[i] <- v
 
         member x.ClearFrom(n) =
+            _logBlock.LogDebug(">>> Entering ClearFrom(n={N})", n)
             let mutable i = n
 
+            _logBlock.LogDebug("<<< Exiting ClearFrom(n={N})", n)
             while i < data.Count && data.[i].IsSome do
                 data.[i] <- None
                 i <- i + 1
@@ -492,7 +516,9 @@ module internal Tokenizer =
     let private dataCache = new MemoryCache("FSharp.Editor.Tokenization")
 
     let compilerTokenToRoslynToken (colorKind: FSharpTokenColorKind) : string =
+        _logBlock.LogDebug(">>> Entering compilerTokenToRoslynToken(colorKind={ColorKind})", colorKind)
         match colorKind with
+            _logBlock.LogDebug("<<< Exiting compilerTokenToRoslynToken(colorKind={ColorKind})", colorKind)
         | FSharpTokenColorKind.Comment -> ClassificationTypeNames.Comment
         | FSharpTokenColorKind.Identifier -> ClassificationTypeNames.Identifier
         | FSharpTokenColorKind.Keyword -> ClassificationTypeNames.Keyword
@@ -517,7 +543,9 @@ module internal Tokenizer =
         let mutable previousLexState = lexState
 
         let processToken () =
+            _logBlock.LogDebug(">>> Entering processToken()")
             let classificationType =
+                _logBlock.LogDebug(">>> Entering classificationType()")
                 compilerTokenToRoslynToken (tokenInfoOption.Value.ColorClass)
 
             for i = tokenInfoOption.Value.LeftColumn to tokenInfoOption.Value.RightColumn do
@@ -529,17 +557,27 @@ module internal Tokenizer =
             tokens.Add savedToken
 
         let scanAndColorNextToken () =
+            _logBlock.LogDebug(">>> Entering scanAndColorNextToken()")
             let info, nextLexState = lineTokenizer.ScanToken(previousLexState)
             tokenInfoOption <- info
             previousLexState <- nextLexState
 
             // Apply some hacks to clean up the token stream (we apply more later)
+            _logBlock.LogDebug("<<< Exiting scanAndColorNextToken()")
             match info with
             | Some info when info.Tag = FSharpTokenTag.INT32_DOT_DOT ->
                 tokenInfoOption <-
                     Some
                         {
                             LeftColumn = info.LeftColumn
+                        _logBlock.LogDebug("scanAndColorNextToken(): LeftColumn → {LeftColumn}", LeftColumn)
+                        _logBlock.LogDebug("scanAndColorNextToken(): RightColumn → {RightColumn}", RightColumn)
+                        _logBlock.LogDebug("scanAndColorNextToken(): ColorClass → {ColorClass}", ColorClass)
+                        _logBlock.LogDebug("scanAndColorNextToken(): CharClass → {CharClass}", CharClass)
+                        _logBlock.LogDebug("scanAndColorNextToken(): FSharpTokenTriggerClass → {FSharpTokenTriggerClass}", FSharpTokenTriggerClass)
+                        _logBlock.LogDebug("scanAndColorNextToken(): Tag → {Tag}", Tag)
+                        _logBlock.LogDebug("scanAndColorNextToken(): TokenName → {TokenName}", TokenName)
+                        _logBlock.LogDebug("scanAndColorNextToken(): FullMatchedLength → {FullMatchedLength}", FullMatchedLength)
                             RightColumn = info.RightColumn - 2
                             ColorClass = FSharpTokenColorKind.Number
                             CharClass = FSharpTokenCharKind.Literal
@@ -587,6 +625,7 @@ module internal Tokenizer =
                 endPosition <- endPosition + 1
 
             let textSpan =
+                _logBlock.LogDebug(">>> Entering textSpan()")
                 new TextSpan(textLine.Start + startPosition, endPosition - startPosition)
 
             classifiedSpans.Add(new ClassifiedSpan(classificationType, textSpan))
@@ -597,16 +636,24 @@ module internal Tokenizer =
     // We keep incremental data per-document.  When text changes we correlate text line-by-line (by hash codes of lines)
     // We index the data by the active defines in the document.
     let private getSourceTextData (documentKey: DocumentId, defines: string list, linesCount) =
+        _logBlock.LogDebug(">>> Entering getSourceTextData(documentKey={DocumentKey},defines={Defines},linesCount={LinesCount})", documentKey, defines, linesCount)
         let key = documentKey.ToString()
+        _logBlock.LogDebug("<<< Exiting getSourceTextData(documentKey={DocumentKey},defines={Defines},linesCount={LinesCount})", documentKey, defines, linesCount)
+        _logBlock.LogWarning("getSourceTextData(documentKey={DocumentKey},defines={Defines},linesCount={LinesCount}): key → {Key}", documentKey, defines, linesCount, key)
 
         let dict =
+            _logBlock.LogDebug(">>> Entering dict()")
             match dataCache.Get(key) with
+                _logBlock.LogDebug("<<< Exiting dict()")
             | :? PerDocumentSavedData as dict -> dict
             | _ ->
                 let dict = new PerDocumentSavedData(1, 1, HashIdentity.Structural)
                 let cacheItem = CacheItem(key, dict)
+                _logBlock.LogDebug("dict(): cacheItem → {CacheItem}", cacheItem)
                 // evict per-document data after a sliding window
+                _logBlock.LogError("Exception in dict(): {Arg0}", dict.getMessage())
                 let policy =
+                    _logBlock.LogDebug(">>> Entering policy()")
                     CacheItemPolicy(SlidingExpiration = DefaultTuning.PerDocumentSavedDataSlidingWindow)
 
                 dataCache.Set(cacheItem, policy)
@@ -702,6 +749,7 @@ module internal Tokenizer =
             let endLine = lines.GetLineFromPosition(textSpan.End).LineNumber
 
             let lineDataResults =
+                _logBlock.LogDebug(">>> Entering lineDataResults()")
                 getFromRefreshedTokenCache (lines, startLine, endLine, sourceTokenizer, sourceTextData, cancellationToken)
 
             for lineData, _ in lineDataResults do
@@ -803,9 +851,16 @@ module internal Tokenizer =
                         let draftToken =
                             match lastToken with
                             | ValueSome {
+                            _logBlock.LogDebug(">>> Entering draftTokens()")
+                            _logBlock.LogDebug(">>> Entering draftToken()")
+                            _logBlock.LogDebug("<<< Exiting draftToken()")
                                             Kind = LexerSymbolKind.GenericTypeParameter | LexerSymbolKind.StaticallyResolvedTypeParameter as kind
                                         } when token.IsIdentifier ->
+                                            _logBlock.LogDebug("<<< Exiting draftTokens()")
                                 {
+                                _logBlock.LogDebug("draftToken(): MatchedLength → {MatchedLength}", MatchedLength)
+                                _logBlock.LogDebug("draftToken(): Kind → {Kind}", Kind)
+                                _logBlock.LogDebug("draftToken(): LeftColumn → {LeftColumn}", LeftColumn)
                                     Kind = kind
                                     LeftColumn = token.LeftColumn - 1
                                     MatchedLength = token.MatchedLength + 1
@@ -878,15 +933,19 @@ module internal Tokenizer =
                 let identStr = lineStr.Substring(token.LeftColumn, token.MatchedLength)
 
                 {
+                _logBlock.LogDebug(">>> Entering symbol()")
+                _logBlock.LogDebug("symbol(): Kind → {Kind}", Kind)
                     Kind = token.Kind
                     Ident =
                         Ident(
+                        _logBlock.LogDebug("<<< Exiting symbol()")
                             identStr,
                             Range.mkRange
                                 fileName
                                 (Position.mkPos (linePos.Line + 1) token.LeftColumn)
                                 (Position.mkPos (linePos.Line + 1) (token.RightColumn + 1))
                         )
+                    _logBlock.LogDebug("symbol(): FullIsland → {FullIsland}", FullIsland)
                     FullIsland = partialName.QualifyingIdents @ [ identStr ]
                 })
 

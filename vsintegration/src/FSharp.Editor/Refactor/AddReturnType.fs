@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.CodeRefactorings
 open Microsoft.CodeAnalysis.CodeActions
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeRefactoringProvider(FSharpConstants.FSharpLanguageName, Name = "AddReturnType"); Shared>]
 type internal AddReturnType [<ImportingConstructor>] () =
     inherit CodeRefactoringProvider()
@@ -20,14 +21,18 @@ type internal AddReturnType [<ImportingConstructor>] () =
         (funcOrValue: FSharpMemberOrFunctionOrValue)
         =
         let typeAnnotationRange =
+            _logBlock.LogDebug(">>> Entering typeAnnotationRange()")
             parseFileResults.TryRangeOfReturnTypeHint(symbolUse.Range.Start, false)
 
         let res =
+            _logBlock.LogDebug(">>> Entering res()")
             funcOrValue.CompiledName = funcOrValue.DisplayName
             && funcOrValue.IsFunction
             && not (parseFileResults.IsBindingALambdaAtPosition symbolUse.Range.Start)
             && not (funcOrValue.ReturnParameter.Type.IsUnresolved)
             && not (parseFileResults.IsTypeAnnotationGivenAtPosition symbolUse.Range.Start)
+            _logBlock.LogDebug("res(): funcOrValue.CompiledName → {Arg0}", funcOrValue.CompiledName)
+            _logBlock.LogDebug("<<< Exiting res()")
             && not typeAnnotationRange.IsNone
 
         match (res, typeAnnotationRange) with
@@ -41,11 +46,15 @@ type internal AddReturnType [<ImportingConstructor>] () =
         let title = SR.AddReturnTypeAnnotation()
 
         let getChangedText (sourceText: SourceText) =
+            _logBlock.LogDebug(">>> Entering getChangedText(sourceText={SourceText})", sourceText)
             let returnType = memberFunc.ReturnParameter.Type
+            _logBlock.LogDebug("<<< Exiting getChangedText(sourceText={SourceText})", sourceText)
 
             let inferredType =
+                _logBlock.LogDebug(">>> Entering inferredType()")
                 let res = returnType.Format symbolUse.DisplayContext
 
+                _logBlock.LogDebug("<<< Exiting inferredType()")
                 if returnType.HasTypeDefinition then
                     res
                 else
@@ -57,11 +66,14 @@ type internal AddReturnType [<ImportingConstructor>] () =
 
         let codeActionFunc =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering codeActionFunc()")
                 let! cancellationToken = CancellableTask.getCancellationToken ()
                 let! sourceText = context.Document.GetTextAsync(cancellationToken)
                 let changedText = getChangedText sourceText
 
                 let newDocument = context.Document.WithText(changedText)
+                _logBlock.LogDebug("codeActionFunc(): newDocument → {NewDocument}", newDocument)
+                _logBlock.LogDebug("<<< Exiting codeActionFunc()")
                 return newDocument
             }
 
@@ -90,23 +102,29 @@ type internal AddReturnType [<ImportingConstructor>] () =
                 let! (parseFileResults, checkFileResults) = document.GetFSharpParseAndCheckResultsAsync(nameof (AddReturnType))
 
                 let symbolUseOpt =
+                    _logBlock.LogDebug(">>> Entering symbolUseOpt()")
                     lexerSymbol
                     |> Option.bind (fun lexer ->
                         checkFileResults.GetSymbolUseAtLocation(
                             fcsTextLineNumber,
                             lexer.Ident.idRange.EndColumn,
                             textLine.ToString(),
+                            _logBlock.LogDebug("<<< Exiting symbolUseOpt()")
                             lexer.FullIsland
                         ))
 
                 let memberFuncOpt =
+                    _logBlock.LogDebug(">>> Entering memberFuncOpt()")
                     symbolUseOpt
+                    _logBlock.LogDebug("<<< Exiting memberFuncOpt()")
                     |> Option.bind (fun sym -> sym.Symbol |> AddReturnType.ofFSharpMemberOrFunctionOrValue)
 
                 match (symbolUseOpt, memberFuncOpt) with
                 | (Some symbolUse, Some memberFunc) ->
                     let isValidMethod =
+                        _logBlock.LogDebug(">>> Entering isValidMethod()")
                         memberFunc
+                        _logBlock.LogDebug("<<< Exiting isValidMethod()")
                         |> AddReturnType.isValidMethodWithoutTypeAnnotation symbolUse parseFileResults
 
                     match isValidMethod with

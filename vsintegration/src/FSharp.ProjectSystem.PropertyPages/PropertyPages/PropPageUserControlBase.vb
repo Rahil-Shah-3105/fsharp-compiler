@@ -23,6 +23,7 @@ Imports System.Windows.Forms.Design
 Imports Microsoft.VisualStudio.Shell
 Imports VB = Microsoft.VisualBasic
 Imports VSHelp = Microsoft.VisualStudio.VSHelp
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -38,13 +39,21 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Implements IVsProjectDesignerPage
         Implements IVsDebuggerEvents
         Implements IVsBroadcastMessageEvents
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 #Region " Windows Form Designer generated code "
 
         Dim m_UIShell5Service As Microsoft.VisualStudio.Shell.Interop.IVsUIShell5
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             Me.New(Nothing)
+			_logger.LogDebug("<<< Exiting New()")
+			_logger.LogDebug(">>> Entering New(serviceProvider={ServiceProvider})", serviceProvider)
+			_logger.LogDebug("New(serviceProvider={ServiceProvider}): Me.AccessibleRole → {Arg1}", serviceProvider, Me.AccessibleRole)
+			_logger.LogDebug("New(serviceProvider={ServiceProvider}): Me.m_ServiceProvider → {Arg1}", serviceProvider, Me.m_ServiceProvider)
+			_logger.LogDebug("New(serviceProvider={ServiceProvider}): Me.BackColor → {Arg1}", serviceProvider, Me.BackColor)
+			_logger.LogDebug("<<< Exiting New(serviceProvider={ServiceProvider})", serviceProvider)
         End Sub
 
         Protected Sub New(ByVal serviceProvider As Microsoft.VisualStudio.Shell.ServiceProvider)
@@ -64,10 +73,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             AddToRunningTable()
 
             Me.ResumeLayout(False) 'False: layout will happen later, not needed here
+			_logger.LogDebug(">>> Entering New(DispId={DispId},Source={Source})", DispId, Source)
+			_logger.LogDebug("New(DispId={DispId},Source={Source}): Me.DispId → {Arg2}", DispId, Source, Me.DispId)
+			_logger.LogDebug("New(DispId={DispId},Source={Source}): Me.Source → {Arg2}", DispId, Source, Me.Source)
         End Sub
 
         'Form overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             'Release unmanaged resources
 
             If disposing Then
@@ -85,10 +98,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
                     Trace.WriteLine("***** PropPageUserControlBase.Dispose(): Being forcibly deactivated during an checkout.  Disposal of controls will be delayed until after the current callstack is finished.")
                     m_ProjectReloadedDuringCheckout = True
+					_logger.LogDebug("Dispose(disposing={Disposing}): m_ProjectReloadedDuringCheckout → {M_ProjectReloadedDuringCheckout}", disposing, m_ProjectReloadedDuringCheckout)
 
                     For Each page As PropPageUserControlBase In m_ChildPages.Values
 
                         Dim HostDialog As PropPageHostDialog = GetPropPageHostDialog(page)
+						_logger.LogDebug("Dispose(disposing={Disposing}): HostDialog → {HostDialog}", disposing, HostDialog)
 
                         ' Notify child pages that the project reloaded happened if they are
                         ' listening for such a change
@@ -125,6 +140,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If 'If m_fIsApplying...
 
             End If 'If disposing...
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
 
@@ -168,6 +184,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             Public Sub New(ByVal DispId As Integer, ByVal Source As PropertyChangeSource)
                 Me.DispId = DispId
                 Me.Source = Source
+				_logger.LogDebug("<<< Exiting New(DispId={DispId},Source={Source})", DispId, Source)
             End Sub
         End Class
 
@@ -421,6 +438,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns>True if property value returned, False if property not found.</returns>
         ''' <remarks>If multiple pages host a property, this will return the first value found.</remarks>
         Protected Shared Function GetPropertyFromRunningPages(ByVal SourcePage As PropPageUserControlBase, ByVal dispid As Integer, ByRef obj As Object) As Boolean
+			_logger.LogDebug(">>> Entering GetPropertyFromRunningPages(SourcePage={SourcePage},dispid={Dispid},obj={Obj})", SourcePage, dispid, obj)
             Debug.Assert(SourcePage.CommonPropertiesObject IsNot Nothing)
             SyncLock RunningPropertyPages
                 For Each page As PropPageUserControlBase In RunningPropertyPages
@@ -435,6 +453,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Next
             End SyncLock
 
+			_logger.LogDebug("<<< Exiting GetPropertyFromRunningPages(SourcePage={SourcePage},dispid={Dispid},obj={Obj})", SourcePage, dispid, obj)
             Return False
         End Function
 
@@ -509,6 +528,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Protected Function RawPropertiesObjects(ByVal Data As PropertyControlData) As Object()
+			_logger.LogDebug(">>> Entering RawPropertiesObjects(Data={Data})", Data)
+			_logger.LogDebug("<<< Exiting RawPropertiesObjects(Data={Data})", Data)
             Return Data.RawPropertiesObjects
         End Function
 
@@ -520,6 +541,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Protected Function ExtendedPropertiesObjects(ByVal Data As PropertyControlData) As Object()
+			_logger.LogDebug(">>> Entering ExtendedPropertiesObjects(Data={Data})", Data)
+			_logger.LogDebug("<<< Exiting ExtendedPropertiesObjects(Data={Data})", Data)
             Return Data.ExtendedPropertiesObjects
         End Function
 
@@ -544,7 +567,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="DispId">The DISPID to ignore changes from.  If DISPID_UNKNOWN, then all property changes will be ignored.</param>
         ''' <remarks></remarks>
         Public Sub SuspendPropertyChangeListening(ByVal DispId As Integer)
+			_logger.LogDebug(">>> Entering SuspendPropertyChangeListening(DispId={DispId})", DispId)
             m_SuspendPropertyChangeListeningDispIds.Add(DispId)
+			_logger.LogDebug("<<< Exiting SuspendPropertyChangeListening(DispId={DispId})", DispId)
         End Sub
 
 
@@ -565,6 +590,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function PropertyOnPageBeingChanged() As Boolean
+			_logger.LogDebug(">>> Entering PropertyOnPageBeingChanged()")
+			_logger.LogDebug("<<< Exiting PropertyOnPageBeingChanged()")
             Return m_SuspendPropertyChangeListeningDispIds.Count > 0
         End Function
 
@@ -657,6 +684,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 '  page isn't open).
 
                 Dim IsCommonProperty As Boolean = (GetCommonPropertyDescriptor(PropertyName) IsNot Nothing)
+				_logger.LogDebug("GetCurrentProperty(dispid={Dispid},PropertyName={PropertyName},obj={Obj}): IsCommonProperty → {IsCommonProperty}", dispid, PropertyName, obj, IsCommonProperty)
                 Dim IsPropertyOnThisPage As Boolean = False
 
                 For Each _controlData As PropertyControlData In ControlData
@@ -664,6 +692,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         Debug.Assert(Not _controlData.IsMissing, "How could this property get successfully retrieved from one page but be IsMissing in another?")
                         Debug.Assert(_controlData.PropertyName.Equals(PropertyName, StringComparison.Ordinal), "GetCurrentProperty: PropertyName doesn't match DISPID")
                         IsPropertyOnThisPage = True
+						_logger.LogDebug("GetCurrentProperty(dispid={Dispid},PropertyName={PropertyName},obj={Obj}): IsPropertyOnThisPage → {IsPropertyOnThisPage}", dispid, PropertyName, obj, IsPropertyOnThisPage)
                         Exit For
                     End If
                 Next
@@ -681,6 +710,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             'If it's not available on an open page, try the common properties
             Dim prop As PropertyDescriptor
             prop = GetCommonPropertyDescriptor(PropertyName)
+			_logger.LogDebug("GetCurrentProperty(dispid={Dispid},PropertyName={PropertyName},obj={Obj}): prop → {Prop}", dispid, PropertyName, obj, prop)
             If prop IsNot Nothing Then
                 obj = GetCommonPropertyValueNative(prop)
                 Return True
@@ -691,6 +721,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Return True
             End If
 
+			_logger.LogDebug("<<< Exiting GetCurrentProperty(dispid={Dispid},PropertyName={PropertyName},obj={Obj})", dispid, PropertyName, obj)
             Return False
         End Function
 
@@ -700,8 +731,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Public Overridable Sub RestoreInitialValues()
+			_logger.LogDebug(">>> Entering RestoreInitialValues()")
             Dim InsideInitSave As Boolean = m_fInsideInit
             m_fInsideInit = True
+			_logger.LogDebug("RestoreInitialValues(): m_fInsideInit → {M_fInsideInit}", m_fInsideInit)
             Try
                 For Each _controlData As PropertyControlData In ControlData
                     _controlData.RestoreInitialValue()
@@ -710,7 +743,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 m_fInsideInit = InsideInitSave
                 'Update current dirty state for the page
                 IsDirty = IsAnyPropertyDirty()
+				_logger.LogDebug("RestoreInitialValues(): IsDirty → {IsDirty}", IsDirty)
             End Try
+			_logger.LogDebug("<<< Exiting RestoreInitialValues()")
         End Sub
 
 
@@ -816,6 +851,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '  a property on the page, and that property is hidden or read-only, the enabled state of the control
         '  will not be changed.
         Protected Sub EnableControl(ByVal control As Control, ByVal enabled As Boolean)
+			_logger.LogDebug(">>> Entering EnableControl(control={Control},enabled={Enabled})", control, enabled)
             If control Is Nothing Then
                 Debug.Fail("control is nothing")
                 Return
@@ -832,6 +868,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             'If it wasn't associated with a PropertyControlData, we can go ahead and enable/disable it directly
             control.Enabled = enabled
+			_logger.LogDebug("EnableControl(control={Control},enabled={Enabled}): control.Enabled → {Arg2}", control, enabled, control.Enabled)
+			_logger.LogDebug("<<< Exiting EnableControl(control={Control},enabled={Enabled})", control, enabled)
         End Sub
 
 
@@ -878,6 +916,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Protected Sub LeaveProjectCheckoutSection()
+			_logger.LogDebug(">>> Entering LeaveProjectCheckoutSection()")
             m_CheckoutSectionCount = m_CheckoutSectionCount - 1
             Debug.Assert(m_CheckoutSectionCount >= 0, "Mismatched EnterProjectCheckoutSection/LeaveProjectCheckoutSection calls")
             If m_CheckoutSectionCount = 0 AndAlso m_ProjectReloadedDuringCheckout Then
@@ -889,10 +928,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Debug.Assert(IsHandleCreated AndAlso Not Handle.Equals(IntPtr.Zero), "We should have a handle still.  Without it, BeginInvoke will fail.")
                     BeginInvoke(New MethodInvoker(AddressOf DelayedDispose))
                 Catch ex As Exception
+					_logger.LogError("Exception in LeaveProjectCheckoutSection(): {Arg0}", ex.getMessage())
                     ' At this point, all we can do is to avoid crashing the shell. 
                     Debug.Fail(String.Format("Failed to queue a delayed Dispose for the property page: {0}", ex))
                 End Try
             End If
+			_logger.LogDebug("<<< Exiting LeaveProjectCheckoutSection()")
         End Sub
 
 
@@ -941,6 +982,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Public Sub CheckoutProjectFile(ByRef ProjectReloaded As Boolean)
+			_logger.LogDebug(">>> Entering CheckoutProjectFile(ProjectReloaded={ProjectReloaded})", ProjectReloaded)
             Dim SccManager As New DesignerFramework.SourceCodeControlManager(ServiceProvider, ProjectHierarchy)
             EnterProjectCheckoutSection()
             Try
@@ -951,6 +993,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ProjectReloaded = ProjectReloadedDuringCheckout
                 LeaveProjectCheckoutSection()
             End Try
+			_logger.LogDebug("<<< Exiting CheckoutProjectFile(ProjectReloaded={ProjectReloaded})", ProjectReloaded)
         End Sub
 
 #End Region
@@ -972,6 +1015,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Protected Overridable Function GetF1HelpKeyword() As String
+			_logger.LogDebug(">>> Entering GetF1HelpKeyword()")
+			_logger.LogDebug("<<< Exiting GetF1HelpKeyword()")
             Return Nothing
         End Function
 
@@ -990,7 +1035,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="HelpTopic">The help string that identifiers the help topic.</param>
         ''' <remarks></remarks>
         Public Overridable Sub Help(ByVal HelpTopic As String)
+			_logger.LogDebug(">>> Entering Help(HelpTopic={HelpTopic})", HelpTopic)
             DesignerFramework.DesignUtil.DisplayTopicFromF1Keyword(ServiceProvider, HelpTopic)
+			_logger.LogDebug("<<< Exiting Help(HelpTopic={HelpTopic})", HelpTopic)
         End Sub
 
         ''' <summary>
@@ -1059,20 +1106,25 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="objects"></param>
         ''' <remarks></remarks>
         Private Sub CheckMultipleProjectsSelected(ByVal objects() As Object)
+			_logger.LogDebug(">>> Entering CheckMultipleProjectsSelected()")
             If objects Is Nothing OrElse objects.Length <= 1 Then
                 'Cannot be multiple projects
             Else
                 Dim NextProj, FirstProj As IVsHierarchy
                 FirstProj = GetProjectHierarchyFromObject(objects(0))
+				_logger.LogDebug("CheckMultipleProjectsSelected(): FirstProj → {FirstProj}", FirstProj)
                 For i As Integer = 1 To objects.Length - 1
                     NextProj = GetProjectHierarchyFromObject(objects(i))
+					_logger.LogDebug("CheckMultipleProjectsSelected(): NextProj → {NextProj}", NextProj)
                     If (NextProj Is Nothing OrElse NextProj IsNot FirstProj) Then
                         Me.m_MultiProjectSelect = True
+						_logger.LogDebug("CheckMultipleProjectsSelected(): Me.m_MultiProjectSelect → {Arg0}", Me.m_MultiProjectSelect)
                         Return
                     End If
                 Next
             End If
             Me.m_MultiProjectSelect = False
+			_logger.LogDebug("<<< Exiting CheckMultipleProjectsSelected()")
         End Sub
 
         ''' <summary>
@@ -1082,6 +1134,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function GetProjectHierarchyFromObject(ByVal ThisObj As Object) As IVsHierarchy
+		_logger.LogDebug(">>> Entering GetProjectHierarchyFromObject(ThisObj={ThisObj})", ThisObj)
 
             Dim Hier As IVsHierarchy = Nothing
             Dim ItemId As UInteger
@@ -1094,6 +1147,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Debug.Fail("Not an IVsBrowseObject, not an IVsCfgBrowseObject")
             End If
 
+			_logger.LogDebug("<<< Exiting GetProjectHierarchyFromObject(ThisObj={ThisObj})", ThisObj)
             Return Hier
         End Function
 
@@ -1110,7 +1164,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   or they may be something else.
         '''</remarks>
         Private Sub IPropertyPageInternal_SetObjects(ByVal objects() As Object) Implements IPropertyPageInternal.SetObjects
+			_logger.LogDebug(">>> Entering IPropertyPageInternal_SetObjects()")
             SetObjects(objects)
+			_logger.LogDebug("<<< Exiting IPropertyPageInternal_SetObjects()")
         End Sub
 
 
@@ -1122,6 +1178,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <remarks></remarks>
         <Conditional("DEBUG")> _
         Private Sub TraceTypeDescriptorCollection(ByVal DebugMessage As String, ByVal Properties As PropertyDescriptorCollection)
+		_logger.LogDebug(">>> Entering TraceTypeDescriptorCollection(DebugMessage={DebugMessage},Properties={Properties})", DebugMessage, Properties)
 #If DEBUG Then
             If Common.Switches.PDExtenders.TraceVerbose Then
                 Trace.WriteLine("PDExtenders: " & DebugMessage)
@@ -1130,6 +1187,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Trace.WriteLine(Prop.Name & " [" & VB.TypeName(Prop) & "]" & ": " & Prop.PropertyType.Name)
                 Next
                 Trace.Unindent()
+				_logger.LogDebug("<<< Exiting TraceTypeDescriptorCollection(DebugMessage={DebugMessage},Properties={Properties})", DebugMessage, Properties)
             End If
 #End If
         End Sub
@@ -1173,6 +1231,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="site"></param>
         ''' <remarks></remarks>
         Protected Overridable Sub OnSetSite(ByVal site As OLE.Interop.IPropertyPageSite)
+		_logger.LogDebug(">>> Entering OnSetSite(site={Site})", site)
         End Sub
 
         ''' <summary>
@@ -1197,6 +1256,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks>Called by ComClass wrapper which maps IPropertyPage2::Apply to here</remarks>
         Public Overridable Sub Apply()
+			_logger.LogDebug(">>> Entering Apply()")
             Dim Successful As Boolean
             Try
                 'NOTE: The code today doesn't really work to allow the parent page do batch saving for child pages
@@ -1214,11 +1274,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     End If
                 Next page
                 Successful = True
+				_logger.LogDebug("Apply(): Successful → {Successful}", Successful)
             Finally
                 If Not m_ProjectReloadedDuringCheckout Then
                     OnApplyComplete(Successful)
                 End If
             End Try
+			_logger.LogDebug("<<< Exiting Apply()")
         End Sub
 
         ''' <summary>
@@ -1234,10 +1296,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   or they may be something else.
         '''</remarks>
         Public Overridable Sub SetObjects(ByVal objects() As Object)
+			_logger.LogDebug(">>> Entering SetObjects()")
             Debug.Assert(m_Site IsNot Nothing OrElse (objects Is Nothing OrElse objects.Length = 0), "SetObjects() called (with non-null objects), but we are not sited!")
             m_Objects = Nothing
+			_logger.LogDebug("SetObjects(): m_Objects → {M_Objects}", m_Objects)
 
             m_fConfigurationSpecificPage = False
+			_logger.LogDebug("SetObjects(): m_fConfigurationSpecificPage → {M_fConfigurationSpecificPage}", m_fConfigurationSpecificPage)
+			_logger.LogDebug("SetObjects(): m_CachedRawPropertiesSuperset → {M_CachedRawPropertiesSuperset}", m_CachedRawPropertiesSuperset)
             m_CachedRawPropertiesSuperset = Nothing
 
             'Clean up any previous event handlers
@@ -1258,6 +1324,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             End If
 
             m_fInsideInit = True
+			_logger.LogDebug("SetObjects(): m_fInsideInit → {M_fInsideInit}", m_fInsideInit)
             Try
                 ' We need make a copy here. Different page shouldn't share a same copy of array!
                 m_Objects = CType(objects.Clone(), Object())
@@ -1268,11 +1335,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ' ExtensibilityObjects
                 '
                 m_DTE = Nothing
+				_logger.LogDebug("SetObjects(): m_DTE → {M_DTE}", m_DTE)
+				_logger.LogDebug("SetObjects(): m_DTEProject → {M_DTEProject}", m_DTEProject)
                 m_DTEProject = Nothing
 
                 Dim Hier As IVsHierarchy = Nothing
                 Dim ItemId As UInteger
                 Dim ThisObj As Object = m_Objects(0)
+				_logger.LogDebug("SetObjects(): ThisObj → {ThisObj}", ThisObj)
 
                 'Get the IVSHierarchy for the project (we ignore the returned ItemId), and while we're at it,
                 '  figure out whether this page is specific to individual configurations or common to all
@@ -1290,6 +1360,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
                 Debug.Assert(Hier IsNot Nothing, "Should have thrown")
                 m_ProjectHierarchy = Hier
+				_logger.LogDebug("SetObjects(): m_ProjectHierarchy → {M_ProjectHierarchy}", m_ProjectHierarchy)
 
                 Dim hr As Integer
                 Dim obj As Object = Nothing
@@ -1304,6 +1375,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 hr = Hier.GetProperty(VSITEMID.ROOT, __VSHPROPID.VSHPROPID_BrowseObject, obj)
                 If TypeOf obj Is VSLangProj.ProjectProperties Then
                     m_ProjectPropertiesObject = CType(obj, VSLangProj.ProjectProperties)
+					_logger.LogDebug("SetObjects(): m_ProjectPropertiesObject → {M_ProjectPropertiesObject}", m_ProjectPropertiesObject)
                 ElseIf m_DTEProject IsNot Nothing Then
                     If TypeOf m_DTEProject.Object Is VSLangProj.ProjectProperties Then
                         m_ProjectPropertiesObject = CType(m_DTEProject.Object, VSLangProj.ProjectProperties)
@@ -1312,6 +1384,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         m_ProjectPropertiesObject = Nothing
                     End If
                     obj = Nothing
+					_logger.LogDebug("SetObjects(): obj → {Obj}", obj)
                 End If
                 obj = Nothing
 
@@ -1324,10 +1397,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 '... First for the actual objects passed in to SetObjects
                 Try
                     m_ExtendedObjects = aem.GetExtendedObjects(objects)
+					_logger.LogDebug("SetObjects(): m_ExtendedObjects → {M_ExtendedObjects}", m_ExtendedObjects)
                     Debug.Assert(m_ExtendedObjects IsNot Nothing, "Extended objects unavailable")
 
                     m_ObjectsPropertyDescriptorsArray = New PropertyDescriptorCollection(objects.Length - 1) {}
+					_logger.LogDebug("SetObjects(): m_ObjectsPropertyDescriptorsArray → {M_ObjectsPropertyDescriptorsArray}", m_ObjectsPropertyDescriptorsArray)
                     For i As Integer = 0 To objects.Length - 1
+			_logger.LogError("Exception in SetObjects(): {Arg0}", ex.getMessage())
+			_logger.LogDebug("<<< Exiting SetObjects()")
                         Debug.Assert(objects(i) IsNot Nothing)
 #If DEBUG Then
                         If Common.Switches.PDExtenders.TraceVerbose Then
@@ -1355,6 +1432,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     '  extended properties from that, so no need to repeat it (can be performance intensive).
                     Debug.Assert(Not m_fConfigurationSpecificPage)
                     m_CommonPropertyDescriptors = m_ObjectsPropertyDescriptorsArray(0)
+					_logger.LogDebug("SetObjects(): m_CommonPropertyDescriptors → {M_CommonPropertyDescriptors}", m_CommonPropertyDescriptors)
                 Else
                     Try
                         Dim ExtendedCommonProperties() As Object = aem.GetExtendedObjects(New Object() {CommonPropertiesObject})
@@ -1405,9 +1483,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Protected Sub AddChangeHandlers()
+		_logger.LogDebug(">>> Entering AddChangeHandlers()")
 
             For Each _controlData As PropertyControlData In ControlData
                 _controlData.AddChangeHandlers()
+				_logger.LogDebug("<<< Exiting AddChangeHandlers()")
             Next _controlData
 
         End Sub
@@ -1424,12 +1504,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Protected Overridable Function GetPropertyControl(ByVal PropertyId As Integer) As Control
+			_logger.LogDebug(">>> Entering GetPropertyControl(PropertyId={PropertyId})", PropertyId)
             For Each ControlData As PropertyControlData In Me.ControlData
                 If ControlData.DispId = PropertyId Then
                     Return ControlData.FormControl
                 End If
             Next ControlData
 
+			_logger.LogDebug("<<< Exiting GetPropertyControl(PropertyId={PropertyId})", PropertyId)
             Return Nothing
         End Function
 
@@ -1546,6 +1628,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="dataControl"></param>
         ''' <remarks></remarks>
         Protected Sub SkipValidating(ByVal dataControl As Control)
+			_logger.LogDebug(">>> Entering SkipValidating(dataControl={DataControl})", dataControl)
             If m_delayValidationQueue IsNot Nothing Then
                 For Each item As PropertyControlData In ControlData
                     If item.FormControl Is dataControl Then
@@ -1554,6 +1637,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     End If
                 Next item
             End If
+			_logger.LogDebug("<<< Exiting SkipValidating(dataControl={DataControl})", dataControl)
         End Sub
 
         ''' <summary>

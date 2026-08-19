@@ -45,10 +45,14 @@ type public Fsi() as this =
     let mutable targetProfile: string | null = null
 
     let mutable toolPath: string =
+        Log.LogDebug(">>> Entering mutable(toolPath={ToolPath},string={String})", toolPath, string)
         let locationOfThisDll =
+            Log.LogDebug(">>> Entering locationOfThisDll()")
             try
+                Log.LogDebug("<<< Exiting locationOfThisDll()")
                 Some(Path.GetDirectoryName(typeof<Fsi>.Assembly.Location))
             with _ ->
+                Log.LogError("Exception in locationOfThisDll(): {Arg0}", _.Message)
                 None
 
         match FSharpEnvironment.BinFolderOfDefaultFSharpCompiler(locationOfThisDll) with
@@ -67,8 +71,10 @@ type public Fsi() as this =
     do this.YieldDuringToolExecution <- true
 
     let generateCommandLineBuilder () =
+        Log.LogDebug(">>> Entering generateCommandLineBuilder()")
         let builder = new FSharpCommandLineBuilder()
 
+        Log.LogDebug("generateCommandLineBuilder(): builder → {Builder}", builder)
         builder.AppendSwitchIfNotNull("--codepage:", codePage)
 
         builder.AppendSwitchIfNotNull("--langversion:", langVersion)
@@ -103,11 +109,14 @@ type public Fsi() as this =
         builder.AppendSwitchIfNotNull("--warn:", warningLevel)
 
         if treatWarningsAsErrors then
+            Log.LogDebug("<<< Exiting generateCommandLineBuilder()")
             builder.AppendSwitch("--warnaserror")
 
         // Change warning 76, HashReferenceNotAllowedInNonScript/HashDirectiveNotAllowedInNonScript/HashIncludeNotAllowedInNonScript, into an error
         let warningsAsErrorsArray =
+            Log.LogDebug(">>> Entering warningsAsErrorsArray()")
             match warningsAsErrors with
+                Log.LogDebug("<<< Exiting warningsAsErrorsArray()")
             | Null -> [| "76" |]
             | NonNull warningsAsErrors -> (warningsAsErrors + " 76 ").Split([| ' '; ';'; ',' |], StringSplitOptions.RemoveEmptyEntries)
 
@@ -159,6 +168,9 @@ type public Fsi() as this =
     let mutable bufferLimit = None
 
     let textOutput =
+        Log.LogDebug(">>> Entering textOutput()")
+        Log.LogDebug(">>> Entering TextOutput()")
+        Log.LogDebug("<<< Exiting TextOutput()")
         lazy System.Collections.Generic.Queue<_>(defaultArg bufferLimit 1024)
 
     override this.LogEventsFromTextOutput(line, msgImportance) =
@@ -352,8 +364,10 @@ type public Fsi() as this =
             | null -> base.ExecuteTool(pathToTool, responseFileCommands, commandLineCommands)
             | _ ->
                 let invokeCompiler baseCallDelegate =
+                    Log.LogDebug(">>> Entering invokeCompiler(baseCallDelegate={BaseCallDelegate})", baseCallDelegate)
                     try
                         let ret =
+                            Log.LogDebug(">>> Entering ret()")
                             (host.GetType())
                                 .InvokeMember(
                                     "Compile",
@@ -368,6 +382,7 @@ type public Fsi() as this =
                                         box (capturedArguments |> List.toArray)
                                         box (capturedFilenames |> List.toArray)
                                     |],
+                                    Log.LogDebug("<<< Exiting ret()")
                                     CultureInfo.InvariantCulture
                                 )
 
@@ -384,6 +399,7 @@ type public Fsi() as this =
                     | _ -> reraise ()
 
                 let baseCallDelegate =
+                    Log.LogDebug(">>> Entering baseCallDelegate()")
                     Func<int>(fun () -> fsi.BaseExecuteTool(pathToTool, responseFileCommands, commandLineCommands))
 
                 try
@@ -418,6 +434,7 @@ type public Fsi() as this =
     member internal fsi.InternalGenerateResponseFileCommands() = fsi.GenerateResponseFileCommands()
 
     member internal fsi.InternalExecuteTool(pathToTool, responseFileCommands, commandLineCommands) =
+        Log.LogDebug(">>> Entering internal(commandLineCommands={CommandLineCommands})", commandLineCommands)
         fsi.ExecuteTool(pathToTool, responseFileCommands, commandLineCommands)
 
     member internal _.GetCapturedArguments() =

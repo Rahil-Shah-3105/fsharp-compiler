@@ -10,6 +10,7 @@ open Microsoft.VisualStudio.TextManager.Interop
 open Microsoft.VisualStudio.Utilities
 open Microsoft.VisualStudio.ComponentModelHost
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type ShellPackage = Microsoft.VisualStudio.Shell.Package
 
 [<RequireQualifiedAccess>]
@@ -33,18 +34,23 @@ module Constants =
 type FSharpEditorFactory(parentPackage: ShellPackage) =
 
     let serviceProvider =
+        _logBlock.LogDebug(">>> Entering serviceProvider()")
         if parentPackage = null then
+            _logBlock.LogDebug("<<< Exiting serviceProvider()")
             nullArg "parentPackage"
 
         parentPackage :> IServiceProvider
 
     let componentModel =
+        _logBlock.LogDebug(">>> Entering componentModel()")
         serviceProvider.GetService(typeof<SComponentModel>) :?> IComponentModel
 
     let editorAdaptersFactoryService =
+        _logBlock.LogDebug(">>> Entering editorAdaptersFactoryService()")
         componentModel.GetService<IVsEditorAdaptersFactoryService>()
 
     let contentTypeRegistryService =
+        _logBlock.LogDebug(">>> Entering contentTypeRegistryService()")
         componentModel.GetService<IContentTypeRegistryService>()
 
     let setWindowBuffer
@@ -57,14 +63,18 @@ type FSharpEditorFactory(parentPackage: ShellPackage) =
         // If the text buffer is marked as read-only, ensure that the padlock icon is displayed
         // next the new window's title and that [Read Only] is appended to title.
         let readOnlyFlags =
+            _logBlock.LogDebug(">>> Entering readOnlyFlags()")
             (BUFFERSTATEFLAGS.BSF_FILESYS_READONLY ||| BUFFERSTATEFLAGS.BSF_USER_READONLY)
             |> LanguagePrimitives.EnumToValue
+            _logBlock.LogDebug("<<< Exiting readOnlyFlags()")
             |> uint32
 
         let mutable textBufferFlags = 0u
 
         let readOnlyStatus =
+            _logBlock.LogDebug(">>> Entering readOnlyStatus()")
             if
+            _logBlock.LogDebug("<<< Exiting readOnlyStatus()")
                 (ErrorHandler.Succeeded(textBuffer.GetStateFlags(&textBufferFlags))
                  && 0u <> (textBufferFlags &&& readOnlyFlags))
             then
@@ -73,6 +83,7 @@ type FSharpEditorFactory(parentPackage: ShellPackage) =
                 READONLYSTATUS.ROSTATUS_NotReadOnly
 
         let codeWindow =
+            _logBlock.LogDebug(">>> Entering codeWindow()")
             editorAdaptersFactoryService.CreateVsCodeWindowAdapter(oleServiceProvider)
 
         codeWindow.SetBuffer(textBuffer :?> IVsTextLines) |> ignore
@@ -128,16 +139,20 @@ type FSharpEditorFactory(parentPackage: ShellPackage) =
                 else
                     // We need to create a text buffer now.
                     let contentType =
+                        _logBlock.LogDebug(">>> Entering contentType()")
                         contentTypeRegistryService.GetContentType(Constants.FSharpContentType)
 
                     let textBuffer =
+                        _logBlock.LogDebug(">>> Entering textBuffer()")
                         editorAdaptersFactoryService.CreateVsTextBufferAdapter(oleServiceProvider, contentType)
 
                     setWindowBuffer oleServiceProvider textBuffer &ppunkDocView &ppunkDocData &pbstrEditorCaption
 
         member _.MapLogicalView(rguidLogicalView, pbstrPhysicalView) =
+            _logBlock.LogDebug(">>> Entering MapLogicalView(rguidLogicalView={RguidLogicalView},pbstrPhysicalView={PbstrPhysicalView})", rguidLogicalView, pbstrPhysicalView)
             pbstrPhysicalView <- null
 
+            _logBlock.LogDebug("<<< Exiting MapLogicalView(rguidLogicalView={RguidLogicalView},pbstrPhysicalView={PbstrPhysicalView})", rguidLogicalView, pbstrPhysicalView)
             match rguidLogicalView with
             | x when
                 x = VSConstants.LOGVIEWID.Primary_guid
@@ -149,5 +164,7 @@ type FSharpEditorFactory(parentPackage: ShellPackage) =
             | _ -> VSConstants.E_NOTIMPL
 
         member _.SetSite(packageServiceProvider) =
+            _logBlock.LogDebug(">>> Entering SetSite(packageServiceProvider={PackageServiceProvider})", packageServiceProvider)
             oleServiceProviderOpt <- Some packageServiceProvider
+            _logBlock.LogDebug("<<< Exiting SetSite(packageServiceProvider={PackageServiceProvider})", packageServiceProvider)
             VSConstants.S_OK

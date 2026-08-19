@@ -21,7 +21,9 @@ open FSharp.Compiler.Syntax
 open FSharp.Compiler.Text
 open FSharp.Compiler.Text
 open FSharp.Compiler.Tokenization
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 module internal TaggedText =
     let appendTo (sb: System.Text.StringBuilder) (t: TaggedText) = sb.Append t.Text |> ignore 
  
@@ -37,8 +39,10 @@ type internal FSharpMethodListForAMethodTip_DEPRECATED(documentationBuilder: IDo
 
     // Compute the tuple end points
     let tupleEnds = 
+        LogRiteLogging._logger.LogDebug(">>> Entering tupleEnds()")
         let oneColAfter ((l,c): Position01) = (l,c+1)
         let oneColBefore ((l,c): Position01) = (l,c-1)
+        LogRiteLogging._logger.LogDebug("<<< Exiting tupleEnds()")
         [| yield Position.toZ nwpl.LongIdStartLocation
            yield Position.toZ nwpl.LongIdEndLocation
            yield oneColAfter (Position.toZ nwpl.OpenParenLocation)
@@ -50,10 +54,13 @@ type internal FSharpMethodListForAMethodTip_DEPRECATED(documentationBuilder: IDo
     let safe i dflt f = if 0 <= i && i < methods.Length then f methods.[i] else dflt
 
     let parameterRanges =
+        LogRiteLogging._logger.LogDebug(">>> Entering parameterRanges()")
         let ss = snapshot
+        LogRiteLogging._logger.LogDebug("<<< Exiting parameterRanges()")
         [|  // skip 2 because don't want longid start&end, just want open paren and tuple ends
             for (sl,sc),(el,ec) in tupleEnds |> Seq.skip 2 |> Seq.pairwise do
                 let span = ss.CreateTrackingSpan(MakeSpan(ss,sl,sc,el,ec), SpanTrackingMode.EdgeInclusive)
+                LogRiteLogging._logger.LogDebug("parameterRanges(): span → {Span}", span)
                 yield span  |]
 
     let getParameters (m : MethodGroupItem) =  if isThisAStaticArgumentsTip then m.StaticParameters else m.Parameters
@@ -141,9 +148,14 @@ type internal FSharpDeclarations_DEPRECATED(documentationBuilder, declarations: 
             let decls = 
                 // Find the first prefix giving a non-empty declaration set after filtering
                 seq { for i in filterText.Length-1 .. -1 .. 0 do 
+                            LogRiteLogging._logger.LogDebug(">>> Entering trimmedDeclarations(filterText={FilterText})", filterText)
                             let filterTextPrefix = filterText.[0..i]
+                            LogRiteLogging._logger.LogDebug(">>> Entering decls()")
                             match tab.TryGetValue filterTextPrefix with
-                            | true, decls -> yield decls
+                                LogRiteLogging._logger.LogDebug("<<< Exiting trimmedDeclarations(filterText={FilterText})", filterText)
+                            | true, decls ->
+                              LogRiteLogging._logger.LogDebug("<<< Exiting decls()")
+                              yield decls
                             | false, _ -> yield declarations |> Array.filter (fun s -> matcher.MatchSingleWordPattern(s.NameInList, filterTextPrefix)<>null) 
                       yield declarations }
                 |> Seq.tryFind (fun arr -> arr.Length > 0)
@@ -243,12 +255,16 @@ type internal FSharpDeclarations_DEPRECATED(documentationBuilder, declarations: 
         let decls = trimmedDeclarations filterText
         let compareStrings(s,t,l,b : bool) = System.String.Compare(s,0,t,0,l,b)
         let tryFindDeclIndex text length ignoreCase = 
+            LogRiteLogging._logger.LogDebug(">>> Entering tryFindDeclIndex(text={Text},length={Length},ignoreCase={IgnoreCase})", text, length, ignoreCase)
             decls 
+            LogRiteLogging._logger.LogDebug("<<< Exiting tryFindDeclIndex(text={Text},length={Length},ignoreCase={IgnoreCase})", text, length, ignoreCase)
             |> Array.tryFindIndex (fun d -> compareStrings(d.NameInList, text, length, ignoreCase) = 0)
         // The best match is the first item that begins with the longest prefix of the 
         // given word (value).  
         let rec findMatchOfLength len ignoreCase = 
+            LogRiteLogging._logger.LogDebug(">>> Entering findMatchOfLength(len={Len},ignoreCase={IgnoreCase})", len, ignoreCase)
             if len = 0 then
+                LogRiteLogging._logger.LogDebug("<<< Exiting findMatchOfLength(len={Len},ignoreCase={IgnoreCase})", len, ignoreCase)
                 let indexLastBestMatch = tryFindDeclIndex lastBestMatch lastBestMatch.Length ignoreCase
                 match indexLastBestMatch with
                 | Some index -> (index, false, false)
@@ -270,7 +286,9 @@ type internal FSharpDeclarations_DEPRECATED(documentationBuilder, declarations: 
         index <- i
         uniqueMatch <- u
         let preselect =
+            LogRiteLogging._logger.LogDebug(">>> Entering preselect()")
             // select an item in the list if what the user has typed is a prefix...
+            LogRiteLogging._logger.LogDebug("<<< Exiting preselect()")
             p || (
                 // ... or if the list has filtered down to a single item, and the user's text is still a 'match'
                 // for example, "System.Console.WrL" will filter down to one, and still be a match, whereas
@@ -316,10 +334,13 @@ type internal FSharpIntellisenseInfo_DEPRECATED
         inherit IntellisenseInfo_DEPRECATED() 
 
         let methodList = 
+          LogRiteLogging._logger.LogDebug(">>> Entering methodList()")
           if provideMethodList then 
+            LogRiteLogging._logger.LogDebug("<<< Exiting methodList()")
             try
                 // go ahead and compute this now, on this background thread, so will have info ready when UI thread asks
                 let noteworthyParamInfoLocations = untypedResults.FindParameterLocations(Position.fromZ brLine brCol)
+                LogRiteLogging._logger.LogDebug("methodList(): noteworthyParamInfoLocations → {NoteworthyParamInfoLocations}", noteworthyParamInfoLocations)
 
                 // we need some typecheck info, even if stale, in order to look up e.g. method overload types/xmldocs
                 if typedResults.HasFullTypeCheckInfo then 
@@ -335,6 +356,7 @@ type internal FSharpIntellisenseInfo_DEPRECATED
                         // the name you just typed, but fresh enough that you do have the right name-resolution-environment to look up the name.
                         let lidEnd = nwpl.LongIdEndLocation
                         let methods = typedResults.GetMethods(lidEnd.Line, lidEnd.Column, "", Some names)
+                        LogRiteLogging._logger.LogDebug("methodList(): methods → {Methods}", methods)
                         
                         // If the name is an operator ending with ">" then it is a mistake 
                         // we can't tell whether "  >(" is a generic method call or an operator use 
@@ -349,9 +371,12 @@ type internal FSharpIntellisenseInfo_DEPRECATED
                             // both point to the same longId.  However we can look at the character at the 'OpenParen' location and see if it is a '(' or a '<' and then
                             // filter the "methods" list accordingly.
                             let isThisAStaticArgumentsTip =
+                                LogRiteLogging._logger.LogDebug(">>> Entering isThisAStaticArgumentsTip()")
                                 let parenLine, parenCol = Position.toZ nwpl.OpenParenLocation 
                                 let textAtOpenParenLocation =
+                                    LogRiteLogging._logger.LogDebug(">>> Entering textAtOpenParenLocation()")
                                     if brSnapshot=null then
+                                        LogRiteLogging._logger.LogDebug("<<< Exiting textAtOpenParenLocation()")
                                         // we are unit testing, use the view
                                         let _hr, buf = view.GetBuffer()
                                         let _hr, s = buf.GetLineText(parenLine, parenCol, parenLine, parenCol+1)  
@@ -364,9 +389,11 @@ type internal FSharpIntellisenseInfo_DEPRECATED
                                 else
                                     false  // note: textAtOpenParenLocation is not necessarily otherwise "(", for example in "sin 42.0" it is "4"
                             let filteredMethods =
+                                LogRiteLogging._logger.LogDebug(">>> Entering filteredMethods()")
                                 [| for m in methods.Methods do 
                                         if (isThisAStaticArgumentsTip && m.StaticParameters.Length > 0) ||
                                            (not isThisAStaticArgumentsTip && m.HasParameters) then   // need to distinguish TP<...>(...)  angle brackets tip from parens tip
+                                            LogRiteLogging._logger.LogDebug("<<< Exiting filteredMethods()")
                                             yield m |]
                             if filteredMethods.Length <> 0 then
                                 Some (FSharpMethodListForAMethodTip_DEPRECATED(documentationBuilder, methods.MethodName, filteredMethods, nwpl, brSnapshot, isThisAStaticArgumentsTip) :> MethodListForAMethodTip_DEPRECATED)
@@ -391,16 +418,23 @@ type internal FSharpIntellisenseInfo_DEPRECATED
             // 2. treatTokenAsIdentifier=true - even if raw token was recognized as operator we'll use different branch 
             // that calls QuickParse.GetCompleteIdentifierIsland and then tries previous column...
             let rec getDataTip alwaysTreatTokenAsIdentifier =
+                LogRiteLogging._logger.LogDebug(">>> Entering getDataTip(alwaysTreatTokenAsIdentifier=<redacted>)")
                 let token = colorizer.Value.GetTokenInfoAt(VsTextLines.TextColorState (VsTextView.Buffer view),line,col)
 
+                LogRiteLogging._logger.LogDebug("<<< Exiting getDataTip(alwaysTreatTokenAsIdentifier=<redacted>)")
+                LogRiteLogging._logger.LogWarning("getDataTip(alwaysTreatTokenAsIdentifier=<redacted>): token → {Token}", token)
                 try
                     let lineText = VsTextLines.LineText (VsTextView.Buffer view) line
+                    LogRiteLogging._logger.LogDebug("getDataTip(alwaysTreatTokenAsIdentifier=<redacted>): lineText → {LineText}", lineText)
                     
                     // Try the actual column first...
                     let tokenTag, col, possibleIdentifier, makeSecondAttempt =
+                      LogRiteLogging._logger.LogDebug(">>> Entering tokenTag(makeSecondAttempt={MakeSecondAttempt})", makeSecondAttempt)
                       if token.Type = TokenType.Operator && not alwaysTreatTokenAsIdentifier then                      
+                          LogRiteLogging._logger.LogDebug("<<< Exiting tokenTag(makeSecondAttempt={MakeSecondAttempt})", makeSecondAttempt)
                           let tag, startCol, endCol = OperatorToken.asIdentifier_DEPRECATED token                      
                           let op = lineText.Substring(startCol, endCol - startCol)
+                          LogRiteLogging._logger.LogDebug("tokenTag(makeSecondAttempt={MakeSecondAttempt}): op → {Op}", makeSecondAttempt, op)
                           tag, startCol, Some(op, endCol, false), true
                       else
                           match (QuickParse.GetCompleteIdentifierIsland false lineText col) with
@@ -408,6 +442,7 @@ type internal FSharpIntellisenseInfo_DEPRECATED
                               // Try the previous column & get the token info for it
                               let tokenTag = 
                                   let token = colorizer.Value.GetTokenInfoAt(VsTextLines.TextColorState (VsTextView.Buffer view),line,col - 1)
+                                  LogRiteLogging._logger.LogWarning("tokenTag(): token → {Token}", token)
                                   token.Token 
                               let possibleIdentifier = QuickParse.GetCompleteIdentifierIsland false lineText (col - 1)
                               tokenTag, col - 1, possibleIdentifier, false
@@ -463,11 +498,16 @@ type internal FSharpIntellisenseInfo_DEPRECATED
             async {
                 try
                     let isInCommentOrString =
+                        LogRiteLogging._logger.LogDebug(">>> Entering isInCommentOrString()")
                         let tokenInfo = colorizer.Value.GetTokenInfoAt(VsTextLines.TextColorState (VsTextView.Buffer view),line,col)
                         let prevCol = max 0 (col - 1)
+                        LogRiteLogging._logger.LogDebug("isInCommentOrString(): prevCol → {PrevCol}", prevCol)
+                        LogRiteLogging._logger.LogDebug("isInCommentOrString(): tokenInfo → {TokenInfo}", tokenInfo)
                         let prevTokenInfo = colorizer.Value.GetTokenInfoAt(VsTextLines.TextColorState (VsTextView.Buffer view),line,prevCol)
+                        LogRiteLogging._logger.LogDebug("isInCommentOrString(): prevTokenInfo → {PrevTokenInfo}", prevTokenInfo)
                         // denotes if we got token that matches exact specified position or it was just last token before EOF
                         let exactMatch = col >= tokenInfo.StartIndex && col <= tokenInfo.EndIndex
+                        LogRiteLogging._logger.LogDebug("<<< Exiting isInCommentOrString()")
                         exactMatch && ((tokenInfo.Color = TokenColor.Comment && prevTokenInfo.Color = TokenColor.Comment) || 
                                        (tokenInfo.Color = TokenColor.String  && prevTokenInfo.Color = TokenColor.String))
                     if isInCommentOrString then
@@ -493,7 +533,9 @@ type internal FSharpIntellisenseInfo_DEPRECATED
                             return null
                         else
                             let untypedParseInfoOpt =
+                                LogRiteLogging._logger.LogDebug(">>> Entering untypedParseInfoOpt()")
                                 if reason = BackgroundRequestReason.MemberSelect || reason = BackgroundRequestReason.DisplayMemberList || reason = BackgroundRequestReason.CompleteWord then
+                                    LogRiteLogging._logger.LogDebug("<<< Exiting untypedParseInfoOpt()")
                                     Some untypedResults
                                 else
                                     None
@@ -517,17 +559,25 @@ type internal FSharpIntellisenseInfo_DEPRECATED
 
         override this.GetF1KeywordString(span : TextSpan, context : IVsUserContext) : unit =
             let shouldTryToFindIdentToTheLeft (token : FSharpTokenInfo) =
+                LogRiteLogging._logger.LogDebug(">>> Entering shouldTryToFindIdentToTheLeft(token=<redacted>)")
                 match token.CharClass with
+                    LogRiteLogging._logger.LogDebug("<<< Exiting shouldTryToFindIdentToTheLeft(token=<redacted>)")
                 | FSharpTokenCharKind.WhiteSpace -> true
                 | FSharpTokenCharKind.Delimiter -> true
                 | _ -> false
 
             let keyword =
+                LogRiteLogging._logger.LogDebug(">>> Entering keyword()")
                 let line = span.iStartLine
+                LogRiteLogging._logger.LogDebug("<<< Exiting keyword()")
                 let lineText = VsTextLines.LineText (VsTextView.Buffer view) line                       
+                LogRiteLogging._logger.LogDebug("keyword(): lineText → {LineText}", lineText)
                 let tokenInformation, col =
+                    LogRiteLogging._logger.LogDebug(">>> Entering tokenInformation(col={Col})", col)
                     let col = 
+                        LogRiteLogging._logger.LogDebug(">>> Entering col()")
                         if span.iStartIndex = lineText.Length && span.iStartIndex > 0 then
+                            LogRiteLogging._logger.LogDebug("<<< Exiting col()")
                             // if we are at the end of the line, we always step back one character
                             span.iStartIndex - 1
                         else
@@ -582,6 +632,7 @@ type internal FSharpIntellisenseInfo_DEPRECATED
           
         // for tests
         member this.GotoDefinition (textView, line, column) =
+            LogRiteLogging._logger.LogDebug(">>> Entering GotoDefinition(textView={TextView},line={Line},column={Column})", textView, line, column)
             GotoDefinition.GotoDefinition_DEPRECATED (colorizer.Value, typedResults, textView, line, column)
 
         override this.Goto (textView, line, column) =
@@ -589,6 +640,8 @@ type internal FSharpIntellisenseInfo_DEPRECATED
 
         // This is called on the UI thread after fresh full typecheck results are available
         member this.OnParseFileOrCheckFileComplete(source: IFSharpSource_DEPRECATED) =
+            LogRiteLogging._logger.LogDebug(">>> Entering OnParseFileOrCheckFileComplete(source={Source})", source)
             for line in colorizer.Value.SetExtraColorizations(typedResults.GetSemanticClassification(None, RelatedSymbolUseKind.All)) do
+                LogRiteLogging._logger.LogDebug("<<< Exiting OnParseFileOrCheckFileComplete(source={Source})", source)
                 source.RecolorizeLine line
 

@@ -15,29 +15,39 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TcGlobals
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type FormatItem = Simple of TType | FuncAndVal
 
 let copyAndFixupFormatTypar g m tp =
+    capturingLogger.LogDebug(">>> Entering copyAndFixupFormatTypar(g={G},m={M},tp={Tp})", g, m, tp)
     let _,_,tinst = FreshenAndFixupTypars g m TyparRigidity.Flexible [] [] [tp]
+    capturingLogger.LogDebug("<<< Exiting copyAndFixupFormatTypar(g={G},m={M},tp={Tp})", g, m, tp)
     List.head tinst
 
 let lowestDefaultPriority = 0 (* See comment on TyparConstraint.DefaultsTo *)
 
 let mkFlexibleFormatTypar g m tys dfltTy =
+    capturingLogger.LogDebug(">>> Entering mkFlexibleFormatTypar(g={G},m={M},tys={Tys},dfltTy={DfltTy})", g, m, tys, dfltTy)
     let tp = Construct.NewTypar (TyparKind.Type, TyparRigidity.Rigid, SynTypar(mkSynId m "fmt",TyparStaticReq.HeadType,true),false,TyparDynamicReq.Yes,[],false,false)
     tp.SetConstraints [ TyparConstraint.SimpleChoice (tys,m); TyparConstraint.DefaultsTo (lowestDefaultPriority,dfltTy,m)]
+    capturingLogger.LogDebug("<<< Exiting mkFlexibleFormatTypar(g={G},m={M},tys={Tys},dfltTy={DfltTy})", g, m, tys, dfltTy)
+    capturingLogger.LogDebug("mkFlexibleFormatTypar(g={G},m={M},tys={Tys},dfltTy={DfltTy}): tp → {Tp}", g, m, tys, dfltTy, tp)
     copyAndFixupFormatTypar g m tp
 
 let mkFlexibleIntFormatTypar (g: TcGlobals) m =
+    capturingLogger.LogDebug(">>> Entering mkFlexibleIntFormatTypar(g={G})", g)
     mkFlexibleFormatTypar g m [ g.byte_ty; g.int16_ty; g.int32_ty; g.int64_ty;  g.sbyte_ty; g.uint16_ty; g.uint32_ty; g.uint64_ty;g.nativeint_ty;g.unativeint_ty; ] g.int_ty
 
 let mkFlexibleDecimalFormatTypar (g: TcGlobals) m =
+    capturingLogger.LogDebug(">>> Entering mkFlexibleDecimalFormatTypar(g={G})", g)
     mkFlexibleFormatTypar g m [ g.decimal_ty ] g.decimal_ty
 
 let mkFlexibleFloatFormatTypar (g: TcGlobals) m =
+    capturingLogger.LogDebug(">>> Entering mkFlexibleFloatFormatTypar(g={G})", g)
     mkFlexibleFormatTypar g m [ g.float_ty; g.float32_ty; g.decimal_ty ] g.float_ty
 
 let stringFormatTy (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering stringFormatTy(g={G})", g)
     if g.checkNullness && g.langFeatureNullness then g.string_ty_ambivalent else g.string_ty
 
 type FormatInfoRegister =
@@ -47,15 +57,22 @@ type FormatInfoRegister =
     mutable precision      : bool}
 
 let newInfo () =
+  capturingLogger.LogDebug(">>> Entering newInfo()")
   { leftJustify    = false
     numPrefixIfPos = None
     addZeros       = false
+    capturingLogger.LogDebug("newInfo(): numPrefixIfPos → {NumPrefixIfPos}", numPrefixIfPos)
+    capturingLogger.LogDebug("newInfo(): precision → {Precision}", precision)
+    capturingLogger.LogDebug("newInfo(): addZeros → {AddZeros}", addZeros)
+    capturingLogger.LogDebug("<<< Exiting newInfo()")
     precision      = false}
 
 let escapeDotnetFormatString str =
     str
     // We need to double '{' and '}', because even if they were escaped in the
+    capturingLogger.LogDebug(">>> Entering escapeDotnetFormatString(str={Str})", str)
     // original string, extra curly braces were stripped away by the F# lexer.
+    capturingLogger.LogDebug("<<< Exiting escapeDotnetFormatString(str={Str})", str)
     |> Seq.collect (fun x -> if x = '{' || x = '}' then [x;x] else [x])
     |> String.Concat
 
@@ -67,6 +84,7 @@ let (|PrefixedBy|_|) (prefix: string) (str: string) =
         ValueNone
 
 let makeFmts (context: FormatStringCheckContext) (fragRanges: range list) (fmt: string) =
+    capturingLogger.LogDebug(">>> Entering makeFmts(context={Context})", context)
     // Splits the string on interpolation holes based on fragment ranges.
     // Returns a list of tuples in the form of: offset * fragment as a string * original range of the fragment
     // where "offset" is the offset between beginning of the original range and where the string content begins
@@ -81,6 +99,7 @@ let makeFmts (context: FormatStringCheckContext) (fragRanges: range list) (fmt: 
     let mutable delimLen = 1
 
     let mutable nQuotes = 1
+    capturingLogger.LogDebug("<<< Exiting makeFmts(context={Context})", context)
     [ for i, r in List.indexed fragRanges do
         if r.StartLine - 1 < lineStartPositions.Length && r.EndLine - 1 < lineStartPositions.Length then
             let startIndex = lineStartPositions[r.StartLine - 1] + r.StartColumn
@@ -115,9 +134,12 @@ let makeFmts (context: FormatStringCheckContext) (fragRanges: range list) (fmt: 
 module internal Parse =
 
     let flags (info: FormatInfoRegister) (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering flags(info={Info})", info)
         let len = fmt.Length
         let rec go pos =
+            capturingLogger.LogDebug(">>> Entering go(pos={Pos})", pos)
             if pos >= len then failwith (FSComp.SR.forMissingFormatSpecifier())
+            capturingLogger.LogDebug("<<< Exiting go(pos={Pos})", pos)
             match fmt[pos] with
             | '-' ->
                 if info.leftJustify then failwith (FSComp.SR.forFlagSetTwice("-"))
@@ -135,30 +157,40 @@ module internal Parse =
                 if info.numPrefixIfPos <> None then failwith (FSComp.SR.forPrefixFlagSpacePlusSetTwice())
                 info.numPrefixIfPos <- Some ' '
                 go (pos+1)
-            | '#' -> failwith (FSComp.SR.forHashSpecifierIsInvalid())
+            | '#' ->
+              capturingLogger.LogDebug(">>> Entering go(pos={Pos},n={N})", pos, n)
+              capturingLogger.LogDebug("<<< Exiting go(pos={Pos},n={N})", pos, n)
+              failwith (FSComp.SR.forHashSpecifierIsInvalid())
             | _ -> pos
         go fmtPos
 
     let rec digitsPrecision (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering digitsPrecision(fmt={Fmt})", fmt)
         if fmtPos >= fmt.Length then failwith (FSComp.SR.forBadPrecision())
+        capturingLogger.LogDebug("<<< Exiting digitsPrecision(fmt={Fmt})", fmt)
         match fmt[fmtPos] with
         | c when Char.IsDigit c -> digitsPrecision fmt (fmtPos+1)
         | _ -> fmtPos
 
     let precision (info: FormatInfoRegister) (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering precision(info={Info})", info)
         if fmtPos >= fmt.Length then failwith (FSComp.SR.forBadWidth())
+        capturingLogger.LogDebug("<<< Exiting precision(info={Info})", info)
         match fmt[fmtPos] with
         | c when Char.IsDigit c -> info.precision <- true; false,digitsPrecision fmt (fmtPos+1)
         | '*' -> info.precision <- true; true,(fmtPos+1)
         | _ -> failwith (FSComp.SR.forPrecisionMissingAfterDot())
 
     let optionalDotAndPrecision (info: FormatInfoRegister) (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering optionalDotAndPrecision(info={Info})", info)
         if fmtPos >= fmt.Length then failwith (FSComp.SR.forBadPrecision())
+        capturingLogger.LogDebug("<<< Exiting optionalDotAndPrecision(info={Info})", info)
         match fmt[fmtPos] with
         | '.' -> precision info fmt (fmtPos+1)
         | _ -> false,fmtPos
 
     let rec digitsWidthAndPrecision (info: FormatInfoRegister) (fmt: string) (fmtPos: int) (intAcc: int) =
+        capturingLogger.LogDebug(">>> Entering digitsWidthAndPrecision(info={Info})", info)
         let len = fmt.Length
         let rec go pos n =
             if pos >= len then failwith (FSComp.SR.forBadPrecision())
@@ -168,17 +200,23 @@ module internal Parse =
         go fmtPos intAcc
 
     let widthAndPrecision (info: FormatInfoRegister) (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering widthAndPrecision(info={Info})", info)
         if fmtPos >= fmt.Length then failwith (FSComp.SR.forBadPrecision())
+        capturingLogger.LogDebug("<<< Exiting widthAndPrecision(info={Info})", info)
         match fmt[fmtPos] with
         | c when Char.IsDigit c -> false,digitsWidthAndPrecision info fmt fmtPos 0
         | '*' -> true, (None, optionalDotAndPrecision info fmt (fmtPos+1))
         | _ -> false, (None, optionalDotAndPrecision info fmt fmtPos)
 
     let position (fmt: string) (fmtPos: int) =
+        capturingLogger.LogDebug(">>> Entering position(fmt={Fmt})", fmt)
         let len = fmt.Length
+        capturingLogger.LogDebug("<<< Exiting position(fmt={Fmt})", fmt)
 
         let rec digitsPosition n pos =
+            capturingLogger.LogDebug(">>> Entering digitsPosition(n={N},pos={Pos})", n, pos)
             if pos >= len then failwith (FSComp.SR.forBadPrecision())
+            capturingLogger.LogDebug("<<< Exiting digitsPosition(n={N},pos={Pos})", n, pos)
             match fmt[pos] with
             | c when Char.IsDigit c -> digitsPosition (n*10 + int c - int '0') (pos+1)
             | '$' -> Some n, pos+1
@@ -192,7 +230,9 @@ module internal Parse =
 
     // Explicitly typed expression gaps in interpolated strings "....%d{x}..." get additional '%P()' as an expression gap place marker
     let skipPossibleInterpolationHole isInterpolated isFormattableString (fmt: string) i =
+        capturingLogger.LogDebug(">>> Entering skipPossibleInterpolationHole(isInterpolated={IsInterpolated},isFormattableString={IsFormattableString},fmt={Fmt})", isInterpolated, isFormattableString, fmt)
         let len = fmt.Length
+        capturingLogger.LogDebug("<<< Exiting skipPossibleInterpolationHole(isInterpolated={IsInterpolated},isFormattableString={IsFormattableString},fmt={Fmt})", isInterpolated, isFormattableString, fmt)
         if isInterpolated then
             if i+1 < len && fmt[i] = '%' && fmt[i+1] = 'P'  then
                 let i = i + 2
@@ -247,7 +287,9 @@ let parseFormatStringInternal
     let escapeFormatStringEnabled = g.langVersion.SupportsFeature Features.LanguageFeature.EscapeDotnetFormattableStrings
 
     let fmt, fragments, delimLen =
+        capturingLogger.LogDebug(">>> Entering fmt(delimLen={DelimLen})", delimLen)
         match context with
+          capturingLogger.LogDebug("<<< Exiting fmt(delimLen={DelimLen})", delimLen)
         | Some context when fragRanges.Length > 0 ->
             let fmts, delimLen = makeFmts context fragRanges fmt
 
@@ -257,7 +299,9 @@ let parseFormatStringInternal
             // done in CheckExpressions.fs) so it's ok to join with just '%P()'.
             let fmt = fmts |> List.map p23 |> String.concat "%P()"
             let fragments, _ =
+                capturingLogger.LogDebug(">>> Entering fragments()")
                 (0, fmts) ||> List.mapFold (fun i (offset, fmt, fragRange) ->
+                  capturingLogger.LogDebug("<<< Exiting fragments()")
                     (i, offset, fragRange), i + fmt.Length + 4) // the '4' is the length of '%P()' joins
 
             fmt, fragments, delimLen
@@ -285,7 +329,9 @@ let parseFormatStringInternal
        // Check if we've moved into the next fragment.  Note this will always activate on
        // the first step, i.e. when i=0
        let struct (fragLine, fragCol, fragments) =
+           capturingLogger.LogDebug(">>> Entering struct(fragLine={FragLine},fragCol={FragCol},fragments={Fragments})", fragLine, fragCol, fragments)
            match fragments with
+             capturingLogger.LogDebug("<<< Exiting struct(fragLine={FragLine},fragCol={FragCol},fragments={Fragments})", fragLine, fragCol, fragments)
            | (idx, fragOffset, fragRange: range)::rest when i >= idx  ->
                struct (fragRange.StartLine, fragRange.StartColumn + fragOffset, rest)
 
@@ -293,7 +339,9 @@ let parseFormatStringInternal
 
        if i >= len then
            let argTys =
+               capturingLogger.LogDebug(">>> Entering argTys()")
                if acc |> List.forall (fun (p, _) -> p = None) then // without positional specifiers
+                   capturingLogger.LogDebug("<<< Exiting argTys()")
                    acc |> List.map snd |> List.rev
                else
                    failwith (FSComp.SR.forPositionalSpecifiersNotPermitted())
@@ -310,13 +358,17 @@ let parseFormatStringInternal
               parseLoop acc (i+1, fragLine+1, 0) fragments
           | _ ->
               appendToDotnetFormatString fmt[i..i]
+              capturingLogger.LogDebug("<<< Exiting parseLoop(acc={Acc})", acc)
               parseLoop acc (i+1, fragLine, fragCol+1) fragments
 
     and parseSpecifier acc (i, fragLine, fragCol) fragments =
         let startFragCol = fragCol
         let nPercentSigns =
+            capturingLogger.LogDebug(">>> Entering nPercentSigns()")
             fmt[i..]
-            |> Seq.takeWhile (fun c -> c = '%')
+            |> Seq.takeWhile (fun c ->
+              capturingLogger.LogDebug("<<< Exiting nPercentSigns()")
+              c = '%')
             |> Seq.length
         if delimLen <= 1 && fmt[i..(i+1)] = "%%" then
             match context with
@@ -333,7 +385,9 @@ let parseFormatStringInternal
             parseLoop acc (i + nPercentSigns, fragLine, fragCol + nPercentSigns) fragments
         else
             let fragCol, i =
+                capturingLogger.LogDebug(">>> Entering fragCol(i={I})", i)
                 if delimLen > 1 then
+                    capturingLogger.LogDebug("<<< Exiting fragCol(i={I})", i)
                     if nPercentSigns > delimLen then
                         "%" |> String.replicate (nPercentSigns - delimLen) |> appendToDotnetFormatString
                     fragCol + nPercentSigns, i + nPercentSigns
@@ -361,8 +415,10 @@ let parseFormatStringInternal
             let acc = if widthArg then (Option.map ((+)1) posi, g.int_ty) :: acc else acc
 
             let checkOtherFlags c =
+                capturingLogger.LogDebug(">>> Entering checkOtherFlags(c={C})", c)
                 if info.precision then failwith (FSComp.SR.forFormatDoesntSupportPrecision(c.ToString() |> string))
                 if info.addZeros then failwith (FSComp.SR.forDoesNotSupportZeroFlag(c.ToString() |> string))
+                capturingLogger.LogDebug("<<< Exiting checkOtherFlags(c={C})", c)
                 match info.numPrefixIfPos with
                 | Some n -> failwith (FSComp.SR.forDoesNotSupportPrefixFlag(c.ToString() |> string, n.ToString()))
                 | None -> ()
@@ -372,13 +428,18 @@ let parseFormatStringInternal
             // Implicitly typed holes in interpolated strings are translated to '... %P(...)...' in the
             // type checker.  They should always have '(...)' after for format string.
             let requireAndSkipInterpolationHoleFormat i =
+                capturingLogger.LogDebug(">>> Entering requireAndSkipInterpolationHoleFormat(i={I})", i)
                 if i < len && fmt[i] = '(' then
+                    capturingLogger.LogDebug("<<< Exiting requireAndSkipInterpolationHoleFormat(i={I})", i)
                     let i2 = fmt.IndexOfOrdinal(")", i+1)
+                    capturingLogger.LogDebug("requireAndSkipInterpolationHoleFormat(i={I}): i2 → {I2}", i, i2)
                     if i2 = -1 then
                         failwith (FSComp.SR.forFormatInvalidForInterpolated3())
                     else
                         let dotnetAlignment = match widthValue with None -> "" | Some w -> "," + (if info.leftJustify then "-" else "") + string w
+                        capturingLogger.LogDebug("requireAndSkipInterpolationHoleFormat(i={I}): dotnetAlignment → {DotnetAlignment}", i, dotnetAlignment)
                         let dotnetNumberFormat = match fmt[i+1..i2-1] with s when String.IsNullOrEmpty(s) -> "" | s -> ":" + s
+                        capturingLogger.LogDebug("requireAndSkipInterpolationHoleFormat(i={I}): dotnetNumberFormat → {DotnetNumberFormat}", i, dotnetNumberFormat)
                         appendToDotnetFormatString ("{" + string dotnetFormatStringInterpolationHoleCount + dotnetAlignment  + dotnetNumberFormat + "}")
                         dotnetFormatStringInterpolationHoleCount <- dotnetFormatStringInterpolationHoleCount + 1
                         i2+1
@@ -386,9 +447,12 @@ let parseFormatStringInternal
                     failwith (FSComp.SR.forFormatInvalidForInterpolated3())
 
             let collectSpecifierLocation fragLine fragCol numStdArgs =
+                capturingLogger.LogDebug(">>> Entering collectSpecifierLocation(fragLine={FragLine},fragCol={FragCol},numStdArgs={NumStdArgs})", fragLine, fragCol, numStdArgs)
                 match context with
+                  capturingLogger.LogDebug("<<< Exiting collectSpecifierLocation(fragLine={FragLine},fragCol={FragCol},numStdArgs={NumStdArgs})", fragLine, fragCol, numStdArgs)
                 | Some _ ->
                     let numArgsForSpecifier =
+                        capturingLogger.LogDebug(">>> Entering numArgsForSpecifier()")
                         numStdArgs + (if widthArg then 1 else 0) + (if precisionArg then 1 else 0)
                     specifierLocations.Add(
                         (Range.mkFileIndexRange m.FileIndex
@@ -508,16 +572,21 @@ let parseFormatStringInternal
     results, Seq.toList specifierLocations, dotnetFormatString.ToString(), percentATys.ToArray()
 
 let ParseFormatString m fragmentRanges g isInterpolated isFormattableString formatStringCheckContext fmt printerArgTy printerResidueTy printerResultTy =
+    capturingLogger.LogDebug(">>> Entering ParseFormatString(m={M},fragmentRanges={FragmentRanges},g={G},isInterpolated={IsInterpolated},isFormattableString={IsFormattableString},formatStringCheckContext={FormatStringCheckContext},fmt={Fmt},printerArgTy={PrinterArgTy},printerResidueTy={PrinterResidueTy},printerResultTy={PrinterResultTy})", m, fragmentRanges, g, isInterpolated, isFormattableString, formatStringCheckContext, fmt, printerArgTy, printerResidueTy, printerResultTy)
     let argTys, specifierLocations, dotnetFormatString, percentATys =
+        capturingLogger.LogDebug(">>> Entering argTys(percentATys={PercentATys})", percentATys)
         parseFormatStringInternal m fragmentRanges g isInterpolated isFormattableString formatStringCheckContext fmt printerArgTy printerResidueTy
     let printerTy = List.foldBack (mkFunTy g) argTys printerResultTy
     let printerTupleTy = mkRefTupledTy g argTys
     argTys, printerTy, printerTupleTy, percentATys, specifierLocations, dotnetFormatString
 
 let TryCountFormatStringArguments m g isInterpolated fmt printerArgTy printerResidueTy =
+    capturingLogger.LogDebug(">>> Entering TryCountFormatStringArguments(m={M},g={G},isInterpolated={IsInterpolated},fmt={Fmt},printerArgTy={PrinterArgTy},printerResidueTy={PrinterResidueTy})", m, g, isInterpolated, fmt, printerArgTy, printerResidueTy)
     try
+        capturingLogger.LogDebug("<<< Exiting TryCountFormatStringArguments(m={M},g={G},isInterpolated={IsInterpolated},fmt={Fmt},printerArgTy={PrinterArgTy},printerResidueTy={PrinterResidueTy})", m, g, isInterpolated, fmt, printerArgTy, printerResidueTy)
         let argTys, _specifierLocations, _dotnetFormatString, _percentATys = parseFormatStringInternal m [] g isInterpolated false None fmt printerArgTy printerResidueTy
         Some argTys.Length
     with _ ->
+        capturingLogger.LogError("Exception in TryCountFormatStringArguments(m={M},g={G},isInterpolated={IsInterpolated},fmt={Fmt},printerArgTy={PrinterArgTy},printerResidueTy={PrinterResidueTy}): {Arg6}", m, g, isInterpolated, fmt, printerArgTy, printerResidueTy, _.Message)
         None
 

@@ -15,12 +15,16 @@ open FSharp.Compiler.IO
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Syntax
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module Utils =
     let replaceLastIdentToDisplayName (idents: string array) (displayName: string) =
+        capturingLogger.LogDebug(">>> Entering replaceLastIdentToDisplayName(idents={Idents})", idents)
         match idents |> Array.tryFindIndexBack (fun i -> displayName.StartsWith(i, StringComparison.Ordinal)) with
+            capturingLogger.LogDebug("<<< Exiting replaceLastIdentToDisplayName(idents={Idents})", idents)
         | Some x when x = idents.Length - 1 -> idents |> Array.replace (idents.Length - 1) displayName
         | Some x -> 
             let newIdents = Array.zeroCreate (x + 1)
+            capturingLogger.LogDebug("replaceLastIdentToDisplayName(idents={Idents}): newIdents → {NewIdents}", idents, newIdents)
             Array.Copy(idents, newIdents, x)
             newIdents[x] <- displayName
             newIdents
@@ -76,13 +80,17 @@ type Parent =
         idents
     
     member x.FixParentModuleSuffix (idents: ShortIdents) =
+        capturingLogger.LogDebug(">>> Entering FixParentModuleSuffix(idents={Idents})", idents)
         Parent.RewriteParentIdents x.WithModuleSuffix idents
 
     member _.FormatEntityFullName (entity: FSharpEntity) =
+        capturingLogger.LogDebug(">>> Entering FormatEntityFullName(entity={Entity})", entity)
         // remove number of arguments from generic types
         // e.g. System.Collections.Generic.Dictionary`2 -> System.Collections.Generic.Dictionary
         // and System.Data.Listeners`1.Func -> System.Data.Listeners.Func
+        capturingLogger.LogDebug("<<< Exiting FormatEntityFullName(entity={Entity})", entity)
         let removeGenericParamsCount (idents: ShortIdents) =
+            capturingLogger.LogDebug(">>> Entering removeGenericParamsCount(idents={Idents})", idents)
             idents 
             |> Array.map (fun ident ->
                 if ident.Length > 0 && Char.IsDigit ident[ident.Length - 1] then

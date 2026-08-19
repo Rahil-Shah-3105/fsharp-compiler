@@ -5,6 +5,7 @@ Imports System
 Imports System.Diagnostics
 Imports System.Runtime.Serialization
 Imports Microsoft.VisualStudio.Editors
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -19,9 +20,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     <Serializable()> _
     Public Class ProjectReloadedException
         Inherits Exception
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New(SR.GetString(SR.PPG_ProjectReloadedSomePropertiesMayNotHaveBeenSet))
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         ''' <summary>

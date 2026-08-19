@@ -13,6 +13,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Syntax
 open FSharp.Compiler.TypedTree
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #if DEBUG
 assert (sizeof<ValFlags> = 8)
 assert (sizeof<EntityFlags> = 8)
@@ -58,15 +59,20 @@ let typesOfVals (v: Val list) = v |> List.map (fun v -> v.Type)
 let nameOfVal (v: Val) = v.LogicalName
 
 let arityOfVal (v: Val) =
+    capturingLogger.LogDebug(">>> Entering arityOfVal(v={V})", v)
     match v.ValReprInfo with
+        capturingLogger.LogDebug("<<< Exiting arityOfVal(v={V})", v)
     | None -> ValReprInfo.emptyValData
     | Some info -> info
 
 let tryGetArityOfValForDisplay (v: Val) =
+    capturingLogger.LogDebug(">>> Entering tryGetArityOfValForDisplay(v={V})", v)
     v.ValReprInfoForDisplay
+    capturingLogger.LogDebug("<<< Exiting tryGetArityOfValForDisplay(v={V})", v)
     |> Option.orElseWith (fun _ -> v.ValReprInfo)
 
 let arityOfValForDisplay (v: Val) =
+    capturingLogger.LogDebug(">>> Entering arityOfValForDisplay(v={V})", v)
     tryGetArityOfValForDisplay v |> Option.defaultValue ValReprInfo.emptyValData
 
 let tupInfoRef = TupInfo.Const false
@@ -95,10 +101,13 @@ let valEq (v1: Val) (v2: Val) = (v1 === v2)
 
 /// Equality on CCU references, implemented as reference equality except when unresolved
 let ccuEq (ccu1: CcuThunk) (ccu2: CcuThunk) = 
+    capturingLogger.LogDebug(">>> Entering ccuEq(ccu1={Ccu1})", ccu1)
     (ccu1 === ccu2) || 
     (if ccu1.IsUnresolvedReference || ccu2.IsUnresolvedReference then 
         ccu1.AssemblyName = ccu2.AssemblyName
      else 
+        capturingLogger.LogDebug("ccuEq(ccu1={Ccu1}): ccu1.AssemblyName → {Arg1}", ccu1, ccu1.AssemblyName)
+        capturingLogger.LogDebug("<<< Exiting ccuEq(ccu1={Ccu1})", ccu1)
         ccu1.Contents === ccu2.Contents)
 
 /// For dereferencing in the middle of a pattern
@@ -132,17 +141,21 @@ let mkLocalTyconRef x = ERefLocal x
 let mkNonLocalEntityRef ccu mp = NonLocalEntityRef(ccu, mp)
 
 let mkNestedNonLocalEntityRef (nleref: NonLocalEntityRef) id =
+    capturingLogger.LogDebug(">>> Entering mkNestedNonLocalEntityRef(nleref={Nleref})", nleref)
     mkNonLocalEntityRef nleref.Ccu (Array.append nleref.Path [| id |])
 
 let mkNonLocalTyconRef nleref id = ERefNonLocal (mkNestedNonLocalEntityRef nleref id)
 
 let mkNonLocalTyconRefPreResolved x nleref id =
+    capturingLogger.LogDebug(">>> Entering mkNonLocalTyconRefPreResolved(x={X},nleref={Nleref},id={Id})", x, nleref, id)
     ERefNonLocalPreResolved x (mkNestedNonLocalEntityRef nleref id)
 
 type EntityRef with 
 
     member tcref.NestedTyconRef (x: Entity) = 
+        capturingLogger.LogDebug(">>> Entering NestedTyconRef(x={X})", x)
         match tcref with 
+            capturingLogger.LogDebug("<<< Exiting NestedTyconRef(x={X})", x)
         | ERefLocal _ -> mkLocalTyconRef x
         | ERefNonLocal nlr -> mkNonLocalTyconRefPreResolved x nlr x.LogicalName
 
@@ -150,6 +163,7 @@ type EntityRef with
 
 /// Make a reference to a union case for type in a module or namespace
 let mkModuleUnionCaseRef (modref: ModuleOrNamespaceRef) tycon uc = 
+    capturingLogger.LogDebug(">>> Entering mkModuleUnionCaseRef(modref={Modref})", modref)
     (modref.NestedTyconRef tycon).MakeNestedUnionCaseRef uc
 
 let VRefLocal x: ValRef = { binding=x; nlr=Unchecked.defaultof<_> }      
@@ -168,12 +182,16 @@ let mkNonLocalValRef mp id = VRefNonLocal {EnclosingEntity = ERefNonLocal mp; It
 let mkNonLocalValRefPreResolved x mp id = VRefNonLocalPreResolved x {EnclosingEntity = ERefNonLocal mp; ItemKey=id }
 
 let ccuOfValRef vref =  
+    capturingLogger.LogDebug(">>> Entering ccuOfValRef(vref={Vref})", vref)
     match vref with 
+        capturingLogger.LogDebug("<<< Exiting ccuOfValRef(vref={Vref})", vref)
     | VRefLocal _ -> None
     | VRefNonLocal nlr -> Some nlr.Ccu
 
 let ccuOfTyconRef eref =  
+    capturingLogger.LogDebug(">>> Entering ccuOfTyconRef(eref={Eref})", eref)
     match eref with 
+        capturingLogger.LogDebug("<<< Exiting ccuOfTyconRef(eref={Eref})", eref)
     | ERefLocal _ -> None
     | ERefNonLocal nlr -> Some nlr.Ccu
 
@@ -190,7 +208,9 @@ let KnownWithNull = Nullness.Known NullnessInfo.WithNull
 let KnownWithoutNull = Nullness.Known NullnessInfo.WithoutNull
 
 let mkTyparTy (tp:Typar) = 
+    capturingLogger.LogDebug(">>> Entering mkTyparTy(tp={Tp})", tp)
     match tp.Kind with 
+        capturingLogger.LogDebug("<<< Exiting mkTyparTy(tp={Tp})", tp)
     | TyparKind.Type -> tp.AsType KnownWithoutNull
     | TyparKind.Measure -> TType_measure (Measure.Var tp)
 
@@ -214,7 +234,9 @@ let copyTypars clearStaticReq tps = List.map (copyTypar clearStaticReq) tps
 //-------------------------------------------------------------------------- 
     
 let tryShortcutSolvedUnitPar canShortcut (r: Typar) = 
+    capturingLogger.LogDebug(">>> Entering tryShortcutSolvedUnitPar(canShortcut={CanShortcut},r={R})", canShortcut, r)
     if r.Kind = TyparKind.Type then failwith "tryShortcutSolvedUnitPar: kind=type"
+    capturingLogger.LogDebug("<<< Exiting tryShortcutSolvedUnitPar(canShortcut={CanShortcut},r={R})", canShortcut, r)
     match r.Solution with
     | Some (TType_measure unt) -> 
         if canShortcut then 
@@ -230,12 +252,16 @@ let tryShortcutSolvedUnitPar canShortcut (r: Typar) =
         failwith "tryShortcutSolvedUnitPar: unsolved"
       
 let rec stripUnitEqnsAux canShortcut unt = 
+    capturingLogger.LogDebug(">>> Entering stripUnitEqnsAux(canShortcut={CanShortcut},unt={Unt})", canShortcut, unt)
     match unt with 
+        capturingLogger.LogDebug("<<< Exiting stripUnitEqnsAux(canShortcut={CanShortcut},unt={Unt})", canShortcut, unt)
     | Measure.Var r when r.IsSolved -> stripUnitEqnsAux canShortcut (tryShortcutSolvedUnitPar canShortcut r)
     | _ -> unt
 
 let combineNullness (nullnessOrig: Nullness) (nullnessNew: Nullness) = 
+    capturingLogger.LogDebug(">>> Entering combineNullness(nullnessOrig={NullnessOrig})", nullnessOrig)
     match nullnessOrig, nullnessNew with
+        capturingLogger.LogDebug("<<< Exiting combineNullness(nullnessOrig={NullnessOrig})", nullnessOrig)
     | Nullness.Variable _, Nullness.Known NullnessInfo.WithoutNull -> 
         nullnessOrig
     | _ -> 
@@ -255,7 +281,9 @@ let combineNullness (nullnessOrig: Nullness) (nullnessNew: Nullness) =
 let nullnessEquiv (nullnessOrig: Nullness) (nullnessNew: Nullness) = LanguagePrimitives.PhysicalEquality nullnessOrig nullnessNew
 
 let tryAddNullnessToTy nullnessNew (ty:TType) = 
+    capturingLogger.LogDebug(">>> Entering tryAddNullnessToTy(nullnessNew=<redacted>,ty={Ty})", ty)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting tryAddNullnessToTy(nullnessNew=<redacted>,ty={Ty})", ty)
     | TType_var (tp, nullnessOrig) -> 
         let nullnessAfter = combineNullness nullnessOrig nullnessNew
         if nullnessEquiv nullnessAfter nullnessOrig then
@@ -281,11 +309,13 @@ let tryAddNullnessToTy nullnessNew (ty:TType) =
     | TType_measure _ -> None
 
 let addNullnessToTy (nullness: Nullness) (ty:TType) =
+    capturingLogger.LogDebug(">>> Entering addNullnessToTy(nullness={Nullness})", nullness)
     match nullness with
     | Nullness.Known NullnessInfo.WithoutNull -> ty
     | Nullness.KnownFromConstructor -> ty
     | Nullness.Variable nv when nv.IsFullySolved && nv.TryEvaluate() = ValueSome NullnessInfo.WithoutNull -> ty
     | _ -> 
+        capturingLogger.LogDebug("<<< Exiting addNullnessToTy(nullness={Nullness})", nullness)
     match ty with
     | TType_var (tp, nullnessOrig) -> TType_var (tp, combineNullness nullnessOrig nullness)
     | TType_app (tcr, tinst, nullnessOrig) -> 
@@ -298,7 +328,9 @@ let addNullnessToTy (nullness: Nullness) (ty:TType) =
     | _ -> ty
 
 let rec stripTyparEqnsAux nullness0 canShortcut ty = 
+    capturingLogger.LogDebug(">>> Entering stripTyparEqnsAux(nullness0={Nullness0},canShortcut={CanShortcut},ty={Ty})", nullness0, canShortcut, ty)
     match ty with 
+        capturingLogger.LogDebug("<<< Exiting stripTyparEqnsAux(nullness0={Nullness0},canShortcut={CanShortcut},ty={Ty})", nullness0, canShortcut, ty)
     | TType_var (r, nullness) -> 
         match r.Solution with
         | Some soln -> 
@@ -329,7 +361,9 @@ let stripTyparEqns ty = stripTyparEqnsAux KnownWithoutNull false ty
 let stripUnitEqns unt = stripUnitEqnsAux false unt
 
 let replaceNullnessOfTy nullness (ty:TType) =
+    capturingLogger.LogDebug(">>> Entering replaceNullnessOfTy(nullness={Nullness},ty={Ty})", nullness, ty)
     match stripTyparEqns ty with
+        capturingLogger.LogDebug("<<< Exiting replaceNullnessOfTy(nullness={Nullness},ty={Ty})", nullness, ty)
     | TType_var (tp, _) -> TType_var (tp, nullness)
     | TType_app (tcr, tinst, _) -> TType_app (tcr, tinst, nullness)
     | TType_fun (d, r, _) -> TType_fun (d, r, nullness)
@@ -359,10 +393,13 @@ let mkLocalEntityRef (v: Entity) = ERefLocal v
 let mkNonLocalCcuRootEntityRef ccu (x: Entity) = mkNonLocalTyconRefPreResolved x (mkNonLocalEntityRef ccu [| |]) x.LogicalName
 
 let mkNestedValRef (cref: EntityRef) (v: Val) : ValRef = 
+    capturingLogger.LogDebug(">>> Entering mkNestedValRef(cref={Cref})", cref)
     match cref with 
+        capturingLogger.LogDebug("<<< Exiting mkNestedValRef(cref={Cref})", cref)
     | ERefLocal _ -> mkLocalValRef v
     | ERefNonLocal nlr -> 
         let key = v.GetLinkageFullKey()
+        capturingLogger.LogWarning("mkNestedValRef(cref={Cref}): key → {Key}", cref, key)
         mkNonLocalValRefPreResolved v nlr key
 
 /// From Ref_private to Ref_nonlocal when exporting data.
@@ -376,12 +413,16 @@ let rescopePubPath viewedCcu (PubPath p) = NonLocalEntityRef(viewedCcu, p)
 //---------------------------------------------------------------------------
 
 let valRefInThisAssembly compilingFSharpCore (x: ValRef) = 
+    capturingLogger.LogDebug(">>> Entering valRefInThisAssembly(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     match x with 
+        capturingLogger.LogDebug("<<< Exiting valRefInThisAssembly(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     | VRefLocal _ -> true
     | VRefNonLocal _ -> compilingFSharpCore
 
 let tyconRefUsesLocalXmlDoc compilingFSharpCore (x: TyconRef) = 
+    capturingLogger.LogDebug(">>> Entering tyconRefUsesLocalXmlDoc(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     match x with 
+        capturingLogger.LogDebug("<<< Exiting tyconRefUsesLocalXmlDoc(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     | ERefLocal _ -> true
     | ERefNonLocal _ ->
 #if !NO_TYPEPROVIDERS
@@ -392,18 +433,23 @@ let tyconRefUsesLocalXmlDoc compilingFSharpCore (x: TyconRef) =
         compilingFSharpCore
     
 let entityRefInThisAssembly compilingFSharpCore (x: EntityRef) = 
+    capturingLogger.LogDebug(">>> Entering entityRefInThisAssembly(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     match x with 
+        capturingLogger.LogDebug("<<< Exiting entityRefInThisAssembly(compilingFSharpCore={CompilingFSharpCore},x={X})", compilingFSharpCore, x)
     | ERefLocal _ -> true
     | ERefNonLocal _ -> compilingFSharpCore
 
 let arrayPathEq (y1: string[]) (y2: string[]) =
+    capturingLogger.LogDebug(">>> Entering arrayPathEq(y1={Y1})", y1)
     let len1 = y1.Length 
     let len2 = y2.Length 
     (len1 = len2) && 
     (let rec loop i = (i >= len1) || (y1[i] = y2[i] && loop (i+1)) 
+    capturingLogger.LogDebug("<<< Exiting arrayPathEq(y1={Y1})", y1)
      loop 0)
 
 let nonLocalRefEq (NonLocalEntityRef(x1, y1) as smr1) (NonLocalEntityRef(x2, y2) as smr2) = 
+    capturingLogger.LogDebug(">>> Entering nonLocalRefEq()")
     smr1 === smr2 || (ccuEq x1 x2 && arrayPathEq y1 y2)
 
 /// This predicate tests if non-local resolution paths are definitely known to resolve
@@ -412,11 +458,13 @@ let nonLocalRefEq (NonLocalEntityRef(x1, y1) as smr1) (NonLocalEntityRef(x2, y2)
 /// entities even if they reference through different CCUs, because one reference
 /// may be forwarded to another via a .NET TypeForwarder.
 let nonLocalRefDefinitelyNotEq (NonLocalEntityRef(_, y1)) (NonLocalEntityRef(_, y2)) = 
+    capturingLogger.LogDebug(">>> Entering nonLocalRefDefinitelyNotEq()")
     not (arrayPathEq y1 y2)
 
 let pubPathEq (PubPath path1) (PubPath path2) = arrayPathEq path1 path2
 
 let fslibRefEq (nlr1: NonLocalEntityRef) (PubPath path2) =
+    capturingLogger.LogDebug(">>> Entering fslibRefEq(nlr1={Nlr1})", nlr1)
     arrayPathEq nlr1.Path path2
 
 // Compare two EntityRef's for equality when compiling fslib (FSharp.Core.dll)
@@ -426,7 +474,9 @@ let fslibRefEq (nlr1: NonLocalEntityRef) (PubPath path2) =
 // Entity's from signatures rather than Entity's from implementations. This means backup, alternative 
 // equality comparison techniques are needed when compiling fslib itself.
 let fslibEntityRefEq fslibCcu (eref1: EntityRef) (eref2: EntityRef) =
+    capturingLogger.LogDebug(">>> Entering fslibEntityRefEq(fslibCcu={FslibCcu},eref1={Eref1},eref2={Eref2})", fslibCcu, eref1, eref2)
     match eref1, eref2 with 
+        capturingLogger.LogDebug("<<< Exiting fslibEntityRefEq(fslibCcu={FslibCcu},eref1={Eref1},eref2={Eref2})", fslibCcu, eref1, eref2)
     | ERefNonLocal nlr1, ERefLocal x2
     | ERefLocal x2, ERefNonLocal nlr1 ->
         ccuEq nlr1.Ccu fslibCcu &&
@@ -446,6 +496,7 @@ let fslibEntityRefEq fslibCcu (eref1: EntityRef) (eref2: EntityRef) =
 // Val's from signatures rather than Val's from implementations. This means backup, alternative 
 // equality comparison techniques are needed when compiling fslib itself.
 let fslibValRefEq fslibCcu vref1 vref2 =
+    capturingLogger.LogDebug(">>> Entering fslibValRefEq(fslibCcu={FslibCcu},vref1={Vref1},vref2={Vref2})", fslibCcu, vref1, vref2)
     match vref1, vref2 with 
     | VRefNonLocal nlr1, VRefLocal x2
     | VRefLocal x2, VRefNonLocal nlr1 ->
@@ -459,6 +510,7 @@ let fslibValRefEq fslibCcu vref1 vref2 =
             nlr1.ItemKey.PartialKey = nm2.PartialKey &&
             fslibRefEq nlr1.EnclosingEntity.nlr pp2
         | _ -> 
+            capturingLogger.LogDebug("<<< Exiting fslibValRefEq(fslibCcu={FslibCcu},vref1={Vref1},vref2={Vref2})", fslibCcu, vref1, vref2)
             false
     // Note: I suspect this private-to-private reference comparison is not needed
     | VRefLocal e1, VRefLocal e2 ->
@@ -472,9 +524,11 @@ let fslibValRefEq fslibCcu vref1 vref2 =
 /// Primitive routine to compare two EntityRef's for equality
 /// This takes into account the possibility that they may have type forwarders
 let primEntityRefEq compilingFSharpCore fslibCcu (x: EntityRef) (y: EntityRef) = 
+    capturingLogger.LogDebug(">>> Entering primEntityRefEq(compilingFSharpCore={CompilingFSharpCore},fslibCcu={FslibCcu},x={X},y={Y})", compilingFSharpCore, fslibCcu, x, y)
     x === y ||
     
     if x.IsResolved && y.IsResolved && not compilingFSharpCore then
+        capturingLogger.LogDebug("<<< Exiting primEntityRefEq(compilingFSharpCore={CompilingFSharpCore},fslibCcu={FslibCcu},x={X},y={Y})", compilingFSharpCore, fslibCcu, x, y)
         x.ResolvedTarget === y.ResolvedTarget 
     elif not x.IsLocalRef && not y.IsLocalRef &&
         (// Two tcrefs with identical paths are always equal
@@ -491,6 +545,7 @@ let primEntityRefEq compilingFSharpCore fslibCcu (x: EntityRef) (y: EntityRef) =
 
 /// Primitive routine to compare two UnionCaseRef's for equality
 let primUnionCaseRefEq compilingFSharpCore fslibCcu (UnionCaseRef(tcr1, c1) as uc1) (UnionCaseRef(tcr2, c2) as uc2) = 
+    capturingLogger.LogDebug(">>> Entering primUnionCaseRefEq(compilingFSharpCore={CompilingFSharpCore},fslibCcu={FslibCcu},as={As},uc1={Uc1},as={As1},uc2={Uc2})", compilingFSharpCore, fslibCcu, as, uc1, as, uc2)
     uc1 === uc2 || (primEntityRefEq compilingFSharpCore fslibCcu tcr1 tcr2 && c1 = c2)
 
 /// Primitive routine to compare two ValRef's for equality. On the whole value identity is not particularly
@@ -501,11 +556,13 @@ let primUnionCaseRefEq compilingFSharpCore fslibCcu (UnionCaseRef(tcr1, c1) as u
 ///
 /// Note this routine doesn't take type forwarding into account
 let primValRefEq compilingFSharpCore fslibCcu (x: ValRef) (y: ValRef) =
+    capturingLogger.LogDebug(">>> Entering primValRefEq(compilingFSharpCore={CompilingFSharpCore},fslibCcu={FslibCcu},x={X},y={Y})", compilingFSharpCore, fslibCcu, x, y)
     x === y
     || (x.IsResolved && y.IsResolved && x.ResolvedTarget === y.ResolvedTarget)
     || (x.IsLocalRef && y.IsLocalRef && valEq x.ResolvedTarget y.ResolvedTarget)
     || // Use TryDeref to guard against the platforms/times when certain F# language features aren't available
        match x.TryDeref with
+           capturingLogger.LogDebug("<<< Exiting primValRefEq(compilingFSharpCore={CompilingFSharpCore},fslibCcu={FslibCcu},x={X},y={Y})", compilingFSharpCore, fslibCcu, x, y)
        | ValueSome v1 -> match y.TryDeref with ValueSome v2 -> v1 === v2 | ValueNone -> false
        | ValueNone -> match y.TryDeref with ValueNone -> true | ValueSome _ -> false
     || (compilingFSharpCore && fslibValRefEq fslibCcu x y)
@@ -515,13 +572,18 @@ let primValRefEq compilingFSharpCore fslibCcu (x: ValRef) (y: ValRef) =
 //---------------------------------------------------------------------------
 
 let fullCompPathOfModuleOrNamespace (m: ModuleOrNamespace) = 
+    capturingLogger.LogDebug(">>> Entering fullCompPathOfModuleOrNamespace(m={M})", m)
     let (CompPath(scoref, sa, cpath)) = m.CompilationPath
+    capturingLogger.LogDebug("<<< Exiting fullCompPathOfModuleOrNamespace(m={M})", m)
     CompPath(scoref, sa, cpath@[(m.LogicalName, m.ModuleOrNamespaceType.ModuleOrNamespaceKind)])
 
 // Can cpath2 be accessed given a right to access cpath1. That is, is cpath2 a nested type or namespace of cpath1. Note order of arguments.
 let inline canAccessCompPathFrom (CompPath(scoref1, _, cpath1)) (CompPath(scoref2, _, cpath2)) =
+    capturingLogger.LogDebug(">>> Entering inline(canAccessCompPathFrom={CanAccessCompPathFrom})", canAccessCompPathFrom)
     let rec loop p1 p2 = 
+        capturingLogger.LogDebug(">>> Entering loop(p1={P1},p2={P2})", p1, p2)
         match p1, p2 with 
+            capturingLogger.LogDebug("<<< Exiting loop(p1={P1},p2={P2})", p1, p2)
         | (a1, k1) :: rest1, (a2, k2) :: rest2 -> (a1=a2) && (k1=k2) && loop rest1 rest2
         | [], _ -> true 
         | _ -> false // cpath1 is longer
@@ -529,19 +591,24 @@ let inline canAccessCompPathFrom (CompPath(scoref1, _, cpath1)) (CompPath(scoref
     (scoref1 = scoref2)
 
 let canAccessFromOneOf cpaths cpathTest =
+    capturingLogger.LogDebug(">>> Entering canAccessFromOneOf(cpaths={Cpaths},cpathTest={CpathTest})", cpaths, cpathTest)
     cpaths |> List.exists (fun cpath -> canAccessCompPathFrom cpath cpathTest) 
 
 let canAccessFrom (TAccess x) cpath = 
+    capturingLogger.LogDebug(">>> Entering canAccessFrom(TAccess={TAccess})", TAccess)
     x |> List.forall (fun cpath1 -> canAccessCompPathFrom cpath1 cpath)
 
 let canAccessFromEverywhere (TAccess x) = x.IsEmpty
 let canAccessFromSomewhere (TAccess _) = true
 let isLessAccessible (TAccess aa) (TAccess bb) = 
+    capturingLogger.LogDebug(">>> Entering isLessAccessible(TAccess={TAccess})", TAccess)
     not (aa |> List.forall(fun a -> bb |> List.exists (fun b -> canAccessCompPathFrom a b)))
 
 /// Given (newPath, oldPath) replace oldPath by newPath in the TAccess.
 let accessSubstPaths (newPath, oldPath) (TAccess paths) =
+    capturingLogger.LogDebug(">>> Entering accessSubstPaths(newPath={NewPath})", newPath)
     let subst cpath = if cpath=oldPath then newPath else cpath
+    capturingLogger.LogDebug("<<< Exiting accessSubstPaths(newPath={NewPath})", newPath)
     TAccess (List.map subst paths)
 
 let compPathOfCcu (ccu: CcuThunk) = CompPath(ccu.ILScopeRef, SyntaxAccess.Unknown, []) 
@@ -551,10 +618,14 @@ let taccessInternal = TAccess [compPathInternal]
 let taccessPrivate accessPath = let (CompPath(sc,_, paths)) = accessPath in TAccess [CompPath(sc, SyntaxAccess.Private, paths)]
 
 let combineAccess access1 access2 =
+    capturingLogger.LogDebug(">>> Entering combineAccess(access1={Access1},access2={Access2})", access1, access2)
     let (TAccess a1) = access1
+    capturingLogger.LogDebug("<<< Exiting combineAccess(access1={Access1},access2={Access2})", access1, access2)
     let (TAccess a2) = access2
     let combined =
+        capturingLogger.LogDebug(">>> Entering combined()")
         if access1 = taccessPublic then updateSyntaxAccessForCompPath (a1@a2) SyntaxAccess.Public
+        capturingLogger.LogDebug("<<< Exiting combined()")
         elif access1 = taccessInternal then updateSyntaxAccessForCompPath (a1@a2) SyntaxAccess.Internal
         else (a1@a2)
     TAccess combined

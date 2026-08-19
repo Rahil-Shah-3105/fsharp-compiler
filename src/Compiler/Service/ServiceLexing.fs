@@ -21,6 +21,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Position
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module FSharpTokenTag =
 
     let Identifier = tagOfToken (IDENT "a")
@@ -30,9 +31,11 @@ module FSharpTokenTag =
     let STRING = String
 
     let INTERP_STRING_BEGIN_END =
+        capturingLogger.LogDebug(">>> Entering INTERP_STRING_BEGIN_END()")
         tagOfToken (INTERP_STRING_BEGIN_END("a", SynStringKind.Regular, LexCont.Default))
 
     let INTERP_STRING_BEGIN_PART =
+        capturingLogger.LogDebug(">>> Entering INTERP_STRING_BEGIN_PART()")
         tagOfToken (INTERP_STRING_BEGIN_PART("a", SynStringKind.Regular, LexCont.Default))
 
     let INTERP_STRING_PART = tagOfToken (INTERP_STRING_PART("a", LexCont.Default))
@@ -171,6 +174,7 @@ module internal TokenClassifications =
     //--------------------------------------------------------------------------
 
     let tokenInfo token =
+        capturingLogger.LogDebug(">>> Entering tokenInfo(token=<redacted>)")
         match token with
         | HASH_IDENT s
         | IDENT s ->
@@ -226,6 +230,7 @@ module internal TokenClassifications =
 
         | INFIX_COMPARE_OP _ // This is a whole family: .< .> .= .!= .$
         | FUNKY_OPERATOR_NAME _ // This is another whole family, including: .[] and .()
+        capturingLogger.LogDebug("<<< Exiting tokenInfo(token=<redacted>)")
         //| INFIX_AT_HAT_OP _
         | INFIX_STAR_STAR_OP _
         | INFIX_AMP_OP _
@@ -453,6 +458,8 @@ type FSharpTokenizerLexState =
     static member Initial = { PosBits = 0L; OtherBits = 0L }
 
     member this.Equals(other: FSharpTokenizerLexState) =
+        capturingLogger.LogDebug(">>> Entering Equals(other={Other})", other)
+        capturingLogger.LogDebug("Equals(other={Other}): PosBits → {PosBits}", other, PosBits)
         (this.PosBits = other.PosBits) && (this.OtherBits = other.OtherBits)
 
     override this.Equals(obj: obj) =
@@ -481,7 +488,9 @@ type FSharpTokenizerColorState =
 module internal LexerStateEncoding =
 
     let computeNextLexState token (prevLexcont: LexerContinuation) =
+        capturingLogger.LogDebug(">>> Entering computeNextLexState(token=<redacted>,prevLexcont={PrevLexcont})", prevLexcont)
         match token with
+            capturingLogger.LogDebug("<<< Exiting computeNextLexState(token=<redacted>,prevLexcont={PrevLexcont})", prevLexcont)
         | HASH_LINE cont
         | HASH_IF(_, _, cont)
         | HASH_ELSE(_, _, cont)
@@ -515,7 +524,9 @@ module internal LexerStateEncoding =
     let delimLenBits = 3
 
     let _ =
+        capturingLogger.LogDebug(">>> Entering _()")
         assert
+        capturingLogger.LogDebug("<<< Exiting _()")
             (lexstateNumBits
              + ncommentsNumBits
              + ifdefstackCountNumBits
@@ -532,21 +543,26 @@ module internal LexerStateEncoding =
     let ifdefstackStart = lexstateNumBits + ncommentsNumBits + ifdefstackCountNumBits
 
     let stringKindStart =
+        capturingLogger.LogDebug(">>> Entering stringKindStart()")
         lexstateNumBits + ncommentsNumBits + ifdefstackCountNumBits + ifdefstackNumBits
 
     let nestingStart =
+        capturingLogger.LogDebug(">>> Entering nestingStart()")
         lexstateNumBits
         + ncommentsNumBits
         + ifdefstackCountNumBits
         + ifdefstackNumBits
+        capturingLogger.LogDebug("<<< Exiting nestingStart()")
         + stringKindBits
 
     let delimLenStart =
+        capturingLogger.LogDebug(">>> Entering delimLenStart()")
         lexstateNumBits
         + ncommentsNumBits
         + ifdefstackCountNumBits
         + ifdefstackNumBits
         + stringKindBits
+        capturingLogger.LogDebug("<<< Exiting delimLenStart()")
         + nestingBits
 
     let lexstateMask = Bits.mask64 lexstateStart lexstateNumBits
@@ -561,20 +577,26 @@ module internal LexerStateEncoding =
     let boolOfBit n = (n = 1L)
 
     let colorStateOfLexState (state: FSharpTokenizerLexState) =
+        capturingLogger.LogDebug(">>> Entering colorStateOfLexState(state={State})", state)
         enum<FSharpTokenizerColorState> (int32 ((state.OtherBits &&& lexstateMask) >>> lexstateStart))
 
     let lexStateOfColorState (state: FSharpTokenizerColorState) =
+        capturingLogger.LogDebug(">>> Entering lexStateOfColorState(state={State})", state)
         (int64 state <<< lexstateStart) &&& lexstateMask
 
     let encodeStringStyle kind =
+        capturingLogger.LogDebug(">>> Entering encodeStringStyle(kind={Kind})", kind)
         match kind with
+            capturingLogger.LogDebug("<<< Exiting encodeStringStyle(kind={Kind})", kind)
         | LexerStringStyle.SingleQuote -> 0
         | LexerStringStyle.Verbatim -> 1
         | LexerStringStyle.TripleQuote -> 2
         | LexerStringStyle.ExtendedInterpolated -> 3
 
     let decodeStringStyle kind =
+        capturingLogger.LogDebug(">>> Entering decodeStringStyle(kind={Kind})", kind)
         match kind with
+            capturingLogger.LogDebug("<<< Exiting decodeStringStyle(kind={Kind})", kind)
         | 0 -> LexerStringStyle.SingleQuote
         | 1 -> LexerStringStyle.Verbatim
         | 2 -> LexerStringStyle.TripleQuote
@@ -598,18 +620,25 @@ module internal LexerStateEncoding =
             ifdefStackCount <- ifdefStackCount + 1
 
         let stringKindValue =
+            capturingLogger.LogDebug(">>> Entering stringKindValue()")
             (if stringKind.IsByteString then 0b100 else 0)
             ||| (if stringKind.IsInterpolated then 0b010 else 0)
+            capturingLogger.LogDebug("<<< Exiting stringKindValue()")
             ||| (if stringKind.IsInterpolatedFirst then 0b001 else 0)
 
         let nestingValue =
+            capturingLogger.LogDebug(">>> Entering nestingValue()")
             let tag1, i1, kind1, rest =
+                capturingLogger.LogDebug(">>> Entering tag1(rest={Rest})", rest)
                 match stringNest with
+                    capturingLogger.LogDebug("<<< Exiting tag1(rest={Rest})", rest)
                 | [] -> false, 0, 0, []
                 | (i1, kind1, _, _, _) :: rest -> true, i1, encodeStringStyle kind1, rest
 
             let tag2, i2, kind2 =
+                capturingLogger.LogDebug(">>> Entering tag2(kind2={Kind2})", kind2)
                 match rest with
+                    capturingLogger.LogDebug("<<< Exiting tag2(kind2={Kind2})", kind2)
                 | [] -> false, 0, 0
                 | (i2, kind2, _, _, _) :: _ -> true, i2, encodeStringStyle kind2
 
@@ -623,12 +652,14 @@ module internal LexerStateEncoding =
         let delimLen = min delimLen (Bits.pown32 delimLenBits)
 
         let bits =
+            capturingLogger.LogDebug(">>> Entering bits()")
             lexStateOfColorState colorState
             ||| ((numComments <<< ncommentsStart) &&& ncommentsMask)
             ||| ((int64 ifdefStackCount <<< ifdefstackCountStart) &&& ifdefstackCountMask)
             ||| ((int64 ifdefStackBits <<< ifdefstackStart) &&& ifdefstackMask)
             ||| ((int64 stringKindValue <<< stringKindStart) &&& stringKindMask)
             ||| ((int64 nestingValue <<< nestingStart) &&& nestingMask)
+            capturingLogger.LogDebug("<<< Exiting bits()")
             ||| ((int64 delimLen <<< delimLenStart) &&& delimLenMask)
 
         {
@@ -637,14 +668,18 @@ module internal LexerStateEncoding =
         }
 
     let decodeLexCont (state: FSharpTokenizerLexState) =
+        capturingLogger.LogDebug(">>> Entering decodeLexCont(state={State})", state)
         let mutable ifDefs = []
         let bits = state.OtherBits
 
         let colorState = colorStateOfLexState state
         let ncomments = int32 ((bits &&& ncommentsMask) >>> ncommentsStart)
+        capturingLogger.LogDebug("<<< Exiting decodeLexCont(state={State})", state)
+        capturingLogger.LogDebug("decodeLexCont(state={State}): ncomments → {Ncomments}", state, ncomments)
         let pos = pos.Decode state.PosBits
 
         let ifdefStackCount =
+            capturingLogger.LogDebug(">>> Entering ifdefStackCount()")
             int32 ((bits &&& ifdefstackCountMask) >>> ifdefstackCountStart)
 
         if ifdefStackCount > 0 then
@@ -655,7 +690,9 @@ module internal LexerStateEncoding =
                 let value = (ifdefStack >>> bitPos) &&& 0b11
 
                 let ifDef =
+                    capturingLogger.LogDebug(">>> Entering ifDef()")
                     match value with
+                        capturingLogger.LogDebug("<<< Exiting ifDef()")
                     | 0b01 -> IfDefElse
                     | 0b10 -> IfDefElif
                     | _ -> IfDefIf
@@ -665,27 +702,42 @@ module internal LexerStateEncoding =
         let stringKindValue = int32 ((bits &&& stringKindMask) >>> stringKindStart)
 
         let stringKind: LexerStringKind =
+            capturingLogger.LogDebug(">>> Entering stringKind(LexerStringKind={LexerStringKind})", LexerStringKind)
             {
                 IsByteString = ((stringKindValue &&& 0b100) = 0b100)
                 IsInterpolated = ((stringKindValue &&& 0b010) = 0b010)
+                capturingLogger.LogDebug("stringKind(LexerStringKind={LexerStringKind}): IsInterpolatedFirst → {IsInterpolatedFirst}", LexerStringKind, IsInterpolatedFirst)
+                capturingLogger.LogDebug("stringKind(LexerStringKind={LexerStringKind}): IsInterpolated → {IsInterpolated}", LexerStringKind, IsInterpolated)
+                capturingLogger.LogDebug("stringKind(LexerStringKind={LexerStringKind}): IsByteString → {IsByteString}", LexerStringKind, IsByteString)
+                capturingLogger.LogDebug("<<< Exiting stringKind(LexerStringKind={LexerStringKind})", LexerStringKind)
                 IsInterpolatedFirst = ((stringKindValue &&& 0b001) = 0b001)
             }
 
         let nestingValue = int32 ((bits &&& nestingMask) >>> nestingStart)
 
         let stringNest: LexerInterpolatedStringNesting =
+            capturingLogger.LogDebug(">>> Entering stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting})", LexerInterpolatedStringNesting)
             let tag1 = ((nestingValue &&& 0b100000000000) = 0b100000000000)
             let tag2 = ((nestingValue &&& 0b010000000000) = 0b010000000000)
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): tag2 → {Tag2}", LexerInterpolatedStringNesting, tag2)
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): tag1 → {Tag1}", LexerInterpolatedStringNesting, tag1)
             let i1 = ((nestingValue &&& 0b001110000000) >>> 7)
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): i1 → {I1}", LexerInterpolatedStringNesting, i1)
             let i2 = ((nestingValue &&& 0b000001110000) >>> 4)
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): i2 → {I2}", LexerInterpolatedStringNesting, i2)
             let kind1 = ((nestingValue &&& 0b000000001100) >>> 2)
+            capturingLogger.LogDebug("<<< Exiting stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting})", LexerInterpolatedStringNesting)
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): kind1 → {Kind1}", LexerInterpolatedStringNesting, kind1)
             let kind2 = ((nestingValue &&& 0b000000000011) >>> 0)
 
+            capturingLogger.LogDebug("stringNest(LexerInterpolatedStringNesting={LexerInterpolatedStringNesting}): kind2 → {Kind2}", LexerInterpolatedStringNesting, kind2)
             let nest =
                 [
+                capturingLogger.LogDebug(">>> Entering nest()")
                     if tag1 then
                         i1, decodeStringStyle kind1, 0, None, range0
                     if tag2 then
+                        capturingLogger.LogDebug("<<< Exiting nest()")
                         i2, decodeStringStyle kind2, 0, None, range0
                 ]
 
@@ -696,7 +748,9 @@ module internal LexerStateEncoding =
         (colorState, ncomments, pos, ifDefs, stringKind, stringNest, delimLen)
 
     let encodeLexInt (lexcont: LexerContinuation) =
+        capturingLogger.LogDebug(">>> Entering encodeLexInt(lexcont={Lexcont})", lexcont)
         match lexcont with
+            capturingLogger.LogDebug("<<< Exiting encodeLexInt(lexcont={Lexcont})", lexcont)
         | LexCont.Token(ifdefs, stringNest) ->
             encodeLexCont (FSharpTokenizerColorState.Token, 0L, pos0, ifdefs, LexerStringKind.String, stringNest, 0)
         | LexCont.IfDefSkip(ifdefs, stringNest, n, m) ->
@@ -709,7 +763,9 @@ module internal LexerStateEncoding =
                 encodeLexCont (FSharpTokenizerColorState.EndLineThenToken, 0L, pos0, ifdefs, LexerStringKind.String, stringNest, 0)
         | LexCont.String(ifdefs, stringNest, style, kind, delimLen, m) ->
             let state =
+                capturingLogger.LogDebug(">>> Entering state()")
                 match style with
+                    capturingLogger.LogDebug("<<< Exiting state()")
                 | LexerStringStyle.SingleQuote -> FSharpTokenizerColorState.String
                 | LexerStringStyle.Verbatim -> FSharpTokenizerColorState.VerbatimString
                 | LexerStringStyle.TripleQuote -> FSharpTokenizerColorState.TripleQuoteString
@@ -731,8 +787,10 @@ module internal LexerStateEncoding =
             encodeLexCont (state, int64 n, m.Start, ifdefs, LexerStringKind.String, stringNest, 0)
 
     let decodeLexInt (state: FSharpTokenizerLexState) =
+        capturingLogger.LogDebug(">>> Entering decodeLexInt(state={State})", state)
         let tag, n1, p1, ifdefs, stringKind, stringNest, delimLen = decodeLexCont state
 
+        capturingLogger.LogDebug("<<< Exiting decodeLexInt(state={State})", state)
         match tag with
         | FSharpTokenizerColorState.Token -> LexCont.Token(ifdefs, stringNest)
         | FSharpTokenizerColorState.IfDefSkip -> LexCont.IfDefSkip(ifdefs, stringNest, n1, mkRange "file" p1 p1)
@@ -776,7 +834,9 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
     let mutable singleLineTokenState = SingleLineTokenState.BeforeHash
 
     let fsx =
+        capturingLogger.LogDebug(">>> Entering fsx()")
         match fileName with
+            capturingLogger.LogDebug("<<< Exiting fsx()")
         | None -> false
         | Some value -> ParseAndCheckInputs.IsScript value
 
@@ -791,21 +851,28 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
 
     // Process: anywhite* #<directive>
     let processDirective (str: string) directiveLength delay cont =
+        capturingLogger.LogDebug(">>> Entering processDirective(str={Str})", str)
         let hashIdx = str.IndexOf("#", StringComparison.Ordinal)
 
+        capturingLogger.LogDebug("processDirective(str={Str}): hashIdx → {HashIdx}", str, hashIdx)
         if (hashIdx <> 0) then
             delay (WHITESPACE cont, 0, hashIdx - 1)
 
         delay (HASH_IF(range0, "", cont), hashIdx, hashIdx + directiveLength)
+        capturingLogger.LogDebug("<<< Exiting processDirective(str={Str})", str)
         hashIdx + directiveLength + 1
 
     // Process: anywhite* ("//" [^'\n''\r']*)?
     let processWhiteAndComment (str: string) offset delay cont =
+        capturingLogger.LogDebug(">>> Entering processWhiteAndComment(str={Str})", str)
         let rest = str.Substring(offset, str.Length - offset)
         let comment = rest.IndexOf('/')
+        capturingLogger.LogDebug("processWhiteAndComment(str={Str}): comment → {Comment}", str, comment)
+        capturingLogger.LogDebug("processWhiteAndComment(str={Str}): rest → {Rest}", str, rest)
         let spaceLength = if comment = -1 then rest.Length else comment
 
         if (spaceLength > 0) then
+            capturingLogger.LogDebug("<<< Exiting processWhiteAndComment(str={Str})", str)
             delay (WHITESPACE cont, offset, offset + spaceLength - 1)
 
         if (comment <> -1) then
@@ -813,10 +880,13 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
 
     // Split a directive line from lexer into tokens usable in VS
     let processDirectiveLine ofs f =
+        capturingLogger.LogDebug(">>> Entering processDirectiveLine(ofs={Ofs},f={F})", ofs, f)
         let delayed = ResizeArray<_>()
         f (fun (tok, s, e) -> delayed.Add(tok, s + ofs, e + ofs))
+        capturingLogger.LogDebug("processDirectiveLine(ofs={Ofs},f={F}): delayed → {Delayed}", ofs, f, delayed)
         // delay all the tokens and return the remaining one
         for i = delayed.Count - 1 downto 1 do
+            capturingLogger.LogDebug("<<< Exiting processDirectiveLine(ofs={Ofs},f={F})", ofs, f)
             delayToken delayed[i]
 
         delayed[0]
@@ -824,17 +894,21 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
     // Split the following line:
     //  anywhite* ("#else"|"#endif") anywhite* ("//" [^'\n''\r']*)?
     let processHashEndElse ofs (str: string) length cont =
+        capturingLogger.LogDebug(">>> Entering processHashEndElse(ofs={Ofs},str={Str})", ofs, str)
         processDirectiveLine ofs (fun delay ->
             // Process: anywhite* "#else"   /   anywhite* "#endif"
             let offset = processDirective str length delay cont
             // Process: anywhite* ("//" [^'\n''\r']*)?
+            capturingLogger.LogDebug("<<< Exiting processHashEndElse(ofs={Ofs},str={Str})", ofs, str)
             processWhiteAndComment str offset delay cont)
 
     // Split the following line:
     //  anywhite* "#if" anywhite+ ident anywhite* ("//" [^'\n''\r']*)?
     let processHashIfLine ofs (str: string) directiveLen cont =
+        capturingLogger.LogDebug(">>> Entering processHashIfLine(ofs={Ofs},str={Str})", ofs, str)
         let With n m = if (n < 0) then m else n
 
+        capturingLogger.LogDebug("<<< Exiting processHashIfLine(ofs={Ofs},str={Str})", ofs, str)
         processDirectiveLine ofs (fun delay ->
             // Process: anywhite* "#if"
             let offset = processDirective str directiveLen delay cont
@@ -853,14 +927,18 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
             processWhiteAndComment str offset delay cont)
 
     let processWarnDirective (str: string) leftc rightc cont =
+        capturingLogger.LogDebug(">>> Entering processWarnDirective(str={Str})", str)
         let hashIdx = str.IndexOf("#", StringComparison.Ordinal)
         let commentIdx = str.IndexOf("//", StringComparison.Ordinal)
+        capturingLogger.LogDebug("processWarnDirective(str={Str}): commentIdx → {CommentIdx}", str, commentIdx)
+        capturingLogger.LogDebug("processWarnDirective(str={Str}): hashIdx → {HashIdx}", str, hashIdx)
 
         if commentIdx > 0 then
             delayToken (COMMENT cont, leftc + commentIdx - 1, rightc)
 
         let rightc = if commentIdx > 0 then leftc + commentIdx else rightc
 
+        capturingLogger.LogDebug("<<< Exiting processWarnDirective(str={Str})", str)
         if (hashIdx > 0) then
             delayToken (WARN_DIRECTIVE(range0, "", cont), hashIdx, rightc)
             WHITESPACE cont, leftc, leftc + hashIdx - 1
@@ -876,7 +954,9 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
     // Call the given continuation, reusing the same 'lexargs' each time but adjust
     // its mutable entries to set up the right state
     let callLexCont lexcont skip =
+        capturingLogger.LogDebug(">>> Entering callLexCont(lexcont={Lexcont},skip={Skip})", lexcont, skip)
         match lexcont with
+            capturingLogger.LogDebug("<<< Exiting callLexCont(lexcont={Lexcont},skip={Skip})", lexcont, skip)
         | LexCont.EndLine(ifdefs, stringNest, cont) ->
             lexargs.ifdefStack <- ifdefs
             lexargs.stringNest <- stringNest
@@ -898,6 +978,7 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
             lexargs.interpolationDelimiterLength <- delimLen
             use buf = ByteBuffer.Create StringCapacity
             let args = (buf, LexerStringFinisher.Default, m, kind, lexargs)
+            capturingLogger.LogDebug("callLexCont(lexcont={Lexcont},skip={Skip}): args → {Args}", lexcont, skip, args)
 
             match style with
             | LexerStringStyle.SingleQuote -> Lexer.singleQuoteString args skip lexbuf
@@ -927,12 +1008,16 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
             | LexerStringStyle.ExtendedInterpolated -> Lexer.tripleQuoteStringInComment n m lexargs skip lexbuf
 
     let columnsOfCurrentToken () =
+        capturingLogger.LogDebug(">>> Entering columnsOfCurrentToken()")
         let leftp = lexbuf.StartPos
         let rightp = lexbuf.EndPos
+        capturingLogger.LogDebug("<<< Exiting columnsOfCurrentToken()")
         let leftc = leftp.Column
 
         let rightc =
+            capturingLogger.LogDebug(">>> Entering rightc()")
             match maxLength with
+                capturingLogger.LogDebug("<<< Exiting rightc()")
             | Some mx when rightp.Line > leftp.Line -> mx
             | _ -> rightp.Column
 
@@ -940,14 +1025,17 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
         struct (leftc, rightc)
 
     let getTokenWithPosition lexcont =
+        capturingLogger.LogDebug(">>> Entering getTokenWithPosition(lexcont={Lexcont})", lexcont)
         // Column of token
         // Get the token & position - either from a stack or from the lexer
+        capturingLogger.LogDebug("<<< Exiting getTokenWithPosition(lexcont={Lexcont})", lexcont)
         try
             if (tokenStack.Count > 0) then
                 true, tokenStack.Pop()
             else
                 // Choose which lexer entry point to call and call it
                 let token = callLexCont lexcont skip
+                capturingLogger.LogWarning("getTokenWithPosition(lexcont={Lexcont}): token → {Token}", lexcont, token)
                 let struct (leftc, rightc) = columnsOfCurrentToken ()
 
                 // Splits tokens like ">." into multiple tokens - this duplicates behavior from the 'lexfilter'
@@ -1012,6 +1100,7 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
 
     // Scan a token starting with the given lexer state
     member x.ScanToken(lexState: FSharpTokenizerLexState) : FSharpTokenInfo option * FSharpTokenizerLexState =
+        capturingLogger.LogDebug(">>> Entering ScanToken(lexState={LexState})", lexState)
 
         use _ = UseBuildPhase BuildPhase.Parse
         use _ = UseDiagnosticsLogger DiscardErrorsLogger
@@ -1021,9 +1110,12 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
         // Grab a token
         let isCached, (token, leftc, rightc) = getTokenWithPosition lexcont
 
+        capturingLogger.LogDebug("<<< Exiting ScanToken(lexState={LexState})", lexState)
         // Check for end-of-string and failure
         let tokenDataOption, lexcontFinal, tokenTag =
+            capturingLogger.LogDebug(">>> Entering tokenDataOption(tokenTag=<redacted>)")
             match token with
+                capturingLogger.LogDebug("<<< Exiting tokenDataOption(tokenTag=<redacted>)")
             | EOF lexcont ->
                 // End of text! No more tokens.
                 None, lexcont, 0
@@ -1033,7 +1125,9 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
                 let colorClass, charClass, triggerClass = TokenClassifications.tokenInfo token
 
                 let lexcontFinal =
+                    capturingLogger.LogDebug(">>> Entering lexcontFinal()")
                     // If we're using token from cache, we don't move forward with lexing
+                    capturingLogger.LogDebug("<<< Exiting lexcontFinal()")
                     if isCached then
                         lexcont
                     else
@@ -1044,9 +1138,11 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
                 let tokenName = token_to_string token
 
                 let fullMatchedLength =
+                    capturingLogger.LogDebug(">>> Entering fullMatchedLength()")
                     lexbuf.EndPos.AbsoluteOffset - lexbuf.StartPos.AbsoluteOffset
 
                 let tokenData =
+                    capturingLogger.LogDebug(">>> Entering tokenData()")
                     {
                         TokenName = tokenName
                         LeftColumn = leftc
@@ -1055,6 +1151,15 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
                         CharClass = charClass
                         FSharpTokenTriggerClass = triggerClass
                         Tag = tokenTag
+                        capturingLogger.LogDebug("tokenData(): Tag → {Tag}", Tag)
+                        capturingLogger.LogDebug("tokenData(): ColorClass → {ColorClass}", ColorClass)
+                        capturingLogger.LogDebug("tokenData(): LeftColumn → {LeftColumn}", LeftColumn)
+                        capturingLogger.LogDebug("tokenData(): FullMatchedLength → {FullMatchedLength}", FullMatchedLength)
+                        capturingLogger.LogDebug("tokenData(): TokenName → {TokenName}", TokenName)
+                        capturingLogger.LogDebug("tokenData(): CharClass → {CharClass}", CharClass)
+                        capturingLogger.LogDebug("tokenData(): RightColumn → {RightColumn}", RightColumn)
+                        capturingLogger.LogDebug("tokenData(): FSharpTokenTriggerClass → {FSharpTokenTriggerClass}", FSharpTokenTriggerClass)
+                        capturingLogger.LogDebug("<<< Exiting tokenData()")
                         FullMatchedLength = fullMatchedLength
                     }
 
@@ -1066,7 +1171,9 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
 
             match tokenDataOption, singleLineTokenState, tokenTagToTokenId tokenTag with
             | Some tokenData, SingleLineTokenState.BeforeHash, TOKEN_HASH ->
+                capturingLogger.LogDebug(">>> Entering tokenDataOption(lexintFinal={LexintFinal})", lexintFinal)
                 // Don't allow further matches.
+                capturingLogger.LogDebug("<<< Exiting tokenDataOption(lexintFinal={LexintFinal})", lexintFinal)
                 singleLineTokenState <- SingleLineTokenState.NoFurtherMatchPossible
                 // Peek at the next token
                 let isCached, (nextToken, _, rightc) = getTokenWithPosition lexcont
@@ -1135,8 +1242,10 @@ type FSharpLineTokenizer(lexbuf: UnicodeLexing.Lexbuf, maxLength: int option, fi
 type FSharpSourceTokenizer(conditionalDefines: string list, fileName: string option, langVersion: string option) =
 
     let langVersion =
+        capturingLogger.LogDebug(">>> Entering langVersion()")
         langVersion
         |> Option.map LanguageVersion
+        capturingLogger.LogDebug("<<< Exiting langVersion()")
         |> Option.defaultValue LanguageVersion.Default
 
     let reportLibraryOnlyFeatures = true
@@ -1146,15 +1255,19 @@ type FSharpSourceTokenizer(conditionalDefines: string list, fileName: string opt
     let applyLineDirectives = false
 
     let lexargs =
+        capturingLogger.LogDebug(">>> Entering lexargs()")
         mkLexargs (conditionalDefines, lexResourceManager, [], DiscardErrorsLogger, PathMap.empty, applyLineDirectives)
 
     member _.CreateLineTokenizer(lineText: string) =
+        capturingLogger.LogDebug(">>> Entering CreateLineTokenizer(lineText={LineText})", lineText)
         let lexbuf =
+            capturingLogger.LogDebug(">>> Entering lexbuf()")
             UnicodeLexing.StringAsLexbuf(reportLibraryOnlyFeatures, langVersion, lineText)
 
         FSharpLineTokenizer(lexbuf, Some lineText.Length, fileName, lexargs)
 
     member _.CreateBufferTokenizer bufferFiller =
+        capturingLogger.LogDebug(">>> Entering CreateBufferTokenizer(bufferFiller={BufferFiller})", bufferFiller)
         let lexbuf =
             UnicodeLexing.FunctionAsLexbuf(reportLibraryOnlyFeatures, langVersion, bufferFiller)
 
@@ -1163,13 +1276,16 @@ type FSharpSourceTokenizer(conditionalDefines: string list, fileName: string opt
 module FSharpKeywords =
 
     let NormalizeIdentifierBackticks s =
+        capturingLogger.LogDebug(">>> Entering NormalizeIdentifierBackticks(s={S})", s)
         PrettyNaming.NormalizeIdentifierBackticks s
 
     let KeywordsWithDescription = PrettyNaming.keywordsWithDescription
 
     let internal KeywordsDescriptionLookup =
+        capturingLogger.LogDebug(">>> Entering KeywordsDescriptionLookup()")
         let d = KeywordsWithDescription |> dict
 
+        capturingLogger.LogDebug("<<< Exiting KeywordsDescriptionLookup()")
         fun kw ->
             match d.TryGetValue kw with
             | false, _ -> None
@@ -1387,7 +1503,9 @@ type FSharpToken =
     member this.Range = this.tokRange
 
     member this.Kind =
+        capturingLogger.LogDebug(">>> Entering Kind()")
         match this.tok with
+            capturingLogger.LogDebug("<<< Exiting Kind()")
         | INFIX_STAR_DIV_MOD_OP "mod" -> FSharpTokenKind.InfixMod
         | HASH_IF _ -> FSharpTokenKind.HashIf
         | HASH_ELSE _ -> FSharpTokenKind.HashElse
@@ -1582,6 +1700,7 @@ type FSharpToken =
         | _ -> FSharpTokenKind.None
 
     member this.IsKeyword =
+        capturingLogger.LogDebug(">>> Entering IsKeyword()")
         match this.Kind with
         | FSharpTokenKind.Abstract
         | FSharpTokenKind.And
@@ -1689,6 +1808,7 @@ type FSharpToken =
         // tailcall
         // trait
         // virtual
+        capturingLogger.LogDebug("<<< Exiting IsKeyword()")
         // volatile
         | FSharpTokenKind.Reserved
         | FSharpTokenKind.KeywordString
@@ -1697,17 +1817,23 @@ type FSharpToken =
         | _ -> false
 
     member this.IsIdentifier =
+        capturingLogger.LogDebug(">>> Entering IsIdentifier()")
         match this.Kind with
+            capturingLogger.LogDebug("<<< Exiting IsIdentifier()")
         | FSharpTokenKind.Identifier -> true
         | _ -> false
 
     member this.IsStringLiteral =
+        capturingLogger.LogDebug(">>> Entering IsStringLiteral()")
         match this.Kind with
+            capturingLogger.LogDebug("<<< Exiting IsStringLiteral()")
         | FSharpTokenKind.String -> true
         | _ -> false
 
     member this.IsNumericLiteral =
+        capturingLogger.LogDebug(">>> Entering IsNumericLiteral()")
         match this.Kind with
+            capturingLogger.LogDebug("<<< Exiting IsNumericLiteral()")
         | FSharpTokenKind.UInt8
         | FSharpTokenKind.UInt16
         | FSharpTokenKind.UInt64
@@ -1721,7 +1847,9 @@ type FSharpToken =
         | _ -> false
 
     member this.IsCommentTrivia =
+        capturingLogger.LogDebug(">>> Entering IsCommentTrivia()")
         match this.Kind with
+            capturingLogger.LogDebug("<<< Exiting IsCommentTrivia()")
         | FSharpTokenKind.CommentTrivia
         | FSharpTokenKind.LineCommentTrivia -> true
         | _ -> false
@@ -1740,15 +1868,19 @@ module FSharpLexerImpl =
         (ct: CancellationToken)
         =
         let canSkipTrivia =
+            capturingLogger.LogDebug(">>> Entering canSkipTrivia()")
             (flags &&& FSharpLexerFlags.SkipTrivia) = FSharpLexerFlags.SkipTrivia
 
         let isCompiling =
+            capturingLogger.LogDebug(">>> Entering isCompiling()")
             (flags &&& FSharpLexerFlags.Compiling) = FSharpLexerFlags.Compiling
 
         let isCompilingFSharpCore =
+            capturingLogger.LogDebug(">>> Entering isCompilingFSharpCore()")
             (flags &&& FSharpLexerFlags.CompilingFSharpCore) = FSharpLexerFlags.CompilingFSharpCore
 
         let canUseLexFilter =
+            capturingLogger.LogDebug(">>> Entering canUseLexFilter()")
             (flags &&& FSharpLexerFlags.UseLexFilter) = FSharpLexerFlags.UseLexFilter
 
         let lexbuf =
@@ -1757,13 +1889,17 @@ module FSharpLexerImpl =
         let applyLineDirectives = isCompiling
 
         let lexargs =
+            capturingLogger.LogDebug(">>> Entering lexargs()")
             mkLexargs (conditionalDefines, LexResourceManager(0), [], diagnosticsLogger, pathMap, applyLineDirectives)
 
         let getNextToken =
+            capturingLogger.LogDebug(">>> Entering getNextToken()")
             let lexer = Lexer.token lexargs canSkipTrivia
 
+            capturingLogger.LogDebug("<<< Exiting getNextToken()")
             if canUseLexFilter then
                 let lexFilter = LexFilter.LexFilter(isCompilingFSharpCore, lexer, lexbuf, false)
+                capturingLogger.LogDebug("getNextToken(): lexFilter → {LexFilter}", lexFilter)
 
                 (fun _ -> lexFilter.GetToken())
             else
@@ -1780,6 +1916,7 @@ module FSharpLexerImpl =
 
     let lex text conditionalDefines flags reportLibraryOnlyFeatures langVersion lexCallback pathMap ct =
         let diagnosticsLogger =
+            capturingLogger.LogDebug(">>> Entering diagnosticsLogger()")
             CompilationDiagnosticLogger("Lexer", FSharpDiagnosticOptions.Default)
 
         lexWithDiagnosticsLogger
@@ -1805,12 +1942,17 @@ type FSharpLexer =
         let ct = defaultArg ct CancellationToken.None
 
         let pathMap =
+            capturingLogger.LogDebug(">>> Entering pathMap()")
             (PathMap.empty, pathMap)
+            capturingLogger.LogDebug("<<< Exiting pathMap()")
             ||> Seq.fold (fun state pair -> state |> PathMap.addMapping pair.Key pair.Value)
 
         let onToken tok m =
+            capturingLogger.LogDebug(">>> Entering onToken(tok={Tok},m={M})", tok, m)
             let fsTok = FSharpToken(tok, m)
 
+            capturingLogger.LogDebug("<<< Exiting onToken(tok={Tok},m={M})", tok, m)
+            capturingLogger.LogDebug("onToken(tok={Tok},m={M}): fsTok → {FsTok}", tok, m, fsTok)
             match fsTok.Kind with
             | FSharpTokenKind.None -> ()
             | _ -> tokenCallback fsTok

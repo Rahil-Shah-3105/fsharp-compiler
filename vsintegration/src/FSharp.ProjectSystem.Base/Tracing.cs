@@ -4,6 +4,7 @@ using System.Diagnostics;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     internal class CCITracing
     {
         private CCITracing() { }
@@ -11,14 +12,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [ConditionalAttribute("Enable_CCIDiagnostics")]
         static void InternalTraceCall(int levels)
         {
+			Scope.LogDebug(">>> Entering InternalTraceCall(levels={Levels})", levels);
             System.Diagnostics.StackFrame stack;
             stack = new System.Diagnostics.StackFrame(levels);
             System.Reflection.MethodBase method = stack.GetMethod();
+			Scope.LogDebug("InternalTraceCall(levels={Levels}): method → {Method}", levels, method);
+			Scope.LogDebug("InternalTraceCall(levels={Levels}): stack → {Stack}", levels, stack);
             if (method != null)
             {
                 string name = method.Name + " \tin class " + method.DeclaringType.Name;
                 System.Diagnostics.Trace.WriteLine("Call Trace: \t" + name);
             }
+			Scope.LogDebug("<<< Exiting InternalTraceCall(levels={Levels})", levels);
         }
 
         [ConditionalAttribute("CCI_TRACING")]

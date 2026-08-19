@@ -15,12 +15,15 @@ open System.Collections.Immutable
 open System.Diagnostics
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpTaskListService>)>]
 type internal FSharpTaskListService [<ImportingConstructor>] () as this =
 
     let getDefinesAndLangVersion (doc: Microsoft.CodeAnalysis.Document) =
         asyncMaybe {
+        _logBlock.LogDebug(">>> Entering getDefinesAndLangVersion(doc={Doc})", doc)
             let! ct = Async.CancellationToken |> liftAsync
+            _logBlock.LogDebug("<<< Exiting getDefinesAndLangVersion(doc={Doc})", doc)
 
             let! _, _, parsingOptions, _ =
                 doc.GetFSharpCompilationOptionsAsync(nameof (FSharpTaskListService))
@@ -47,7 +50,10 @@ type internal FSharpTaskListService [<ImportingConstructor>] () as this =
 
                 match acc with
                 | [] -> [ token ]
-                | head :: tail when token.Left - head.Right <= 1 -> {| token with Left = head.Left |} :: tail
+                | head :: tail when token.Left - head.Right <= 1 ->
+                  _logBlock.LogDebug(">>> Entering contractedTokens()")
+                  _logBlock.LogDebug("<<< Exiting contractedTokens()")
+                  {| token with Left = head.Left |} :: tail
                 | _ -> token :: acc)
 
         contractedTokens
@@ -88,6 +94,7 @@ type internal FSharpTaskListService [<ImportingConstructor>] () as this =
                             ()
                         else
                             let idx =
+                                _logBlock.LogDebug(">>> Entering idx()")
                                 lineTxt.IndexOf(dText, ct.Left, tokenSize, StringComparison.OrdinalIgnoreCase)
 
                             if idx > -1 then
@@ -105,7 +112,9 @@ type internal FSharpTaskListService [<ImportingConstructor>] () as this =
     interface IFSharpTaskListService with
         member _.GetTaskListItemsAsync(doc, desc, cancellationToken) =
             backgroundTask {
+            _logBlock.LogDebug(">>> Entering GetTaskListItemsAsync(doc={Doc},desc={Desc},cancellationToken=<redacted>)", doc, desc)
                 let descriptors = desc |> Seq.map (fun d -> d.Text, d) |> Array.ofSeq
+                _logBlock.LogDebug("GetTaskListItemsAsync(doc={Doc},desc={Desc},cancellationToken=<redacted>): descriptors → {Descriptors}", doc, desc, descriptors)
                 let! sourceText = doc.GetTextAsync(cancellationToken)
                 let! defines, langVersion = doc |> getDefinesAndLangVersion
                 return this.GetTaskListItems(doc, sourceText, defines, langVersion, descriptors, cancellationToken)

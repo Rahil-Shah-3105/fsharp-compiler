@@ -29,7 +29,9 @@ open System.IO
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // Create an interactive checker instance 
 let checker = FSharpChecker.Create()
 
@@ -40,13 +42,18 @@ We now perform type checking on the specified input:
 *)
 
 let parseAndTypeCheckSingleFile (file, input) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering parseAndTypeCheckSingleFile(file={File},input={Input})", file, input)
     // Get context representing a stand-alone (script) file
     let projOptions, errors = 
+        LogRiteLogging._logger.LogDebug(">>> Entering projOptions(errors={Errors})", errors)
         checker.GetProjectOptionsFromScript(file, input, assumeDotNetFramework=false)
+        LogRiteLogging._logger.LogDebug("<<< Exiting projOptions(errors={Errors})", errors)
         |> Async.RunSynchronously
 
     let parseFileResults, checkFileResults = 
+        LogRiteLogging._logger.LogDebug(">>> Entering parseFileResults(checkFileResults={CheckFileResults})", checkFileResults)
         checker.ParseAndCheckFileInProject(file, 0, input, projOptions) 
+        LogRiteLogging._logger.LogDebug("<<< Exiting parseFileResults(checkFileResults={CheckFileResults})", checkFileResults)
         |> Async.RunSynchronously
 
     // Wait until type checking succeeds (or 100 attempts)
@@ -70,6 +77,7 @@ The typed expression trees are also available, see [typed tree tutorial](typedtr
 *)
 
 let input2 = 
+      LogRiteLogging._logger.LogDebug(">>> Entering input2()")
       """
 [<System.CLSCompliant(true)>]
 let foo(x, y) = 
@@ -203,6 +211,7 @@ the project for a single script. By specifying a different "projOptions" you can
 a specification of a larger project.
 *)
 let parseAndCheckScript (file, input) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering parseAndCheckScript(file={File},input={Input})", file, input)
     let projOptions, errors = 
         checker.GetProjectOptionsFromScript(file, input, assumeDotNetFramework=false)
         |> Async.RunSynchronously

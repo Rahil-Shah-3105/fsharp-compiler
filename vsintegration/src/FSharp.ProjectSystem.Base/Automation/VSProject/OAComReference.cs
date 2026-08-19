@@ -14,7 +14,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true)]
     public class OAComReference : OAReferenceBase<ComReferenceNode>
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAComReference(ComReferenceNode comReference) :
+			Scope.LogDebug(">>> Entering OAComReference(comReference={ComReference})", comReference);
+			Scope.LogDebug("<<< Exiting OAComReference(comReference={ComReference})", comReference);
             base(comReference)
         {
         }

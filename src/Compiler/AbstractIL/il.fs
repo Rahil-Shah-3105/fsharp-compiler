@@ -23,17 +23,22 @@ open System.Threading
 open FSharp.Compiler.AbstractIL.Diagnostics
 open Internal.Utilities
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let logging = false
 
 let _ =
+    capturingLogger.LogDebug(">>> Entering _()")
     if logging then
+        capturingLogger.LogDebug("<<< Exiting _()")
         dprintn "* warning: Il.logging is on"
 
 /// A little ugly, but the idea is that if a data structure does not
 /// contain lazy values then we don't add laziness. So if the thing to map
 /// is already evaluated then immediately apply the function.
 let lazyMap f (x: InterruptibleLazy<_>) =
+    capturingLogger.LogDebug(">>> Entering lazyMap(f={F},x={X})", f, x)
     if x.IsValueCreated then
+        capturingLogger.LogDebug("<<< Exiting lazyMap(f={F},x={X})", f, x)
         notlazy (f (x.Force()))
     else
         InterruptibleLazy(fun _ -> f (x.Force()))
@@ -45,7 +50,9 @@ type PrimaryAssembly =
     | NetStandard
 
     member this.Name =
+        capturingLogger.LogDebug(">>> Entering Name()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting Name()")
         | Mscorlib -> "mscorlib"
         | System_Runtime -> "System.Runtime"
         | NetStandard -> "netstandard"
@@ -68,24 +75,29 @@ let memoizeNamespaceTable = ConcurrentDictionary<string, string list>()
 
 //  ++GLOBAL MUTABLE STATE (concurrency-safe)
 let memoizeNamespaceRightTable =
+    capturingLogger.LogDebug(">>> Entering memoizeNamespaceRightTable()")
     ConcurrentDictionary<string, string option * string>()
 
 // ++GLOBAL MUTABLE STATE (concurrency-safe)
 let memoizeNamespacePartTable = ConcurrentDictionary<string, string>()
 
 let splitNameAt (nm: string) idx =
+    capturingLogger.LogDebug(">>> Entering splitNameAt(nm={Nm})", nm)
     if idx < 0 then
         failwith "splitNameAt: idx < 0"
 
     let last = nm.Length - 1
 
     if idx > last then
+        capturingLogger.LogDebug("<<< Exiting splitNameAt(nm={Nm})", nm)
         failwith "splitNameAt: idx > last"
 
     nm.Substring(0, idx), (if idx < last then nm.Substring(idx + 1, last - idx) else "")
 
 let rec splitNamespaceAux (nm: string) =
+    capturingLogger.LogDebug(">>> Entering splitNamespaceAux(nm={Nm})", nm)
     match nm.IndexOf '.' with
+        capturingLogger.LogDebug("<<< Exiting splitNamespaceAux(nm={Nm})", nm)
     | -1 -> [ nm ]
     | idx ->
         let s1, s2 = splitNameAt nm idx
@@ -96,6 +108,7 @@ let rec splitNamespaceAux (nm: string) =
 let splitNamespaceAuxDelegate = Func<string, string list> splitNamespaceAux
 
 let splitNamespace nm =
+    capturingLogger.LogDebug(">>> Entering splitNamespace(nm={Nm})", nm)
     memoizeNamespaceTable.GetOrAdd(nm, splitNamespaceAuxDelegate)
 
 // ++GLOBAL MUTABLE STATE (concurrency-safe)
@@ -103,13 +116,17 @@ let memoizeNamespaceArrayTable = ConcurrentDictionary<string, string[]>()
 
 // Cache this as a delegate.
 let splitNamespaceToArrayDelegate =
+    capturingLogger.LogDebug(">>> Entering splitNamespaceToArrayDelegate()")
     Func<string, string array>(splitNamespace >> Array.ofList)
 
 let splitNamespaceToArray nm =
+    capturingLogger.LogDebug(">>> Entering splitNamespaceToArray(nm={Nm})", nm)
     memoizeNamespaceArrayTable.GetOrAdd(nm, splitNamespaceToArrayDelegate)
 
 let splitILTypeName (nm: string) =
+    capturingLogger.LogDebug(">>> Entering splitILTypeName(nm={Nm})", nm)
     match nm.LastIndexOf '.' with
+        capturingLogger.LogDebug("<<< Exiting splitILTypeName(nm={Nm})", nm)
     | -1 -> [], nm
     | idx ->
         let s1, s2 = splitNameAt nm idx
@@ -122,13 +139,18 @@ let splitILTypeName (nm: string) =
 //   This is because the ImportSystemType code goes via Abstract IL type references. Ultimately this probably isn't
 //   the best way to do things.
 let splitILTypeNameWithPossibleStaticArguments (nm: string) =
+    capturingLogger.LogDebug(">>> Entering splitILTypeNameWithPossibleStaticArguments(nm={Nm})", nm)
     let nm, suffix =
+        capturingLogger.LogDebug(">>> Entering nm(suffix={Suffix})", suffix)
         match nm.IndexOf ',' with
+            capturingLogger.LogDebug("<<< Exiting nm(suffix={Suffix})", suffix)
         | -1 -> nm, None
         | idx -> let s1, s2 = splitNameAt nm idx in s1, Some s2
 
     let nsp, nm =
+        capturingLogger.LogDebug(">>> Entering nsp(nm={Nm})", nm)
         match nm.LastIndexOf '.' with
+            capturingLogger.LogDebug("<<< Exiting nsp(nm={Nm})", nm)
         | -1 -> [||], nm
         | idx ->
             let s1, s2 = splitNameAt nm idx
@@ -149,8 +171,11 @@ splitILTypeNameWithPossibleStaticArguments "Foo.Bar.Bar,\"1.0\"" = ([| "Foo"; "B
 *)
 
 let splitTypeNameRightAux (nm: string) =
+    capturingLogger.LogDebug(">>> Entering splitTypeNameRightAux(nm={Nm})", nm)
     let idx = nm.LastIndexOf '.'
 
+    capturingLogger.LogDebug("<<< Exiting splitTypeNameRightAux(nm={Nm})", nm)
+    capturingLogger.LogDebug("splitTypeNameRightAux(nm={Nm}): idx → {Idx}", nm, idx)
     if idx = -1 then
         None, nm
     else
@@ -159,9 +184,11 @@ let splitTypeNameRightAux (nm: string) =
 
 // Cache this as a delegate.
 let splitTypeNameRightAuxDelegate =
+    capturingLogger.LogDebug(">>> Entering splitTypeNameRightAuxDelegate()")
     Func<string, string option * string> splitTypeNameRightAux
 
 let splitTypeNameRight nm =
+    capturingLogger.LogDebug(">>> Entering splitTypeNameRight(nm={Nm})", nm)
     memoizeNamespaceRightTable.GetOrAdd(nm, splitTypeNameRightAuxDelegate)
 
 // --------------------------------------------------------------------
@@ -445,13 +472,20 @@ type ILAssemblyRef(data) =
     let uniqueStamp =
         AssemblyRefUniqueStampGenerator.Encode
             { data with
+                capturingLogger.LogDebug(">>> Entering uniqueStamp()")
+                capturingLogger.LogDebug("uniqueStamp(): assemRefPublicKeyInfo → {AssemRefPublicKeyInfo}", assemRefPublicKeyInfo)
+                capturingLogger.LogDebug("<<< Exiting uniqueStamp()")
                 assemRefPublicKeyInfo = pkToken data.assemRefPublicKeyInfo
             }
 
     let uniqueIgnoringVersionStamp =
         AssemblyRefUniqueStampGenerator.Encode
             { data with
+                capturingLogger.LogDebug(">>> Entering uniqueIgnoringVersionStamp()")
+                capturingLogger.LogDebug("uniqueIgnoringVersionStamp(): assemRefVersion → {AssemRefVersion}", assemRefVersion)
+                capturingLogger.LogDebug("uniqueIgnoringVersionStamp(): assemRefPublicKeyInfo → {AssemRefPublicKeyInfo}", assemRefPublicKeyInfo)
                 assemRefVersion = None
+                capturingLogger.LogDebug("<<< Exiting uniqueIgnoringVersionStamp()")
                 assemRefPublicKeyInfo = pkToken data.assemRefPublicKeyInfo
             }
 
@@ -3564,6 +3598,8 @@ let nonBranchingInstrsToCode instrs : ILCode =
         if instrs.Length <> 0 && instrIsRet (Array.last instrs) then
             instrs
         else
+            capturingLogger.LogDebug(">>> Entering instrs()")
+            capturingLogger.LogDebug("<<< Exiting instrs()")
             Array.append instrs [| I_ret |]
 
     {
@@ -4480,6 +4516,8 @@ let appendInstrsToCode (instrs: ILInstr list) (c2: ILCode) =
     with
     | Some 0 ->
         { c2 with
+            capturingLogger.LogError("Exception in appendInstrsToCode(instrs={Instrs}): {Arg1}", instrs, _.Message)
+            capturingLogger.LogDebug("<<< Exiting appendInstrsToCode(instrs={Instrs})", instrs)
             Instrs = Array.concat [| instrs; c2.Instrs |]
         }
     | Some index ->
@@ -4488,6 +4526,7 @@ let appendInstrsToCode (instrs: ILInstr list) (c2: ILCode) =
         }
     | None ->
         { c2 with
+            capturingLogger.LogDebug("appendInstrsToCode(instrs={Instrs}): Instrs → {Instrs1}", instrs, Instrs)
             Instrs = Array.append c2.Instrs instrs
         }
 
@@ -4733,6 +4772,11 @@ let mkILStorageCtorWithParamNames (preblock: ILInstr list, ty, extraParams, flds
                     | [] -> ilParam
                     | attrs ->
                         { ilParam with
+                            capturingLogger.LogDebug(">>> Entering ilParam()")
+                            capturingLogger.LogDebug(">>> Entering fieldParams()")
+                            capturingLogger.LogDebug("<<< Exiting ilParam()")
+                            capturingLogger.LogDebug("ilParam(): CustomAttrsStored → {CustomAttrsStored}", CustomAttrsStored)
+                            capturingLogger.LogDebug("<<< Exiting fieldParams()")
                             CustomAttrsStored = storeILCustomAttrs (mkILCustomAttrs attrs)
                         }
 
@@ -4978,7 +5022,10 @@ let computeILEnumInfo (mdName, mdFields: ILFieldDefs) =
     match (List.partition (fun (fd: ILFieldDef) -> fd.IsStatic) (mdFields.AsList())) with
     | staticFields, [ vfd ] ->
         {
+        capturingLogger.LogDebug(">>> Entering computeILEnumInfo(mdName={MdName},mdFields={MdFields})", mdName, mdFields)
+        capturingLogger.LogDebug("computeILEnumInfo(mdName={MdName},mdFields={MdFields}): enumType → {EnumType}", mdName, mdFields, enumType)
             enumType = vfd.FieldType
+            capturingLogger.LogDebug("<<< Exiting computeILEnumInfo(mdName={MdName},mdFields={MdFields})", mdName, mdFields)
             enumValues =
                 staticFields
                 |> List.map (fun fd ->

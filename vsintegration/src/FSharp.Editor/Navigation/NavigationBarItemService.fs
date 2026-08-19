@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Editor
 open FSharp.Compiler.EditorServices
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal NavigationBarSymbolItem(text, glyph, spans, childItems) =
     inherit FSharpNavigationBarItem(text, glyph, spans, childItems)
 
@@ -22,6 +23,7 @@ type internal FSharpNavigationBarItemService [<ImportingConstructor>] () =
     interface IFSharpNavigationBarItemService with
         member _.GetItemsAsync(document, cancellationToken) : Task<IList<FSharpNavigationBarItem>> =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetItemsAsync(document={Document},cancellationToken=<redacted>)", document)
 
                 let! cancellationToken = CancellableTask.getCancellationToken ()
 
@@ -31,6 +33,7 @@ type internal FSharpNavigationBarItemService [<ImportingConstructor>] () =
                 let! sourceText = document.GetTextAsync(cancellationToken)
 
                 let rangeToTextSpan range =
+                    _logBlock.LogDebug(">>> Entering rangeToTextSpan(range={Range})", range)
                     RoslynHelpers.TryFSharpRangeToTextSpan(sourceText, range)
 
                 if navItems.Declarations.Length = 0 then

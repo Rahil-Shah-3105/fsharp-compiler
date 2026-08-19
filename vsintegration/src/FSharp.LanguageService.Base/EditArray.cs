@@ -6,8 +6,10 @@ using System.Text;
 using Microsoft.VisualStudio.TextManager.Interop;
 using System.Diagnostics;
 using Microsoft.VisualStudio.FSharp.LanguageService.Resources;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService {
+	private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     /// <summary>
     /// This class encapsulates one atomic edit operation.
     /// Add these to an EditArray then when you are ready call ApplyEdits().
@@ -24,12 +26,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// <param name="toReplace">The text span to remove from the buffer (can be empty)</param>
         /// <param name="insertText">The text to insert in it's place (can be null)</param>
         internal EditSpan(TextSpan toReplace, string insertText) {
+			_logger.LogDebug(">>> Entering EditSpan(toReplace={ToReplace},insertText={InsertText})", toReplace, insertText);
             if (!TextSpanHelper.IsPositive(toReplace)) {
                 TextSpanHelper.MakePositive(ref toReplace);
             }
             this.span = toReplace;
+			_logger.LogDebug("EditSpan(toReplace={ToReplace},insertText={InsertText}): span → {Span}", toReplace, insertText, span);
+			_logger.LogDebug("EditSpan(toReplace={ToReplace},insertText={InsertText}): this.span → {Arg2}", toReplace, insertText, this.span);
             this.text = insertText;
             this.lineCount = -1;
+			_logger.LogDebug("EditSpan(toReplace={ToReplace},insertText={InsertText}): this.text → {Arg2}", toReplace, insertText, this.text);
+			_logger.LogDebug("<<< Exiting EditSpan(toReplace={ToReplace},insertText={InsertText})", toReplace, insertText);
         }
 
         internal TextSpan Span {
@@ -113,28 +120,43 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// <param name="description">Name used in compound action</param>
         /// </summary>
         internal EditArray(ISource source, IVsTextView view, bool merge, string description) {
+			_logger.LogDebug(">>> Entering EditArray(source={Source},view={View},merge={Merge},description={Description})", source, view, merge, description);
             
             this.source = source;
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): source → {Source1}", source, view, merge, description, source);
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.source → {Arg4}", source, view, merge, description, this.source);
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): merge → {Merge1}", source, view, merge, description, merge);
             this.editList = new ArrayList();
             this.merge = merge;
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): editList → {EditList}", source, view, merge, description, editList);
             this.description = description;
 
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.merge → {Arg4}", source, view, merge, description, this.merge);
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.description → {Arg4}", source, view, merge, description, this.description);
             if (view != null) {
                 TextSpan[] pSpan = new TextSpan[1];
                 view.GetSelectionSpan(pSpan);
                 this.selection = pSpan[0];
+				_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): selection → {Selection}", source, view, merge, description, selection);
+				_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.selection → {Arg4}", source, view, merge, description, this.selection);
                 this.view = view;
 
+				_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): view → {View1}", source, view, merge, description, view);
+				_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.view → {Arg4}", source, view, merge, description, this.view);
                 this.cva = new CompoundViewAction(this.view, description);
                 this.cva.FlushEditActions(); // make sure we see a consistent coordinate system.
             } else {
                 this.ca = new CompoundAction(this.source, description);
+				_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): ca → {Ca}", source, view, merge, description, ca);
                 this.ca.FlushEditActions();
             }
 
             // Sanity check - make sure others are not modifying the buffer while the
             // caller is preparing the big edit operation.
             this.changeCount = source.ChangeCount;
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): changeCount → {ChangeCount}", source, view, merge, description, changeCount);
+			_logger.LogDebug("EditArray(source={Source},view={View},merge={Merge},description={Description}): this.changeCount → {Arg4}", source, view, merge, description, this.changeCount);
+			_logger.LogDebug("<<< Exiting EditArray(source={Source},view={View},merge={Merge},description={Description})", source, view, merge, description);
         }
 
         ~EditArray() {
@@ -143,16 +165,23 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         private void Dispose(bool disposing) {
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
             if (cva != null) {
                 cva.Close();
                 cva = null;
+				_logger.LogDebug("Dispose(disposing={Disposing}): cva → {Cva}", disposing, cva);
             }
             if (ca != null) {
                 ca.Close();
                 ca = null;
             }
             view = null;
+			_logger.LogDebug("Dispose(disposing={Disposing}): view → {View}", disposing, view);
             source = null;
+			_logger.LogDebug("Dispose(disposing={Disposing}): source → {Source}", disposing, source);
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
+			_logger.LogDebug(">>> Entering Dispose()");
+			_logger.LogDebug("<<< Exiting Dispose()");
         }
 
         public void Dispose() {
@@ -181,12 +210,16 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public override string ToString() {
+			_logger.LogDebug(">>> Entering ToString()");
             StringBuilder s=new StringBuilder();
             for (int i = this.editList.Count - 1; i >= 0; i--) {
+				_logger.LogDebug("ToString(): s → {S}", s);
                 EditSpan e = (EditSpan)this.editList[i];
+				_logger.LogDebug("ToString(): e → {E}", e);
                 s.AppendFormat("({0},{1}:{2},{3})  >>> '{4}'",e.Span.iStartLine, e.Span.iStartIndex, e.Span.iEndLine, e.Span.iEndIndex, GetDebugString(e.Text));
                 s.AppendLine();
             }
+			_logger.LogDebug("<<< Exiting ToString()");
             return s.ToString();
         }
 
@@ -198,18 +231,23 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// </summary>
         /// <param name="editSpan"></param>
         internal void Add(EditSpan editSpan) {
+			_logger.LogDebug(">>> Entering Add(editSpan={EditSpan})", editSpan);
             if (editSpan == null) {
+				_logger.LogWarning("Throwing ArgumentNullException from Add(editSpan={EditSpan})", editSpan);
                 throw new ArgumentNullException("editSpan");
             }
 
             for (int i = this.editList.Count - 1; i>=0; i--){
                 EditSpan e = (EditSpan)this.editList[i];
+				_logger.LogDebug("Add(editSpan={EditSpan}): e → {E}", editSpan, e);
                 if (TextSpanHelper.Intersects(editSpan.Span, e.Span)){
+			_logger.LogDebug("<<< Exiting Add(editSpan={EditSpan})", editSpan);
                     string msg = SR.GetString(SR.EditIntersects, i);
 #if LANGTRACE
                     Debug.Assert(false, msg);
                     TraceEdits();
 #endif
+					_logger.LogWarning("Throwing ArgumentException from Add(editSpan={EditSpan})", editSpan);
                     throw new System.ArgumentException(msg);
                 }
                 if (TextSpanHelper.StartsAfterStartOf(editSpan.Span, e.Span)) {
@@ -460,10 +498,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         internal void ApplyEdits() {
+			_logger.LogDebug(">>> Entering ApplyEdits()");
             try {
                 if (this.editList.Count == 0) return;
 
                 if (this.changeCount != this.source.ChangeCount) {
+					_logger.LogWarning("Throwing InvalidOperationException from ApplyEdits()");
+				_logger.LogDebug("<<< Exiting ApplyEdits()");
                     throw new InvalidOperationException(SR.GetString(SR.BufferChanged));
                 }
 
@@ -516,6 +557,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         /// <summary>Allows enumeration of EditSpan objects</summary>
         public IEnumerator GetEnumerator() {
+			_logger.LogDebug(">>> Entering GetEnumerator()");
+			_logger.LogDebug("<<< Exiting GetEnumerator()");
             return editList.GetEnumerator();
         }
         

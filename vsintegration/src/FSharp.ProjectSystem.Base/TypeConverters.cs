@@ -17,6 +17,7 @@ using System.Diagnostics;
 using System.Collections.ObjectModel;
 
 // NOTE:
+[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 // When converting, System.TypeConverter.Convert* passes us CultureInfo.CurrentCulture - this is wrong!
 // We really want CultureInfo.CurrentUICulture. So we will adjust.
 
@@ -26,12 +27,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     {
         public OutputTypeConverter() : base(typeof(OutputType))
         { 
+		Scope.LogDebug(">>> Entering OutputTypeConverter()");
         
+		Scope.LogDebug("<<< Exiting OutputTypeConverter()");
         }
         
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType) {
             if (sourceType == typeof(string)) return true;
 
+			Scope.LogDebug("<<< Exiting CanConvertFrom(context={Context},sourceType={SourceType})", context, sourceType);
             return base.CanConvertFrom(context, sourceType);
         }
         
@@ -67,14 +71,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (result != null) return result;
             }
 
+			Scope.LogDebug("<<< Exiting ConvertTo(context={Context},c={C},value={Value},destinationType={DestinationType})", context, c, value, destinationType);
             return base.ConvertTo(context, culture, value, destinationType);
         }
         
         public override bool GetStandardValuesSupported(System.ComponentModel.ITypeDescriptorContext context) {
+			Scope.LogDebug("<<< Exiting GetStandardValuesSupported(context={Context})", context);
             return true;
         }
         
         public override System.ComponentModel.TypeConverter.StandardValuesCollection GetStandardValues(System.ComponentModel.ITypeDescriptorContext context) {
+			Scope.LogDebug("<<< Exiting GetStandardValues(context={Context})", context);
             return new StandardValuesCollection(new OutputType[] { OutputType.Exe, OutputType.Library, OutputType.WinExe });
         }
     }
@@ -85,7 +92,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public DebugModeConverter()
             : base(typeof(DebugMode))
         {
+		Scope.LogDebug(">>> Entering DebugModeConverter()");
         
+		Scope.LogDebug("<<< Exiting DebugModeConverter()");
         }
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType) {
             if (sourceType == typeof(string)) return true;
@@ -154,33 +163,42 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public BuildActionConverter()
         {
+			Scope.LogDebug(">>> Entering BuildActionConverter()");
             ResetBuildActionsToDefaults();
+			Scope.LogDebug("<<< Exiting BuildActionConverter()");
         }
 
         public void ResetBuildActionsToDefaults()
         {
+			Scope.LogDebug(">>> Entering ResetBuildActionsToDefaults()");
             this.buildActions.Clear();
             this.buildActions.Add(BuildAction.None);
             this.buildActions.Add(BuildAction.Compile);
             this.buildActions.Add(BuildAction.Content);
             this.buildActions.Add(BuildAction.EmbeddedResource);
+			Scope.LogDebug("<<< Exiting ResetBuildActionsToDefaults()");
         }
 
         public void RegisterBuildAction(BuildAction buildAction)
         {
+			Scope.LogDebug(">>> Entering RegisterBuildAction(buildAction={BuildAction})", buildAction);
             if (!this.buildActions.Contains(buildAction))
             {
                 this.buildActions.Add(buildAction);
             }
+			Scope.LogDebug("<<< Exiting RegisterBuildAction(buildAction={BuildAction})", buildAction);
         }
 
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType) {
             if (sourceType == typeof(string)) return true;
             return false;
+			Scope.LogDebug(">>> Entering CanConvertFrom(context={Context},sourceType={SourceType})", context, sourceType);
         }
 
         public override bool CanConvertTo(ITypeDescriptorContext context, Type sourceType)
         {
+			Scope.LogDebug(">>> Entering CanConvertTo(context={Context},sourceType={SourceType})", context, sourceType);
+			Scope.LogDebug("<<< Exiting CanConvertTo(context={Context},sourceType={SourceType})", context, sourceType);
             return sourceType == typeof(string);
         }
 
@@ -216,13 +234,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public CopyToOutputDirectoryConverter()
             : base(typeof(CopyToOutputDirectory))
         {
+		Scope.LogDebug(">>> Entering CopyToOutputDirectoryConverter()");
 
+		Scope.LogDebug("<<< Exiting CopyToOutputDirectoryConverter()");
         }
 
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
         {
             if (sourceType == typeof(string)) return true;
 
+			Scope.LogDebug(">>> Entering ConvertFrom(context={Context},c={C},value={Value})", context, c, value);
+			Scope.LogDebug("<<< Exiting ConvertFrom(context={Context},c={C},value={Value})", context, c, value);
             return base.CanConvertFrom(context, sourceType);
         }
 
@@ -290,6 +312,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public PlatformTypeConverter()
             : base(typeof(PlatformType))
         {
+		Scope.LogDebug(">>> Entering PlatformTypeConverter()");
+		Scope.LogDebug("<<< Exiting PlatformTypeConverter()");
         }
         
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType) {

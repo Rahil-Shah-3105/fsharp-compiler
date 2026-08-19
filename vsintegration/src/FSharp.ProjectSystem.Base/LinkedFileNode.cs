@@ -20,6 +20,7 @@ using VsCommands2K = Microsoft.VisualStudio.VSConstants.VSStd2KCmdID;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// A file that may or may not be a linked file.
     /// </summary>
@@ -36,7 +37,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal LinkedFileNode(ProjectNode root, ProjectElement e, uint? hierarchyId = null)
             : base(root, e, hierarchyId)
         {
+			Scope.LogDebug(">>> Entering LinkedFileNode(root={Root},e={E},hierarchyId={HierarchyId})", root, e, hierarchyId);
             this._linkFile = false;
+			Scope.LogDebug("LinkedFileNode(root={Root},e={E},hierarchyId={HierarchyId}): this._linkFile → {Arg3}", root, e, hierarchyId, this._linkFile);
+			Scope.LogDebug("<<< Exiting LinkedFileNode(root={Root},e={E},hierarchyId={HierarchyId})", root, e, hierarchyId);
         }
 
         /// <summary>
@@ -53,9 +57,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="isLinked"></param>
         public void SetIsLinkedFile(bool isLinked)
         {
+			Scope.LogDebug(">>> Entering SetIsLinkedFile(isLinked={IsLinked})", isLinked);
             this._linkFile = isLinked;
             this.ItemNode.RefreshProperties();
+			Scope.LogDebug("SetIsLinkedFile(isLinked={IsLinked}): this._linkFile → {Arg1}", isLinked, this._linkFile);
             this.ReDraw(UIHierarchyElement.Icon | UIHierarchyElement.SccState);
+			Scope.LogDebug("<<< Exiting SetIsLinkedFile(isLinked={IsLinked})", isLinked);
         }
 
         public override string Caption
@@ -73,7 +80,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override string GetEditLabel()
         {
+			Scope.LogDebug(">>> Entering GetEditLabel()");
             // prohibit renaming in linked files
+			Scope.LogDebug("<<< Exiting GetEditLabel()");
             return IsLinkFile ? null : base.GetEditLabel();
         }
 
@@ -84,6 +93,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override object GetProperty(int propId)
         {
+			Scope.LogDebug(">>> Entering GetProperty(propId={PropId})", propId);
             switch ((__VSHPROPID)propId)
             {
                 case __VSHPROPID.VSHPROPID_OverlayIconIndex:
@@ -116,6 +126,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
             }
 
+			Scope.LogDebug("<<< Exiting GetProperty(propId={PropId})", propId);
             return base.GetProperty(propId);
         }
 

@@ -14,6 +14,7 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.DocumentHighlighting
 open FSharp.Compiler.Text
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FSharpHighlightSpan =
     {
         IsDefinition: bool
@@ -80,10 +81,12 @@ type internal FSharpDocumentHighlightsService [<ImportingConstructor>] () =
                 let! _, checkFileResults = document.GetFSharpParseAndCheckResultsAsync(nameof (FSharpDocumentHighlightsService))
 
                 let symbolUse =
+                    _logBlock.LogDebug(">>> Entering symbolUse()")
                     checkFileResults.GetSymbolUseAtLocation(
                         fcsTextLineNumber,
                         symbol.Ident.idRange.EndColumn,
                         textLine.ToString(),
+                        _logBlock.LogDebug("<<< Exiting symbolUse()")
                         symbol.FullIsland
                     )
 
@@ -92,9 +95,13 @@ type internal FSharpDocumentHighlightsService [<ImportingConstructor>] () =
                 | Some symbolUse ->
 
                     let symbolUses =
+                        _logBlock.LogDebug(">>> Entering symbolUses()")
                         checkFileResults.GetUsesOfSymbolInFile(
                             symbolUse.Symbol,
                             relatedSymbolKinds = FSharp.Compiler.CodeAnalysis.RelatedSymbolUseKind.All,
+                            _logBlock.LogDebug("symbolUses(): cancellationToken → {CancellationToken}", cancellationToken)
+                            _logBlock.LogDebug("symbolUses(): relatedSymbolKinds → {RelatedSymbolKinds}", relatedSymbolKinds)
+                            _logBlock.LogDebug("<<< Exiting symbolUses()")
                             cancellationToken = ct
                         )
 
@@ -121,6 +128,7 @@ type internal FSharpDocumentHighlightsService [<ImportingConstructor>] () =
                 let! spans = FSharpDocumentHighlightsService.GetDocumentHighlights(document, position)
 
                 let highlightSpans =
+                    _logBlock.LogDebug(">>> Entering highlightSpans()")
                     spans
                     |> Array.map (fun span ->
                         let kind =

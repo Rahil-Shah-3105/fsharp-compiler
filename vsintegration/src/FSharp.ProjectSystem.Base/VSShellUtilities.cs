@@ -6,6 +6,7 @@ using System.Diagnostics;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
     /// <summary>
     ///This class provides some useful static shell based methods. 
@@ -22,22 +23,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A reference to an IVsUIHierarchyWindow interface.</returns>
         public static IVsUIHierarchyWindow GetUIHierarchyWindow(IServiceProvider serviceProvider, Guid persistenceSlot)
         {
+			Scope.LogDebug(">>> Entering GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot})", serviceProvider, persistenceSlot);
             if (serviceProvider == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot})", serviceProvider, persistenceSlot);
                 throw new ArgumentNullException("serviceProvider");
             }
 
             IVsUIShell shell = serviceProvider.GetService(typeof(SVsUIShell)) as IVsUIShell;
+			Scope.LogDebug("GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot}): shell → {Shell}", serviceProvider, persistenceSlot, shell);
 
             Debug.Assert(shell != null, "Could not get the ui shell from the project");
             if (shell == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot})", serviceProvider, persistenceSlot);
                 throw new InvalidOperationException();
             }
 
             object pvar = null;
             IVsWindowFrame frame = null;
             IVsUIHierarchyWindow uiHierarchyWindow = null;
+			Scope.LogDebug("GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot}): uiHierarchyWindow → {UiHierarchyWindow}", serviceProvider, persistenceSlot, uiHierarchyWindow);
 
             try
             {
@@ -52,6 +58,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetUIHierarchyWindow(serviceProvider={ServiceProvider},persistenceSlot={PersistenceSlot})", serviceProvider, persistenceSlot);
             return uiHierarchyWindow;
         }
     }

@@ -5,6 +5,7 @@ namespace FSharp.Compiler.Symbols
 
 open FSharp.Compiler.Syntax
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Patterns over FSharpSymbol and derivatives.
 [<RequireQualifiedAccess>]
 module FSharpSymbolPatterns =
@@ -13,6 +14,7 @@ module FSharpSymbolPatterns =
         let attempt f = try Some(f()) with _ -> None
 
     let hasModuleSuffixAttribute (entity: FSharpEntity) = 
+            capturingLogger.LogDebug(">>> Entering hasModuleSuffixAttribute(entity={Entity})", entity)
             entity.TryGetAttribute<CompilationRepresentationAttribute>()
             |> Option.bind (fun a -> 
                 Option.attempt (fun _ -> a.ConstructorArguments)
@@ -37,7 +39,9 @@ module FSharpSymbolPatterns =
         else None
 
     let rec getEntityAbbreviatedType (entity: FSharpEntity) =
+        capturingLogger.LogDebug(">>> Entering getEntityAbbreviatedType(entity={Entity})", entity)
         if entity.IsFSharpAbbreviation then
+            capturingLogger.LogDebug("<<< Exiting getEntityAbbreviatedType(entity={Entity})", entity)
             match entity.AbbreviatedType with
             | TypeWithDefinition def -> getEntityAbbreviatedType def
             | abbreviatedTy -> entity, Some abbreviatedTy
@@ -45,18 +49,24 @@ module FSharpSymbolPatterns =
 
     let (|Attribute|_|) (entity: FSharpEntity) =
         let isAttribute (entity: FSharpEntity) =
+            capturingLogger.LogDebug(">>> Entering isAttribute(entity={Entity})", entity)
             let getBaseType (entity: FSharpEntity) =
+                capturingLogger.LogDebug(">>> Entering getBaseType(entity={Entity})", entity)
                 try 
+                    capturingLogger.LogDebug("<<< Exiting getBaseType(entity={Entity})", entity)
                     match entity.BaseType with
                     | Some (TypeWithDefinition def) -> Some def
                     | _ -> None
                 with _ -> None
 
             let rec isAttributeType (ty: FSharpEntity option) =
+                capturingLogger.LogDebug(">>> Entering isAttributeType(ty={Ty})", ty)
                 match ty with
+                    capturingLogger.LogDebug("<<< Exiting isAttributeType(ty={Ty})", ty)
                 | None -> false
                 | Some ty ->
                     try ty.FullName = "System.Attribute" || isAttributeType (getBaseType ty)
+                    capturingLogger.LogError("Exception in isAttributeType(ty={Ty}): {Arg1}", ty, _.Message)
                     with _ -> false
             isAttributeType (Some entity)
         if isAttribute entity then Some() else None

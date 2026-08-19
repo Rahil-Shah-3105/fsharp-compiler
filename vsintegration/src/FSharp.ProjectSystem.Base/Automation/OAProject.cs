@@ -21,6 +21,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAProject : EnvDTE.Project, EnvDTE.ISupportVSProperties
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private ProjectNode project;
         EnvDTE.ConfigurationManager configurationManager;
 
@@ -31,7 +32,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         internal OAProject(ProjectNode project)
         {
+			Scope.LogDebug(">>> Entering OAProject(project={Project})", project);
             this.project = project;
+			Scope.LogDebug("OAProject(project={Project}): project → {Project1}", project, project);
+			Scope.LogDebug("OAProject(project={Project}): this.project → {Arg1}", project, this.project);
+			Scope.LogDebug("<<< Exiting OAProject(project={Project})", project);
         }
 
         public virtual string Name
@@ -215,6 +220,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>An Extender object. </returns>
         public virtual object get_Extender(string name)
         {
+			Scope.LogDebug(">>> Entering get_Extender(name={Name})", name);
+			Scope.LogDebug("<<< Exiting get_Extender(name={Name})", name);
             return null;
         }
 
@@ -385,7 +392,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <exception cref="ArgumentNullException">Is thrown if fileName is null.</exception>        
         public virtual void SaveAs(string fileName)
         {
+			Scope.LogDebug(">>> Entering SaveAs(fileName={FileName})", fileName);
             this.DoSave(true, fileName);
+			Scope.LogDebug("<<< Exiting SaveAs(fileName={FileName})", fileName);
         }
 
         /// <summary>
@@ -395,7 +404,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <exception cref="InvalidOperationException">Is thrown if the save operation fails.</exception>
         public virtual void Save(string fileName)
         {
+			Scope.LogDebug(">>> Entering Save(fileName={FileName})", fileName);
             this.DoSave(false, fileName ?? string.Empty);
+			Scope.LogDebug("<<< Exiting Save(fileName={FileName})", fileName);
         }
 
         /// <summary>
@@ -403,13 +414,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         public virtual void Delete()
         {
+			Scope.LogDebug(">>> Entering Delete()");
             if (this.project == null || this.project.Site == null || this.project.IsClosed)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from Delete()");
                 throw new InvalidOperationException();
             }
 
             UIThread.DoOnUIThread(delegate() {
                 IVsExtensibility3 extensibility = this.project.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("Delete(): extensibility → {Extensibility}", extensibility);
 
                 if (extensibility == null)
                 {
@@ -426,6 +440,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
             });
+			Scope.LogDebug("<<< Exiting Delete()");
         }
 
         /// <summary>
@@ -433,6 +448,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         public virtual void NotifyPropertiesDelete()
         {
+		Scope.LogDebug(">>> Entering NotifyPropertiesDelete()");
+		Scope.LogDebug("<<< Exiting NotifyPropertiesDelete()");
         }
 
         /// <summary>
@@ -442,18 +459,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="fileName">The name of the project file.</param>        
         private void DoSave(bool isCalledFromSaveAs, string fileName)
         {
+			Scope.LogDebug(">>> Entering DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
             UIThread.DoOnUIThread(delegate() {
                 if (fileName == null)
                 {
+					Scope.LogWarning("Throwing ArgumentNullException from DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
                     throw new ArgumentNullException("fileName");
                 }
 
                 if (this.project == null || this.project.Site == null || this.project.IsClosed)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
                     throw new InvalidOperationException();
                 }
 
                 IVsExtensibility3 extensibility = this.project.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): extensibility → {Extensibility}", isCalledFromSaveAs, fileName, extensibility);
 
                 if (extensibility == null)
                 {
@@ -473,6 +494,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
                         // Get the cookie of the project file from the RTD.
                         IVsRunningDocumentTable rdt = this.project.Site.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+						Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): rdt → {Rdt}", isCalledFromSaveAs, fileName, rdt);
                         if (null == rdt)
                         {
                             throw new InvalidOperationException();
@@ -505,6 +527,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
                         // Now get the solution.
                         IVsSolution solution = this.project.Site.GetService(typeof(SVsSolution)) as IVsSolution;
+						Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): solution → {Solution}", isCalledFromSaveAs, fileName, solution);
                         // Verify that we have both solution and hierarchy.
                         if ((null == prjHierarchy) || (null == solution))
                         {
@@ -523,6 +546,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
                         // 1. The file name has to be valid. 
                         string fullPath = fileName;
+						Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): fullPath → {FullPath}", isCalledFromSaveAs, fileName, fullPath);
                         try
                         {
                             if (!Path.IsPathRooted(fileName))
@@ -533,6 +557,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                         // We want to be consistent in the error message and exception we throw. ArgumentException on Path.IsRooted should become InvalidOperationException.
                         catch (ArgumentException)
                         {
+							Scope.LogError("Exception in DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): {Arg2}", isCalledFromSaveAs, fileName, ArgumentException.getMessage());
                             throw new InvalidOperationException(SR.GetString(SR.ErrorInvalidFileName, CultureInfo.CurrentUICulture));
                         }
 
@@ -561,6 +586,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
             });
+			Scope.LogDebug("<<< Exiting DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
         }
     }
 }

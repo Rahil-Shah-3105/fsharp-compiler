@@ -8,6 +8,7 @@ Imports System.Collections
 Imports System.ComponentModel
 Imports System.ComponentModel.Design
 Imports System.Diagnostics
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
@@ -36,6 +37,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     Friend MustInherit Class BaseRootDesigner
         Inherits System.ComponentModel.Design.ComponentDesigner
         Implements IServiceProvider
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         '= PUBLIC =============================================================
         ';Methods
@@ -43,11 +45,13 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
 
         Protected Overrides Sub Dispose(ByVal Disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(Disposing={Disposing})", Disposing)
             If Disposing Then
                 RemoveMenuCommands()
             End If
 
             MyBase.Dispose(Disposing)
+			_logger.LogDebug("<<< Exiting Dispose(Disposing={Disposing})", Disposing)
         End Sub
 
         '= FRIEND =============================================================
@@ -95,6 +99,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         Friend Sub RegisterMenuCommands(ByVal MenuCommands As ArrayList, _
                 Optional ByVal KeepRegisteredMenuCommands As Boolean = True, _
                 Optional ByVal AddCommonMenuCommands As Boolean = True)
+				_logger.LogDebug(">>> Entering RegisterMenuCommands(MenuCommands={MenuCommands},_={_},_={_1})", MenuCommands, _, _)
             ' Clear the list of menu commands if specified.
             If Not KeepRegisteredMenuCommands Then
                 For Each MenuCommand As MenuCommand In Me.MenuCommands
@@ -113,16 +118,20 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
                 Me.MenuCommandService.AddCommand(MenuCommand)
                 Me.MenuCommands.Add(MenuCommand)
             Next
+			_logger.LogDebug("<<< Exiting RegisterMenuCommands(MenuCommands={MenuCommands},_={_},_={_1})", MenuCommands, _, _)
         End Sub
 
         Friend Sub RemoveMenuCommands()
+			_logger.LogDebug(">>> Entering RemoveMenuCommands()")
             'Iterate backwards to avoid problems removing while iterating
             For i As Integer = MenuCommands.Count - 1 To 0 Step -1
                 Dim MenuCommand As MenuCommand = DirectCast(Me.MenuCommands(i), MenuCommand)
+				_logger.LogDebug("RemoveMenuCommands(): MenuCommand → {MenuCommand}", MenuCommand)
                 Me.MenuCommandService.RemoveCommand(MenuCommand)
                 Me.MenuCommands.RemoveAt(i)
             Next
             Debug.Assert(Me.MenuCommands.Count = 0)
+			_logger.LogDebug("<<< Exiting RemoveMenuCommands()")
         End Sub
 
         ''' <summary>
@@ -134,7 +143,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <remarks>We don't expose the menu command service so other classes would not call 
         '''      AddCommand, RemoveCommand, etc... easily.</remarks>
         Friend Sub ShowContextMenu(ByVal ContextMenuID As CommandID, ByVal X As Integer, ByVal Y As Integer)
+			_logger.LogDebug(">>> Entering ShowContextMenu(ContextMenuID={ContextMenuID},X={X},Y={Y})", ContextMenuID, X, Y)
             Me.MenuCommandService.ShowContextMenu(ContextMenuID, X, Y)
+			_logger.LogDebug("<<< Exiting ShowContextMenu(ContextMenuID={ContextMenuID},X={X},Y={Y})", ContextMenuID, X, Y)
         End Sub
 
         ''' <summary>

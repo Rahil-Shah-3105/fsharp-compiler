@@ -73,10 +73,14 @@ type public Fsc() as this =
     let mutable targetType: string | null = null
 
     let defaultToolPath =
+        Log.LogDebug(">>> Entering defaultToolPath()")
         let locationOfThisDll =
+            Log.LogDebug(">>> Entering locationOfThisDll()")
             try
+                Log.LogDebug("<<< Exiting locationOfThisDll()")
                 Some(Path.GetDirectoryName(typeof<Fsc>.Assembly.Location))
             with _ ->
+                Log.LogError("Exception in locationOfThisDll(): {Arg0}", _.Message)
                 None
 
         match FSharpEnvironment.BinFolderOfDefaultFSharpCompiler(locationOfThisDll) with
@@ -103,10 +107,13 @@ type public Fsc() as this =
     let wsCharsToTrim = [| ' '; '\t'; '\"'; '\'' |]
 
     let splitAndWsTrim (s: string | null) =
+        Log.LogDebug(">>> Entering splitAndWsTrim(s={S})", s)
         match s with
+            Log.LogDebug("<<< Exiting splitAndWsTrim(s={S})", s)
         | Null -> [||]
         | NonNull s ->
             let array =
+                Log.LogDebug(">>> Entering array()")
                 s.Split([| ';'; ','; '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
 
             array
@@ -117,8 +124,10 @@ type public Fsc() as this =
     do this.YieldDuringToolExecution <- true
 
     let generateCommandLineBuilder () =
+        Log.LogDebug(">>> Entering generateCommandLineBuilder()")
         let builder = new FSharpCommandLineBuilder()
 
+        Log.LogDebug("generateCommandLineBuilder(): builder → {Builder}", builder)
         // OutputAssembly
         builder.AppendSwitchIfNotNull("-o:", outputAssembly)
 
@@ -222,6 +231,7 @@ type public Fsc() as this =
         // PdbFile
         builder.AppendSwitchIfNotNull("--pdb:", pdbFile)
         // Platform
+        Log.LogDebug("<<< Exiting generateCommandLineBuilder()")
         builder.AppendSwitchIfNotNull(
             "--platform:",
 
@@ -757,8 +767,10 @@ type public Fsc() as this =
             | null -> base.ExecuteTool(pathToTool, responseFileCommands, commandLineCommands)
             | _ ->
                 let invokeCompiler baseCallDelegate =
+                    Log.LogDebug(">>> Entering invokeCompiler(baseCallDelegate={BaseCallDelegate})", baseCallDelegate)
                     try
                         let ret =
+                            Log.LogDebug(">>> Entering ret()")
                             (host.GetType())
                                 .InvokeMember(
                                     "Compile",
@@ -773,6 +785,7 @@ type public Fsc() as this =
                                         box (capturedArguments |> List.toArray)
                                         box (capturedFilenames |> List.toArray)
                                     |],
+                                    Log.LogDebug("<<< Exiting ret()")
                                     CultureInfo.InvariantCulture
                                 )
 
@@ -789,6 +802,7 @@ type public Fsc() as this =
                     | _ -> reraise ()
 
                 let baseCallDelegate =
+                    Log.LogDebug(">>> Entering baseCallDelegate()")
                     Func<int>(fun () -> fsc.BaseExecuteTool(pathToTool, responseFileCommands, commandLineCommands))
 
                 try
@@ -822,6 +836,7 @@ type public Fsc() as this =
     member internal fsc.InternalGenerateResponseFileCommands() = fsc.GenerateResponseFileCommands()
 
     member internal fsc.InternalExecuteTool(pathToTool, responseFileCommands, commandLineCommands) =
+        Log.LogDebug(">>> Entering internal(commandLineCommands={CommandLineCommands})", commandLineCommands)
         fsc.ExecuteTool(pathToTool, responseFileCommands, commandLineCommands)
 
     member internal fsc.GetCapturedArguments() =

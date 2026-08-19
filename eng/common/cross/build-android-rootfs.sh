@@ -4,6 +4,7 @@ __NDK_Version=r21
 
 usage()
 {
+	echo ">>> Entering usage()" >&2
     echo "Creates a toolchain and sysroot used for cross-compiling for Android."
     echo
     echo "Usage: $0 [BuildArch] [ApiLevel] [--ndk NDKVersion]"
@@ -19,6 +20,7 @@ usage()
     echo "you can set the NDK_DIR environment variable to have this script use that installation of the NDK."
     echo "By default, this script will generate a file, android_platform, in the root of the ROOTFS_DIR directory that contains the RID for the supported and tested Android build: android.28-arm64. This file is to replace '/etc/os-release', which is not available for Android."
     exit 1
+	echo "<<< Exiting usage()" >&2
 }
 
 __ApiLevel=28 # The minimum platform for arm64 is API level 21 but the minimum version that support glob(3) is 28. See $ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/glob.h

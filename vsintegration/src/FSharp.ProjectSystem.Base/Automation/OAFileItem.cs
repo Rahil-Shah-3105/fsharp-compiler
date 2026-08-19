@@ -25,9 +25,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAFileItem : OAProjectItem<FileNode>
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAFileItem(OAProject project, FileNode node)
             : base(project, node)
         {
+		Scope.LogDebug(">>> Entering OAFileItem(project={Project},node={Node})", project, node);
+		Scope.LogDebug("<<< Exiting OAFileItem(project={Project},node={Node})", project, node);
         }
 
         /// <summary>
@@ -143,9 +146,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>Window object</returns>
         public override EnvDTE.Window Open(string viewKind)
         {
+			Scope.LogDebug(">>> Entering Open(viewKind={ViewKind})", viewKind);
             return UIThread.DoOnUIThread(delegate() {
                 if (this.Node == null || this.Node.ProjectMgr == null || this.Node.ProjectMgr.IsClosed || this.Node.ProjectMgr.Site == null)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from Open(viewKind={ViewKind})", viewKind);
                     throw new InvalidOperationException();
                 }
 
@@ -153,6 +158,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 IServiceProvider serviceProvider = this.Node.ProjectMgr.Site;
 
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("Open(viewKind={ViewKind}): extensibility → {Extensibility}", viewKind, extensibility);
 
                 if (extensibility == null)
                 {
@@ -167,6 +173,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 {
                     // Validate input params
                     Guid logicalViewGuid = VSConstants.LOGVIEWID_Primary;
+					Scope.LogDebug("Open(viewKind={ViewKind}): logicalViewGuid → {LogicalViewGuid}", viewKind, logicalViewGuid);
                     try
                     {
                         if (!(String.IsNullOrEmpty(viewKind)))
@@ -176,7 +183,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     }
                     catch (FormatException)
                     {
+						Scope.LogError("Exception in Open(viewKind={ViewKind}): {Arg1}", viewKind, FormatException.getMessage());
                         // Not a valid guid
+						Scope.LogWarning("Throwing ArgumentException from Open(viewKind={ViewKind})", viewKind);
                         throw new ArgumentException(SR.GetString(SR.ParameterMustBeAValidGuid, CultureInfo.CurrentUICulture), "viewKind");
                     }
 
@@ -184,6 +193,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     IVsHierarchy ivsHierarchy;
                     uint docCookie;
                     IVsRunningDocumentTable rdt = this.Node.ProjectMgr.Site.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+					Scope.LogDebug("Open(viewKind={ViewKind}): rdt → {Rdt}", viewKind, rdt);
                     Debug.Assert(rdt != null, " Could not get running document table from the services exposed by this project");
                     if (rdt == null)
                     {
@@ -219,7 +229,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <exception cref="InvalidOperationException">Is thrown if the save operation fails.</exception>
         public override void Save(string fileName)
         {
+			Scope.LogDebug(">>> Entering Save(fileName={FileName})", fileName);
             this.DoSave(false, fileName ?? string.Empty);
+			Scope.LogDebug("<<< Exiting Save(fileName={FileName})", fileName);
         }
 
         /// <summary>
@@ -230,16 +242,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <exception cref="ArgumentNullException">Is thrown if fileName is null.</exception>
         public override bool SaveAs(string fileName)
         {
+			Scope.LogDebug(">>> Entering SaveAs(fileName={FileName})", fileName);
             try
             {
                 this.DoSave(true, fileName);
             }
             catch (InvalidOperationException)
             {
+				Scope.LogError("Exception in SaveAs(fileName={FileName}): {Arg1}", fileName, InvalidOperationException.getMessage());
                 return false;
             }
             catch (COMException)
             {
+				Scope.LogError("Exception in SaveAs(fileName={FileName}): {Arg1}", fileName, COMException.getMessage());
+			Scope.LogDebug("<<< Exiting SaveAs(fileName={FileName})", fileName);
                 return false;
             }
             return true;
@@ -252,14 +268,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A Boolean value indicating true if the project is open in the given view type; false if not. </returns>
         public override bool get_IsOpen(string viewKind)
         {
+			Scope.LogDebug(">>> Entering get_IsOpen(viewKind={ViewKind})", viewKind);
             return UIThread.DoOnUIThread(delegate() {
                 if (this.Node == null || this.Node.ProjectMgr == null || this.Node.ProjectMgr.IsClosed || this.Node.ProjectMgr.Site == null)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from get_IsOpen(viewKind={ViewKind})", viewKind);
                     throw new InvalidOperationException();
                 }
 
                 // Validate input params
                 Guid logicalViewGuid = VSConstants.LOGVIEWID_Primary;
+				Scope.LogDebug("get_IsOpen(viewKind={ViewKind}): logicalViewGuid → {LogicalViewGuid}", viewKind, logicalViewGuid);
                 try
                 {
                     if (!(String.IsNullOrEmpty(viewKind)))
@@ -269,11 +288,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
                 catch (FormatException)
                 {
+					Scope.LogError("Exception in get_IsOpen(viewKind={ViewKind}): {Arg1}", viewKind, FormatException.getMessage());
                     // Not a valid guid
+					Scope.LogWarning("Throwing ArgumentException from get_IsOpen(viewKind={ViewKind})", viewKind);
                     throw new ArgumentException(SR.GetString(SR.ParameterMustBeAValidGuid, CultureInfo.CurrentUICulture), "viewKind");
                 }
 
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("get_IsOpen(viewKind={ViewKind}): extensibility → {Extensibility}", viewKind, extensibility);
 
                 if (extensibility == null)
                 {
@@ -281,6 +303,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
 
                 bool isOpen = false;
+				Scope.LogDebug("get_IsOpen(viewKind={ViewKind}): isOpen → {IsOpen}", viewKind, isOpen);
                 extensibility.EnterAutomationFunction();
 
                 try
@@ -298,6 +321,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
 
+			Scope.LogDebug("<<< Exiting get_IsOpen(viewKind={ViewKind})", viewKind);
                 return isOpen;
             });
         }
@@ -323,18 +347,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="fileName">The name of the project file.</param>        
         private void DoSave(bool isCalledFromSaveAs, string fileName)
         {
+			Scope.LogDebug(">>> Entering DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
             UIThread.DoOnUIThread(delegate() {
                 if (fileName == null)
                 {
+					Scope.LogWarning("Throwing ArgumentNullException from DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
                     throw new ArgumentNullException("fileName");
                 }
 
                 if (this.Node == null || this.Node.ProjectMgr == null || this.Node.ProjectMgr.IsClosed || this.Node.ProjectMgr.Site == null)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
                     throw new InvalidOperationException();
                 }
 
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): extensibility → {Extensibility}", isCalledFromSaveAs, fileName, extensibility);
 
                 if (extensibility == null)
                 {
@@ -347,6 +375,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 try
                 {
                     IVsRunningDocumentTable rdt = this.Node.ProjectMgr.Site.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+					Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): rdt → {Rdt}", isCalledFromSaveAs, fileName, rdt);
                     Debug.Assert(rdt != null, " Could not get running document table from the services exposed by this project");
                     if (rdt == null)
                     {
@@ -374,6 +403,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
                         // Compute the fullpath from the directory of the existing Url.
                         string fullPath = fileName;
+						Scope.LogDebug("DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): fullPath → {FullPath}", isCalledFromSaveAs, fileName, fullPath);
                         if (!Path.IsPathRooted(fileName))
                         {
                             string directory = Path.GetDirectoryName(url);
@@ -402,6 +432,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
                 catch (COMException e)
                 {
+					Scope.LogError("Exception in DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName}): {Arg2}", isCalledFromSaveAs, fileName, e.Message);
                     throw new InvalidOperationException(e.Message);
                 }
                 finally
@@ -419,6 +450,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     }
                 }
             });
+			Scope.LogDebug("<<< Exiting DoSave(isCalledFromSaveAs={IsCalledFromSaveAs},fileName={FileName})", isCalledFromSaveAs, fileName);
         }
 
     }

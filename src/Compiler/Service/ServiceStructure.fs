@@ -10,6 +10,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Position
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module Structure =
 
     /// Set of visitor utilities, designed for the express purpose of fetching ranges
@@ -19,46 +20,64 @@ module Structure =
 
         /// Create a range starting at the end of r1 and finishing at the end of r2
         let endToEnd (r1: range) (r2: range) =
+            capturingLogger.LogDebug(">>> Entering endToEnd(r1={R1})", r1)
             mkFileIndexRange r1.FileIndex r1.End r2.End
 
         /// Create a range starting at the end of r1 and finishing at the start of r2
         let endToStart (r1: range) (r2: range) =
+            capturingLogger.LogDebug(">>> Entering endToStart(r1={R1})", r1)
             mkFileIndexRange r1.FileIndex r1.End r2.Start
 
         /// Create a range beginning at the start of r1 and finishing at the end of r2
         let startToEnd (r1: range) (r2: range) =
+            capturingLogger.LogDebug(">>> Entering startToEnd(r1={R1})", r1)
             mkFileIndexRange r1.FileIndex r1.Start r2.End
 
         /// Create a range beginning at the start of r1 and finishing at the start of r2
         let startToStart (r1: range) (r2: range) =
+            capturingLogger.LogDebug(">>> Entering startToStart(r1={R1})", r1)
             mkFileIndexRange r1.FileIndex r1.Start r2.Start
 
         /// Create a new range from r by shifting the starting column by m
         let modStart (m: int) (r: range) =
+            capturingLogger.LogDebug(">>> Entering modStart(m={M})", m)
             let modstart = mkPos r.StartLine (r.StartColumn + m)
+            capturingLogger.LogDebug("<<< Exiting modStart(m={M})", m)
+            capturingLogger.LogDebug("modStart(m={M}): modstart → {Modstart}", m, modstart)
             mkFileIndexRange r.FileIndex modstart r.End
 
         /// Create a new range from r by shifting the ending column by m
         let modEnd (m: int) (r: range) =
+            capturingLogger.LogDebug(">>> Entering modEnd(m={M})", m)
             let modend = mkPos r.EndLine (r.EndColumn + m)
+            capturingLogger.LogDebug("<<< Exiting modEnd(m={M})", m)
+            capturingLogger.LogDebug("modEnd(m={M}): modend → {Modend}", m, modend)
             mkFileIndexRange r.FileIndex r.Start modend
 
         /// Produce a new range by adding modStart to the StartColumn of `r`
         /// and subtracting modEnd from the EndColumn of `r`
         let modBoth modStart modEnd (r: range) =
+            capturingLogger.LogDebug(">>> Entering modBoth(modStart={ModStart},modEnd={ModEnd},r={R})", modStart, modEnd, r)
             let rStart = mkPos r.StartLine (r.StartColumn + modStart)
             let rEnd = mkPos r.EndLine (r.EndColumn - modEnd)
+            capturingLogger.LogDebug("modBoth(modStart={ModStart},modEnd={ModEnd},r={R}): rStart → {RStart}", modStart, modEnd, r, rStart)
+            capturingLogger.LogDebug("modBoth(modStart={ModStart},modEnd={ModEnd},r={R}): rEnd → {REnd}", modStart, modEnd, r, rEnd)
+            capturingLogger.LogDebug("<<< Exiting modBoth(modStart={ModStart},modEnd={ModEnd},r={R})", modStart, modEnd, r)
             mkFileIndexRange r.FileIndex rStart rEnd
 
     let longIdentRange (longId: LongIdent) =
+        capturingLogger.LogDebug(">>> Entering longIdentRange(longId={LongId})", longId)
         match longId with
+            capturingLogger.LogDebug("<<< Exiting longIdentRange(longId={LongId})", longId)
         | [] -> range0
         | head :: _ -> Range.startToEnd head.idRange (List.last longId).idRange
 
     /// Calculate the range of the provided type arguments (<'a, ..., 'z>)
     /// or return the range `other` when `typeArgs` = []
     let rangeOfTypeArgsElse other (typeArgs: SynTyparDecl list) =
+        capturingLogger.LogDebug(">>> Entering rangeOfTypeArgsElse(other={Other},typeArgs={TypeArgs})", other, typeArgs)
         match typeArgs with
+            capturingLogger.LogDebug("<<< Exiting rangeOfTypeArgsElse(other={Other},typeArgs={TypeArgs})", other, typeArgs)
         | [] -> other
         | ls ->
             ls
@@ -215,8 +234,12 @@ module Structure =
                 acc.Add
                     {
                         Scope = scope
+                    capturingLogger.LogDebug(">>> Entering getOutliningRanges(sourceLines={SourceLines})", sourceLines)
                         Collapse = collapse
                         Range = fullRange
+                        capturingLogger.LogDebug("<<< Exiting getOutliningRanges(sourceLines={SourceLines})", sourceLines)
+                        capturingLogger.LogDebug(">>> Entering collapse()")
+                        capturingLogger.LogDebug("<<< Exiting collapse()")
                         CollapseRange = collapseRange
                     }
 
@@ -225,7 +248,9 @@ module Structure =
         //============================================//
 
         let rec parseExpr expr =
+            capturingLogger.LogDebug(">>> Entering parseExpr(expr={Expr})", expr)
             match expr with
+                capturingLogger.LogDebug("<<< Exiting parseExpr(expr={Expr})", expr)
             | SynExpr.Upcast(e, _, _)
             | SynExpr.Downcast(e, _, _)
             | SynExpr.AddressOf(_, e, _, _)
@@ -279,7 +304,9 @@ module Structure =
 
             | SynExpr.MatchLambda(_, caseRange, clauses, matchSeqPoint, r) ->
                 let caseRange =
+                    capturingLogger.LogDebug(">>> Entering caseRange()")
                     match matchSeqPoint with
+                        capturingLogger.LogDebug("<<< Exiting caseRange()")
                     | DebugPointAtBinding.Yes r -> r
                     | _ -> caseRange
 
@@ -451,7 +478,9 @@ module Structure =
 
         and parseMatchClause (SynMatchClause(pat = synPat; resultExpr = e) as clause) =
             let rec getLastPat =
+                capturingLogger.LogDebug(">>> Entering getLastPat()")
                 function
+                    capturingLogger.LogDebug("<<< Exiting getLastPat()")
                 | SynPat.Or(rhsPat = pat) -> getLastPat pat
                 | x -> x
 
@@ -475,7 +504,9 @@ module Structure =
 
         and parseAttributes (Attributes attrs) =
             let attrListRange () =
+                capturingLogger.LogDebug(">>> Entering attrListRange()")
                 if not (List.isEmpty attrs) then
+                    capturingLogger.LogDebug("<<< Exiting attrListRange()")
                     let range = Range.startToEnd attrs[0].Range attrs[attrs.Length - 1].ArgExpr.Range
                     rcheck Scope.Attribute Collapse.Same range range
 
@@ -552,7 +583,9 @@ module Structure =
                     let range = withStart (mkPos d.Range.StartLine objectModelRange.StartColumn) d.Range
 
                     let collapse =
+                        capturingLogger.LogDebug(">>> Entering collapse()")
                         match synPat with
+                            capturingLogger.LogDebug("<<< Exiting collapse()")
                         | SynPat.LongIdent(longDotId = longIdent) -> Range.endToEnd longIdent.Range d.Range
                         | _ -> Range.endToEnd bindingRange d.Range
 
@@ -652,9 +685,13 @@ module Structure =
             | SynTypeDefnRepr.Exception _ -> ()
 
         let getConsecutiveModuleDecls (scope: Scope) (predicate: SynModuleDecl -> range option) decls =
+            capturingLogger.LogDebug(">>> Entering getConsecutiveModuleDecls(scope={Scope})", scope)
             let groupConsecutiveDecls input =
+                capturingLogger.LogDebug(">>> Entering groupConsecutiveDecls(input={Input})", input)
                 let rec loop (input: range list) (res: range list list) currentBulk =
+                    capturingLogger.LogDebug(">>> Entering loop(input={Input})", input)
                     match input, currentBulk with
+                        capturingLogger.LogDebug("<<< Exiting loop(input={Input})", input)
                     | [], [] -> List.rev res
                     | [], _ -> List.rev (currentBulk :: res)
                     | r :: rest, [] -> loop rest res [ r ]
@@ -663,24 +700,33 @@ module Structure =
                         || sourceLines[last.EndLine .. r.StartLine - 2]
                            |> Array.forall System.String.IsNullOrWhiteSpace
                         ->
+                        capturingLogger.LogDebug(">>> Entering loop(lastLineNum={LastLineNum},currentComment={CurrentComment},result={Result})", lastLineNum, currentComment, result)
+                        capturingLogger.LogDebug("<<< Exiting loop(lastLineNum={LastLineNum},currentComment={CurrentComment},result={Result})", lastLineNum, currentComment, result)
+                        capturingLogger.LogDebug("loop(lastLineNum={LastLineNum},currentComment={CurrentComment},result={Result}): comments → {Comments}", lastLineNum, currentComment, result, comments)
                         loop rest res (r :: currentBulk)
                     | r :: rest, _ -> loop rest (currentBulk :: res) [ r ]
 
                 loop input [] []
 
             let selectRanges (ranges: range list) =
+                capturingLogger.LogDebug(">>> Entering selectRanges(ranges={Ranges})", ranges)
                 match ranges with
+                    capturingLogger.LogDebug("<<< Exiting selectRanges(ranges={Ranges})", ranges)
                 | [] -> None
                 | [ r ] when r.StartLine = r.EndLine -> None
                 | [ r ] ->
                     let range = mkRange "" r.Start r.End
+                    capturingLogger.LogDebug("selectRanges(ranges={Ranges}): range → {Range}", ranges, range)
 
                     let res =
+                        capturingLogger.LogDebug(">>> Entering res()")
                         {
                             Scope = scope
                             Collapse = Collapse.Same
                             Range = range
                             CollapseRange = range
+                        capturingLogger.LogDebug("res(): CollapseRange → {CollapseRange}", CollapseRange)
+                        capturingLogger.LogDebug("<<< Exiting res()")
                         }
 
                     Some res
@@ -693,6 +739,7 @@ module Structure =
                             Scope = scope
                             Collapse = Collapse.Same
                             Range = range
+                            capturingLogger.LogDebug(">>> Entering range()")
                             CollapseRange = range
                         }
 
@@ -705,19 +752,26 @@ module Structure =
             |> acc.AddRange
 
         let collectOpens =
+            capturingLogger.LogDebug(">>> Entering collectOpens()")
             getConsecutiveModuleDecls Scope.Open (function
-                | SynModuleDecl.Open(_, r) -> Some r
+                | SynModuleDecl.Open(_, r) ->
+                  capturingLogger.LogDebug("<<< Exiting collectOpens()")
+                  Some r
                 | _ -> None)
 
         let collectHashDirectives =
+            capturingLogger.LogDebug(">>> Entering collectHashDirectives()")
             getConsecutiveModuleDecls Scope.HashDirective (fun decl ->
                 match decl with
                 | SynModuleDecl.HashDirective(ParsedHashDirective(directive, _, _), r) ->
                     let prefixLength = "#".Length + directive.Length + " ".Length
+                    capturingLogger.LogDebug("collectHashDirectives(): prefixLength → {PrefixLength}", prefixLength)
+                    capturingLogger.LogDebug("<<< Exiting collectHashDirectives()")
                     Some(mkRange "" (mkPos r.StartLine prefixLength) r.End)
                 | _ -> None)
 
         let collectConditionalDirectives directives sourceLines =
+            capturingLogger.LogDebug(">>> Entering collectConditionalDirectives(directives={Directives},sourceLines={SourceLines})", directives, sourceLines)
             // Adds a fold region from prevRange.Start to the line above nextLine
             let addSectionFold (prevRange: range) (nextLine: int) (sourceLines: string array) =
                 let startLineIndex = nextLine - 2
@@ -727,8 +781,11 @@ module Structure =
                         mkFileIndexRange prevRange.FileIndex prevRange.Start (mkPos (nextLine - 1) sourceLines[startLineIndex].Length)
 
                     {
+                    capturingLogger.LogDebug(">>> Entering range()")
                         Scope = Scope.HashDirective
+                        capturingLogger.LogDebug(">>> Entering addSectionFold(prevRange={PrevRange})", prevRange)
                         Collapse = Collapse.Same
+                        capturingLogger.LogDebug("<<< Exiting addSectionFold(prevRange={PrevRange})", prevRange)
                         Range = range
                         CollapseRange = range
                     }
@@ -739,22 +796,32 @@ module Structure =
                 let range = Range.startToEnd startRange endRange
 
                 {
+                capturingLogger.LogDebug(">>> Entering addEndpointFold(startRange={StartRange})", startRange)
+                capturingLogger.LogDebug("addEndpointFold(startRange={StartRange}): Range → {Range}", startRange, Range)
+                capturingLogger.LogDebug("addEndpointFold(startRange={StartRange}): CollapseRange → {CollapseRange}", startRange, CollapseRange)
                     Scope = Scope.HashDirective
+                    capturingLogger.LogDebug("<<< Exiting addEndpointFold(startRange={StartRange})", startRange)
+                    capturingLogger.LogDebug("addEndpointFold(startRange={StartRange}): Scope → {Scope}", startRange, Scope)
                     Collapse = Collapse.Same
                     Range = range
+                    capturingLogger.LogDebug("addEndpointFold(startRange={StartRange}): Collapse → {Collapse}", startRange, Collapse)
                     CollapseRange = range
                 }
                 |> acc.Add
 
             let stackTopRange =
+                capturingLogger.LogDebug(">>> Entering stackTopRange()")
                 function
+                    capturingLogger.LogDebug("<<< Exiting stackTopRange()")
                 | ConditionalDirectiveTrivia.If(_, r)
                 | ConditionalDirectiveTrivia.Elif(_, r)
                 | ConditionalDirectiveTrivia.Else r -> ValueSome r
                 | _ -> ValueNone
 
             let rec group directives stack (sourceLines: string array) =
+                capturingLogger.LogDebug(">>> Entering group(directives={Directives},stack={Stack},sourceLines={SourceLines})", directives, stack, sourceLines)
                 match directives with
+                    capturingLogger.LogDebug("<<< Exiting group(directives={Directives},stack={Stack},sourceLines={SourceLines})", directives, stack, sourceLines)
                 | [] -> ()
                 | ConditionalDirectiveTrivia.If _ as ifDirective :: directives -> group directives (ifDirective :: stack) sourceLines
                 | (ConditionalDirectiveTrivia.Else elseOrElifRange | ConditionalDirectiveTrivia.Elif(_, elseOrElifRange)) as directive :: directives ->
@@ -779,6 +846,7 @@ module Structure =
             group directives [] sourceLines
 
         let rec parseDeclaration (decl: SynModuleDecl) =
+            capturingLogger.LogDebug(">>> Entering parseDeclaration(decl={Decl})", decl)
             match decl with
             | SynModuleDecl.Let(bindings = bindings; range = r) ->
                 for binding in bindings do
@@ -789,6 +857,7 @@ module Structure =
 
             | SynModuleDecl.Types(types, _r) ->
                 for t in types do
+                    capturingLogger.LogDebug("<<< Exiting parseDeclaration(decl={Decl})", decl)
                     parseTypeDefn t
 
             // Fold the attributes above a module
@@ -809,6 +878,7 @@ module Structure =
             | _ -> ()
 
         let parseModuleOrNamespace (SynModuleOrNamespace(longId, _, kind, decls, _, attribs, _, r, _)) =
+            capturingLogger.LogDebug(">>> Entering parseModuleOrNamespace(kind={Kind},decls={Decls},attribs={Attribs},r={R})", kind, decls, attribs, r)
             parseAttributes attribs
             let idRange = longIdentRange longId
             let mFull = Range.startToEnd idRange r
@@ -820,6 +890,7 @@ module Structure =
 
             collectHashDirectives decls
             collectOpens decls
+            capturingLogger.LogDebug("<<< Exiting parseModuleOrNamespace(kind={Kind},decls={Decls},attribs={Attribs},r={R})", kind, decls, attribs, r)
             List.iter parseDeclaration decls
 
         /// Determine if a line is a single line or xml documentation comment
@@ -830,6 +901,7 @@ module Structure =
 
         let getCommentRanges trivia (lines: string[]) =
             let rec loop (lastLineNum, currentComment, result as state) (lines: string list) lineNum =
+                capturingLogger.LogDebug(">>> Entering loop(lastLineNum={LastLineNum},currentComment={CurrentComment},result={Result})", lastLineNum, currentComment, result)
                 match lines with
                 | [] -> state
                 | lineStr :: rest ->
@@ -851,8 +923,10 @@ module Structure =
                     | _ -> loop (lineNum, None, result) rest (lineNum + 1)
 
             let comments =
+                capturingLogger.LogDebug(">>> Entering comments()")
                 let _, lastComment, comments = loop (-1, None, []) (List.ofArray lines) 0
 
+                capturingLogger.LogDebug("<<< Exiting comments()")
                 match lastComment with
                 | Some comment -> comment :: comments
                 | _ -> comments
@@ -869,7 +943,10 @@ module Structure =
 
                 let scopeType =
                     match comment.Type with
-                    | SingleLine -> Scope.Comment
+                    | SingleLine ->
+                      capturingLogger.LogDebug(">>> Entering scopeType()")
+                      capturingLogger.LogDebug("<<< Exiting scopeType()")
+                      Scope.Comment
                     | XmlDoc -> Scope.XmlDocComment
 
                 let range = mkRange "" (mkPos (startLine + 1) startCol) (mkPos (endLine + 1) endCol)
@@ -908,7 +985,9 @@ module Structure =
         *)
 
         let lastMemberSigRangeElse r memberSigs =
+            capturingLogger.LogDebug(">>> Entering lastMemberSigRangeElse(r={R},memberSigs={MemberSigs})", r, memberSigs)
             match memberSigs with
+                capturingLogger.LogDebug("<<< Exiting lastMemberSigRangeElse(r={R},memberSigs={MemberSigs})", r, memberSigs)
             | [] -> r
             | ls ->
                 match List.last ls with
@@ -919,14 +998,18 @@ module Structure =
                 | SynMemberSig.ValField(range = r) -> r
 
         let lastTypeDefnSigRangeElse range (typeSigs: SynTypeDefnSig list) =
+            capturingLogger.LogDebug(">>> Entering lastTypeDefnSigRangeElse(range={Range},typeSigs={TypeSigs})", range, typeSigs)
             match typeSigs with
+                capturingLogger.LogDebug("<<< Exiting lastTypeDefnSigRangeElse(range={Range},typeSigs={TypeSigs})", range, typeSigs)
             | [] -> range
             | ls ->
                 let (SynTypeDefnSig(members = memberSigs; range = r)) = List.last ls
                 lastMemberSigRangeElse r memberSigs
 
         let lastModuleSigDeclRangeElse range (sigDecls: SynModuleSigDecl list) =
+            capturingLogger.LogDebug(">>> Entering lastModuleSigDeclRangeElse(range={Range},sigDecls={SigDecls})", range, sigDecls)
             match sigDecls with
+                capturingLogger.LogDebug("<<< Exiting lastModuleSigDeclRangeElse(range={Range},sigDecls={SigDecls})", range, sigDecls)
             | [] -> range
             | ls ->
                 match List.last ls with
@@ -938,7 +1021,9 @@ module Structure =
                 | _ -> range
 
         let rec parseSynMemberDefnSig inp =
+            capturingLogger.LogDebug(">>> Entering parseSynMemberDefnSig(inp={Inp})", inp)
             match inp with
+                capturingLogger.LogDebug("<<< Exiting parseSynMemberDefnSig(inp={Inp})", inp)
             | SynMemberSig.Member(memberSig = valSigs; range = r) ->
                 let collapse = Range.endToEnd valSigs.RangeOfId r
                 rcheck Scope.Member Collapse.Below r collapse
@@ -959,10 +1044,14 @@ module Structure =
             parseAttributes attribs
 
             let makeRanges memberSigs =
+                capturingLogger.LogDebug(">>> Entering makeRanges(memberSigs={MemberSigs})", memberSigs)
                 let typeArgsRange = rangeOfTypeArgsElse r typeArgs
                 let rangeEnd = lastMemberSigRangeElse r memberSigs
                 let collapse = Range.endToEnd (Range.modEnd 1 typeArgsRange) rangeEnd
+                capturingLogger.LogDebug("makeRanges(memberSigs={MemberSigs}): collapse → {Collapse}", memberSigs, collapse)
                 let mFull = Range.startToEnd (longIdentRange longId) rangeEnd
+                capturingLogger.LogDebug("<<< Exiting makeRanges(memberSigs={MemberSigs})", memberSigs)
+                capturingLogger.LogDebug("makeRanges(memberSigs={MemberSigs}): mFull → {MFull}", memberSigs, mFull)
                 mFull, collapse
 
             List.iter parseSynMemberDefnSig memberSigs
@@ -993,7 +1082,9 @@ module Structure =
             | SynTypeDefnSigRepr.Exception _ -> ()
 
         let getConsecutiveSigModuleDecls (scope: Scope) (predicate: SynModuleSigDecl -> range option) decls =
+            capturingLogger.LogDebug(">>> Entering getConsecutiveSigModuleDecls(scope={Scope})", scope)
             let groupConsecutiveSigDecls input =
+                capturingLogger.LogDebug(">>> Entering groupConsecutiveSigDecls(input={Input})", input)
                 let rec loop (input: range list) (res: range list list) currentBulk =
                     match input, currentBulk with
                     | [], [] -> List.rev res
@@ -1005,11 +1096,14 @@ module Structure =
                 loop input [] []
 
             let selectSigRanges (ranges: range list) =
+                capturingLogger.LogDebug(">>> Entering selectSigRanges(ranges={Ranges})", ranges)
                 match ranges with
+                    capturingLogger.LogDebug("<<< Exiting selectSigRanges(ranges={Ranges})", ranges)
                 | [] -> None
                 | [ r ] when r.StartLine = r.EndLine -> None
                 | [ r ] ->
                     let range = mkRange "" r.Start r.End
+                    capturingLogger.LogDebug("selectSigRanges(ranges={Ranges}): range → {Range}", ranges, range)
 
                     let res =
                         {
@@ -1041,20 +1135,27 @@ module Structure =
             |> acc.AddRange
 
         let collectSigHashDirectives (decls: SynModuleSigDecl list) =
+            capturingLogger.LogDebug(">>> Entering collectSigHashDirectives(decls={Decls})", decls)
             decls
             |> getConsecutiveSigModuleDecls Scope.HashDirective (fun decl ->
                 match decl with
                 | SynModuleSigDecl.HashDirective(ParsedHashDirective(directive, _, _), r) ->
                     let prefixLength = "#".Length + directive.Length + " ".Length
+                    capturingLogger.LogDebug("collectSigHashDirectives(decls={Decls}): prefixLength → {PrefixLength}", decls, prefixLength)
+                    capturingLogger.LogDebug("<<< Exiting collectSigHashDirectives(decls={Decls})", decls)
                     Some(mkRange "" (mkPos r.StartLine prefixLength) r.End)
                 | _ -> None)
 
         let collectSigOpens =
+            capturingLogger.LogDebug(">>> Entering collectSigOpens()")
             getConsecutiveSigModuleDecls Scope.Open (function
-                | SynModuleSigDecl.Open(_, r) -> Some r
+                | SynModuleSigDecl.Open(_, r) ->
+                  capturingLogger.LogDebug("<<< Exiting collectSigOpens()")
+                  Some r
                 | _ -> None)
 
         let rec parseModuleSigDeclaration (decl: SynModuleSigDecl) =
+            capturingLogger.LogDebug(">>> Entering parseModuleSigDeclaration(decl={Decl})", decl)
             match decl with
             | SynModuleSigDecl.Val(valSig, r) ->
                 let (SynValSig(attributes = attrs; ident = SynIdent(ident, _); range = valrange)) = valSig
@@ -1064,6 +1165,7 @@ module Structure =
 
             | SynModuleSigDecl.Types(typeSigs, _) -> List.iter parseTypeDefnSig typeSigs
 
+            capturingLogger.LogDebug("<<< Exiting parseModuleSigDeclaration(decl={Decl})", decl)
             // Fold the attributes above a module
             | SynModuleSigDecl.NestedModule(moduleInfo = moduleInfo; moduleDecls = decls; range = moduleRange) ->
                 let (SynComponentInfo(attributes = attrs; range = cmpRange)) = moduleInfo
@@ -1079,6 +1181,7 @@ module Structure =
             | _ -> ()
 
         let parseModuleOrNamespaceSigs moduleSig =
+            capturingLogger.LogDebug(">>> Entering parseModuleOrNamespaceSigs(moduleSig={ModuleSig})", moduleSig)
             let (SynModuleOrNamespaceSig(longId, _, kind, decls, _, attribs, _, r, _)) = moduleSig
             parseAttributes attribs
             let rangeEnd = lastModuleSigDeclRangeElse r decls
@@ -1091,6 +1194,7 @@ module Structure =
 
             collectSigHashDirectives decls
             collectSigOpens decls
+            capturingLogger.LogDebug("<<< Exiting parseModuleOrNamespaceSigs(moduleSig={ModuleSig})", moduleSig)
             List.iter parseModuleSigDeclaration decls
 
         match parsedInput with

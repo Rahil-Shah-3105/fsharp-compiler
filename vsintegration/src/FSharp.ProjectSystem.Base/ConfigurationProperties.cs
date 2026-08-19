@@ -20,13 +20,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [CLSCompliant(false), ComVisible(true)]
     [ClassInterface(ClassInterfaceType.None)]
     public class ProjectConfigProperties : 
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
          VSLangProj.ProjectConfigurationProperties
     {
         private ProjectConfig projectConfig;
 
         internal ProjectConfigProperties(ProjectConfig projectConfig)
         {
+			Scope.LogDebug(">>> Entering ProjectConfigProperties(projectConfig={ProjectConfig})", projectConfig);
             this.projectConfig = projectConfig;
+			Scope.LogDebug("ProjectConfigProperties(projectConfig={ProjectConfig}): this.projectConfig → {Arg1}", projectConfig, this.projectConfig);
+			Scope.LogDebug("ProjectConfigProperties(projectConfig={ProjectConfig}): projectConfig → {ProjectConfig1}", projectConfig, projectConfig);
+			Scope.LogDebug("<<< Exiting ProjectConfigProperties(projectConfig={ProjectConfig})", projectConfig);
         }
 
         public virtual string OutputPath
@@ -109,23 +114,30 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private bool IsDefined(string constant)
         {
+			Scope.LogDebug(">>> Entering IsDefined(constant={Constant})", constant);
             var constants = projectConfig.DefineConstants;
             var array = constants.Split(';');
+			Scope.LogDebug("IsDefined(constant={Constant}): array → {Array}", constant, array);
+			Scope.LogDebug("<<< Exiting IsDefined(constant={Constant})", constant);
             return array.Contains(constant);
         }
         private void SetDefine(string constant, bool value)
         {
+			Scope.LogDebug(">>> Entering SetDefine(constant={Constant},value={Value})", constant, value);
             var constants = projectConfig.DefineConstants;
             var array = constants.Split(';');
+			Scope.LogDebug("SetDefine(constant={Constant},value={Value}): array → {Array}", constant, value, array);
             if (value && !array.Contains(constant))
             {
                 var l = new List<string>(array);
+				Scope.LogDebug("SetDefine(constant={Constant},value={Value}): l → {L}", constant, value, l);
                 l.Add(constant);
                 projectConfig.DefineConstants = String.Join(";", l);
             }
             else if (!value && array.Contains(constant))
             {
                 projectConfig.DefineConstants = String.Join(";", array.All(s => s != constant));
+			Scope.LogDebug("<<< Exiting SetDefine(constant={Constant},value={Value})", constant, value);
             }
 
         }
@@ -252,9 +264,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         }
         public object get_Extender(string extenderName)
         {
+			Scope.LogDebug(">>> Entering get_Extender(extenderName={ExtenderName})", extenderName);
             EnvDTE.ObjectExtenders extenderService = (EnvDTE.ObjectExtenders)projectConfig.ProjectMgr.GetService(typeof(EnvDTE.ObjectExtenders));
             if (extenderService == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from get_Extender(extenderName={ExtenderName})", extenderName);
+			Scope.LogDebug("<<< Exiting get_Extender(extenderName={ExtenderName})", extenderName);
                 throw new InvalidOperationException();
             }
             return extenderService.GetExtender(this.ExtenderCATID, extenderName, projectConfig);

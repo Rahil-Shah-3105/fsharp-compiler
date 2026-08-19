@@ -8,6 +8,7 @@ using System.Windows.Forms;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     internal class ImageHandler
     {
         private ImageList imageList;
@@ -18,8 +19,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public ImageHandler()
         {
+			Scope.LogDebug(">>> Entering ImageHandler()");
             this.imageList = null;
             this.iconHandles = null;
+			Scope.LogDebug("ImageHandler(): iconHandles → {IconHandles}", iconHandles);
+			Scope.LogDebug("ImageHandler(resourceStream={ResourceStream}): imageList → {ImageList}", resourceStream, imageList);
+			Scope.LogDebug("ImageHandler(): this.imageList → {Arg0}", this.imageList);
+			Scope.LogDebug("<<< Exiting ImageHandler()");
         }
 
         /// <summary>
@@ -28,11 +34,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public ImageHandler(Stream resourceStream)
         {
+			Scope.LogDebug(">>> Entering ImageHandler(resourceStream={ResourceStream})", resourceStream);
             if (null == resourceStream)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from ImageHandler(resourceStream={ResourceStream})", resourceStream);
                 throw new ArgumentNullException("resourceStream");
             }
             imageList = Utilities.GetImageList(resourceStream);
+			Scope.LogDebug("<<< Exiting ImageHandler(resourceStream={ResourceStream})", resourceStream);
         }
 
         /// <summary>
@@ -40,11 +49,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public ImageHandler(ImageList list)
         {
+			Scope.LogDebug(">>> Entering ImageHandler(list={List})", list);
             if (null == list)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from ImageHandler(list={List})", list);
                 throw new ArgumentNullException("list");
             }
             imageList = list;
+			Scope.LogDebug("ImageHandler(list={List}): imageList → {ImageList}", list, imageList);
+			Scope.LogDebug("<<< Exiting ImageHandler(list={List})", list);
         }
 
         /// <summary>
@@ -52,6 +65,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void Close()
         {
+			Scope.LogDebug(">>> Entering Close()");
             if (null != iconHandles)
             {
                 foreach (IntPtr hnd in iconHandles)
@@ -62,30 +76,37 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
                 iconHandles = null;
+				Scope.LogDebug("Close(): iconHandles → {IconHandles}", iconHandles);
             }
 
             if (null != imageList)
             {
                 imageList.Dispose();
                 imageList = null;
+				Scope.LogDebug("Close(): imageList → {ImageList}", imageList);
             }
+			Scope.LogDebug("<<< Exiting Close()");
         }
 
         public void AddImage(Image image)
         {
+			Scope.LogDebug(">>> Entering AddImage(image={Image})", image);
             if (null == image)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from AddImage(image={Image})", image);
                 throw new ArgumentNullException("image");
             }
             if (null == imageList)
             {
                 imageList = new ImageList();
             }
+			Scope.LogDebug("AddImage(image={Image}): imageList → {ImageList}", image, imageList);
             imageList.Images.Add(image);
             if (null != iconHandles)
             {
                 iconHandles.Add(IntPtr.Zero);
             }
+			Scope.LogDebug("<<< Exiting AddImage(image={Image})", image);
         }
 
         /// <summary>
@@ -107,9 +128,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public IntPtr GetIconHandle(int iconIndex)
         {
+			Scope.LogDebug(">>> Entering GetIconHandle(iconIndex={IconIndex})", iconIndex);
             // Verify that the object is in a consistent state.
             if ((null == imageList))
             {
+				Scope.LogWarning("Throwing InvalidOperationException from GetIconHandle(iconIndex={IconIndex})", iconIndex);
                 throw new InvalidOperationException();
             }
             // Make sure that the list of handles is initialized.
@@ -121,6 +144,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Verify that the index is inside the expected range.
             if ((iconIndex < 0) || (iconIndex >= iconHandles.Count))
             {
+				Scope.LogWarning("Throwing ArgumentOutOfRangeException from GetIconHandle(iconIndex={IconIndex})", iconIndex);
                 throw new ArgumentOutOfRangeException("iconIndex");
             }
 
@@ -138,16 +162,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 iconHandles[iconIndex] = bitmap.GetHicon();
             }
 
+			Scope.LogDebug("<<< Exiting GetIconHandle(iconIndex={IconIndex})", iconIndex);
             return iconHandles[iconIndex];
         }
 
         private void InitHandlesList()
         {
+			Scope.LogDebug(">>> Entering InitHandlesList()");
             iconHandles = new List<IntPtr>(imageList.Images.Count);
             for (int i = 0; i < imageList.Images.Count; ++i)
             {
                 iconHandles.Add(IntPtr.Zero);
             }
+			Scope.LogDebug("<<< Exiting InitHandlesList()");
         }
     }
 }

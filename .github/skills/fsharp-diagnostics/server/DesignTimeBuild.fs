@@ -4,7 +4,9 @@ open System
 open System.Diagnostics
 open System.IO
 open System.Text.Json
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 type DtbResult = { CompilerArgs: string array }
 
 type DtbConfig =
@@ -16,14 +18,21 @@ type DtbConfig =
 let defaultConfig =
     {
         TargetFramework = Some "net10.0"
+    LogRiteLogging._logger.LogDebug(">>> Entering defaultConfig()")
+    LogRiteLogging._logger.LogDebug("defaultConfig(): TargetFramework → {TargetFramework}", TargetFramework)
+    LogRiteLogging._logger.LogInformation("defaultConfig(): Configuration → {Configuration}", Configuration)
+    LogRiteLogging._logger.LogDebug("<<< Exiting defaultConfig()")
         Configuration = "Release"
     }
 
 let run (fsprojPath: string) (config: DtbConfig) =
     async {
+    LogRiteLogging._logger.LogDebug(">>> Entering run(fsprojPath={FsprojPath})", fsprojPath)
         let tfmArg =
             config.TargetFramework
             |> Option.map (fun tfm -> $" /p:TargetFramework={tfm}")
+            LogRiteLogging._logger.LogDebug(">>> Entering tfmArg()")
+            LogRiteLogging._logger.LogDebug("<<< Exiting tfmArg()")
             |> Option.defaultValue ""
 
         let projDir = Path.GetDirectoryName(fsprojPath)
@@ -32,6 +41,7 @@ let run (fsprojPath: string) (config: DtbConfig) =
         // DesignTimeBuild=true skips dependency projects.
         // SkipCompilerExecution=true + ProvideCommandLineArgs=true populates FscCommandLineArgs without compiling.
         let psi =
+            LogRiteLogging._logger.LogDebug(">>> Entering psi()")
             ProcessStartInfo(
                 FileName = "dotnet",
                 Arguments =
@@ -40,6 +50,12 @@ let run (fsprojPath: string) (config: DtbConfig) =
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 WorkingDirectory = projDir
+            LogRiteLogging._logger.LogDebug("psi(): WorkingDirectory → {WorkingDirectory}", WorkingDirectory)
+            LogRiteLogging._logger.LogDebug("psi(): FileName → {FileName}", FileName)
+            LogRiteLogging._logger.LogDebug("psi(): RedirectStandardOutput → {RedirectStandardOutput}", RedirectStandardOutput)
+            LogRiteLogging._logger.LogDebug("psi(): UseShellExecute → {UseShellExecute}", UseShellExecute)
+            LogRiteLogging._logger.LogDebug("psi(): RedirectStandardError → {RedirectStandardError}", RedirectStandardError)
+            LogRiteLogging._logger.LogDebug("<<< Exiting psi()")
             )
 
         use proc = Process.Start(psi)

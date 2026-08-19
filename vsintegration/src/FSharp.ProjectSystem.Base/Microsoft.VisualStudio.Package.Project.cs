@@ -14,12 +14,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [AttributeUsage(AttributeTargets.All)]
     public sealed class SRDescriptionAttribute : DescriptionAttribute
     {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
         private bool replaced = false;
 
         public SRDescriptionAttribute(string description)
             : base(description)
         {
+		Scope.LogDebug(">>> Entering SRDescriptionAttribute(description={Description})", description);
+		Scope.LogDebug("<<< Exiting SRDescriptionAttribute(description={Description})", description);
         }
 
         public override string Description
@@ -43,10 +46,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public SRCategoryAttribute(string category)
             : base(category)
         {
+		Scope.LogDebug(">>> Entering SRCategoryAttribute(category={Category})", category);
+		Scope.LogDebug("<<< Exiting SRCategoryAttribute(category={Category})", category);
         }
 
         protected override string GetLocalizedString(string value)
         {
+			Scope.LogDebug(">>> Entering GetLocalizedString(value={Value})", value);
+			Scope.LogDebug("<<< Exiting GetLocalizedString(value={Value})", value);
             return SR.GetString(value, CultureInfo.CurrentUICulture);
         }
     }
@@ -221,11 +228,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public SR()
         {
+			Scope.LogDebug(">>> Entering SR()");
             resources = new System.Resources.ResourceManager("Microsoft.VisualStudio.Package.Project", this.GetType().Assembly);
+			Scope.LogDebug("SR(): resources → {Resources}", resources);
+			Scope.LogDebug("<<< Exiting SR()");
         }
 
         private static SR GetLoader()
         {
+			Scope.LogDebug(">>> Entering GetLoader()");
             if (loader == null)
             {
                 lock (InternalSyncObject)
@@ -234,9 +245,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     {
                         loader = new SR();
                     }
+					Scope.LogDebug("GetLoader(): loader → {Loader}", loader);
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetLoader()");
             return loader;
         }
 
@@ -255,6 +268,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public static string GetString(string name, params object[] args)
         {
+			Scope.LogDebug(">>> Entering GetString(name={Name},args={Args})", name, args);
             SR sys = GetLoader();
             if (sys == null)
                 return null;
@@ -266,7 +280,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogDebug("<<< Exiting GetString(name={Name},args={Args})", name, args);
+				Scope.LogDebug("<<< Exiting GetString(name={Name})", name);
                 return res;
+			Scope.LogDebug("<<< Exiting GetString(name={Name},culture={Culture})", name, culture);
             }
         }
 
@@ -288,12 +305,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public static string GetStringWithCR(string name)
         {
+			Scope.LogDebug(">>> Entering GetStringWithCR(name={Name})", name);
             var s = GetString(name);
+			Scope.LogDebug("GetStringWithCR(name={Name}): s → {S}", name, s);
+			Scope.LogDebug("<<< Exiting GetStringWithCR(name={Name})", name);
             return s.Replace(@"\n", Environment.NewLine);
         }
 
         public static object GetObject(string name)
         {
+			Scope.LogDebug(">>> Entering GetObject(name={Name})", name);
             SR sys = GetLoader();
             if (sys == null)
                 return null;

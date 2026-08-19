@@ -36,6 +36,7 @@ open Microsoft.FSharp.NativeInterop
 
 open FSharp.Compiler.AbstractIL.ILPdbWriter
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Portable-PDB CustomDebugInformation kind GUIDs for the EnC blobs, copied verbatim
 /// from roslyn/src/Dependencies/CodeAnalysis.Debugging/PortableCustomDebugInfoKinds.cs.
 [<RequireQualifiedAccess>]
@@ -177,7 +178,9 @@ let private MaxOccurrenceKey = 0x1FFFFFFD
 /// deeper than 2, ordinals > 0xFFFF, or keys exceeding the compressed-integer budget,
 /// callers must then treat the chain as unmappable, never truncate.
 let tryEncodeOccurrenceKey (ordinalChain: int list) : int option =
+    capturingLogger.LogDebug(">>> Entering tryEncodeOccurrenceKey(ordinalChain={OrdinalChain})", ordinalChain)
     match ordinalChain with
+        capturingLogger.LogDebug("<<< Exiting tryEncodeOccurrenceKey(ordinalChain={OrdinalChain})", ordinalChain)
     | [ ordinal ] when ordinal >= 0 && ordinal <= MaxOccurrenceSegment -> Some ordinal
     | [ parent; ordinal ] when
         parent >= 0
@@ -188,6 +191,7 @@ let tryEncodeOccurrenceKey (ordinalChain: int list) : int option =
         // Pack in int64: a large parent (e.g. 0xFFFE) would wrap ((parent + 1) <<< 16) negative in
         // int32 and a negative key slips past the <= MaxOccurrenceKey bound, failing OPEN.
         let key = ((int64 parent + 1L) <<< 16) ||| int64 ordinal
+        capturingLogger.LogWarning("tryEncodeOccurrenceKey(ordinalChain={OrdinalChain}): key → {Key}", ordinalChain, key)
 
         if key <= int64 MaxOccurrenceKey then
             Some(int key)
@@ -198,7 +202,9 @@ let tryEncodeOccurrenceKey (ordinalChain: int list) : int option =
 /// Unpacks an occurrence key produced by tryEncodeOccurrenceKey back into its
 /// root-first ordinal chain.
 let decodeOccurrenceKey (key: int) : int list =
+    capturingLogger.LogDebug(">>> Entering decodeOccurrenceKey(key={Key})", key)
     if key < 0 then
+        capturingLogger.LogDebug("<<< Exiting decodeOccurrenceKey(key={Key})", key)
         invalidArg (nameof key) $"occurrence key must be non-negative, got %d{key}"
     elif key <= MaxOccurrenceSegment then
         [ key ]
@@ -210,6 +216,7 @@ let decodeOccurrenceKey (key: int) : int list =
 // ---------------------------------------------------------------------------
 
 let private invalidData (blobName: string) (offset: int) =
+    capturingLogger.LogDebug(">>> Entering invalidData(blobName={BlobName})", blobName)
     raise (InvalidDataException $"invalid EnC %s{blobName} blob: unexpected data at offset %d{offset}")
 
 // Absent CDI rows arrive as null at runtime even though the parameter is non-null in the
@@ -229,23 +236,29 @@ let private isEmpty (blob: byte[]) = isNull (box blob) || blob.Length = 0
 let private SynthesizedNameSnapshotBlobVersion = 1
 
 let private writeUtf8String (builder: BlobBuilder) (value: string) =
+    capturingLogger.LogDebug(">>> Entering writeUtf8String(builder={Builder})", builder)
     if isNull (box value) then
         invalidArg (nameof value) "snapshot strings must be non-null"
 
     let bytes = Encoding.UTF8.GetBytes value
     builder.WriteCompressedInteger bytes.Length
+    capturingLogger.LogDebug("<<< Exiting writeUtf8String(builder={Builder})", builder)
     builder.WriteBytes bytes
 
 let private readUtf8String (blobName: string) (reader: byref<BlobReader>) =
+    capturingLogger.LogDebug(">>> Entering readUtf8String(blobName={BlobName})", blobName)
     let length = reader.ReadCompressedInteger()
 
+    capturingLogger.LogDebug("readUtf8String(blobName={BlobName}): length → {Length}", blobName, length)
     if length < 0 || length > reader.RemainingBytes then
         invalidData blobName reader.Offset
 
     let bytes = reader.ReadBytes length
+    capturingLogger.LogDebug("<<< Exiting readUtf8String(blobName={BlobName})", blobName)
     Encoding.UTF8.GetString(bytes, 0, bytes.Length)
 
 let private materializeSynthesizedNameSnapshot (snapshot: seq<struct (string * string[])>) =
+    capturingLogger.LogDebug(">>> Entering materializeSynthesizedNameSnapshot(snapshot={Snapshot})", snapshot)
     snapshot
     |> Seq.map (fun struct (key, names) ->
         if isNull (box key) then
@@ -256,17 +269,21 @@ let private materializeSynthesizedNameSnapshot (snapshot: seq<struct (string * s
 
         key, Array.copy names)
     |> Seq.sortBy fst
+    capturingLogger.LogDebug("<<< Exiting materializeSynthesizedNameSnapshot(snapshot={Snapshot})", snapshot)
     |> Seq.toArray
 
 /// Serializes an allocation-ordered synthesized-name snapshot into the F#-owned module
 /// CDI blob. An empty snapshot returns an empty blob so no CDI row needs to be emitted.
 let serializeSynthesizedNameSnapshot (snapshot: seq<struct (string * string[])>) : byte[] =
+    capturingLogger.LogDebug(">>> Entering serializeSynthesizedNameSnapshot(snapshot={Snapshot})", snapshot)
     let buckets = materializeSynthesizedNameSnapshot snapshot
 
+    capturingLogger.LogDebug("<<< Exiting serializeSynthesizedNameSnapshot(snapshot={Snapshot})", snapshot)
     if buckets.Length = 0 then
         Array.empty
     else
         let builder = BlobBuilder()
+        capturingLogger.LogDebug("serializeSynthesizedNameSnapshot(snapshot={Snapshot}): builder → {Builder}", snapshot, builder)
         builder.WriteCompressedInteger SynthesizedNameSnapshotBlobVersion
         builder.WriteCompressedInteger buckets.Length
 
@@ -282,13 +299,17 @@ let serializeSynthesizedNameSnapshot (snapshot: seq<struct (string * string[])>)
 /// Deserializes the F#-owned synthesized-name snapshot CDI blob. Bucket order in the
 /// blob is deterministic only; each bucket array is returned exactly in recorded slot order.
 let deserializeSynthesizedNameSnapshot (blob: byte[]) : Map<string, string[]> =
+    capturingLogger.LogDebug(">>> Entering deserializeSynthesizedNameSnapshot(blob={Blob})", blob)
     if isEmpty blob then
+        capturingLogger.LogDebug("<<< Exiting deserializeSynthesizedNameSnapshot(blob={Blob})", blob)
         Map.empty
     else
         let handle = GCHandle.Alloc(blob, GCHandleType.Pinned)
+        capturingLogger.LogDebug("deserializeSynthesizedNameSnapshot(blob={Blob}): handle → {Handle}", blob, handle)
 
         try
             let mutable reader =
+                capturingLogger.LogDebug(">>> Entering mutable(reader={Reader})", reader)
                 BlobReader(NativePtr.ofNativeInt<byte> (handle.AddrOfPinnedObject()), blob.Length)
 
             try
@@ -332,8 +353,10 @@ let deserializeSynthesizedNameSnapshot (blob: byte[]) : Map<string, string[]> =
 /// Creates the module-level CustomDebugInformation row for the allocation-ordered
 /// synthesized-name snapshot. Empty snapshots emit no row.
 let computeSynthesizedNameSnapshotCustomDebugInfoRows (snapshot: seq<struct (string * string[])>) : PdbModuleCustomDebugInfo list =
+    capturingLogger.LogDebug(">>> Entering computeSynthesizedNameSnapshotCustomDebugInfoRows(snapshot={Snapshot})", snapshot)
     let blob = serializeSynthesizedNameSnapshot snapshot
 
+    capturingLogger.LogDebug("<<< Exiting computeSynthesizedNameSnapshotCustomDebugInfoRows(snapshot={Snapshot})", snapshot)
     if blob.Length = 0 then
         []
     else
@@ -341,6 +364,8 @@ let computeSynthesizedNameSnapshotCustomDebugInfoRows (snapshot: seq<struct (str
             {
                 KindGuid = PortableCustomDebugInfoKinds.fsharpSynthesizedNameSnapshot
                 Blob = blob
+            capturingLogger.LogDebug("computeSynthesizedNameSnapshotCustomDebugInfoRows(snapshot={Snapshot}): Blob → {Blob}", snapshot, Blob)
+            capturingLogger.LogDebug("computeSynthesizedNameSnapshotCustomDebugInfoRows(snapshot={Snapshot}): KindGuid → {KindGuid}", snapshot, KindGuid)
             }
         ]
 
@@ -357,19 +382,25 @@ let computeSynthesizedNameSnapshotCustomDebugInfoRows (snapshot: seq<struct (str
 /// SerializeLocalSlots. Returns the empty array when there are no slots (no CDI row
 /// should be emitted then).
 let serializeLocalSlots (info: EncMethodDebugInformation) : byte[] =
+    capturingLogger.LogDebug(">>> Entering serializeLocalSlots(info={Info})", info)
     match info.LocalSlots with
+        capturingLogger.LogDebug("<<< Exiting serializeLocalSlots(info={Info})", info)
     | [] -> Array.empty
     | slots ->
         let builder = BlobBuilder()
+        capturingLogger.LogDebug("serializeLocalSlots(info={Info}): builder → {Builder}", info, builder)
 
         // The baseline is the most negative syntax offset, or -1 when none is negative
         // (Roslyn lines 147-160). Offsets are stored relative to it so the common
         // all-non-negative case costs no baseline record.
         let syntaxOffsetBaseline =
+            capturingLogger.LogDebug(">>> Entering syntaxOffsetBaseline()")
             (-1, slots)
             ||> List.fold (fun acc slot ->
                 match slot with
-                | EncLocalSlotInfo.Temp -> acc
+                | EncLocalSlotInfo.Temp ->
+                  capturingLogger.LogDebug("<<< Exiting syntaxOffsetBaseline()")
+                  acc
                 | EncLocalSlotInfo.Slot(_, syntaxOffset, _) -> min acc syntaxOffset)
 
         if syntaxOffsetBaseline <> -1 then
@@ -399,10 +430,13 @@ let serializeLocalSlots (info: EncMethodDebugInformation) : byte[] =
 /// Deserializes an EnC Local Slot Map blob, byte-for-byte as Roslyn's UncompressSlotMap.
 /// An empty (or null) blob yields no slots.
 let deserializeLocalSlots (blob: byte[]) : EncLocalSlotInfo list =
+    capturingLogger.LogDebug(">>> Entering deserializeLocalSlots(blob={Blob})", blob)
     if isEmpty blob then
+        capturingLogger.LogDebug("<<< Exiting deserializeLocalSlots(blob={Blob})", blob)
         []
     else
         let handle = GCHandle.Alloc(blob, GCHandleType.Pinned)
+        capturingLogger.LogDebug("deserializeLocalSlots(blob={Blob}): handle → {Handle}", blob, handle)
 
         try
             let mutable reader =
@@ -448,13 +482,16 @@ let deserializeLocalSlots (blob: byte[]) : EncLocalSlotInfo list =
 /// (Roslyn's MetadataWriter skips the CDI row in that case; note the method ordinal is
 /// then not persisted and decodes back as UndefinedMethodOrdinal).
 let serializeLambdaMap (info: EncMethodDebugInformation) : byte[] =
+    capturingLogger.LogDebug(">>> Entering serializeLambdaMap(info={Info})", info)
     match info.Closures, info.Lambdas with
+        capturingLogger.LogDebug("<<< Exiting serializeLambdaMap(info={Info})", info)
     | [], [] -> Array.empty
     | closures, lambdas ->
         if info.MethodOrdinal < -1 then
             invalidArg (nameof info) $"method ordinal must be >= -1, got %d{info.MethodOrdinal}"
 
         let builder = BlobBuilder()
+        capturingLogger.LogDebug("serializeLambdaMap(info={Info}): builder → {Builder}", info, builder)
         builder.WriteCompressedInteger(info.MethodOrdinal + 1)
 
         // Negative offsets are rare (Roslyn: field/property initializers), so the
@@ -486,10 +523,13 @@ let serializeLambdaMap (info: EncMethodDebugInformation) : byte[] =
 /// Deserializes an EnC Lambda and Closure Map blob, byte-for-byte as Roslyn's
 /// UncompressLambdaMap. An empty (or null) blob yields (UndefinedMethodOrdinal, [], []).
 let deserializeLambdaMap (blob: byte[]) : int * EncClosureInfo list * EncLambdaInfo list =
+    capturingLogger.LogDebug(">>> Entering deserializeLambdaMap(blob={Blob})", blob)
     if isEmpty blob then
+        capturingLogger.LogDebug("<<< Exiting deserializeLambdaMap(blob={Blob})", blob)
         UndefinedMethodOrdinal, [], []
     else
         let handle = GCHandle.Alloc(blob, GCHandleType.Pinned)
+        capturingLogger.LogDebug("deserializeLambdaMap(blob={Blob}): handle → {Handle}", blob, handle)
 
         try
             let mutable reader =
@@ -540,10 +580,13 @@ let deserializeLambdaMap (blob: byte[]) : int * EncClosureInfo list * EncLambdaI
 /// preserving relative order of equal offsets, which encodes the per-offset relative
 /// ordinal). Returns the empty array when there are no states (no CDI row then).
 let serializeStateMachineStates (info: EncMethodDebugInformation) : byte[] =
+    capturingLogger.LogDebug(">>> Entering serializeStateMachineStates(info={Info})", info)
     match info.StateMachineStates with
+        capturingLogger.LogDebug("<<< Exiting serializeStateMachineStates(info={Info})", info)
     | [] -> Array.empty
     | states ->
         let builder = BlobBuilder()
+        capturingLogger.LogDebug("serializeStateMachineStates(info={Info}): builder → {Builder}", info, builder)
         builder.WriteCompressedInteger states.Length
 
         // Unlike the other two blobs the baseline here is min(minOffset, 0)
@@ -569,10 +612,13 @@ let serializeStateMachineStates (info: EncMethodDebugInformation) : byte[] =
 /// UncompressStateMachineStates (including the ordered-by-offset and <= 256-per-offset
 /// validations). An empty (or null) blob yields no states.
 let deserializeStateMachineStates (blob: byte[]) : EncStateMachineStateInfo list =
+    capturingLogger.LogDebug(">>> Entering deserializeStateMachineStates(blob={Blob})", blob)
     if isEmpty blob then
+        capturingLogger.LogDebug("<<< Exiting deserializeStateMachineStates(blob={Blob})", blob)
         []
     else
         let handle = GCHandle.Alloc(blob, GCHandleType.Pinned)
+        capturingLogger.LogDebug("deserializeStateMachineStates(blob={Blob}): handle → {Handle}", blob, handle)
 
         try
             let mutable reader =
@@ -626,7 +672,14 @@ let deserialize (slotMapBlob: byte[]) (lambdaMapBlob: byte[]) (stateMachineState
     let methodOrdinal, closures, lambdas = deserializeLambdaMap lambdaMapBlob
 
     {
+    capturingLogger.LogDebug(">>> Entering deserialize(slotMapBlob={SlotMapBlob})", slotMapBlob)
+    capturingLogger.LogDebug("deserialize(slotMapBlob={SlotMapBlob}): MethodOrdinal → {MethodOrdinal}", slotMapBlob, MethodOrdinal)
+    capturingLogger.LogDebug("deserialize(slotMapBlob={SlotMapBlob}): LocalSlots → {LocalSlots}", slotMapBlob, LocalSlots)
+    capturingLogger.LogDebug("deserialize(slotMapBlob={SlotMapBlob}): Closures → {Closures}", slotMapBlob, Closures)
+    capturingLogger.LogDebug("deserialize(slotMapBlob={SlotMapBlob}): Lambdas → {Lambdas}", slotMapBlob, Lambdas)
+    capturingLogger.LogDebug("deserialize(slotMapBlob={SlotMapBlob}): StateMachineStates → {StateMachineStates}", slotMapBlob, StateMachineStates)
         MethodOrdinal = methodOrdinal
+        capturingLogger.LogDebug("<<< Exiting deserialize(slotMapBlob={SlotMapBlob})", slotMapBlob)
         LocalSlots = deserializeLocalSlots slotMapBlob
         Closures = closures
         Lambdas = lambdas
@@ -639,7 +692,9 @@ let deserialize (slotMapBlob: byte[]) (lambdaMapBlob: byte[]) (stateMachineState
 /// Fail safe: a null/empty or non-PDB image yields the empty map, and a method whose
 /// blobs do not decode is omitted rather than guessed.
 let readEncMethodDebugInfoFromPortablePdb (pdbBytes: byte[]) : Map<int, EncMethodDebugInformation> =
+    capturingLogger.LogDebug(">>> Entering readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes})", pdbBytes)
     if isEmpty pdbBytes then
+        capturingLogger.LogDebug("<<< Exiting readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes})", pdbBytes)
         Map.empty
     else
         try
@@ -647,10 +702,14 @@ let readEncMethodDebugInfoFromPortablePdb (pdbBytes: byte[]) : Map<int, EncMetho
                 MetadataReaderProvider.FromPortablePdbImage(ImmutableArray.CreateRange pdbBytes)
 
             let reader = provider.GetMetadataReader()
+            capturingLogger.LogDebug("readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes}): reader → {Reader}", pdbBytes, reader)
 
             let slotMapBlobs = Dictionary<int, byte[]>()
+            capturingLogger.LogDebug("readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes}): slotMapBlobs → {SlotMapBlobs}", pdbBytes, slotMapBlobs)
             let lambdaMapBlobs = Dictionary<int, byte[]>()
+            capturingLogger.LogDebug("readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes}): lambdaMapBlobs → {LambdaMapBlobs}", pdbBytes, lambdaMapBlobs)
             let stateMapBlobs = Dictionary<int, byte[]>()
+            capturingLogger.LogDebug("readEncMethodDebugInfoFromPortablePdb(pdbBytes={PdbBytes}): stateMapBlobs → {StateMapBlobs}", pdbBytes, stateMapBlobs)
 
             for cdiHandle in reader.CustomDebugInformation do
                 let cdi = reader.GetCustomDebugInformation cdiHandle
@@ -667,11 +726,15 @@ let readEncMethodDebugInfoFromPortablePdb (pdbBytes: byte[]) : Map<int, EncMetho
                         stateMapBlobs[methodToken] <- reader.GetBlobBytes cdi.Value
 
             let methodTokens =
+                capturingLogger.LogDebug(">>> Entering methodTokens()")
                 Seq.concat [ slotMapBlobs.Keys :> seq<int>; lambdaMapBlobs.Keys; stateMapBlobs.Keys ]
+                capturingLogger.LogDebug("<<< Exiting methodTokens()")
                 |> Seq.distinct
 
             let tryBlob (blobs: Dictionary<int, byte[]>) token =
+                capturingLogger.LogDebug(">>> Entering tryBlob(blobs={Blobs})", blobs)
                 match blobs.TryGetValue token with
+                    capturingLogger.LogDebug("<<< Exiting tryBlob(blobs={Blobs})", blobs)
                 | true, blob -> blob
                 | _ -> Array.empty
 
@@ -695,7 +758,9 @@ let readEncMethodDebugInfoFromPortablePdb (pdbBytes: byte[]) : Map<int, EncMetho
 /// None means either the record is absent or invalid; callers must fall back to IL
 /// reconstruction rather than trusting a partial layout.
 let readSynthesizedNameSnapshotFromPortablePdb (pdbBytes: byte[]) : Map<string, string[]> option =
+    capturingLogger.LogDebug(">>> Entering readSynthesizedNameSnapshotFromPortablePdb(pdbBytes={PdbBytes})", pdbBytes)
     if isEmpty pdbBytes then
+        capturingLogger.LogDebug("<<< Exiting readSynthesizedNameSnapshotFromPortablePdb(pdbBytes={PdbBytes})", pdbBytes)
         None
     else
         try
@@ -703,8 +768,10 @@ let readSynthesizedNameSnapshotFromPortablePdb (pdbBytes: byte[]) : Map<string, 
                 MetadataReaderProvider.FromPortablePdbImage(ImmutableArray.CreateRange pdbBytes)
 
             let reader = provider.GetMetadataReader()
+            capturingLogger.LogDebug("readSynthesizedNameSnapshotFromPortablePdb(pdbBytes={PdbBytes}): reader → {Reader}", pdbBytes, reader)
 
             let blobs =
+                capturingLogger.LogDebug(">>> Entering blobs()")
                 [
                     for cdiHandle in reader.CustomDebugInformation do
                         let cdi = reader.GetCustomDebugInformation cdiHandle
@@ -713,6 +780,7 @@ let readSynthesizedNameSnapshotFromPortablePdb (pdbBytes: byte[]) : Map<string, 
                             let kind = reader.GetGuid cdi.Kind
 
                             if kind = PortableCustomDebugInfoKinds.fsharpSynthesizedNameSnapshot then
+                                capturingLogger.LogDebug("<<< Exiting blobs()")
                                 reader.GetBlobBytes cdi.Value
                 ]
 

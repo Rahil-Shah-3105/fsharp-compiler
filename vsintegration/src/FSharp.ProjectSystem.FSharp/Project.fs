@@ -50,14 +50,19 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// HKLM\SOFTWARE\Microsoft\VisualStudio\<VS_VERSION>\<guidFSharpProjectFactoryStringWithCurlies>\CommonPropertyPages
             /// HKLM\SOFTWARE\Microsoft\VisualStudio\<VS_VERSION>\<guidFSharpProjectFactoryStringWithCurlies>\PriorityPropertyPages
             let GetExtendedPropertyPages  (pphive : RegistryKey) =
+                logger.LogDebug(">>> Entering GetExtendedPropertyPages(pphive={Pphive})", pphive)
                 if null = pphive then [||]
                 else
                 // read the sub keys for the property key hive
                 let subKeys = pphive.GetSubKeyNames()
+                logger.LogDebug("GetExtendedPropertyPages(pphive={Pphive}): subKeys → {SubKeys}", pphive, subKeys)
                 
+                logger.LogDebug("<<< Exiting GetExtendedPropertyPages(pphive={Pphive})", pphive)
                 // filter out keys that aren't proper GUIDs
                 let isProperGuidSubKey (g : string) =
+                    logger.LogDebug(">>> Entering isProperGuidSubKey(g={G})", g)
                     try
+                        logger.LogDebug("<<< Exiting isProperGuidSubKey(g={G})", g)
                         // we'll accept any kind of guid
                         System.Guid(g)
                     with _ -> Unchecked.defaultof<System.Guid>
@@ -65,12 +70,19 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                 subKeys |> Array.map isProperGuidSubKey |> Array.filter (fun g -> g <> Unchecked.defaultof<System.Guid>)
 
             let lazyPropertyPages =
+                logger.LogDebug(">>> Entering lazyPropertyPages()")
                 lazy (
                         let vsHive = Microsoft.VisualStudio.Shell.VSRegistry.RegistryRoot(Microsoft.VisualStudio.Shell.Interop.__VsLocalRegistryType.RegType_Configuration)
                         let fsHive = vsHive.OpenSubKey("Projects").OpenSubKey(GuidList.guidFSharpProjectFactoryStringWithCurlies)
                         let commonPropertyPages = GetExtendedPropertyPages(fsHive.OpenSubKey("CommonPropertyPages"))
                         let configPropertyPages = GetExtendedPropertyPages(fsHive.OpenSubKey("ConfigPropertyPages"))
                         let priorityPropertyPages = GetExtendedPropertyPages(fsHive.OpenSubKey("PriorityPropertyPages")) 
+                        logger.LogDebug("lazyPropertyPages(): vsHive → {VsHive}", vsHive)
+                        logger.LogDebug("lazyPropertyPages(): priorityPropertyPages → {PriorityPropertyPages}", priorityPropertyPages)
+                        logger.LogDebug("lazyPropertyPages(): fsHive → {FsHive}", fsHive)
+                        logger.LogDebug("lazyPropertyPages(): configPropertyPages → {ConfigPropertyPages}", configPropertyPages)
+                        logger.LogDebug("lazyPropertyPages(): commonPropertyPages → {CommonPropertyPages}", commonPropertyPages)
+                        logger.LogDebug("<<< Exiting lazyPropertyPages()")
                         commonPropertyPages, configPropertyPages, priorityPropertyPages
                 )
                     
@@ -84,6 +96,7 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
         let mutable inner = origInnerImpl
 
         member x.SetImplementation newInner =
+            logger.LogDebug(">>> Entering SetImplementation(newInner={NewInner})", newInner)
             inner <- newInner
 
         // This interface is thread-safe, assuming "inner" is thread-safe
@@ -119,25 +132,33 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
 
         // This member is thread-safe
         member x.GetProjectSite() =
+            logger.LogDebug(">>> Entering GetProjectSite()")
             Debug.Assert(state <> ProjectSiteOptionLifetimeState.Opening, "ProjectSite is not available")
+            logger.LogDebug("<<< Exiting GetProjectSite()")
             projectSite.Value :> Microsoft.VisualStudio.FSharp.Editor.IProjectSite
 
         // This member is thread-safe
         member x.TryGetProjectSite() =
+            logger.LogDebug(">>> Entering TryGetProjectSite()")
             match state, projectSite with 
+                logger.LogDebug("<<< Exiting TryGetProjectSite()")
             | ProjectSiteOptionLifetimeState.Opening, _ 
             | ProjectSiteOptionLifetimeState.Closed, _ -> None
             | _, None ->  None
             | _, Some x ->  Some(x :> Microsoft.VisualStudio.FSharp.Editor.IProjectSite)
 
         member x.Open(site) =
+            logger.LogDebug(">>> Entering Open(site={Site})", site)
             Debug.Assert((state = ProjectSiteOptionLifetimeState.Opening), "Called Open, but not in Opening state")
             state <- ProjectSiteOptionLifetimeState.Opened
+            logger.LogDebug("<<< Exiting Open(site={Site})", site)
             projectSite <- Some(new DynamicProjectSite(site))
 
         member x.Close(site) =
+            logger.LogDebug(">>> Entering Close(site={Site})", site)
             Debug.Assert((state = ProjectSiteOptionLifetimeState.Opened || state = ProjectSiteOptionLifetimeState.Opening), "Called Close, but not in Opened or Opening state")
             state <- ProjectSiteOptionLifetimeState.Closed
+            logger.LogDebug("<<< Exiting Close(site={Site})", site)
             match projectSite with
             |   Some ps -> ps.SetImplementation(site)
             |   None -> projectSite <- Some (new DynamicProjectSite(site))
@@ -153,9 +174,12 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
     type internal Notifier() =
         let notificationsDict = new System.Collections.Generic.Dictionary<string,Microsoft.VisualStudio.FSharp.Editor.AdviseProjectSiteChanges>()
         member this.Notify() =
+            logger.LogDebug(">>> Entering Notify()")
             for kvp in notificationsDict do
+                logger.LogDebug("<<< Exiting Notify()")
                 kvp.Value.Invoke()
         member this.Advise(callbackOwnerKey, callback) =
+            logger.LogDebug(">>> Entering Advise(callbackOwnerKey={CallbackOwnerKey},callback={Callback})", callbackOwnerKey, callback)
             notificationsDict.[callbackOwnerKey] <- callback
 
     // // Used to get us sorted appropriately with the other MSFT products in the splash screen and about box
@@ -187,12 +211,17 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// <param name="resourceName">Resource to load</param>
             /// <returns>String loaded for the specified resource</returns>
             member this.GetResourceString(resourceName:string) =
+                logger.LogDebug(">>> Entering GetResourceString(resourceName={ResourceName})", resourceName)
                 let mutable resourceValue = null
                 let resourceManager = GetService2<SVsResourceManager,IVsResourceManager>(this :> System.IServiceProvider)
+                logger.LogDebug("GetResourceString(resourceName={ResourceName}): resourceManager → {ResourceManager}", resourceName, resourceManager)
 
                 let mutable packageGuid = this.GetType().GUID
+                logger.LogDebug("GetResourceString(resourceName={ResourceName}): packageGuid → {PackageGuid}", resourceName, packageGuid)
                 let hr = resourceManager.LoadResourceString(&packageGuid, -1, resourceName, &resourceValue)
+                logger.LogDebug("GetResourceString(resourceName={ResourceName}): hr → {Hr}", resourceName, hr)
                 Microsoft.VisualStudio.ErrorHandler.ThrowOnFailure(hr) |> ignore
+                logger.LogDebug("<<< Exiting GetResourceString(resourceName={ResourceName})", resourceName)
                 resourceValue
 
             override this.Initialize() =
@@ -204,19 +233,28 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                 // read list of available FSharp.Core versions
                 do
                     let nullService = 
+                        logger.LogDebug(">>> Entering nullService()")
                         { new Microsoft.VisualStudio.FSharp.ProjectSystem.IFSharpCoreVersionLookupService with 
+                            logger.LogDebug("<<< Exiting nullService()")
                             member this.ListAvailableFSharpCoreVersions(_) = Array.empty }
 
                     let service = 
+                        logger.LogDebug(">>> Entering service()")
                         try
+                            logger.LogDebug("<<< Exiting service()")
                             // SupportedRuntimes is deployed alongside the ProjectSystem dll
                             let path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
+                            logger.LogDebug("service(): path → {Path}", path)
                             let supportedRuntimesXml = System.Xml.Linq.XDocument.Load(Path.Combine(path, "SupportedRuntimes.xml"))
+                            logger.LogDebug("service(): supportedRuntimesXml → {SupportedRuntimesXml}", supportedRuntimesXml)
                             let tryGetAttr (el : System.Xml.Linq.XElement) attr = 
+                                logger.LogDebug(">>> Entering tryGetAttr(el={El})", el)
                                 match el.Attribute(System.Xml.Linq.XName.Get attr) with
+                                    logger.LogDebug("<<< Exiting tryGetAttr(el={El})", el)
                                 | null -> None
                                 | x -> Some x.Value
                             let flatList = 
+                                logger.LogDebug(">>> Entering flatList()")
                                 supportedRuntimesXml.Root.Elements(System.Xml.Linq.XName.Get "TargetFramework")
                                 |> Seq.choose (fun tf ->
                                     match tryGetAttr tf "Identifier", tryGetAttr tf "Version", tryGetAttr tf "Profile" with
@@ -236,8 +274,10 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                                             |]
                                         )
                                     | _ -> None
+                                    logger.LogDebug("flatList(): version → {Version}", version)
+                                    logger.LogDebug("flatList(): description → {Description}", description)
+                                    logger.LogDebug("<<< Exiting flatList()")
                                  )
-                                 
                                 |> Seq.toList
                             let (_, _, v2) = flatList |> List.find(fun (k1, k2, _) -> k1 = FSharpSDKHelper.NETFramework && k2 = FSharpSDKHelper.v20)
                             let (_, _, v4) = flatList |> List.find(fun (k1, k2, _) -> k1 = FSharpSDKHelper.NETFramework && k2 = FSharpSDKHelper.v40)
@@ -245,7 +285,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                             {
                                 new Microsoft.VisualStudio.FSharp.ProjectSystem.IFSharpCoreVersionLookupService with
                                     member this.ListAvailableFSharpCoreVersions(targetFramework) =
+                                        logger.LogDebug(">>> Entering ListAvailableFSharpCoreVersions(targetFramework={TargetFramework})", targetFramework)
                                         if targetFramework.Identifier = FSharpSDKHelper.NETFramework
+                                        logger.LogDebug("<<< Exiting ListAvailableFSharpCoreVersions(targetFramework={TargetFramework})", targetFramework)
                                         then 
                                             // for .NETFramework we distinguish between 2.0, 4.0 and 4.5
                                             if targetFramework.Version.Major < 4 then v2 
@@ -256,6 +298,8 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                                             let result = 
                                                 flatList
                                                 |> List.tryPick(fun (k1, k2, list) -> 
+                                                    logger.LogDebug(">>> Entering result()")
+                                                    logger.LogDebug("<<< Exiting result()")
                                                     if k1 = targetFramework.Identifier && k2 = targetFramework.Profile then Some list else None
                                                 )
                                             match result with
@@ -281,7 +325,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// This method may be deprecated - IdIcoLogoForAboutbox should now be called instead
             //  REVIEW: If this turns out to be true, remove the IdBmpSplash resource
             member this.getIdBmpSplash(pIdBmp:byref<uint32>) =
+                logger.LogDebug(">>> Entering getIdBmpSplash(pIdBmp={PIdBmp})", pIdBmp)
                 pIdBmp <- 0u
+                logger.LogDebug("<<< Exiting getIdBmpSplash(pIdBmp={PIdBmp})", pIdBmp)
                 VSConstants.S_OK
             
             /// This method is called to get the icon that will be displayed in the
@@ -293,7 +339,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// <param name="pbstrName">Out parameter to which to assign the product name</param>
             /// <returns>HRESULT, indicating success or failure</returns>
             member this.getOfficialName(pbstrName:byref<string>) =
+                logger.LogDebug(">>> Entering getOfficialName(pbstrName={PbstrName})", pbstrName)
                 pbstrName <- this.GetResourceString("@ProductName10") ;
+                logger.LogDebug("<<< Exiting getOfficialName(pbstrName={PbstrName})", pbstrName)
                 VSConstants.S_OK
                 
             /// This methods provides the product version, it will be
@@ -302,7 +350,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// <param name="pbstrPID">Out parameter to which to assign the version number</param>
             /// <returns>HRESULT, indicating success or failure</returns>
             member this.getProductID(pbstrPID:byref<string>) =
+                logger.LogDebug(">>> Entering getProductID(pbstrPID={PbstrPID})", pbstrPID)
                 pbstrPID <- this.GetResourceString("@ProductID") ;
+                logger.LogDebug("<<< Exiting getProductID(pbstrPID={PbstrPID})", pbstrPID)
                 VSConstants.S_OK
 
             /// This methods provides the product description, it will be
@@ -311,13 +361,17 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             /// <param name="pbstrProductDetails">Out parameter to which to assign the description of the package</param>
             /// <returns>HRESULT, indicating success or failure</returns>
             member this.getProductDetails(pbstrProductDetails:byref<string>) =
+                logger.LogDebug(">>> Entering getProductDetails(pbstrProductDetails={PbstrProductDetails})", pbstrProductDetails)
                 pbstrProductDetails <- this.GetResourceString("@ProductDetails10")
+                logger.LogDebug("<<< Exiting getProductDetails(pbstrProductDetails={PbstrProductDetails})", pbstrProductDetails)
                 VSConstants.S_OK
 
             /// <param name="pIdIco">The resource id corresponding to the icon to display on the Help About dialog</param>
             /// <returns>HRESULT, indicating success or failure</returns>
             member this.getIdIcoLogoForAboutbox(pIdIco:byref<uint32>) =
+                logger.LogDebug(">>> Entering getIdIcoLogoForAboutbox(pIdIco={PIdIco})", pIdIco)
                 pIdIco <- 400u
+                logger.LogDebug("<<< Exiting getIdIcoLogoForAboutbox(pIdIco={PIdIco})", pIdIco)
                 VSConstants.S_OK
 
     /// Factory for creating our editor, creates FSharp Projects
@@ -427,11 +481,14 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                         this.GetProjectProperty(ProjectFileConstants.TargetFSharpCoreVersion)
                     else
                         let fsharpCoreRef = 
+                            logger.LogDebug(">>> Entering fsharpCoreRef()")
                             this.GetReferenceContainer().EnumReferences()
                             |> Seq.tryPick (
                                 function
                                 | :? AssemblyReferenceNode as arn when AssemblyReferenceNode.IsFSharpCoreReference arn -> Some arn
-                                | _ -> None
+                                | _ ->
+                                  logger.LogDebug("<<< Exiting fsharpCoreRef()")
+                                  None
                             )
                         match fsharpCoreRef with
                         | Some arn when arn.ResolvedAssembly <> null-> arn.ResolvedAssembly.Version.ToString()
@@ -444,19 +501,24 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                     let newVersion = System.Version(v)
                     if not (currentVersion.Equals newVersion) then
                         let hasSwitchedToLatestOnlyVersionFromLegacy = 
+                            logger.LogDebug(">>> Entering hasSwitchedToLatestOnlyVersionFromLegacy()")
                             let legacyVersions =
+                                logger.LogDebug(">>> Entering legacyVersions()")
                                 ["2.3.0.0"                        // .NET 2 desktop
                                  "4.3.0.0"; "4.3.1.0"; "4.4.0.0"  // .NET 4 desktop
                                  "2.3.5.0"; "2.3.5.1"; "3.47.4.0" // portable 47
                                  "3.3.1.0"; "3.7.4.0"             // portable 7
                                  "3.78.3.1"; "3.78.4.0"           // portable 78
+                                 logger.LogDebug("<<< Exiting legacyVersions()")
                                  "3.259.3.1"; "3.259.4.0"]        // portable 259
                                 |> List.map (fun s -> System.Version(s))
                             let latestOnlyVersions = 
+                                logger.LogDebug(">>> Entering latestOnlyVersions()")
                                 ["4.4.3.0"                        // .NET 4 desktop
                                  "3.47.41.0"                       // portable 47
                                  "3.7.41.0"                        // portable 7
                                  "3.78.41.0"                       // portable 78
+                                 logger.LogDebug("<<< Exiting latestOnlyVersions()")
                                  "3.259.41.0"]                     // portable 259
                                 |> List.map (fun s -> System.Version(s))
                             
@@ -465,13 +527,21 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                         if hasSwitchedToLatestOnlyVersionFromLegacy then
                             // we are switching from a legacy version to one that is present only in the latest release
                             let result = 
+                                logger.LogDebug(">>> Entering result()")
                                 VsShellUtilities.ShowMessageBox
+                                logger.LogDebug("<<< Exiting result()")
                                     (
                                         serviceProvider = this.Site,
                                         message = FSharpSR.FSharpCoreVersionIsNotLegacyCompatible(),
                                         title = null,
                                         icon = OLEMSGICON.OLEMSGICON_QUERY, 
                                         msgButton = OLEMSGBUTTON.OLEMSGBUTTON_YESNO, 
+                                        logger.LogDebug("result(): serviceProvider → {ServiceProvider}", serviceProvider)
+                                        logger.LogDebug("result(): msgButton → {MsgButton}", msgButton)
+                                        logger.LogDebug("result(): defaultButton → {DefaultButton}", defaultButton)
+                                        logger.LogDebug("result(): icon → {Icon}", icon)
+                                        logger.LogDebug("result(): title → {Title}", title)
+                                        logger.LogDebug("result(): message → {Message}", message)
                                         defaultButton = OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST
                                     )
                             if result <> NativeMethods.IDYES then
@@ -492,7 +562,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                 let shell = this.Site.GetService(typeof<SVsShell>) :?> IVsShell
                 let packageToBeLoadedGuid = ref (Guid(FSharpConstants.fsiPackageGuidString))
                 let pkg =
+                    logger.LogDebug(">>> Entering pkg()")
                     match shell.LoadPackage packageToBeLoadedGuid with
+                        logger.LogDebug("<<< Exiting pkg()")
                     | VSConstants.S_OK, pkg -> pkg :?> Package
                     | _ -> null
 
@@ -589,27 +661,38 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
 
             /// Returns the outputfilename based on the output type
             member x.OutputFileName = 
+                logger.LogDebug(">>> Entering OutputFileName()")
                 let assemblyName = this.ProjectMgr.GetProjectProperty(GeneralPropertyPageTag.AssemblyName.ToString(), true)
 
+                logger.LogDebug("OutputFileName(): assemblyName → {AssemblyName}", assemblyName)
                 let outputTypeAsString = this.ProjectMgr.GetProjectProperty(GeneralPropertyPageTag.OutputType.ToString(), false)
+                logger.LogDebug("OutputFileName(): outputTypeAsString → {OutputTypeAsString}", outputTypeAsString)
                 let outputType = ParseEnum<OutputType>(outputTypeAsString) 
+                logger.LogDebug("OutputFileName(): outputType → {OutputType}", outputType)
 
+                logger.LogDebug("<<< Exiting OutputFileName()")
                 assemblyName + GetOutputExtension(outputType)
 
             /// Get the VSProject corresponding to this project
             member this.VSProject : VSLangProj.VSProject  = 
+                    logger.LogDebug(">>> Entering VSProject()")
                     if (vsProject= null) then 
+                        logger.LogDebug("<<< Exiting VSProject()")
                         vsProject <- (new OAVSProject(this) :> VSLangProj.VSProject)
                     vsProject
                         
             [<Conditional("DEBUG")>]
             override this.EnsureMSBuildAndSolutionExplorerAreInSync() =
                 let AllSolutionExplorerFilenames() =
+                    logger.LogDebug(">>> Entering AllSolutionExplorerFilenames()")
                     let rec Compute (node : HierarchyNode, accum) =
+                        logger.LogDebug(">>> Entering Compute(node={Node},accum={Accum})", node, accum)
                         if obj.ReferenceEquals(node,null) then
+                            logger.LogDebug("<<< Exiting Compute(node={Node},accum={Accum})", node, accum)
                             accum
                         else
                             let mutable result = accum
+                            logger.LogDebug("Compute(node={Node},accum={Accum}): result → {Result}", node, accum, result)
                             match node with
                             | :? FSharpFolderNode -> ()
                             | :? FSharpFileNode -> result <- node.Caption ::accum
@@ -655,6 +738,7 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                     base.GetGuidProperty(propid, &guid)
 
             member fshProjNode.MoveNewlyAddedFileSomehow<'a>(move : FSharpFileNode -> unit, f : unit -> 'a) : 'a =
+                logger.LogDebug(">>> Entering MoveNewlyAddedFileSomehow(FSharpFileNode={FSharpFileNode},f={F},unit={Unit})", FSharpFileNode, f, unit)
                 Debug.Assert(addFilesNotification.IsNone, "bad use of addFilesNotification")
                 addFilesNotification <- Some (fun files -> 
                     Debug.Assert(files.Length = 1)
@@ -666,32 +750,41 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                     | node ->
                         let relativeFileName = PackageUtilities.MakeRelativeIfRooted(absoluteFileName, fshProjNode.BaseURI)
                         Debug.Assert(false, sprintf "Expected to find newly added FSharpFileNode in hierarchy '%s', but found '%O'" relativeFileName node)
+                    logger.LogDebug("MoveNewlyAddedFileSomehow(FSharpFileNode={FSharpFileNode},f={F},unit={Unit}): relativeFileName → {RelativeFileName}", FSharpFileNode, f, unit, relativeFileName)
                     )
                 try
+                    logger.LogDebug("<<< Exiting MoveNewlyAddedFileSomehow(FSharpFileNode={FSharpFileNode},f={F},unit={Unit})", FSharpFileNode, f, unit)
                     let r = f()
+                    logger.LogDebug("MoveNewlyAddedFileSomehow(FSharpFileNode={FSharpFileNode},f={F},unit={Unit}): r → {R}", FSharpFileNode, f, unit, r)
                     fshProjNode.ComputeSourcesAndFlags()
                     r
                 finally
                     addFilesNotification <- None
 
             member fshProjNode.MoveNewlyAddedFileAbove<'a>(nodeToMoveAbove : HierarchyNode, f : unit -> 'a) : 'a =
+                logger.LogDebug(">>> Entering MoveNewlyAddedFileAbove(f={F},unit={Unit})", f, unit)
                 fshProjNode.MoveNewlyAddedFileSomehow((fun fileNode ->
                     FSharpFileNode.MoveToBottomOfGroup(fileNode)
                     FSharpFileNode.MoveTo(Above, nodeToMoveAbove, fileNode)
                     MSBuildUtilities.SyncWithHierarchy(fileNode)
+                    logger.LogDebug("<<< Exiting MoveNewlyAddedFileAbove(f={F},unit={Unit})", f, unit)
                     ), f)
 
             member fshProjNode.MoveNewlyAddedFileBelow<'a>(nodeToMoveBelow : HierarchyNode, f : unit -> 'a) : 'a =
+                logger.LogDebug(">>> Entering MoveNewlyAddedFileBelow(f={F},unit={Unit})", f, unit)
                 fshProjNode.MoveNewlyAddedFileSomehow((fun fileNode ->
                     FSharpFileNode.MoveToBottomOfGroup(fileNode)
                     FSharpFileNode.MoveTo(Below, nodeToMoveBelow, fileNode)
                     MSBuildUtilities.SyncWithHierarchy(fileNode)
+                    logger.LogDebug("<<< Exiting MoveNewlyAddedFileBelow(f={F},unit={Unit})", f, unit)
                     ), f)
 
             member fshProjNode.MoveNewlyAddedFileToBottomOfGroup<'a> (f : unit -> 'a) : 'a =
+                logger.LogDebug(">>> Entering MoveNewlyAddedFileToBottomOfGroup(f={F})", f)
                 fshProjNode.MoveNewlyAddedFileSomehow((fun fileNode ->
                     FSharpFileNode.MoveToBottomOfGroup(fileNode)
                     MSBuildUtilities.SyncWithHierarchy(fileNode)
+                    logger.LogDebug("<<< Exiting MoveNewlyAddedFileToBottomOfGroup(f={F})", f)
                     ), f)
 
             override fshProjNode.MoveFileToBottomIfNoOtherPendingMove(fileNode) = 
@@ -743,7 +836,9 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
             override fshProjNode.CompareNodes(node1 : HierarchyNode, node2 : HierarchyNode) =
                 Debug.Assert(node1 <> null && node2 <> null)
                 let IsFileOrFolder (n : HierarchyNode) =
+                    logger.LogDebug(">>> Entering IsFileOrFolder(n={N})", n)
                     match n with 
+                        logger.LogDebug("<<< Exiting IsFileOrFolder(n={N})", n)
                     | :? FSharpFileNode -> true
                     | :? FSharpFolderNode -> true
                     | :? FileNode -> Debug.Assert(false, "FileNode that's not FSharpFileNode"); true
@@ -903,8 +998,10 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
 
             interface IVsFilterAddProjectItemDlg with
                 member filter.FilterListItemByLocalizedName(_rguidProjectItemTemplates, _pszLocalizedName, _pfFilter) = 
+                    logger.LogDebug(">>> Entering FilterListItemByLocalizedName(_rguidProjectItemTemplates={_rguidProjectItemTemplates},_pszLocalizedName={_pszLocalizedName},_pfFilter={_pfFilter})", _rguidProjectItemTemplates, _pszLocalizedName, _pfFilter)
                     VSConstants.S_OK
                 member filter.FilterListItemByTemplateFile(_rguidProjectItemTemplates, pszLocalizedName, pfFilter) = 
+                    logger.LogDebug(">>> Entering FilterListItemByTemplateFile(_rguidProjectItemTemplates={_rguidProjectItemTemplates},pszLocalizedName={PszLocalizedName},pfFilter={PfFilter})", _rguidProjectItemTemplates, pszLocalizedName, pfFilter)
                     pfFilter <- if (this.IsCurrentProjectDotNetPortable() || this.IsCurrentProjectSilverlight()) && pszLocalizedName.Contains(@"\FSharp\FSharpData\") then 1 else 0
                     VSConstants.S_OK
                 member filter.FilterTreeItemByLocalizedName(_rguidProjectItemTemplates, _pszLocalizedName, _pfFilter) = 
@@ -1387,11 +1484,16 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                     member _.CompilationOptions = x.CompilationOptions
                     member _.CompilationReferences = x.CompilationReferences
                     member _.CompilationBinOutputPath = 
+                        logger.LogDebug(">>> Entering CompilationBinOutputPath()")
                         let outputPath = x.GetCurrentOutputAssembly()
+                        logger.LogDebug("<<< Exiting CompilationBinOutputPath()")
+                        logger.LogDebug("CompilationBinOutputPath(): outputPath → {OutputPath}", outputPath)
                         if String.IsNullOrWhiteSpace(outputPath) then None else Some(outputPath)
 
                     member _.Description = 
+                        logger.LogDebug(">>> Entering Description()")
                         match sourcesAndFlags with
+                            logger.LogDebug("<<< Exiting Description()")
                         | Some (sources,flags) -> sprintf "Project System: flags(%A) sources:\n%A" flags sources
                         | None -> sprintf "Project System, no flags available" 
 
@@ -1427,14 +1529,19 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // This object is thread-safe
                 { new Microsoft.VisualStudio.FSharp.Editor.IProjectSite with
+                    logger.LogDebug("private(): targetFrameworkMoniker → {TargetFrameworkMoniker}", targetFrameworkMoniker)
+                    logger.LogDebug("private(): outputPath → {OutputPath}", outputPath)
+                    logger.LogDebug("private(): projFileName → {ProjFileName}", projFileName)
                     member _.Description = description
                     member _.CompilationSourceFiles = sourceFiles
                     member _.CompilationOptions = options
+                    logger.LogDebug("<<< Exiting private()")
                     member _.CompilationReferences = refs
                     member _.CompilationBinOutputPath = if String.IsNullOrWhiteSpace(outputPath) then None else Some(outputPath)
                     member _.ProjectFileName = projFileName
                     member _.BuildErrorReporter 
                         with get() = staticBuildErrorReporter
+                        logger.LogError("Exception in private(): {Arg0}", None.Message)
                         and set v = staticBuildErrorReporter <- v
                     member _.AdviseProjectSiteChanges(_,_) = ()
                     member _.AdviseProjectSiteCleaned(_,_) = ()
@@ -1706,6 +1813,15 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                     if waitCount = 0 then 
                         waitDialog <-
                             {
+                            logger.LogDebug(">>> Entering OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg})", _oldCfg, _newCfg)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): WaitCaption → {WaitCaption}", _oldCfg, _newCfg, WaitCaption)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): WaitMessage → {WaitMessage}", _oldCfg, _newCfg, WaitMessage)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): ProgressText → {ProgressText}", _oldCfg, _newCfg, ProgressText)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): StatusBmpAnim → {StatusBmpAnim}", _oldCfg, _newCfg, StatusBmpAnim)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): StatusBarText → {StatusBarText}", _oldCfg, _newCfg, StatusBarText)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): DelayToShowDialogSecs → {DelayToShowDialogSecs}", _oldCfg, _newCfg, DelayToShowDialogSecs)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): IsCancelable → {IsCancelable}", _oldCfg, _newCfg, IsCancelable)
+                            logger.LogDebug("OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg}): ShowMarqueeProgress → {ShowMarqueeProgress}", _oldCfg, _newCfg, ShowMarqueeProgress)
                                 WaitCaption = FSharpSR.ProductName()
                                 WaitMessage = FSharpSR.UpdatingSolutionConfiguration()
                                 ProgressText = None
@@ -1715,6 +1831,7 @@ namespace rec Microsoft.VisualStudio.FSharp.ProjectSystem
                                 IsCancelable = false
                                 ShowMarqueeProgress = true
                             }
+                            logger.LogDebug("<<< Exiting OnBeforeActiveSolutionCfgChange(_oldCfg={_oldCfg},_newCfg={_newCfg})", _oldCfg, _newCfg)
                             |> WaitDialog.start projNode.Site
                             |> Some
                     waitCount <- waitCount + 1

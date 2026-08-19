@@ -17,10 +17,12 @@ Imports System.Text
 Imports System.Windows.Forms
 Imports VB = Microsoft.VisualBasic
 Imports Microsoft.VisualStudio.OLE.Interop
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.Common
 
     Friend Module Utils
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         'The transparent color used for all bitmaps in the resource editor is lime (R=0, G=255, B=0).
         '  Any pixels of this color will be converted to transparent if StandardTransparentColor
@@ -144,6 +146,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>The retrieved transparent bitmap</returns>
         ''' <remarks>Throws an internal exception if the bitmap cannot be found or loaded.</remarks>
         Public Function GetManifestBitmapTransparent(ByVal BitmapID As String, ByVal TransparentColor As Color) As Bitmap
+			_logger.LogDebug(">>> Entering GetManifestBitmapTransparent(BitmapID={BitmapID},TransparentColor={TransparentColor})", BitmapID, TransparentColor)
+			_logger.LogDebug("GetManifestBitmapTransparent(BitmapID={BitmapID},TransparentColor={TransparentColor}): Bitmap → {Bitmap}", BitmapID, TransparentColor, Bitmap)
             Dim Bitmap As Bitmap = GetManifestBitmap(BitmapID)
             If Bitmap IsNot Nothing Then
                 Bitmap.MakeTransparent(TransparentColor)
@@ -152,6 +156,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Debug.Fail("Couldn't find internal resource")
                 Throw New Package.InternalException(String.Format(SR.RSE_Err_Unexpected_NoResource_1Arg, BitmapID))
             End If
+			_logger.LogDebug(">>> Entering GetManifestBitmapTransparent(BitmapID={BitmapID})", BitmapID)
+			_logger.LogDebug("<<< Exiting GetManifestBitmapTransparent(BitmapID={BitmapID},TransparentColor={TransparentColor})", BitmapID, TransparentColor)
         End Function
 
 
@@ -173,9 +179,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>The retrieved bitmap</returns>
         ''' <remarks>Throws an internal exception if the bitmap cannot be found or loaded.</remarks>
         Public Function GetManifestImage(ByVal ImageID As String) As Image
+			_logger.LogDebug(">>> Entering GetManifestImage(ImageID={ImageID})", ImageID)
+			_logger.LogDebug("GetManifestImage(ImageID={ImageID}): BitmapStream → {BitmapStream}", ImageID, BitmapStream)
             Dim BitmapStream As Stream = GetType(Microsoft.VisualStudio.Editors.Common.Utils).Assembly.GetManifestResourceStream(ImageID)
             If Not BitmapStream Is Nothing Then
                 Dim Image As Image = Drawing.Image.FromStream(BitmapStream)
+				_logger.LogDebug("GetManifestImage(ImageID={ImageID}): Image → {Image}", ImageID, Image)
                 If Not Image Is Nothing Then
                     Return Image
                 Else
@@ -186,6 +195,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             Throw New Package.InternalException(String.Format(SR.RSE_Err_Unexpected_NoResource_1Arg, ImageID))
+			_logger.LogDebug("<<< Exiting GetManifestImage(ImageID={ImageID})", ImageID)
         End Function
 
 
@@ -231,8 +241,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function DebugToString(ByVal Value As Object) As String
+		_logger.LogDebug(">>> Entering DebugToString(Value={Value})", Value)
 #If DEBUG Then
             Dim StringValue As String = ""
+			_logger.LogDebug("DebugToString(Value={Value}): StringValue → {StringValue}", Value, StringValue)
             Try
                 If Value Is Nothing Then
                     Return "<Nothing>"
@@ -240,6 +252,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                     Return """" & CStr(Value) & """"
                 ElseIf TypeOf Value Is Control Then
                     Dim c As Control = DirectCast(Value, Control)
+					_logger.LogDebug("DebugToString(Value={Value}): c → {C}", Value, c)
                     If c.Name <> "" Then
                         Return c.Name & " (Text=""" & c.Text & """)"
                     Else
@@ -249,12 +262,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
                     Return Value.ToString()
                 End If
             Catch ex As Exception
+				_logger.LogError("Exception in DebugToString(Value={Value}): {Arg1}", Value, ex.getMessage())
                 RethrowIfUnrecoverable(ex)
                 Return "[" & ex.GetType.Name & "]"
             End Try
 #Else
             Return ""
 #End If
+		_logger.LogDebug("<<< Exiting DebugToString(Value={Value})", Value)
         End Function
 
 
@@ -265,6 +280,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="IgnoreOutOfMemory">If True, out of memory will not be considered unrecoverable.</param>
         ''' <remarks></remarks>
         Public Function IsUnrecoverable(ByVal ex As Exception, Optional ByVal IgnoreOutOfMemory As Boolean = False) As Boolean
+			_logger.LogDebug(">>> Entering IsUnrecoverable(ex={Ex},IgnoreOutOfMemory={IgnoreOutOfMemory})", ex, IgnoreOutOfMemory)
             If TypeOf ex Is NullReferenceException _
                 OrElse (Not IgnoreOutOfMemory AndAlso TypeOf ex Is OutOfMemoryException) _
                 OrElse TypeOf ex Is StackOverflowException _
@@ -274,6 +290,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Return True
             End If
 
+			_logger.LogDebug("<<< Exiting IsUnrecoverable(ex={Ex},IgnoreOutOfMemory={IgnoreOutOfMemory})", ex, IgnoreOutOfMemory)
             Return False
         End Function
 
@@ -350,13 +367,16 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function GetFullPathTolerant(ByVal Path As String) As String
+			_logger.LogDebug(">>> Entering GetFullPathTolerant(Path={Path})", Path)
             Try
                 Return IO.Path.GetFullPath(Path)
             Catch ex As ArgumentException
+			_logger.LogError("Exception in GetFullPathTolerant(Path={Path}): {Arg1}", Path, ex.getMessage())
             Catch ex As NotSupportedException
             End Try
 
             'If we hit an exception we want to be tolerant of, just return the original path
+			_logger.LogDebug("<<< Exiting GetFullPathTolerant(Path={Path})", Path)
             Return Path
         End Function
 
@@ -374,6 +394,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' Handles values of Nothing, never returns Nothing.
         ''' </remarks>
         Public Function CombineNamespaces(ByVal Namespace1 As String, ByVal Namespace2 As String) As String
+			_logger.LogDebug(">>> Entering CombineNamespaces(Namespace1={Namespace1},Namespace2={Namespace2})", Namespace1, Namespace2)
             If Namespace1 = "" Then
                 Return NothingToEmptyString(Namespace2)
             End If
@@ -382,6 +403,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Return Namespace1
             End If
 
+			_logger.LogDebug("<<< Exiting CombineNamespaces(Namespace1={Namespace1},Namespace2={Namespace2})", Namespace1, Namespace2)
             Return Namespace1 & "." & Namespace2
         End Function
 
@@ -415,6 +437,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>FullyQualifiedNamespace without the root namespace.</returns>
         ''' <remarks></remarks>
         Public Function RemoveRootNamespace(ByVal FullyQualifiedNamespace As String, ByVal RootNamespace As String) As String
+			_logger.LogDebug(">>> Entering RemoveRootNamespace(FullyQualifiedNamespace={FullyQualifiedNamespace},RootNamespace={RootNamespace})", FullyQualifiedNamespace, RootNamespace)
             Dim RootNamespaceLength As Integer = 0
 
             If RootNamespace Is Nothing Then
@@ -428,6 +451,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 'Append period for comparison check
                 RootNamespace = RootNamespace & "."
                 RootNamespaceLength = RootNamespace.Length
+				_logger.LogDebug("RemoveRootNamespace(FullyQualifiedNamespace={FullyQualifiedNamespace},RootNamespace={RootNamespace}): RootNamespaceLength → {RootNamespaceLength}", FullyQualifiedNamespace, RootNamespace, RootNamespaceLength)
             End If
 
             If RootNamespaceLength > 0 AndAlso FullyQualifiedNamespace.Length > RootNamespaceLength Then
@@ -437,6 +461,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
             End If
 
+			_logger.LogDebug("<<< Exiting RemoveRootNamespace(FullyQualifiedNamespace={FullyQualifiedNamespace},RootNamespace={RootNamespace})", FullyQualifiedNamespace, RootNamespace)
             Return FullyQualifiedNamespace
         End Function
 
@@ -458,6 +483,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' </returns>
         ''' <remarks></remarks>
         Public Function CreateDialogFilter(ByVal FilterText As String, ByVal ParamArray Extensions() As String) As String
+			_logger.LogDebug(">>> Entering CreateDialogFilter(FilterText={FilterText})", FilterText)
             Dim Filter As New StringBuilder
             Dim i As Integer
 
@@ -471,6 +497,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 End If
 
                 Dim Extension As String = Extensions(i)
+				_logger.LogDebug("CreateDialogFilter(FilterText={FilterText}): Extension → {Extension}", FilterText, Extension)
                 Debug.Assert(VB.Left(Extension, 1) <> "*", "Extension should not include the '*'")
                 If VB.Left(Extension, 1) <> "." Then
                     Extension = "." & Extension
@@ -492,6 +519,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Filter.Append("*" & Extension)
             Next
 
+			_logger.LogDebug("<<< Exiting CreateDialogFilter(FilterText={FilterText})", FilterText)
             Return Filter.ToString()
         End Function
 
@@ -553,11 +581,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="ComboBox">The combobox to change the width for</param>
         ''' <remarks></remarks>
         Public Sub SetComboBoxDropdownWidth(ByVal ComboBox As ComboBox)
+			_logger.LogDebug(">>> Entering SetComboBoxDropdownWidth(ComboBox={ComboBox})", ComboBox)
             If ComboBox IsNot Nothing Then
                 ComboBox.DropDownWidth = Math.Max(MeasureMaxTextWidth(ComboBox, ComboBox.Items), ComboBox.Width)
             Else
                 Debug.Fail("SetComboBoxDropdownWidth: No combobox specified")
             End If
+			_logger.LogDebug("<<< Exiting SetComboBoxDropdownWidth(ComboBox={ComboBox})", ComboBox)
         End Sub
 
         ''' <summary>
@@ -569,11 +599,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' It also makes room for the scrollbar even though it may not be visible...
         ''' </remarks>
         Public Sub SetComboBoxColumnDropdownWidth(ByVal column As DataGridViewComboBoxColumn)
+			_logger.LogDebug(">>> Entering SetComboBoxColumnDropdownWidth(column={Column})", column)
             If column IsNot Nothing AndAlso column.DataGridView IsNot Nothing Then
                 column.DropDownWidth = Math.Max(MeasureMaxTextWidth(column.DataGridView, column.Items) + SystemInformation.VerticalScrollBarWidth, column.Width)
             Else
                 Debug.Fail("SetComboBoxColumnDropdownWidth: No combobox column specified, or the column didn't have a parent datagridview!")
             End If
+			_logger.LogDebug("<<< Exiting SetComboBoxColumnDropdownWidth(column={Column})", column)
         End Sub
 
         ''' <summary>
@@ -636,6 +668,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 ByVal Filter As String, ByVal FilterIndex As UInteger, ByVal MutiSelect As Boolean, _
                 Optional ByVal DefaultFileName As String = Nothing, _
                 Optional ByVal NeedThrowError As Boolean = False) As ArrayList
+				_logger.LogDebug(">>> Entering GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3})", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _)
 
             Dim uishell As IVsUIShell = _
                 CType(ServiceProvider.GetService(GetType(IVsUIShell)), IVsUIShell)
@@ -648,10 +681,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             Filter = GetNativeFilter(Filter)
+			_logger.LogDebug("GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3}): Filter → {Filter}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _, Filter)
 
             Dim MaxPathName As Integer = Interop.win.MAX_PATH + 1
             If MutiSelect Then
                 MaxPathName = (Interop.win.MAX_PATH + 1) * VSDPLMAXFILES
+				_logger.LogDebug("GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3}): MaxPathName → {MaxPathName}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _, MaxPathName)
             End If
 
             Dim vsOpenFileName As VSOPENFILENAMEW()
@@ -662,10 +697,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             Dim stringMemPtr As IntPtr = System.Runtime.InteropServices.Marshal.AllocHGlobal(MaxPathName * 2 + 2)
+			_logger.LogDebug("GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3}): stringMemPtr → {StringMemPtr}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _, stringMemPtr)
             System.Runtime.InteropServices.Marshal.Copy(defaultName, 0, stringMemPtr, defaultName.Length)
 
             Try
                 vsOpenFileName = New VSOPENFILENAMEW(0) {}
+				_logger.LogDebug("GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3}): vsOpenFileName → {VsOpenFileName}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _, vsOpenFileName)
                 vsOpenFileName(0).lStructSize = CUInt(System.Runtime.InteropServices.Marshal.SizeOf(vsOpenFileName(0)))
                 vsOpenFileName(0).hwndOwner = ParentWindow
                 vsOpenFileName(0).pwzDlgTitle = DialogTitle
@@ -697,6 +734,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                             End If
                             If i = 0 Then
                                 path = New String(buffer, 0, j)
+								_logger.LogDebug("GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3}): path → {Path}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _, path)
                             Else
                                 fileNames.Add(path & IO.Path.DirectorySeparatorChar & New String(buffer, i, j - i))
                             End If
@@ -718,6 +756,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 System.Runtime.InteropServices.Marshal.FreeHGlobal(stringMemPtr)
             End Try
 
+			_logger.LogDebug("<<< Exiting GetFilesViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},MutiSelect={MutiSelect},_={_2},_={_3})", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, MutiSelect, _, _)
             Return fileNames
         End Function
 
@@ -727,6 +766,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '@ <param name="InitialDirectory">The initial directory for the dialog.  Can be Nothing or empty.</param>
         '@ <returns>a directory path</returns>
         Private Function NormalizeInitialDirectory(ByVal InitialDirectory As String) As String
+			_logger.LogDebug(">>> Entering NormalizeInitialDirectory(InitialDirectory={InitialDirectory})", InitialDirectory)
             If InitialDirectory IsNot Nothing Then
                 InitialDirectory = Trim(InitialDirectory)
                 If InitialDirectory = "" Then
@@ -736,6 +776,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                         'Path needs a backslash at the end, or it will be interpreted as a directory + filename
                         InitialDirectory = Path.GetFullPath(AppendBackslash(InitialDirectory))
                     Catch ex As Exception
+						_logger.LogError("Exception in NormalizeInitialDirectory(InitialDirectory={InitialDirectory}): {Arg1}", InitialDirectory, ex.getMessage())
                         Common.RethrowIfUnrecoverable(ex)
                         InitialDirectory = String.Empty
                     End Try
@@ -743,6 +784,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Else
                 InitialDirectory = String.Empty
             End If
+			_logger.LogDebug("<<< Exiting NormalizeInitialDirectory(InitialDirectory={InitialDirectory})", InitialDirectory)
             Return InitialDirectory
         End Function
 
@@ -785,11 +827,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 ByVal Filter As String, ByVal FilterIndex As UInteger, _
                 Optional ByVal DefaultFileName As String = Nothing, _
                 Optional ByVal OverwritePrompt As Boolean = False) As String
+				_logger.LogDebug(">>> Entering GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3})", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _)
 
             Dim uishell As IVsUIShell = _
                 CType(ServiceProvider.GetService(GetType(IVsUIShell)), IVsUIShell)
 
             InitialDirectory = NormalizeInitialDirectory(InitialDirectory)
+			_logger.LogDebug("GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3}): InitialDirectory → {InitialDirectory}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _, InitialDirectory)
+			_logger.LogDebug("GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3}): Filter → {Filter}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _, Filter)
             Filter = GetNativeFilter(Filter)
 
             Const MAX_PATH_NAME As Integer = 4096
@@ -801,10 +846,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
             Dim vsSaveFileName As VSSAVEFILENAMEW()
             Dim stringMemPtr As IntPtr = System.Runtime.InteropServices.Marshal.AllocHGlobal(MAX_PATH_NAME * 2 + 2)
+			_logger.LogDebug("GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3}): stringMemPtr → {StringMemPtr}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _, stringMemPtr)
             System.Runtime.InteropServices.Marshal.Copy(defaultName, 0, stringMemPtr, defaultName.Length)
 
             Try
                 vsSaveFileName = New VSSAVEFILENAMEW(0) {}
+				_logger.LogDebug("GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3}): vsSaveFileName → {VsSaveFileName}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _, vsSaveFileName)
                 vsSaveFileName(0).lStructSize = CUInt(System.Runtime.InteropServices.Marshal.SizeOf(vsSaveFileName(0)))
                 vsSaveFileName(0).hwndOwner = ParentWindow
                 vsSaveFileName(0).pwzDlgTitle = DialogTitle
@@ -827,6 +874,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Dim hr As Integer = uishell.GetSaveFileNameViaDlg(vsSaveFileName)
                 If VSErrorHandler.Succeeded(hr) Then
                     Dim sFileName As String = System.Runtime.InteropServices.Marshal.PtrToStringUni(stringMemPtr)
+					_logger.LogDebug("GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3}): sFileName → {SFileName}", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _, sFileName)
                     Return sFileName
                 End If
 
@@ -834,6 +882,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 System.Runtime.InteropServices.Marshal.FreeHGlobal(stringMemPtr)
             End Try
 
+			_logger.LogDebug("<<< Exiting GetNewFileNameViaBrowse(ServiceProvider={ServiceProvider},ParentWindow={ParentWindow},_={_},DialogTitle={DialogTitle},_={_1},FilterIndex={FilterIndex},_={_2},_={_3})", ServiceProvider, ParentWindow, _, DialogTitle, _, FilterIndex, _, _)
             Return Nothing
         End Function
 
@@ -919,10 +968,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' Get a full, long-format path ending with a separator for GetRelativePath.
         ''' </summary>
         Private Function NormalizePath(ByVal Path As String) As String
+			_logger.LogDebug(">>> Entering NormalizePath(Path={Path})", Path)
             ' Get the full path.
             Path = IO.Path.GetFullPath(Path)
 
             ' Now we have the long-format path, remove all ending separators, then add one for GetRelativePath to work correctly.
+			_logger.LogDebug("<<< Exiting NormalizePath(Path={Path})", Path)
             Return Path.TrimEnd(IO.Path.DirectorySeparatorChar, IO.Path.AltDirectorySeparatorChar) & IO.Path.DirectorySeparatorChar
         End Function
 
@@ -945,11 +996,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' Remove the ending separators from a path if it's not a root path.
         ''' </summary>
         Private Function RemoveEndingSeparator(ByVal Path As String) As String
+			_logger.LogDebug(">>> Entering RemoveEndingSeparator(Path={Path})", Path)
             If Not IsRootPath(Path) Then
                 Return Path.TrimEnd(IO.Path.AltDirectorySeparatorChar, IO.Path.DirectorySeparatorChar)
             Else
                 Return Path
             End If
+			_logger.LogDebug("<<< Exiting RemoveEndingSeparator(Path={Path})", Path)
         End Function
 
 
@@ -975,14 +1028,18 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns>a new image
         ''' </returns>
         Friend Function MapBitmapColor(ByVal unmappedBitmap As Image, ByVal originalColor As Color, ByVal newColor As Color) As Image
+			_logger.LogDebug(">>> Entering MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor})", unmappedBitmap, originalColor, newColor)
             Dim mappedBitmap As Bitmap = Nothing
 
             Try
                 mappedBitmap = New Bitmap(unmappedBitmap)
+				_logger.LogDebug("MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor}): mappedBitmap → {MappedBitmap}", unmappedBitmap, originalColor, newColor, mappedBitmap)
 
                 Using g As Graphics = Graphics.FromImage(mappedBitmap)
                     Dim size As System.Drawing.Size = unmappedBitmap.Size
                     Dim r As Rectangle = New Rectangle(New System.Drawing.Point(0, 0), size)
+					_logger.LogDebug("MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor}): r → {R}", unmappedBitmap, originalColor, newColor, r)
+					_logger.LogDebug("MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor}): colorMaps → {ColorMaps}", unmappedBitmap, originalColor, newColor, colorMaps)
                     Dim colorMaps As ColorMap() = New ColorMap(0) {}
 
                     colorMaps(0) = New ColorMap
@@ -990,11 +1047,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
                     colorMaps(0).NewColor = newColor
 
                     Dim imageAttributes As ImageAttributes = New ImageAttributes()
+					_logger.LogDebug("MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor}): imageAttributes → {ImageAttributes}", unmappedBitmap, originalColor, newColor, imageAttributes)
                     imageAttributes.SetRemapTable(colorMaps, ColorAdjustType.Bitmap)
 
                     g.DrawImage(unmappedBitmap, r, 0, 0, size.Width, size.Height, GraphicsUnit.Pixel, imageAttributes)
                 End Using
             Catch e As Exception
+				_logger.LogError("Exception in MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor}): {Arg3}", unmappedBitmap, originalColor, newColor, e.Message)
                 Debug.Fail(e.ToString())
                 Common.RethrowIfUnrecoverable(e)
 
@@ -1002,6 +1061,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Return unmappedBitmap
             End Try
 
+			_logger.LogDebug("<<< Exiting MapBitmapColor(unmappedBitmap={UnmappedBitmap},originalColor={OriginalColor},newColor={NewColor})", unmappedBitmap, originalColor, newColor)
             Return mappedBitmap
         End Function
 
@@ -1017,7 +1077,9 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '''   indeterminate.
         ''' </remarks>
         Public Sub SetCheckboxDeterminateState(ByVal CheckBox As CheckBox, ByVal Value As Boolean)
+			_logger.LogDebug(">>> Entering SetCheckboxDeterminateState(CheckBox={CheckBox},Value={Value})", CheckBox, Value)
             CheckBox.CheckState = IIf(Value, CheckState.Checked, CheckState.Unchecked)
+			_logger.LogDebug("<<< Exiting SetCheckboxDeterminateState(CheckBox={CheckBox},Value={Value})", CheckBox, Value)
         End Sub
 
         ''' <summary>
@@ -1027,6 +1089,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function ServiceProviderFromHierarchy(ByVal pHier As IVsHierarchy) As ServiceProvider
+			_logger.LogDebug(">>> Entering ServiceProviderFromHierarchy(pHier={PHier})", pHier)
             If pHier IsNot Nothing Then
                 Dim OLEServiceProvider As Microsoft.VisualStudio.OLE.Interop.IServiceProvider = Nothing
                 VSErrorHandler.ThrowOnFailure(pHier.GetSite(OLEServiceProvider))
@@ -1034,6 +1097,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Else
                 Return Nothing
             End If
+			_logger.LogDebug("<<< Exiting ServiceProviderFromHierarchy(pHier={PHier})", pHier)
         End Function
 
         '@ <summary>
@@ -1043,10 +1107,12 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '@ <param name="error message">error message</param>
         '@ <returns></returns>
         Public Sub SetErrorInfo(ByVal sp As ServiceProvider, ByVal hr As Integer, ByVal errorMessage As String)
+			_logger.LogDebug(">>> Entering SetErrorInfo(sp={Sp},hr={Hr},errorMessage={ErrorMessage})", sp, hr, errorMessage)
             Dim vsUIShell As IVsUIShell = Nothing
 
             If sp IsNot Nothing Then
                 vsUIShell = CType(sp.GetService(GetType(IVsUIShell)), IVsUIShell)
+				_logger.LogDebug("SetErrorInfo(sp={Sp},hr={Hr},errorMessage={ErrorMessage}): vsUIShell → {VsUIShell}", sp, hr, errorMessage, vsUIShell)
             End If
 
             If vsUIShell Is Nothing AndAlso Not VBPackageInstance IsNot Nothing Then
@@ -1058,6 +1124,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Else
                 System.Diagnostics.Debug.Fail("Could not get IVsUIShell from service provider. Can't set specific error message.")
             End If
+			_logger.LogDebug("<<< Exiting SetErrorInfo(sp={Sp},hr={Hr},errorMessage={ErrorMessage})", sp, hr, errorMessage)
         End Sub
 
 
@@ -1068,11 +1135,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <param name="First">If True, sets focus to the first control, otherwise the last.</param>
         ''' <remarks></remarks>
         Public Function FocusFirstOrLastTabItem(ByVal HwndParent As IntPtr, ByVal First As Boolean) As Boolean
+			_logger.LogDebug(">>> Entering FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First})", HwndParent, First)
             If HwndParent.Equals(IntPtr.Zero) Then
                 Return False
             End If
 
             Dim c As Control = Control.FromChildHandle(HwndParent)
+			_logger.LogDebug("FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First}): c → {C}", HwndParent, First, c)
             If c IsNot Nothing Then
                 'WinForms controls don't set WS_TABSTOP so GetNextDlgTabItem doesn't work well for them.
 
@@ -1081,6 +1150,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 Dim Wrap As Boolean = True
                 If c.SelectNextControl(Nothing, First, TabStopOnly, Nested, Wrap) Then
                     Dim cc As ContainerControl = TryCast(c, ContainerControl)
+					_logger.LogDebug("FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First}): cc → {Cc}", HwndParent, First, cc)
                     If cc IsNot Nothing AndAlso cc.ActiveControl IsNot Nothing Then
                         cc.ActiveControl.Focus()
                     End If
@@ -1094,6 +1164,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
             'Use standard Win32 function for native dialog pages
             Dim FirstTabStop As IntPtr = Interop.NativeMethods.GetNextDlgTabItem(HwndParent, IntPtr.Zero, False)
+			_logger.LogDebug("FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First}): FirstTabStop → {FirstTabStop}", HwndParent, First, FirstTabStop)
             If FirstTabStop.Equals(IntPtr.Zero) Then
                 Return False
             End If
@@ -1101,6 +1172,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Dim NextTabStop As IntPtr
             If First Then
                 NextTabStop = FirstTabStop
+				_logger.LogDebug("FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First}): NextTabStop → {NextTabStop}", HwndParent, First, NextTabStop)
             Else
                 NextTabStop = Interop.NativeMethods.GetNextDlgTabItem(HwndParent, FirstTabStop, True)
             End If
@@ -1110,6 +1182,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             End If
 
             Interop.NativeMethods.SetFocus(NextTabStop)
+			_logger.LogDebug("<<< Exiting FocusFirstOrLastTabItem(HwndParent={HwndParent},First={First})", HwndParent, First)
             Return True
         End Function
 
@@ -1119,6 +1192,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '@ <param name="ch">a character to check</param>
         '@ <returns>True if it is a high-surrogate character</returns>
         Public Function IsHighSurrogate(ByVal ch As Char) As Boolean
+			_logger.LogDebug(">>> Entering IsHighSurrogate(ch={Ch})", ch)
+			_logger.LogDebug("<<< Exiting IsHighSurrogate(ch={Ch})", ch)
             Return VB.AscW(ch) >= &HD800 AndAlso VB.AscW(ch) <= &HDBFF
         End Function
 
@@ -1128,6 +1203,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '@ <param name="ch">a character to check</param>
         '@ <returns>True if it is a low-surrogate character</returns>
         Public Function IsLowSurrogate(ByVal ch As Char) As Boolean
+			_logger.LogDebug(">>> Entering IsLowSurrogate(ch={Ch})", ch)
+			_logger.LogDebug("<<< Exiting IsLowSurrogate(ch={Ch})", ch)
             Return VB.AscW(ch) >= &HDC00 AndAlso VB.AscW(ch) <= &HDFFF
         End Function
 
@@ -1141,15 +1218,20 @@ Namespace Microsoft.VisualStudio.Editors.Common
         '@ <returns></returns>
         '@ <remarks></remarks>
         Friend Function GeneratedCodeNamespace(ByVal Hierarchy As IVsHierarchy, ByVal ItemId As UInteger, ByVal IncludeRootNamespace As Boolean, ByVal SupportCustomToolNamespace As Boolean) As String
+			_logger.LogDebug(">>> Entering GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace})", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace)
             ' Try to get the root namespace property (if VB)
             Dim RootNamespace As String = ""
+			_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): RootNamespace → {RootNamespace}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, RootNamespace)
             If IsVbProject(Hierarchy) Then
                 Dim Project As EnvDTE.Project = DTEUtils.EnvDTEProject(Hierarchy)
+				_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): Project → {Project}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, Project)
                 If Project IsNot Nothing Then
                     Dim RootNamespaceProperty As EnvDTE.Property = Nothing
                     Try
                         RootNamespaceProperty = Project.Properties().Item("RootNamespace")
+						_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): RootNamespaceProperty → {RootNamespaceProperty}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, RootNamespaceProperty)
                     Catch ex As ArgumentException
+						_logger.LogError("Exception in GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): {Arg4}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, ex.getMessage())
                         ' ignore if the project does not support it
                     End Try
                     If RootNamespaceProperty IsNot Nothing Then
@@ -1162,8 +1244,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
 
             Dim CustomToolNamespace As String = ""
+			_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): CustomToolNamespace → {CustomToolNamespace}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, CustomToolNamespace)
             Dim objDefaultNamespace As Object = Nothing
             Dim DefaultNamespace As String = ""
+			_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): DefaultNamespace → {DefaultNamespace}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, DefaultNamespace)
             Try
                 If ItemId = VSConstants.VSITEMID_ROOT Then
                     ' Support VSITEMID_ROOT, get the default namespace of the project
@@ -1173,12 +1257,14 @@ Namespace Microsoft.VisualStudio.Editors.Common
                     End If
                 Else
                     Dim item As EnvDTE.ProjectItem = Common.DTEUtils.ProjectItemFromItemId(Hierarchy, ItemId)
+					_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): item → {Item}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, item)
                     Debug.Assert(item IsNot Nothing, "Failed to get EnvDTE.ProjectItem from given hierarchy/itemid")
                     If item IsNot Nothing AndAlso item.Properties IsNot Nothing Then
                         Dim prop As EnvDTE.Property = Nothing
                         If SupportCustomToolNamespace Then
                             Try
                                 prop = item.Properties.Item("CustomToolNamespace")
+								_logger.LogDebug("GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace}): prop → {Prop}", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace, prop)
                             Catch ex As ArgumentException
                                 'ignore if the project doesn't support it
                             End Try
@@ -1244,6 +1330,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Catch ex As ArgumentException
                 Return ""
             End Try
+			_logger.LogDebug("<<< Exiting GeneratedCodeNamespace(Hierarchy={Hierarchy},ItemId={ItemId},IncludeRootNamespace={IncludeRootNamespace},SupportCustomToolNamespace={SupportCustomToolNamespace})", Hierarchy, ItemId, IncludeRootNamespace, SupportCustomToolNamespace)
         End Function
 
         ''' <summary>

@@ -10,6 +10,7 @@ Imports System.Windows.Forms
 Imports System.ComponentModel
 Imports VSLangProj80
 Imports VSLangProj90
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.Common
 
@@ -19,6 +20,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
     ''' </summary>
     ''' <remarks></remarks>
     Friend Class TargetFrameworkAssemblies
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         ''' <summary>
         ''' Represents a supported target framework assembly.  Can be placed directly into 
@@ -30,12 +32,16 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Private m_description As String
 
             Public Sub New(ByVal version As UInteger, ByVal description As String)
+				_logger.LogDebug(">>> Entering New(version={Version},description={Description})", version, description)
                 If description Is Nothing Then
                     Throw New ArgumentNullException("description")
                 End If
 
                 m_version = version
+				_logger.LogDebug("New(version={Version},description={Description}): m_version → {M_version}", version, description, m_version)
+				_logger.LogDebug("New(version={Version},description={Description}): m_description → {M_description}", version, description, m_description)
                 m_description = description
+				_logger.LogDebug("<<< Exiting New(version={Version},description={Description})", version, description)
             End Sub
 
             Public ReadOnly Property Version() As UInteger

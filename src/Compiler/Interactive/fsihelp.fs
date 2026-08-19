@@ -6,6 +6,7 @@ open System.Text
 open System.Reflection
 open FSharp.Compiler.IO
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // 3261 Is the nullness warning. I really tried to properly check all accesses, but the chosen xml API has nulls everywhere and is not a good fit for compiler nullness checking.
 // Even basic constructs like `n.Attributes.GetNamedItem("name").Value` have `| null| on every single dot access.
 #nowarn "3261"
@@ -75,6 +76,8 @@ module Parser =
 
     // remove any leading `X:` and trailing `N
     let trimDotNet (s: string) =
+        capturingLogger.LogDebug(">>> Entering trimDotNet(s={S})", s)
+        capturingLogger.LogDebug("trimDotNet(s={S}): s → {S1}", s, s)
         let s = if s.Length > 2 && s[1] = ':' then s.Substring(2) else s
         let idx = s.IndexOf('`')
         let s = if idx > 0 then s.Substring(0, idx) else s

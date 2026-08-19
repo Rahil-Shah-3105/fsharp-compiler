@@ -8,6 +8,7 @@ open Printf
 open Microsoft.FSharp.Collections
 open FSharp.Text.Lexing
 
+logger = new NullLogger()
 /// An active pattern that should be in the F# standard library
 let (|KeyValue|) (kvp:KeyValuePair<_,_>) = kvp.Key,kvp.Value
 
@@ -43,10 +44,13 @@ let OutputSyms os syms =
     fprintf os "%s" (String.Join(" ",Array.map StringOfSym syms))
 
 let OutputTerminalSet os (tset:string seq)  =
+    logger.LogDebug(">>> Entering OutputTerminalSet(os={Os},tset={Tset})", os, tset)
     fprintf os "%s" (String.Join(";", tset |> Seq.toArray))
 
 let OutputAssoc os p = 
+    logger.LogDebug(">>> Entering OutputAssoc(os={Os},p={P})", os, p)
     match p with 
+      logger.LogDebug("<<< Exiting OutputAssoc(os={Os},p={P})", os, p)
     | LeftAssoc -> fprintf os "left"
     | RightAssoc -> fprintf os "right"
     | NonAssoc -> fprintf os "nonassoc"
@@ -69,9 +73,13 @@ type ProcessedParserSpec =
 
 
 let ProcessParserSpecAst (spec: ParserSpec) = 
+    logger.LogDebug(">>> Entering ProcessParserSpecAst(spec={Spec})", spec)
     let explicitPrecInfo = 
+        logger.LogDebug(">>> Entering explicitPrecInfo()")
         spec.Associativities 
-        |> List.mapi (fun n precSpecs -> precSpecs |> List.map (fun (precSym, assoc) -> precSym,ExplicitPrec (assoc, 9999 - n)))
+        |> List.mapi (fun n precSpecs ->
+          logger.LogDebug("<<< Exiting explicitPrecInfo()")
+          precSpecs |> List.map (fun (precSym, assoc) -> precSym,ExplicitPrec (assoc, 9999 - n)))
         |> List.concat
     
     for key,_ in explicitPrecInfo |> Seq.countBy fst |> Seq.filter (fun (_,n) -> n > 1)  do
@@ -85,11 +93,14 @@ let ProcessParserSpecAst (spec: ParserSpec) =
     let terminalSet = Set.ofList terminals
     let IsTerminal z = terminalSet.Contains(z)
     let prec_of_terminal sym implicitPrecInfo = 
+       logger.LogDebug(">>> Entering prec_of_terminal(sym={Sym},implicitPrecInfo={ImplicitPrecInfo})", sym, implicitPrecInfo)
        if explicitPrecInfo.ContainsKey(sym) then explicitPrecInfo.[sym]
+       logger.LogDebug("<<< Exiting prec_of_terminal(sym={Sym},implicitPrecInfo={ImplicitPrecInfo})", sym, implicitPrecInfo)
        else match implicitPrecInfo with Some x -> x | None -> implicitSymPrecInfo
        
     let mkSym s = if IsTerminal s then Terminal s else NonTerminal s
     let prods =  
+        logger.LogDebug(">>> Entering prods()")
         spec.Rules |> List.mapi (fun _ (nonterm,rules) -> 
             rules |> List.mapi (fun _ (Rule(syms,precsym,code)) -> 
                 let precInfo = 
@@ -103,7 +114,9 @@ let ProcessParserSpecAst (spec: ParserSpec) =
     let nonTerminals = List.map fst spec.Rules
     let nonTerminalSet = Set.ofList nonTerminals
     let checkNonTerminal nt =  
+        logger.LogDebug(">>> Entering checkNonTerminal(nt={Nt})", nt)
         if nt <> "error" && not (nonTerminalSet.Contains(nt)) then 
+            logger.LogDebug("<<< Exiting checkNonTerminal(nt={Nt})", nt)
             failwith (sprintf "NonTerminal '%s' has no productions" nt)
 
     for Production(_,_,syms,_) in prods do
@@ -148,7 +161,9 @@ type Action =
   | Error
     
 let outputPrecInfo os p = 
+    logger.LogDebug(">>> Entering outputPrecInfo(os={Os},p={P})", os, p)
     match p with 
+      logger.LogDebug("<<< Exiting outputPrecInfo(os={Os},p={P})", os, p)
     | ExplicitPrec (assoc,n) -> fprintf os "explicit %a %d" OutputAssoc assoc n
     | NoPrecedence  -> fprintf os "noprec"
 
@@ -202,9 +217,13 @@ let (|GotoItemIdx|) (i64:uint64) = int32 ((i64 >>> 32) &&& 0xFFFFFFFFUL), int32 
 /// each element. Pass a function to queue additional work on the work list 
 /// to the worker function
 let ProcessWorkList start f =
+    logger.LogDebug(">>> Entering ProcessWorkList(start={Start},f={F})", start, f)
     let work = ref (start : 'a list)
+    logger.LogDebug("ProcessWorkList(start={Start},f={F}): work → {Work}", start, f, work)
     let queueWork = (fun x -> work := x :: !work)
+    logger.LogDebug("ProcessWorkList(start={Start},f={F}): queueWork → {QueueWork}", start, f, queueWork)
     let rec loop() = 
+        logger.LogDebug("<<< Exiting ProcessWorkList(start={Start},f={F})", start, f)
         match !work with 
         | [] -> ()
         | x::t -> 

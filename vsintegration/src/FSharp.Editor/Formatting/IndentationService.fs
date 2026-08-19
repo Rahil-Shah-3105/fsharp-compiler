@@ -19,6 +19,7 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Tokenization
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpIndentationService>)>]
 type internal FSharpIndentationService [<ImportingConstructor>] () =
 
@@ -26,9 +27,12 @@ type internal FSharpIndentationService [<ImportingConstructor>] () =
         (documentId: DocumentId, sourceText: SourceText, filePath: string, position: int, parsingOptions: FSharpParsingOptions)
         =
         let lastTokenOpt =
+            _logBlock.LogDebug(">>> Entering lastTokenOpt()")
             let defines = CompilerEnvironment.GetConditionalDefinesForEditing parsingOptions
+            _logBlock.LogDebug("<<< Exiting lastTokenOpt()")
 
             let tokens =
+                _logBlock.LogDebug(">>> Entering tokens()")
                 Tokenizer.tokenizeLine (
                     documentId,
                     sourceText,
@@ -36,6 +40,7 @@ type internal FSharpIndentationService [<ImportingConstructor>] () =
                     filePath,
                     defines,
                     Some parsingOptions.LangVersionText,
+                    _logBlock.LogDebug("<<< Exiting tokens()")
                     CancellationToken.None
                 )
 
@@ -83,7 +88,9 @@ type internal FSharpIndentationService [<ImportingConstructor>] () =
 
         // Match indentation with previous line
         let rec tryFindPreviousNonEmptyLine l =
+            _logBlock.LogDebug(">>> Entering tryFindPreviousNonEmptyLine(l={L})", l)
             if l <= 0 then
+                _logBlock.LogDebug("<<< Exiting tryFindPreviousNonEmptyLine(l={L})", l)
                 None
             else
                 let previousLine = sourceText.Lines.[l - 1]
@@ -121,12 +128,15 @@ type internal FSharpIndentationService [<ImportingConstructor>] () =
                 options: FSharpIndentationOptions
             ) : Nullable<FSharpIndentationResult> =
             let workspaceService =
+                _logBlock.LogDebug(">>> Entering workspaceService()")
                 services.WorkspaceServices.GetRequiredService<IFSharpWorkspaceService>()
 
             let parsingOptions =
+                _logBlock.LogDebug(">>> Entering parsingOptions()")
                 workspaceService.FSharpProjectOptionsManager.TryGetQuickParsingOptionsForEditingDocumentOrProject(documentId, path)
 
             let indent =
+                _logBlock.LogDebug(">>> Entering indent()")
                 FSharpIndentationService.GetDesiredIndentation(
                     documentId,
                     text,
@@ -134,6 +144,7 @@ type internal FSharpIndentationService [<ImportingConstructor>] () =
                     lineNumber,
                     options.TabSize,
                     options.IndentStyle,
+                    _logBlock.LogDebug("<<< Exiting indent()")
                     parsingOptions
                 )
 

@@ -15,6 +15,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// A delegate target that can potentially be forwarded to directly, without an intermediate closure
 [<RequireQualifiedAccess>]
 type DirectDelegateForwardingTargetCandidate =
@@ -33,7 +34,9 @@ type DirectDelegateForwardingTargetCandidate =
     | Other
 
 let private isUnitValue e =
+    capturingLogger.LogDebug(">>> Entering isUnitValue(e={E})", e)
     match stripDebugPoints e with
+        capturingLogger.LogDebug("<<< Exiting isUnitValue(e={E})", e)
     | Expr.Const(Const.Unit, _, _) -> true
     | _ -> false
 
@@ -43,8 +46,11 @@ let private isUnitValue e =
 // over-application whose trailing arguments are consumed by the target's *result*, and a target without
 // arity information has no compiled method to point at.
 let private tryFlattenTupledArgs (vref: ValRef) (args: Expr list) =
+    capturingLogger.LogDebug(">>> Entering tryFlattenTupledArgs(vref={Vref})", vref)
     let arities = (arityOfVal vref.Deref).AritiesOfArgs
 
+    capturingLogger.LogDebug("<<< Exiting tryFlattenTupledArgs(vref={Vref})", vref)
+    capturingLogger.LogDebug("tryFlattenTupledArgs(vref={Vref}): arities → {Arities}", vref, arities)
     if arities.Length <> args.Length then
         None
     else
@@ -57,8 +63,10 @@ let private tryFlattenTupledArgs (vref: ValRef) (args: Expr list) =
         |> Some
 
 let rec private resolveAliases (aliases: ValMap<Expr>) e =
+    capturingLogger.LogDebug(">>> Entering resolveAliases(aliases={Aliases})", aliases)
     let e = stripDebugPoints e
 
+    capturingLogger.LogDebug("<<< Exiting resolveAliases(aliases={Aliases})", aliases)
     match e with
     | Expr.Val(vref, _, _) ->
         match aliases.TryFind vref.Deref with
@@ -71,9 +79,13 @@ let rec private resolveAliases (aliases: ValMap<Expr>) e =
 let private matchForwarding g (aliases: ValMap<Expr>) (invokeParams: Val list) (args: Expr list) =
     let args = args |> List.map (resolveAliases aliases)
 
+    capturingLogger.LogDebug("<<< Exiting matchForwarding(g={G},aliases={Aliases},invokeParams={InvokeParams},args={Args})", g, aliases, invokeParams, args)
+    capturingLogger.LogDebug("matchForwarding(g={G},aliases={Aliases},invokeParams={InvokeParams},args={Args}): args → {Args1}", g, aliases, invokeParams, args, args)
     // Drop the elided unit argument when the Invoke takes no parameters.
     let args =
+        capturingLogger.LogDebug(">>> Entering args()")
         match List.tryLast args with
+            capturingLogger.LogDebug("<<< Exiting args()")
         | Some last when List.isEmpty invokeParams && isUnitValue last -> List.truncate (args.Length - 1) args
         | _ -> args
 
@@ -94,10 +106,13 @@ let private matchForwarding g (aliases: ValMap<Expr>) (invokeParams: Val list) (
             // A struct receiver arrives by address; recover the value so the emit can box it as the
             // Target (invocation reaches 'this' through the runtime's unboxing stub).
             let leadingArgs =
+            capturingLogger.LogDebug(">>> Entering leadingArgs()")
                 leadingArgs
                 |> List.map (fun a ->
                     match a with
-                    | Expr.Op(TOp.LValueOp(LAddrOf _, vref), _, _, m) -> resolveAliases aliases (exprForValRef m vref)
+                    | Expr.Op(TOp.LValueOp(LAddrOf _, vref), _, _, m) ->
+                      capturingLogger.LogDebug("<<< Exiting leadingArgs()")
+                      resolveAliases aliases (exprForValRef m vref)
                     | _ -> a)
 
             Some leadingArgs
@@ -113,7 +128,9 @@ let private matchForwarding g (aliases: ValMap<Expr>) (invokeParams: Val list) (
 // each bound value maps to the expression flowing into it, resolved when the arguments are matched.
 // Anything else is left in place and fails the match, conservatively keeping the closure.
 let rec private stripToForwardingCall exprHasEffect g (aliases: ValMap<Expr>) expr =
+    capturingLogger.LogDebug(">>> Entering stripToForwardingCall(exprHasEffect={ExprHasEffect},g={G},aliases={Aliases})", exprHasEffect, g, aliases)
     match stripDebugPoints expr with
+        capturingLogger.LogDebug("<<< Exiting stripToForwardingCall(exprHasEffect={ExprHasEffect},g={G},aliases={Aliases})", exprHasEffect, g, aliases)
     | Expr.Let(TBind(v, rhs, _), inner, _, _) when not (exprHasEffect g rhs) ->
         stripToForwardingCall exprHasEffect g (aliases.Add v rhs) inner
     | Expr.App(f, fty, tyargs, args, m) as app ->
@@ -135,8 +152,10 @@ let rec private stripToForwardingCall exprHasEffect g (aliases: ValMap<Expr>) ex
     | e -> e, aliases
 
 let classifyForwardingTarget exprHasEffect g (invokeParams: Val list) expr =
+    capturingLogger.LogDebug(">>> Entering classifyForwardingTarget(exprHasEffect={ExprHasEffect},g={G},invokeParams={InvokeParams})", exprHasEffect, g, invokeParams)
     let call, aliases = stripToForwardingCall exprHasEffect g ValMap<Expr>.Empty expr
 
+    capturingLogger.LogDebug("<<< Exiting classifyForwardingTarget(exprHasEffect={ExprHasEffect},g={G},invokeParams={InvokeParams})", exprHasEffect, g, invokeParams)
     match call with
     | Expr.App(f, _, tyargs, args, _) ->
         match stripDebugPoints f with
@@ -168,7 +187,9 @@ let classifyForwardingTarget exprHasEffect g (invokeParams: Val list) expr =
 /// the first parameter of a static one via the CLR's "closed over the first argument" delegate form
 /// (extension-member receivers, one-argument partial applications). More has no closed form.
 let private receiverShapeOk (leadingArgs: Expr list) takesInstanceArg =
+    capturingLogger.LogDebug(">>> Entering receiverShapeOk(leadingArgs={LeadingArgs})", leadingArgs)
     if takesInstanceArg then
+        capturingLogger.LogDebug("<<< Exiting receiverShapeOk(leadingArgs={LeadingArgs})", leadingArgs)
         match leadingArgs with
         | [ _ ] -> true
         | _ -> false
@@ -179,22 +200,30 @@ let private receiverShapeOk (leadingArgs: Expr list) takesInstanceArg =
         | _ -> false
 
 let private staticLeadingArgIsRefType g takesInstanceArg (leadingArgs: Expr list) =
+    capturingLogger.LogDebug(">>> Entering staticLeadingArgIsRefType(g={G},takesInstanceArg={TakesInstanceArg},leadingArgs={LeadingArgs})", g, takesInstanceArg, leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting staticLeadingArgIsRefType(g={G},takesInstanceArg={TakesInstanceArg},leadingArgs={LeadingArgs})", g, takesInstanceArg, leadingArgs)
     | [ recv ] when not takesInstanceArg -> isRefTy g (tyOfExpr g recv)
     | _ -> true
 
 let private receiverNotByref g (leadingArgs: Expr list) =
+    capturingLogger.LogDebug(">>> Entering receiverNotByref(g={G},leadingArgs={LeadingArgs})", g, leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting receiverNotByref(g={G},leadingArgs={LeadingArgs})", g, leadingArgs)
     | [ recv ] -> not (isByrefTy g (tyOfExpr g recv))
     | _ -> true
 
 let private receiverNotTypar g (leadingArgs: Expr list) =
+    capturingLogger.LogDebug(">>> Entering receiverNotTypar(g={G},leadingArgs={LeadingArgs})", g, leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting receiverNotTypar(g={G},leadingArgs={LeadingArgs})", g, leadingArgs)
     | [ recv ] -> not (isTyparTy g (tyOfExpr g recv))
     | _ -> true
 
 let private receiverNotMutableStruct g takesInstanceArg (leadingArgs: Expr list) =
+    capturingLogger.LogDebug(">>> Entering receiverNotMutableStruct(g={G},takesInstanceArg={TakesInstanceArg},leadingArgs={LeadingArgs})", g, takesInstanceArg, leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting receiverNotMutableStruct(g={G},takesInstanceArg={TakesInstanceArg},leadingArgs={LeadingArgs})", g, takesInstanceArg, leadingArgs)
     | [ recv ] when takesInstanceArg ->
         let ty = tyOfExpr g recv
         not (isStructTy g ty) || isRecdOrStructTyReadOnly g Range.range0 ty
@@ -204,9 +233,12 @@ let private receiverNotMutableStruct g takesInstanceArg (leadingArgs: Expr list)
 /// unobservable when it is effect-free; and it must not reference the Invoke parameters, which exist
 /// only inside the delegee.
 let private receiverBindable exprHasEffect g (invokeParams: Val list) (leadingArgs: Expr list) =
+    capturingLogger.LogDebug(">>> Entering receiverBindable(exprHasEffect={ExprHasEffect},g={G},invokeParams={InvokeParams},leadingArgs={LeadingArgs})", exprHasEffect, g, invokeParams, leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting receiverBindable(exprHasEffect={ExprHasEffect},g={G},invokeParams={InvokeParams},leadingArgs={LeadingArgs})", exprHasEffect, g, invokeParams, leadingArgs)
     | [ recv ] ->
         let recvFreeLocals = (freeInExpr CollectLocals recv).FreeLocals
+        capturingLogger.LogDebug("receiverBindable(exprHasEffect={ExprHasEffect},g={G},invokeParams={InvokeParams},leadingArgs={LeadingArgs}): recvFreeLocals → {RecvFreeLocals}", exprHasEffect, g, invokeParams, leadingArgs, recvFreeLocals)
 
         not (exprHasEffect g recv)
         && (not (invokeParams |> List.exists (fun tv -> Zset.contains tv recvFreeLocals)))
@@ -224,6 +256,7 @@ let fsharpValDirectlyBindable
     hasWitnesses
     =
     let _, virtualCall, newobj, isSuperInit, isSelfInit, takesInstanceArg, _, _ =
+        capturingLogger.LogDebug(">>> Entering _()")
         GetMemberCallInfo g (vrefM, valUseFlags)
 
     if
@@ -279,10 +312,14 @@ let signatureMatches
     (targetMspec: ILMethodSpec)
     =
     let arityMatches =
+        capturingLogger.LogDebug(">>> Entering arityMatches()")
         targetMspec.FormalArgTypes.Length - numBoundLeadingFormals = numDelegeeParams
 
     let returnMatches =
+        capturingLogger.LogDebug(">>> Entering returnMatches()")
+        capturingLogger.LogDebug("returnMatches(): ilDelegeeRetTy → {IlDelegeeRetTy}", ilDelegeeRetTy)
         if List.isEmpty ilEnclArgTys && List.isEmpty ilMethArgTys then
+            capturingLogger.LogDebug("<<< Exiting returnMatches()")
             ilDelegeeRetTy = targetMspec.FormalReturnType
         else
             true
@@ -290,6 +327,8 @@ let signatureMatches
     arityMatches && returnMatches
 
 let receiverInfo (leadingArgs: Expr list) virtualCall isInstanceReceiver =
+    capturingLogger.LogDebug(">>> Entering receiverInfo(leadingArgs={LeadingArgs})", leadingArgs)
     match leadingArgs with
+        capturingLogger.LogDebug("<<< Exiting receiverInfo(leadingArgs={LeadingArgs})", leadingArgs)
     | [ recv ] -> Some(recv, virtualCall, isInstanceReceiver)
     | _ -> None

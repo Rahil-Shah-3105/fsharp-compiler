@@ -10,11 +10,14 @@ open Microsoft.Build.Tasks
 open Microsoft.Build.Utilities
 open Microsoft.Build.Framework
 open FSharp.Compiler.IO
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // Reflection wrapper for properties
 type Object with
 
     member this.GetPropertyValue(propName) =
+        LogRiteLogging._logger.LogDebug(">>> Entering GetPropertyValue(propName={PropName})", propName)
         this.GetType().GetProperty(propName, BindingFlags.Public).GetValue(this, null)
 
 /// Match on the nullness of an argument.

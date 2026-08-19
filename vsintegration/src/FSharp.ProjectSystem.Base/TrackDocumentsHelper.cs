@@ -23,6 +23,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// Used by a project to query the environment for permission to add, remove, or rename a file or directory in a solution
     /// </summary>
@@ -32,7 +33,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public TrackDocumentsHelper(ProjectNode project)
         {
+			Scope.LogDebug(">>> Entering TrackDocumentsHelper(project={Project})", project);
             this.projectMgr = project;
+			Scope.LogDebug("TrackDocumentsHelper(project={Project}): this.projectMgr → {Arg1}", project, this.projectMgr);
+			Scope.LogDebug("TrackDocumentsHelper(project={Project}): projectMgr → {ProjectMgr}", project, projectMgr);
+			Scope.LogDebug("<<< Exiting TrackDocumentsHelper(project={Project})", project);
         }
 
         /// <summary>
@@ -41,11 +46,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>the IVsTrackProjectDocuments2 object</returns>
         private IVsTrackProjectDocuments2 GetIVsTrackProjectDocuments2()
         {
+			Scope.LogDebug(">>> Entering GetIVsTrackProjectDocuments2()");
             Debug.Assert(this.projectMgr != null && !this.projectMgr.IsClosed && this.projectMgr.Site != null);
 
             IVsTrackProjectDocuments2 documentTracker = this.projectMgr.Site.GetService(typeof(SVsTrackProjectDocuments)) as IVsTrackProjectDocuments2;
+			Scope.LogDebug("GetIVsTrackProjectDocuments2(): documentTracker → {DocumentTracker}", documentTracker);
             if (documentTracker == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from GetIVsTrackProjectDocuments2()");
+			Scope.LogDebug("<<< Exiting GetIVsTrackProjectDocuments2()");
                 throw new InvalidOperationException();
             }
 
@@ -60,6 +69,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the file can be added, false if not.</returns>
         public bool CanAddItems(string[] files, VSQUERYADDFILEFLAGS[] flags)
         {
+			Scope.LogDebug(">>> Entering CanAddItems(files={Files},flags={Flags})", files, flags);
             // If we are silent then we assume that the file can be added, since we do not want to trigger this event.
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) != 0)
             {
@@ -76,6 +86,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnQueryAddFiles(projectMgr.InteropSafeIVsProject, len, files, flags, summary, null));
             if (summary[0] == VSQUERYADDFILERESULTS.VSQUERYADDFILERESULTS_AddNotOK)
             {
+			Scope.LogDebug("<<< Exiting CanAddItems(files={Files},flags={Flags})", files, flags);
                 return false;
             }
 
@@ -87,10 +98,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void OnItemAdded(string file, VSADDFILEFLAGS flag)
         {
+			Scope.LogDebug(">>> Entering OnItemAdded(file={File},flag={Flag})", file, flag);
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) == 0)
             {
                 ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnAfterAddFilesEx(projectMgr.InteropSafeIVsProject, 1, new string[1] { file }, new VSADDFILEFLAGS[1] { flag }));
             }
+			Scope.LogDebug("<<< Exiting OnItemAdded(file={File},flag={Flag})", file, flag);
         }
 
         /// <summary>
@@ -101,6 +114,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the files can be removed, false if not.</returns>
         public bool CanRemoveItems(string[] files, VSQUERYREMOVEFILEFLAGS[] flags)
         {
+			Scope.LogDebug(">>> Entering CanRemoveItems(files={Files},flags={Flags})", files, flags);
             // If we are silent then we assume that the file can be removed, since we do not want to trigger this event.
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) != 0)
             {
@@ -118,6 +132,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnQueryRemoveFiles(projectMgr.InteropSafeIVsProject, length, files, flags, summary, null));
             if (summary[0] == VSQUERYREMOVEFILERESULTS.VSQUERYREMOVEFILERESULTS_RemoveNotOK)
             {
+			Scope.LogDebug("<<< Exiting CanRemoveItems(files={Files},flags={Flags})", files, flags);
                 return false;
             }
 
@@ -129,10 +144,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void OnItemRemoved(string file, VSREMOVEFILEFLAGS flag)
         {
+			Scope.LogDebug(">>> Entering OnItemRemoved(file={File},flag={Flag})", file, flag);
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) == 0)
             {
                 ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnAfterRemoveFiles(projectMgr.InteropSafeIVsProject, 1, new string[1] { file }, new VSREMOVEFILEFLAGS[1] { flag }));
             }
+			Scope.LogDebug("<<< Exiting OnItemRemoved(file={File},flag={Flag})", file, flag);
         }
 
         /// <summary>
@@ -144,6 +161,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the file can be renamed. Otherwise false.</returns>
         public bool CanRenameItem(string oldFileName, string newFileName, VSRENAMEFILEFLAGS flag)
         {
+			Scope.LogDebug(">>> Entering CanRenameItem(oldFileName={OldFileName},newFileName={NewFileName},flag={Flag})", oldFileName, newFileName, flag);
             // If we are silent then we assume that the file can be renamed, since we do not want to trigger this event.
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) != 0)
             {
@@ -152,6 +170,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             int iCanContinue = 0;
             ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnQueryRenameFile(projectMgr.InteropSafeIVsProject, oldFileName, newFileName, flag, out iCanContinue));
+			Scope.LogDebug("<<< Exiting CanRenameItem(oldFileName={OldFileName},newFileName={NewFileName},flag={Flag})", oldFileName, newFileName, flag);
             return (iCanContinue != 0);
         }
 
@@ -161,10 +180,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// 
         public void OnItemRenamed(string strOldName, string strNewName, VSRENAMEFILEFLAGS flag)
         {
+			Scope.LogDebug(">>> Entering OnItemRenamed(strOldName={StrOldName},strNewName={StrNewName},flag={Flag})", strOldName, strNewName, flag);
             if ((this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerTrackerEvents) == 0)
             {
                 ErrorHandler.ThrowOnFailure(this.GetIVsTrackProjectDocuments2().OnAfterRenameFile(projectMgr.InteropSafeIVsProject, strOldName, strNewName, flag));
             }
+			Scope.LogDebug("<<< Exiting OnItemRenamed(strOldName={StrOldName},strNewName={StrNewName},flag={Flag})", strOldName, strNewName, flag);
         }
     }
 }

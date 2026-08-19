@@ -12,13 +12,16 @@ open FSharp.Compiler.EditorServices
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpUnusedDeclarationsDiagnosticAnalyzer>)>]
 type internal UnusedDeclarationsAnalyzer [<ImportingConstructor>] () =
 
     interface IFSharpUnusedDeclarationsDiagnosticAnalyzer with
 
         member _.AnalyzeSemanticsAsync(descriptor, document, cancellationToken) =
+            _logBlock.LogDebug(">>> Entering AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>)", descriptor, document)
             if
+            _logBlock.LogDebug("<<< Exiting AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>)", descriptor, document)
                 (document.Project.IsFSharpMiscellaneousOrMetadata && not document.IsFSharpScript)
                 || not document.Project.IsFSharpCodeFixesUnusedDeclarationsEnabled
             then

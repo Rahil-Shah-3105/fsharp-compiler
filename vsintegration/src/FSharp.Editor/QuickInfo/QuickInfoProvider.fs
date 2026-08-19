@@ -20,33 +20,43 @@ open Microsoft.IO
 open FSharp.Compiler.EditorServices
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FSharpAsyncQuickInfoSource
     (xmlMemberIndexService, metadataAsSource: FSharpMetadataAsSourceService, textBuffer: ITextBuffer, editorOptions: EditorOptions) =
 
     let getQuickInfoItem (sourceText, (document: Document), (lexerSymbol: LexerSymbol), (ToolTipText elements)) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering getQuickInfoItem(sourceText={SourceText})", sourceText)
             let documentationBuilder =
+                _logBlock.LogDebug(">>> Entering documentationBuilder()")
                 XmlDocumentation.CreateDocumentationBuilder(xmlMemberIndexService)
 
             let getSingleContent (data: ToolTipElement) =
+                _logBlock.LogDebug(">>> Entering getSingleContent(data={Data})", data)
 
                 let symbol, description, documentation =
+                    _logBlock.LogDebug(">>> Entering symbol(documentation={Documentation})", documentation)
                     XmlDocumentation.BuildSingleTipText(
                         documentationBuilder,
                         data,
                         XmlDocumentation.DefaultLineLimits,
+                        _logBlock.LogDebug("<<< Exiting symbol(documentation={Documentation})", documentation)
                         editorOptions.QuickInfo.ShowRemarks
                     )
 
                 let getLinkTooltip filePath =
+                    _logBlock.LogDebug(">>> Entering getLinkTooltip(filePath={FilePath})", filePath)
                     let solutionDir = Path.GetDirectoryName(document.Project.Solution.FilePath)
                     let projectDir = Path.GetDirectoryName(document.Project.FilePath)
+                    _logBlock.LogDebug("getLinkTooltip(filePath={FilePath}): projectDir → {ProjectDir}", filePath, projectDir)
 
+                    _logBlock.LogDebug("<<< Exiting getLinkTooltip(filePath={FilePath})", filePath)
                     [
                         Path.GetRelativePath(projectDir, filePath)
                         if not (isNull solutionDir) then
                             Path.GetRelativePath(solutionDir, filePath)
                     ]
+                    _logBlock.LogDebug("getLinkTooltip(filePath={FilePath}): solutionDir → {SolutionDir}", filePath, solutionDir)
                     |> List.minBy String.length
 
                 QuickInfoViewProvider.provideContent (
@@ -68,6 +78,7 @@ type internal FSharpAsyncQuickInfoSource
                 | ValueNone -> return None
                 | ValueSome textSpan ->
                     let trackingSpan =
+                        _logBlock.LogDebug(">>> Entering trackingSpan()")
                         textBuffer.CurrentSnapshot.CreateTrackingSpan(textSpan.Start, textSpan.Length, SpanTrackingMode.EdgeInclusive)
 
                     return Some(QuickInfoItem(trackingSpan, QuickInfoViewProvider.stackWithSeparators content))
@@ -90,7 +101,9 @@ type internal FSharpAsyncQuickInfoSource
                 let lineText = (sourceText.Lines.GetLineFromPosition position).ToString()
 
                 let tooltip =
+                    _logBlock.LogDebug(">>> Entering tooltip()")
                     match lexerSymbol.Kind with
+                        _logBlock.LogDebug("<<< Exiting tooltip()")
                     | LexerSymbolKind.Keyword -> checkFileResults.GetKeywordTooltip(lexerSymbol.FullIsland)
                     | LexerSymbolKind.String ->
                         checkFileResults.GetToolTip(
@@ -120,6 +133,7 @@ type internal FSharpAsyncQuickInfoSource
         override _.GetQuickInfoItemAsync(session: IAsyncQuickInfoSession, cancellationToken: CancellationToken) : Task<QuickInfoItem> =
             cancellableTask {
                 let document =
+            _logBlock.LogDebug(">>> Entering document()")
                     textBuffer.CurrentSnapshot.GetOpenDocumentInCurrentContextWithChanges()
 
                 let triggerPoint = session.GetTriggerPoint(textBuffer.CurrentSnapshot)

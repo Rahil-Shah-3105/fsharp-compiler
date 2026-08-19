@@ -14,18 +14,22 @@ open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.Syntax
 open FSharp.Compiler.CheckSequenceExpressions
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let TcArrayOrListComputedExpression (cenv: TcFileState) env (overallTy: OverallTy) tpenv (isArray, comp) m =
+    capturingLogger.LogDebug(">>> Entering TcArrayOrListComputedExpression(cenv={Cenv},comp={Comp})", cenv, comp)
     let g = cenv.g
 
     // The syntax '[ n .. m ]' and '[ n .. step .. m ]' is not really part of array or list syntax.
     // It could be in the future, e.g. '[ 1; 2..30; 400 ]'
     //
     // The elaborated form of '[ n .. m ]' is 'List.ofSeq (seq (op_Range n m))' and this shouldn't change
+    capturingLogger.LogDebug("<<< Exiting TcArrayOrListComputedExpression(cenv={Cenv},comp={Comp})", cenv, comp)
     match RewriteRangeExpr comp with
     | Some replacementExpr ->
         let genCollElemTy = NewInferenceType g
 
         let genCollTy = (if isArray then mkArrayType else mkListTy) cenv.g genCollElemTy
+        capturingLogger.LogDebug("TcArrayOrListComputedExpression(cenv={Cenv},comp={Comp}): genCollTy → {GenCollTy}", cenv, comp, genCollTy)
 
         UnifyTypes cenv env m overallTy.Commit genCollTy
 
@@ -56,7 +60,9 @@ let TcArrayOrListComputedExpression (cenv: TcFileState) env (overallTy: OverallT
         match comp with
         | SimpleSemicolonSequence cenv false elems ->
             let replacementExpr =
+                capturingLogger.LogDebug(">>> Entering replacementExpr()")
                 if isArray then
+                    capturingLogger.LogDebug("<<< Exiting replacementExpr()")
                     // This are to improve parsing/processing speed for parser tables by converting to an array blob ASAP
                     let nelems = elems.Length
 

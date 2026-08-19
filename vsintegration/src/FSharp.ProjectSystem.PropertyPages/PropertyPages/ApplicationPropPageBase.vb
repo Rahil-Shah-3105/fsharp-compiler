@@ -17,6 +17,7 @@ Imports VslangProj90
 
 Imports Microsoft.VisualStudio.Editors
 Imports Microsoft.VisualStudio.Editors.PropertyPages
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -28,6 +29,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     ''' 
     Friend Class ApplicationPropPageBase
         Inherits PropPageUserControlBase
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 
         Private m_LastIconImage As String
@@ -41,20 +43,28 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
         <System.Diagnostics.DebuggerStepThrough()> _
         Private Sub InitializeComponent()
+			_logger.LogDebug(">>> Entering InitializeComponent()")
             Me.SuspendLayout()
             Me.ResumeLayout(False)
+			_logger.LogDebug("<<< Exiting InitializeComponent()")
         End Sub
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
             'InitializeComponent()
 
             m_DefaultIconText = SR.GetString(SR.PPG_Application_DefaultIconText)
+			_logger.LogDebug("New(): m_DefaultIconText → {M_DefaultIconText}", m_DefaultIconText)
+			_logger.LogDebug("New(): m_DefaultManifestText → {M_DefaultManifestText}", m_DefaultManifestText)
+			_logger.LogDebug("New(): m_NoManifestText → {M_NoManifestText}", m_NoManifestText)
+			_logger.LogDebug("New(): m_DefaultIcon → {M_DefaultIcon}", m_DefaultIcon)
             m_DefaultManifestText = SR.GetString(SR.PPG_Application_DefaultManifestText)
             m_NoManifestText = SR.GetString(SR.PPG_Application_NoManifestText)
             m_DefaultIcon = System.Drawing.SystemIcons.Application
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
 
@@ -155,8 +165,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="ApplicationIconCombobox"></param>
         ''' <remarks></remarks>
         Protected Overridable Sub AddIconEntryToCombobox(ByVal ApplicationIconCombobox As ComboBox, ByVal IconRelativePath As String)
+			_logger.LogDebug(">>> Entering AddIconEntryToCombobox(ApplicationIconCombobox={ApplicationIconCombobox},IconRelativePath={IconRelativePath})", ApplicationIconCombobox, IconRelativePath)
             'By default, add the icon to the end of the combobox's dropdown list
             ApplicationIconCombobox.Items.Add(IconRelativePath)
+			_logger.LogDebug("<<< Exiting AddIconEntryToCombobox(ApplicationIconCombobox={ApplicationIconCombobox},IconRelativePath={IconRelativePath})", ApplicationIconCombobox, IconRelativePath)
         End Sub
 
 
@@ -180,18 +192,21 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="ApplicationIconPictureBox">The picturebox that displays the image of the currently selected icon.</param>
         ''' <remarks></remarks>
         Protected Sub BrowseForAppIcon(ByVal ApplicationIconCombobox As ComboBox, ByVal ApplicationIconPictureBox As PictureBox)
+			_logger.LogDebug(">>> Entering BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox})", ApplicationIconCombobox, ApplicationIconPictureBox)
             Dim sInitialDirectory As String
             Dim sFileName As String
 
             sInitialDirectory = Trim(ApplicationIconCombobox.Text)
             If sInitialDirectory = "" OrElse IconEntryIsSpecial(sInitialDirectory) Then
                 sFileName = ""
+				_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): sFileName → {SFileName}", ApplicationIconCombobox, ApplicationIconPictureBox, sFileName)
                 sInitialDirectory = ""
             Else
                 sFileName = Path.GetFileName(sInitialDirectory)
                 sInitialDirectory = Path.GetDirectoryName(sInitialDirectory)
             End If
 
+			_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): fileNames → {FileNames}", ApplicationIconCombobox, ApplicationIconPictureBox, fileNames)
             Dim fileNames As ArrayList = Common.Utils.GetFilesViaBrowse(ServiceProvider, Me.Handle, sInitialDirectory, SR.GetString(SR.PPG_AddExistingFilesTitle), _
                         Common.CreateDialogFilter(SR.GetString(SR.PPG_AddIconFilesFilter), ".ico"), _
                         0, False, sFileName)
@@ -205,8 +220,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Try
                         Dim Icon As New System.Drawing.Icon(sFileName)
                         ValidIcon = True
+						_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): ValidIcon → {ValidIcon}", ApplicationIconCombobox, ApplicationIconPictureBox, ValidIcon)
                         Icon.Dispose()
                     Catch ex As ArgumentException
+						_logger.LogError("Exception in BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): {Arg2}", ApplicationIconCombobox, ApplicationIconPictureBox, ex.getMessage())
                         ShowErrorMessage(SR.GetString(SR.PPG_Application_BadIcon_1Arg, sFileName))
                     Catch ex As Exception
                         Common.RethrowIfUnrecoverable(ex)
@@ -216,12 +233,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         'Restore the previous setting (this is important because it might be the
                         '  special <browse> item in VB, etc.).
                         ApplicationIconCombobox.SelectedItem = m_LastIconImage
+						_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): ApplicationIconCombobox.SelectedItem → {Arg2}", ApplicationIconCombobox, ApplicationIconPictureBox, ApplicationIconCombobox.SelectedItem)
                         Return
                     End If
 
                     Dim ProjectItem As EnvDTE.ProjectItem = Nothing
                     Try
                         ProjectItem = AddIconFileToProject(sFileName)
+						_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): ProjectItem → {ProjectItem}", ApplicationIconCombobox, ApplicationIconPictureBox, ProjectItem)
                     Catch ex As Exception
                         Common.RethrowIfUnrecoverable(ex)
                         ShowErrorMessage(SR.GetString(SR.PPG_Application_CantAddIcon), ex)
@@ -232,11 +251,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         ApplicationIconCombobox.SelectedItem = m_LastIconImage
                     Else
                         Dim sRelativePath As String = GetProjectRelativeFilePath(ProjectItem.FileNames(1))
+						_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): sRelativePath → {SRelativePath}", ApplicationIconCombobox, ApplicationIconPictureBox, sRelativePath)
 
                         'Find the item in the list and select it
                         ApplicationIconCombobox.SelectedIndex = -1
+						_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): ApplicationIconCombobox.SelectedIndex → {Arg2}", ApplicationIconCombobox, ApplicationIconPictureBox, ApplicationIconCombobox.SelectedIndex)
                         For Index As Integer = 0 To ApplicationIconCombobox.Items.Count - 1
                             Dim ItemPath As String = DirectCast(ApplicationIconCombobox.Items.Item(Index), String)
+							_logger.LogDebug("BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox}): ItemPath → {ItemPath}", ApplicationIconCombobox, ApplicationIconPictureBox, ItemPath)
                             If ItemPath.Equals(sRelativePath, StringComparison.OrdinalIgnoreCase) Then
                                 ApplicationIconCombobox.SelectedIndex = Index
                                 Exit For
@@ -259,6 +281,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 'Restore the previous setting
                 ApplicationIconCombobox.SelectedItem = m_LastIconImage
             End If
+			_logger.LogDebug("<<< Exiting BrowseForAppIcon(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox})", ApplicationIconCombobox, ApplicationIconPictureBox)
         End Sub
 
 
@@ -269,6 +292,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="ApplicationIconPictureBox">The picturebox that displays the image of the currently selected icon.</param>
         ''' <remarks></remarks>
         Protected Sub UpdateIconImage(ByVal ApplicationIconCombobox As ComboBox, ByVal ApplicationIconPictureBox As PictureBox, ByVal AddToProject As Boolean)
+			_logger.LogDebug(">>> Entering UpdateIconImage(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject})", ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject)
             If ApplicationIconCombobox.Enabled Then
                 Dim ApplicationIconText As String = Trim(CStr(ApplicationIconCombobox.SelectedItem))
 
@@ -290,15 +314,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 'The icon combobox is disabled (probably wrong project type or output type), so 
                 '  just show a blank entry in the icon picturebox
                 ApplicationIconPictureBox.Image = Nothing
+				_logger.LogDebug("UpdateIconImage(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): ApplicationIconPictureBox.Image → {Arg3}", ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ApplicationIconPictureBox.Image)
 
                 'clear the last icon cache so the next call
                 'to SetIconImagePath will not exit early if the path is equal 
                 m_LastIconImage = ""
+				_logger.LogDebug("UpdateIconImage(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): m_LastIconImage → {M_LastIconImage}", ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, m_LastIconImage)
             End If
+			_logger.LogDebug("<<< Exiting UpdateIconImage(ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject})", ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject)
         End Sub
 
 
         Private Function SetIconImagePath(ByVal path As String, ByVal ApplicationIconCombobox As ComboBox, ByVal ApplicationIconPictureBox As PictureBox, ByVal AddToProject As Boolean) As Boolean
+			_logger.LogDebug(">>> Entering SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject})", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject)
             If path IsNot Nothing AndAlso path.Equals(m_LastIconImage, StringComparison.Ordinal) Then
                 'PERF: Nothing to do if nothing has changed
                 Return True
@@ -307,8 +335,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             'Check for a valid path
             If IconEntryIsSpecial(path) OrElse path = "" Then
                 m_LastIconImage = m_DefaultIconText
+				_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): m_LastIconImage → {M_LastIconImage}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, m_LastIconImage)
                 ApplicationIconPictureBox.Image = IconToImage(m_DefaultIcon, ApplicationIconPictureBox.ClientSize)
                 ApplicationIconCombobox.SelectedItem = m_DefaultIconText
+				_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): ApplicationIconCombobox.SelectedItem → {Arg4}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ApplicationIconCombobox.SelectedItem)
                 Return True
             End If
 
@@ -329,9 +359,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 '  create the Image.
                 Try
                     Dim IconContents As Byte() = IO.File.ReadAllBytes(path)
+					_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): IconContents → {IconContents}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, IconContents)
                     Dim IconStream As New MemoryStream(IconContents, 0, IconContents.Length)
                     ApplicationIconPictureBox.Image = IconToImage(New Icon(IconStream), ApplicationIconPictureBox.ClientSize)
                 Catch ex As Exception
+					_logger.LogError("Exception in SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): {Arg4}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ex.getMessage())
                     Common.RethrowIfUnrecoverable(ex, True)
 
                     'This could mean a bad icon file, I/O problems, etc.  At any rate, it doesn't make sense to
@@ -341,6 +373,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End Try
 
                 Dim sRelativePath As String = GetProjectRelativeFilePath(path)
+				_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): sRelativePath → {SRelativePath}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, sRelativePath)
 
                 'Find the item in the list and select it
 
@@ -352,8 +385,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
                 For Index As Integer = 0 To ApplicationIconCombobox.Items.Count - 1
                     Dim ItemPath As String = DirectCast(ApplicationIconCombobox.Items.Item(Index), String)
+					_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): ItemPath → {ItemPath}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ItemPath)
                     If ItemPath.Equals(sRelativePath, StringComparison.OrdinalIgnoreCase) Then
                         ApplicationIconCombobox.SelectedIndex = Index
+						_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): ApplicationIconCombobox.SelectedIndex → {Arg4}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ApplicationIconCombobox.SelectedIndex)
                         Exit For
                     End If
                 Next
@@ -363,6 +398,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         Dim ProjectItem As EnvDTE.ProjectItem = Nothing
                         Try
                             ProjectItem = AddIconFileToProject(path)
+							_logger.LogDebug("SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject}): ProjectItem → {ProjectItem}", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject, ProjectItem)
                         Catch ex As Exception
                             Common.RethrowIfUnrecoverable(ex)
                             ShowErrorMessage(SR.GetString(SR.PPG_Application_CantAddIcon), ex)
@@ -382,6 +418,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 m_LastIconImage = sRelativePath
                 Return True
             End If
+			_logger.LogDebug("<<< Exiting SetIconImagePath(path={Path},ApplicationIconCombobox={ApplicationIconCombobox},ApplicationIconPictureBox={ApplicationIconPictureBox},AddToProject={AddToProject})", path, ApplicationIconCombobox, ApplicationIconPictureBox, AddToProject)
             Return False
 
         End Function

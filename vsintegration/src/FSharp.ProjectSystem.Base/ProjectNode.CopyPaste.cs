@@ -17,6 +17,7 @@ using System.Globalization;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// Manages the CopyPaste and Drag and Drop scenarios for a Project.
     /// </summary>
@@ -36,14 +37,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int DragEnter(IOleDataObject pDataObject, uint grfKeyState, uint itemid, ref uint pdwEffect)
         {            
+			Scope.LogDebug(">>> Entering DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             pdwEffect = (uint)DropEffect.None;
 
+			Scope.LogDebug("DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): pdwEffect → {PdwEffect1}", pDataObject, grfKeyState, itemid, pdwEffect, pdwEffect);
             this.dropDataType = QueryDropDataType(pDataObject);
+			Scope.LogDebug("DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): dropDataType → {DropDataType}", pDataObject, grfKeyState, itemid, pdwEffect, dropDataType);
             if (this.dropDataType != DropDataType.None)
             {
                 pdwEffect = (uint)this.QueryDropEffect(this.dropDataType, grfKeyState);
             }
 
+			Scope.LogDebug("<<< Exiting DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             return VSConstants.S_OK;
         }
 
@@ -53,7 +58,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int DragLeave()
         {
+			Scope.LogDebug(">>> Entering DragLeave()");
             this.dropDataType = DropDataType.None;
+			Scope.LogDebug("DragLeave(): this.dropDataType → {Arg0}", this.dropDataType);
+			Scope.LogDebug("<<< Exiting DragLeave()");
             return VSConstants.S_OK;
         }
         
@@ -67,11 +75,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int DragOver(uint grfKeyState, uint itemid, ref uint pdwEffect)
         {
+			Scope.LogDebug(">>> Entering DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", grfKeyState, itemid, pdwEffect);
             pdwEffect = (uint)DropEffect.None;
 
+			Scope.LogDebug("DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): pdwEffect → {PdwEffect1}", grfKeyState, itemid, pdwEffect, pdwEffect);
             // Dragging items to a project that is being debugged is not supported
             // (see VSWhidbey 144785)            
             DBGMODE dbgMode = VsShellUtilities.GetDebugMode(this.Site) & ~DBGMODE.DBGMODE_EncMask;
+			Scope.LogDebug("DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): dbgMode → {DbgMode}", grfKeyState, itemid, pdwEffect, dbgMode);
             if (dbgMode == DBGMODE.DBGMODE_Run || dbgMode == DBGMODE.DBGMODE_Break)
             {
                 return VSConstants.S_OK;
@@ -93,6 +104,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 pdwEffect = (uint)this.QueryDropEffect(this.dropDataType, grfKeyState);
             }
 
+			Scope.LogDebug("<<< Exiting DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", grfKeyState, itemid, pdwEffect);
             return VSConstants.S_OK;
         }
 
@@ -108,15 +120,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public override int Drop(IOleDataObject pDataObject, uint grfKeyState, uint itemid, ref uint pdwEffect)
         {
+			Scope.LogDebug(">>> Entering Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             if (pDataObject == null)
             {
                 return VSConstants.E_INVALIDARG;
             }
 
             pdwEffect = (uint)DropEffect.None;
+			Scope.LogDebug("Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): pdwEffect → {PdwEffect1}", pDataObject, grfKeyState, itemid, pdwEffect, pdwEffect);
 
             // Get the node that is being dragged over and ask it which node should handle this call
             HierarchyNode targetNode = NodeFromItemId(itemid);
+			Scope.LogDebug("Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): targetNode → {TargetNode}", pDataObject, grfKeyState, itemid, pdwEffect, targetNode);
             if (targetNode != null)
             {
                 targetNode = targetNode.GetDragTargetHandlerNode();
@@ -131,6 +146,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 DropDataType dropDataType = DropDataType.None;
+				Scope.LogDebug("Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect}): dropDataType → {DropDataType}", pDataObject, grfKeyState, itemid, pdwEffect, dropDataType);
                 dropDataType = ProcessSelectionDataObject(pDataObject, targetNode);
                 pdwEffect = (uint)this.QueryDropEffect(dropDataType, grfKeyState);
 
@@ -155,6 +171,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 returnValue = VSConstants.E_FAIL;
             }
 
+			Scope.LogDebug("<<< Exiting Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             return returnValue;
         }
 
@@ -173,22 +190,29 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int GetDropInfo(out uint pdwOKEffects, out IOleDataObject ppDataObject, out IDropSource ppDropSource)
         {
+			Scope.LogDebug(">>> Entering GetDropInfo()");
             //init out params
             pdwOKEffects = (uint)DropEffect.None;
             ppDataObject = null;
             ppDropSource = null;
+			Scope.LogDebug("GetDropInfo(): pdwOKEffects → {PdwOKEffects}", pdwOKEffects);
+			Scope.LogDebug("GetDropInfo(): ppDataObject → {PpDataObject}", ppDataObject);
+			Scope.LogDebug("GetDropInfo(): ppDropSource → {PpDropSource}", ppDropSource);
 
             IOleDataObject dataObject = PackageSelectionDataObject(false);
+			Scope.LogDebug("GetDropInfo(): dataObject → {DataObject}", dataObject);
             if (dataObject == null)
             {
                 return VSConstants.E_NOTIMPL;
             }
 
             this.SourceDraggedOrCutOrCopied = true;
+			Scope.LogDebug("GetDropInfo(): this.SourceDraggedOrCutOrCopied → {Arg0}", this.SourceDraggedOrCutOrCopied);
 
             pdwOKEffects = (uint)(DropEffect.Move | DropEffect.Copy);
 
             ppDataObject = dataObject;
+			Scope.LogDebug("<<< Exiting GetDropInfo()");
             return VSConstants.S_OK;
         }
 
@@ -201,6 +225,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public override int OnDropNotify(int fDropped, uint dwEffects)
         {
+			Scope.LogDebug(">>> Entering OnDropNotify(fDropped={FDropped},dwEffects={DwEffects})", fDropped, dwEffects);
             if (!this.SourceDraggedOrCutOrCopied)
             {
                 return VSConstants.S_FALSE;
@@ -209,7 +234,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             this.CleanupSelectionDataObject(fDropped != 0, false, dwEffects == (uint)DropEffect.Move);
 
             this.SourceDraggedOrCutOrCopied = false;
+			Scope.LogDebug("OnDropNotify(fDropped={FDropped},dwEffects={DwEffects}): this.SourceDraggedOrCutOrCopied → {Arg2}", fDropped, dwEffects, this.SourceDraggedOrCutOrCopied);
 
+			Scope.LogDebug("<<< Exiting OnDropNotify(fDropped={FDropped},dwEffects={DwEffects})", fDropped, dwEffects);
             return VSConstants.S_OK;
         }
 
@@ -226,21 +253,25 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public override int OnBeforeDropNotify(IOleDataObject o, uint dwEffect, out int fCancelDrop)
         {
+			Scope.LogDebug(">>> Entering OnBeforeDropNotify(o={O},dwEffect={DwEffect})", o, dwEffect);
             // If there is nothing to be dropped just return that drop should be cancelled.
             if (this.ItemsDraggedOrCutOrCopied == null)
             {
                 fCancelDrop = 1;
+				Scope.LogDebug("OnBeforeDropNotify(o={O},dwEffect={DwEffect}): fCancelDrop → {FCancelDrop}", o, dwEffect, fCancelDrop);
                 return VSConstants.S_OK;
             }
             
             fCancelDrop = 0;
             bool dirty = false;
+			Scope.LogDebug("OnBeforeDropNotify(o={O},dwEffect={DwEffect}): dirty → {Dirty}", o, dwEffect, dirty);
             foreach (HierarchyNode node in this.ItemsDraggedOrCutOrCopied)
             {
                 bool isDirty, isOpen, isOpenedByUs;
                 uint docCookie;
                 IVsPersistDocData ppIVsPersistDocData;
                 DocumentManager manager = node.GetDocumentManager();
+				Scope.LogDebug("OnBeforeDropNotify(o={O},dwEffect={DwEffect}): manager → {Manager}", o, dwEffect, manager);
                 if (manager != null)
                 {
                     manager.GetDocInfo(out isOpen, out isDirty, out isOpenedByUs, out docCookie, out ppIVsPersistDocData);
@@ -265,6 +296,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             OLEMSGBUTTON buttons = OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL;
             OLEMSGDEFBUTTON defaultButton = OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST;
             int result = VsShellUtilities.ShowMessageBox(Site, title, message, icon, buttons, defaultButton);
+			Scope.LogDebug("OnBeforeDropNotify(o={O},dwEffect={DwEffect}): result → {Result}", o, dwEffect, result);
             switch (result)
             {
                 case NativeMethods.IDYES:
@@ -290,6 +322,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting OnBeforeDropNotify(o={O},dwEffect={DwEffect})", o, dwEffect);
             return VSConstants.S_OK;
         }
 
@@ -303,6 +336,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int OnPaste(int wasCut, uint dropEffect)
         {
+			Scope.LogDebug(">>> Entering OnPaste(wasCut={WasCut},dropEffect={DropEffect})", wasCut, dropEffect);
             if (!this.SourceDraggedOrCutOrCopied)
             {
                 return VSConstants.S_FALSE;
@@ -315,6 +349,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             this.CleanupSelectionDataObject(false, wasCut != 0, dropEffect == (uint)DropEffect.Move);
             this.SourceDraggedOrCutOrCopied = false;
+			Scope.LogDebug("OnPaste(wasCut={WasCut},dropEffect={DropEffect}): this.SourceDraggedOrCutOrCopied → {Arg2}", wasCut, dropEffect, this.SourceDraggedOrCutOrCopied);
+			Scope.LogDebug("<<< Exiting OnPaste(wasCut={WasCut},dropEffect={DropEffect})", wasCut, dropEffect);
             return VSConstants.S_OK;
         }
 
@@ -326,6 +362,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int OnClear(int wasCut)
         {
+			Scope.LogDebug(">>> Entering OnClear(wasCut={WasCut})", wasCut);
             if (!this.SourceDraggedOrCutOrCopied)
             {
                 return VSConstants.S_FALSE;
@@ -333,6 +370,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             this.CleanupSelectionDataObject(false, wasCut != 0, false, true);
             this.SourceDraggedOrCutOrCopied = false;
+			Scope.LogDebug("OnClear(wasCut={WasCut}): this.SourceDraggedOrCutOrCopied → {Arg1}", wasCut, this.SourceDraggedOrCutOrCopied);
+			Scope.LogDebug("<<< Exiting OnClear(wasCut={WasCut})", wasCut);
             return VSConstants.S_OK;
         }
 
@@ -343,6 +382,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the node accepts drag operation.</returns>
         public virtual bool CanTargetNodeAcceptDrop(uint itemId)
         {
+			Scope.LogDebug(">>> Entering CanTargetNodeAcceptDrop(itemId={ItemId})", itemId);
             HierarchyNode targetNode = NodeFromItemId(itemId);
             if (targetNode is ReferenceContainerNode || targetNode is ReferenceNode)
             {
@@ -350,6 +390,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogDebug("<<< Exiting CanTargetNodeAcceptDrop(itemId={ItemId})", itemId);
                 return true;
             }
         }
@@ -361,19 +402,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>data object for selected items</returns>
         internal virtual DataObject PackageSelectionDataObject(bool cutHighlightItems)
         {
+			Scope.LogDebug(">>> Entering PackageSelectionDataObject(cutHighlightItems={CutHighlightItems})", cutHighlightItems);
             this.CleanupSelectionDataObject(false, false, false);
             StringBuilder sb = new StringBuilder();
+			Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): sb → {Sb}", cutHighlightItems, sb);
 
             DataObject dataObject = null;
+			Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): dataObject → {DataObject}", cutHighlightItems, dataObject);
 
             try
             {
                 IList<HierarchyNode> selectedNodes = this.GetSelectedNodes();
+				Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): selectedNodes → {SelectedNodes}", cutHighlightItems, selectedNodes);
                 if (selectedNodes != null)
                 {
                     this.InstantiateItemsDraggedOrCutOrCopiedList();
 
                     StringBuilder selectionContent = null;
+					Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): selectionContent → {SelectionContent}", cutHighlightItems, selectionContent);
 
                     // If there is a selection package the data
                     if (selectedNodes.Count > 1)
@@ -400,17 +446,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // Add the project items first.
                 IntPtr ptrToItems = this.PackageSelectionData(sb, false);
+				Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): ptrToItems → {PtrToItems}", cutHighlightItems, ptrToItems);
                 if (ptrToItems == IntPtr.Zero)
                 {
                     return null;
                 }
 
                 FORMATETC fmt = DragDropHelper.CreateFormatEtc(DragDropHelper.CF_VSSTGPROJECTITEMS);
+				Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): fmt → {Fmt}", cutHighlightItems, fmt);
                 dataObject = new DataObject();
                 dataObject.SetData(fmt, ptrToItems);
 
                 // Now add the project path that sourced data. We just write the project file path.
                 IntPtr ptrToProjectPath = this.PackageSelectionData(new StringBuilder(this.GetMkDocument()), true);
+				Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): ptrToProjectPath → {PtrToProjectPath}", cutHighlightItems, ptrToProjectPath);
 
                 if (ptrToProjectPath != IntPtr.Zero)
                 {
@@ -420,7 +469,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (cutHighlightItems)
                 {
                     bool first = true;
+					Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): first → {First}", cutHighlightItems, first);
                     IVsUIHierarchyWindow w = UIHierarchyUtilities.GetUIHierarchyWindow(this.site, HierarchyNode.SolutionExplorer);
+					Scope.LogDebug("PackageSelectionDataObject(cutHighlightItems={CutHighlightItems}): w → {W}", cutHighlightItems, w);
 
                     foreach (HierarchyNode node in this.ItemsDraggedOrCutOrCopied)
                     {
@@ -436,6 +487,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 dataObject = null;
             }
 
+			Scope.LogDebug("<<< Exiting PackageSelectionDataObject(cutHighlightItems={CutHighlightItems})", cutHighlightItems);
             return dataObject;
         }
 
@@ -449,22 +501,28 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="targetNode">Node to add the new folder to</param>
         private void AddFolderFromOtherProject(string folderToAdd, HierarchyNode targetNode)
         {
+			Scope.LogDebug(">>> Entering AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode})", folderToAdd, targetNode);
             if (String.IsNullOrEmpty(folderToAdd))
+				Scope.LogWarning("Throwing ArgumentNullException from AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode})", folderToAdd, targetNode);
                 throw new ArgumentNullException("folderToAdd");
             if (targetNode == null)
                 throw new ArgumentNullException("targetNode");
 
             // Split the reference in its 3 parts
             int index1 = Guid.Empty.ToString("B").Length;
+			Scope.LogDebug("AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode}): index1 → {Index1}", folderToAdd, targetNode, index1);
             if (index1 + 1 >= folderToAdd.Length)
+				Scope.LogWarning("Throwing ArgumentException from AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode})", folderToAdd, targetNode);
                 throw new ArgumentException("folderToAdd");
 
             // Get the Guid
             string guidString = folderToAdd.Substring(1, index1 - 2);
             Guid projectInstanceGuid = new Guid(guidString);
+			Scope.LogDebug("AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode}): projectInstanceGuid → {ProjectInstanceGuid}", folderToAdd, targetNode, projectInstanceGuid);
 
             // Get the project path
             int index2 = folderToAdd.IndexOf('|', index1 + 1);
+			Scope.LogDebug("AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode}): index2 → {Index2}", folderToAdd, targetNode, index2);
             if (index2 < 0 || index2 + 1 >= folderToAdd.Length)
                 throw new ArgumentException("folderToAdd");
 
@@ -481,6 +539,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Retrieve the project from which the items are being copied
             IVsHierarchy sourceHierarchy;
             IVsSolution solution = (IVsSolution)GetService(typeof(SVsSolution));
+			Scope.LogDebug("AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode}): solution → {Solution}", folderToAdd, targetNode, solution);
             ErrorHandler.ThrowOnFailure(solution.GetProjectOfGuid(ref projectInstanceGuid, out sourceHierarchy));
 
             // Then retrieve the item ID of the item to copy
@@ -491,9 +550,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (Utilities.IsSameComObject(this, sourceHierarchy))
             {
                 HierarchyNode cursorNode = targetNode;
+				Scope.LogDebug("AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode}): cursorNode → {CursorNode}", folderToAdd, targetNode, cursorNode);
                 while (cursorNode != null)
                 {
                     if (String.Compare(folder, cursorNode.GetMkDocument(), StringComparison.OrdinalIgnoreCase) == 0)
+						Scope.LogWarning("Throwing ApplicationException from AddFolderFromOtherProject(folderToAdd={FolderToAdd},targetNode={TargetNode})", folderToAdd, targetNode);
                         throw new ApplicationException();
                     cursorNode = cursorNode.Parent;
                 }
@@ -513,9 +574,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="addSiblings">Typically false on first call and true after that</param>
         public virtual void WalkSourceProjectAndAdd(IVsHierarchy sourceHierarchy, uint itemId, HierarchyNode targetNode, bool addSiblings)
         {
+			Scope.LogDebug(">>> Entering WalkSourceProjectAndAdd(sourceHierarchy={SourceHierarchy},itemId={ItemId},targetNode={TargetNode},addSiblings={AddSiblings})", sourceHierarchy, itemId, targetNode, addSiblings);
             // Before we start the walk, add the current node
             object variant = null;
+			Scope.LogDebug("WalkSourceProjectAndAdd(sourceHierarchy={SourceHierarchy},itemId={ItemId},targetNode={TargetNode},addSiblings={AddSiblings}): variant → {Variant}", sourceHierarchy, itemId, targetNode, addSiblings, variant);
             HierarchyNode newNode = targetNode;
+			Scope.LogDebug("WalkSourceProjectAndAdd(sourceHierarchy={SourceHierarchy},itemId={ItemId},targetNode={TargetNode},addSiblings={AddSiblings}): newNode → {NewNode}", sourceHierarchy, itemId, targetNode, addSiblings, newNode);
             if (itemId != VSConstants.VSITEMID_NIL)
             {
                 // Calculate the corresponding path in our project
@@ -540,6 +604,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 variant = null;
                 ErrorHandler.ThrowOnFailure(sourceHierarchy.GetProperty(itemId, (int)__VSHPROPID.VSHPROPID_FirstVisibleChild, out variant));
                 uint currentItemID = (uint)(int)variant;
+				Scope.LogDebug("WalkSourceProjectAndAdd(sourceHierarchy={SourceHierarchy},itemId={ItemId},targetNode={TargetNode},addSiblings={AddSiblings}): currentItemID → {CurrentItemID}", sourceHierarchy, itemId, targetNode, addSiblings, currentItemID);
                 WalkSourceProjectAndAdd(sourceHierarchy, currentItemID, newNode, true);
 
                 if (addSiblings)
@@ -555,6 +620,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting WalkSourceProjectAndAdd(sourceHierarchy={SourceHierarchy},itemId={ItemId},targetNode={TargetNode},addSiblings={AddSiblings})", sourceHierarchy, itemId, targetNode, addSiblings);
         }
 
         /// <summary>
@@ -566,13 +632,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Node that was added</returns>
         public virtual HierarchyNode AddNodeIfTargetExistInStorage(HierarchyNode parentNode, string name, string targetPath)
         {
+			Scope.LogDebug(">>> Entering AddNodeIfTargetExistInStorage(parentNode={ParentNode},name={Name},targetPath={TargetPath})", parentNode, name, targetPath);
             HierarchyNode newNode = parentNode;
             // If the file/directory exist, add a node for it
+			Scope.LogDebug("AddNodeIfTargetExistInStorage(parentNode={ParentNode},name={Name},targetPath={TargetPath}): newNode → {NewNode}", parentNode, name, targetPath, newNode);
             if (File.Exists(targetPath))
             {
                 VSADDRESULT[] result = new VSADDRESULT[1];
                 ErrorHandler.ThrowOnFailure(this.AddItem(parentNode.ID, VSADDITEMOPERATION.VSADDITEMOP_OPENFILE, name, 1, new string[] { targetPath }, IntPtr.Zero, result));
                 if (result[0] != VSADDRESULT.ADDRESULT_Success)
+					Scope.LogWarning("Throwing ApplicationException from AddNodeIfTargetExistInStorage(parentNode={ParentNode},name={Name},targetPath={TargetPath})", parentNode, name, targetPath);
                     throw new ApplicationException();
                 newNode = this.FindChild(targetPath);
                 if (newNode == null)
@@ -582,6 +651,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 newNode = this.CreateFolderNodes(targetPath);
             }
+			Scope.LogDebug("<<< Exiting AddNodeIfTargetExistInStorage(parentNode={ParentNode},name={Name},targetPath={TargetPath})", parentNode, name, targetPath);
             return newNode;
         }    
 
@@ -590,22 +660,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override int CutToClipboard()
         {
+			Scope.LogDebug(">>> Entering CutToClipboard()");
             int returnValue = (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
             try
+			Scope.LogDebug("CutToClipboard(): returnValue → {ReturnValue}", returnValue);
             {
                 this.RegisterClipboardNotifications(true);
 
                 // Create our data object and change the selection to show item(s) being cut
                 IOleDataObject dataObject = this.PackageSelectionDataObject(true);
+				Scope.LogDebug("CutToClipboard(): dataObject → {DataObject}", dataObject);
                 if (dataObject != null)
                 {
                     this.SourceDraggedOrCutOrCopied = true;
+					Scope.LogDebug("CutToClipboard(): this.SourceDraggedOrCutOrCopied → {Arg0}", this.SourceDraggedOrCutOrCopied);
 
                     // Add our cut item(s) to the clipboard
                     ErrorHandler.ThrowOnFailure(UnsafeNativeMethods.OleSetClipboard(dataObject));
 
                     // Inform VS (UiHierarchyWindow) of the cut
                     IVsUIHierWinClipboardHelper clipboardHelper = (IVsUIHierWinClipboardHelper)GetService(typeof(SVsUIHierWinClipboardHelper));
+					Scope.LogDebug("CutToClipboard(): clipboardHelper → {ClipboardHelper}", clipboardHelper);
                     if (clipboardHelper == null)
                     {
                         return VSConstants.E_FAIL;
@@ -620,6 +695,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 returnValue = e.ErrorCode;
             }
 
+			Scope.LogDebug("<<< Exiting CutToClipboard()");
             return returnValue;
         }
 
@@ -628,22 +704,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override int CopyToClipboard()
         {
+			Scope.LogDebug(">>> Entering CopyToClipboard()");
             int returnValue = (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
             try
+			Scope.LogDebug("CopyToClipboard(): returnValue → {ReturnValue}", returnValue);
             {
                 this.RegisterClipboardNotifications(true);
 
                 // Create our data object and change the selection to show item(s) being copy
                 IOleDataObject dataObject = this.PackageSelectionDataObject(false);
+				Scope.LogDebug("CopyToClipboard(): dataObject → {DataObject}", dataObject);
                 if (dataObject != null)
                 {
                     this.SourceDraggedOrCutOrCopied = true;
+					Scope.LogDebug("CopyToClipboard(): this.SourceDraggedOrCutOrCopied → {Arg0}", this.SourceDraggedOrCutOrCopied);
 
                     // Add our copy item(s) to the clipboard
                     ErrorHandler.ThrowOnFailure(UnsafeNativeMethods.OleSetClipboard(dataObject));
 
                     // Inform VS (UiHierarchyWindow) of the copy
                     IVsUIHierWinClipboardHelper clipboardHelper = (IVsUIHierWinClipboardHelper)GetService(typeof(SVsUIHierWinClipboardHelper));
+					Scope.LogDebug("CopyToClipboard(): clipboardHelper → {ClipboardHelper}", clipboardHelper);
                     if (clipboardHelper == null)
                     {
                         return VSConstants.E_FAIL;
@@ -662,6 +743,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 returnValue = Marshal.GetHRForException(e);
             }
 
+			Scope.LogDebug("<<< Exiting CopyToClipboard()");
             return returnValue;
         }
 
@@ -670,10 +752,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override int PasteFromClipboard(HierarchyNode targetNode)
         {
+			Scope.LogDebug(">>> Entering PasteFromClipboard(targetNode={TargetNode})", targetNode);
             int returnValue = (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
 
+			Scope.LogDebug("PasteFromClipboard(targetNode={TargetNode}): returnValue → {ReturnValue}", targetNode, returnValue);
             //Get the clipboardhelper service and use it after processing dataobject
             IVsUIHierWinClipboardHelper clipboardHelper = (IVsUIHierWinClipboardHelper)GetService(typeof(SVsUIHierWinClipboardHelper));
+			Scope.LogDebug("PasteFromClipboard(targetNode={TargetNode}): clipboardHelper → {ClipboardHelper}", targetNode, clipboardHelper);
             if (clipboardHelper == null)
             {
                 return VSConstants.E_FAIL;
@@ -683,6 +768,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 //Get dataobject from clipboard
                 IOleDataObject dataObject = null;
+				Scope.LogDebug("PasteFromClipboard(targetNode={TargetNode}): dataObject → {DataObject}", targetNode, dataObject);
                 ErrorHandler.ThrowOnFailure(UnsafeNativeMethods.OleGetClipboard(out dataObject));
                 if (dataObject == null)
                 {
@@ -690,7 +776,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
 
                 DropEffect dropEffect = DropEffect.None;
+				Scope.LogDebug("PasteFromClipboard(targetNode={TargetNode}): dropEffect → {DropEffect}", targetNode, dropEffect);
                 DropDataType dropDataType = DropDataType.None;
+				Scope.LogDebug("PasteFromClipboard(targetNode={TargetNode}): dropDataType → {DropDataType}", targetNode, dropDataType);
                 try
                 {
                     dropDataType = this.ProcessSelectionDataObject(dataObject, targetNode.GetDragTargetHandlerNode());
@@ -720,6 +808,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 returnValue = e.ErrorCode;
             }
 
+			Scope.LogDebug("<<< Exiting PasteFromClipboard(targetNode={TargetNode})", targetNode);
             return returnValue;
         }
 
@@ -729,8 +818,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override bool AllowPasteCommand()
         {
+			Scope.LogDebug(">>> Entering AllowPasteCommand()");
             IOleDataObject dataObject = null;
             try
+			Scope.LogDebug("AllowPasteCommand(): dataObject → {DataObject}", dataObject);
             {
                 ErrorHandler.ThrowOnFailure(UnsafeNativeMethods.OleGetClipboard(out dataObject));
                 if (dataObject == null)
@@ -740,6 +831,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // First see if this is a set of storage based items
                 FORMATETC format = DragDropHelper.CreateFormatEtc((ushort)DragDropHelper.CF_VSSTGPROJECTITEMS);
+				Scope.LogDebug("AllowPasteCommand(): format → {Format}", format);
                 if (dataObject.QueryGetData(new FORMATETC[] { format }) == VSConstants.S_OK)
                     return true;
                 // Try reference based items
@@ -754,6 +846,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             catch (ExternalException e)
             {
                 Trace.WriteLine("Exception :" + e.Message);
+				Scope.LogDebug("<<< Exiting AllowPasteCommand()");
                 return false;
             }
         }
@@ -764,8 +857,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="register">true for register, false for unregister</param>
         public override void RegisterClipboardNotifications(bool register)
         {
+			Scope.LogDebug(">>> Entering RegisterClipboardNotifications(register={Register})", register);
             // Get the UiHierarchy window clipboard helper service
             IVsUIHierWinClipboardHelper clipboardHelper = (IVsUIHierWinClipboardHelper)GetService(typeof(SVsUIHierWinClipboardHelper));
+			Scope.LogDebug("RegisterClipboardNotifications(register={Register}): clipboardHelper → {ClipboardHelper}", register, clipboardHelper);
             if (clipboardHelper == null)
             {
                 return;
@@ -782,7 +877,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // Unregister
                 ErrorHandler.ThrowOnFailure(clipboardHelper.UnadviseClipboardHelperEvents(this.copyPasteCookie));
                 this.copyPasteCookie = 0;
+				Scope.LogDebug("RegisterClipboardNotifications(register={Register}): this.copyPasteCookie → {Arg1}", register, this.copyPasteCookie);
             }
+			Scope.LogDebug("<<< Exiting RegisterClipboardNotifications(register={Register})", register);
         }
 
         /// <summary>
@@ -791,11 +888,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>The targetNode is set if the method is called from a drop operation, otherwise it is null</remarks>
         internal DropDataType ProcessSelectionDataObject(IOleDataObject dataObject, HierarchyNode targetNode)
         {
+			Scope.LogDebug(">>> Entering ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode})", dataObject, targetNode);
             DropDataType dropDataType = DropDataType.None;
             bool isWindowsFormat = false;
+			Scope.LogDebug("ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode}): isWindowsFormat → {IsWindowsFormat}", dataObject, targetNode, isWindowsFormat);
 
             // Try to get it as a directory based project.
             List<string> filesDropped = DragDropHelper.GetDroppedFiles(DragDropHelper.CF_VSSTGPROJECTITEMS, dataObject, out dropDataType);
+			Scope.LogDebug("ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode}): filesDropped → {FilesDropped}", dataObject, targetNode, filesDropped);
             if (filesDropped.Count == 0)
             {
                 filesDropped = DragDropHelper.GetDroppedFiles(DragDropHelper.CF_VSREFPROJECTITEMS, dataObject, out dropDataType);
@@ -811,6 +911,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 string[] filesDroppedAsArray = filesDropped.ToArray();
 
                 HierarchyNode node = (targetNode == null) ? this : targetNode;
+				Scope.LogDebug("ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode}): node → {Node}", dataObject, targetNode, node);
 
                 // For directory based projects the content of the clipboard is a double-NULL terminated list of Projref strings.
                 if (isWindowsFormat)
@@ -819,6 +920,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     VSADDRESULT[] vsaddresults = new VSADDRESULT[1];
                     vsaddresults[0] = VSADDRESULT.ADDRESULT_Failure;
                     int addResult = AddItem(node.ID, VSADDITEMOPERATION.VSADDITEMOP_OPENFILE, null, (uint)filesDropped.Count, filesDroppedAsArray, IntPtr.Zero, vsaddresults);
+					Scope.LogDebug("ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode}): addResult → {AddResult}", dataObject, targetNode, addResult);
                     if (addResult != VSConstants.S_OK && addResult != VSConstants.S_FALSE && addResult != (int)OleConstants.OLECMDERR_E_CANCELED
                         && vsaddresults[0] != VSADDRESULT.ADDRESULT_Success)
                     {
@@ -838,6 +940,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // If we reached this point then the drop data must be set to None.
             // Otherwise the OnPaste will be called with a valid DropData and that would actually delete the item.
+			Scope.LogDebug("<<< Exiting ProcessSelectionDataObject(dataObject={DataObject},targetNode={TargetNode})", dataObject, targetNode);
             return DropDataType.None;
         }
 
@@ -848,6 +951,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>dropdatatype or none if dataobject does not contain known format</returns>
         internal static DropDataType QueryDropDataType(IOleDataObject pDataObject)
         {
+			Scope.LogDebug(">>> Entering QueryDropDataType(pDataObject={PDataObject})", pDataObject);
             if (pDataObject == null)
             {
                 return DropDataType.None;
@@ -856,6 +960,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // known formats include File Drops (as from WindowsExplorer),
             // VSProject Reference Items and VSProject Storage Items.
             FORMATETC fmt = DragDropHelper.CreateFormatEtc(NativeMethods.CF_HDROP);
+			Scope.LogDebug("QueryDropDataType(pDataObject={PDataObject}): fmt → {Fmt}", pDataObject, fmt);
 
             if (DragDropHelper.QueryGetData(pDataObject, ref fmt) == VSConstants.S_OK)
             {
@@ -863,6 +968,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             fmt.cfFormat = DragDropHelper.CF_VSREFPROJECTITEMS;
+			Scope.LogDebug("QueryDropDataType(pDataObject={PDataObject}): fmt.cfFormat → {Arg1}", pDataObject, fmt.cfFormat);
             if (DragDropHelper.QueryGetData(pDataObject, ref fmt) == VSConstants.S_OK)
             {
                 // Data is from a Ref-based project.
@@ -872,6 +978,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             fmt.cfFormat = DragDropHelper.CF_VSSTGPROJECTITEMS;
             if (DragDropHelper.QueryGetData(pDataObject, ref fmt) == VSConstants.S_OK)
             {
+			Scope.LogDebug("<<< Exiting QueryDropDataType(pDataObject={PDataObject})", pDataObject);
                 return DropDataType.VsStg;
             }
 
@@ -892,6 +999,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </remarks>
         internal DropEffect QueryDropEffect(DropDataType dropDataType, uint grfKeyState)
         {
+			Scope.LogDebug(">>> Entering QueryDropEffect(dropDataType={DropDataType},grfKeyState={GrfKeyState})", dropDataType, grfKeyState);
             //Validate the dropdatatype
             if ((dropDataType != DropDataType.Shell) && (dropDataType != DropDataType.VsRef) && (dropDataType != DropDataType.VsStg))
             {
@@ -920,13 +1028,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogDebug("<<< Exiting QueryDropEffect(dropDataType={DropDataType},grfKeyState={GrfKeyState})", dropDataType, grfKeyState);
                 return DropEffect.Copy;
             }
         }
 
         public void CleanupSelectionDataObject(bool dropped, bool cut, bool moved)
         {
+			Scope.LogDebug(">>> Entering CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved})", dropped, cut, moved);
             this.CleanupSelectionDataObject(dropped, cut, moved, false);
+			Scope.LogDebug("<<< Exiting CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved})", dropped, cut, moved);
         }
 
         /// <summary>
@@ -936,6 +1047,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void CleanupSelectionDataObject(bool dropped, bool cut, bool moved, bool justCleanup)
         {
+			Scope.LogDebug(">>> Entering CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup})", dropped, cut, moved, justCleanup);
             if (this.ItemsDraggedOrCutOrCopied == null || this.ItemsDraggedOrCutOrCopied.Count == 0)
             {
                 return;
@@ -944,6 +1056,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 IVsUIHierarchyWindow w = UIHierarchyUtilities.GetUIHierarchyWindow(this.site, HierarchyNode.SolutionExplorer);
+				Scope.LogDebug("CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup}): w → {W}", dropped, cut, moved, justCleanup, w);
                 foreach (HierarchyNode node in this.ItemsDraggedOrCutOrCopied)
                 {
                     if ((moved && (cut || dropped) && !justCleanup))
@@ -953,6 +1066,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         uint docCookie;
                         IVsPersistDocData ppIVsPersistDocData;
                         DocumentManager manager = node.GetDocumentManager();
+						Scope.LogDebug("CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup}): manager → {Manager}", dropped, cut, moved, justCleanup, manager);
                         if (manager != null)
                         {
                             manager.GetDocInfo(out isOpen, out isDirty, out isOpenedByUs, out docCookie, out ppIVsPersistDocData);
@@ -992,8 +1106,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 finally
                 {
                     this.dropDataType = DropDataType.None;
+					Scope.LogDebug("CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup}): dropDataType → {DropDataType}", dropped, cut, moved, justCleanup, dropDataType);
+					Scope.LogDebug("CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup}): this.dropDataType → {Arg4}", dropped, cut, moved, justCleanup, this.dropDataType);
                 }
             }
+			Scope.LogDebug("<<< Exiting CleanupSelectionDataObject(dropped={Dropped},cut={Cut},moved={Moved},justCleanup={JustCleanup})", dropped, cut, moved, justCleanup);
         }
 
         /// <summary>
@@ -1004,13 +1121,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if succeeded</returns>
         private bool AddFilesFromProjectReferences(HierarchyNode targetNode, string[] projectReferences)
         {
+			Scope.LogDebug(">>> Entering AddFilesFromProjectReferences(targetNode={TargetNode},projectReferences={ProjectReferences})", targetNode, projectReferences);
             //Validate input
             if (projectReferences == null)
             {
+				Scope.LogWarning("Throwing ArgumentException from AddFilesFromProjectReferences(targetNode={TargetNode},projectReferences={ProjectReferences})", targetNode, projectReferences);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "projectReferences");
             }
             if (targetNode == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from AddFilesFromProjectReferences(targetNode={TargetNode},projectReferences={ProjectReferences})", targetNode, projectReferences);
                 throw new InvalidOperationException();
             }
 
@@ -1032,6 +1152,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting AddFilesFromProjectReferences(targetNode={TargetNode},projectReferences={ProjectReferences})", targetNode, projectReferences);
             return true;
         }
         /// <summary>
@@ -1041,19 +1162,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="targetNode"></param>
         private bool AddFileToNodeFromProjectReference(string projectRef, HierarchyNode targetNode)
         {
+			Scope.LogDebug(">>> Entering AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode})", projectRef, targetNode);
             if (String.IsNullOrEmpty(projectRef))
             {
+				Scope.LogWarning("Throwing ArgumentException from AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode})", projectRef, targetNode);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "projectRef");
             }
 
             if (targetNode == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode})", projectRef, targetNode);
                 throw new ArgumentNullException("targetNode");
             }
 
             IVsSolution solution = this.GetService(typeof(IVsSolution)) as IVsSolution;
+			Scope.LogDebug("AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode}): solution → {Solution}", projectRef, targetNode, solution);
             if (solution == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode})", projectRef, targetNode);
                 throw new InvalidOperationException();
             }
 
@@ -1069,6 +1195,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // This will throw invalid cast exception if the hierarchy is not a project.
             IVsProject project = (IVsProject)hierarchy;
+			Scope.LogDebug("AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode}): project → {Project}", projectRef, targetNode, project);
 
             string moniker;
             ErrorHandler.ThrowOnFailure(project.GetMkDocument(itemidLoc, out moniker));
@@ -1076,9 +1203,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             VSADDRESULT[] vsaddresult = new VSADDRESULT[1];
             vsaddresult[0] = VSADDRESULT.ADDRESULT_Failure;
             int addResult = targetNode.ProjectMgr.DoAddItem(targetNode.ID, VSADDITEMOPERATION.VSADDITEMOP_OPENFILE, null, 0, files, IntPtr.Zero, vsaddresult, AddItemContext.Paste);
+			Scope.LogDebug("AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode}): addResult → {AddResult}", projectRef, targetNode, addResult);
             if (addResult != VSConstants.S_OK && addResult != VSConstants.S_FALSE && addResult != (int)OleConstants.OLECMDERR_E_CANCELED)
             {
                 ErrorHandler.ThrowOnFailure(addResult);
+			Scope.LogDebug("<<< Exiting AddFileToNodeFromProjectReference(projectRef={ProjectRef},targetNode={TargetNode})", projectRef, targetNode);
                 return false;
             }
             return (vsaddresult[0] == VSADDRESULT.ADDRESULT_Success);
@@ -1091,6 +1220,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private void CleanAndFlushClipboard()
         {
+			Scope.LogDebug(">>> Entering CleanAndFlushClipboard()");
             IOleDataObject oleDataObject = null;
             ErrorHandler.ThrowOnFailure(UnsafeNativeMethods.OleGetClipboard(out oleDataObject));
             if (oleDataObject == null)
@@ -1105,6 +1235,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 UnsafeNativeMethods.OleFlushClipboard();
                 int clipboardOpened = 0;
+				Scope.LogDebug("CleanAndFlushClipboard(): clipboardOpened → {ClipboardOpened}", clipboardOpened);
                 try
                 {
                     clipboardOpened = UnsafeNativeMethods.OpenClipboard(IntPtr.Zero);
@@ -1118,10 +1249,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting CleanAndFlushClipboard()");
         }
 
         private IntPtr PackageSelectionData(StringBuilder sb, bool addEndFormatDelimiter)
         {
+			Scope.LogDebug(">>> Entering PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter})", sb, addEndFormatDelimiter);
             if (sb == null || sb.ToString().Length == 0 || this.ItemsDraggedOrCutOrCopied.Count == 0)
             {
                 return IntPtr.Zero;
@@ -1141,18 +1274,26 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             _DROPFILES df = new _DROPFILES();
             int dwSize = Marshal.SizeOf(df);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): dwSize → {DwSize}", sb, addEndFormatDelimiter, dwSize);
             Int16 wideChar = 0;
             int dwChar = Marshal.SizeOf(wideChar);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): dwChar → {DwChar}", sb, addEndFormatDelimiter, dwChar);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): df.pFiles → {Arg2}", sb, addEndFormatDelimiter, df.pFiles);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): df.fWide → {Arg2}", sb, addEndFormatDelimiter, df.fWide);
             int structSize = dwSize + ((sb.Length + 1) * dwChar);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): structSize → {StructSize}", sb, addEndFormatDelimiter, structSize);
             IntPtr ptr = Marshal.AllocHGlobal(structSize);
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): ptr → {Ptr}", sb, addEndFormatDelimiter, ptr);
             df.pFiles = dwSize;
             df.fWide = 1;
             IntPtr data = IntPtr.Zero;
+			Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): data → {Data}", sb, addEndFormatDelimiter, data);
             try
             {
                 data = UnsafeNativeMethods.GlobalLock(ptr);
                 Marshal.StructureToPtr(df, data, false);
                 IntPtr strData = new IntPtr((long)data + dwSize);
+				Scope.LogDebug("PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter}): strData → {StrData}", sb, addEndFormatDelimiter, strData);
                 DragDropHelper.CopyStringToHGlobal(sb.ToString(), strData, structSize);
             }
             finally
@@ -1161,6 +1302,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     UnsafeNativeMethods.GlobalUnLock(data);
             }
 
+			Scope.LogDebug("<<< Exiting PackageSelectionData(sb={Sb},addEndFormatDelimiter={AddEndFormatDelimiter})", sb, addEndFormatDelimiter);
             return ptr;
         }
     }

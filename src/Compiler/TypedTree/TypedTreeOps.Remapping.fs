@@ -32,6 +32,7 @@ open FSharp.Compiler.TypedTreeBasics
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 [<AutoOpen>]
 module internal SignatureOps =
@@ -41,14 +42,19 @@ module internal SignatureOps =
     //--------------------------------------------------------------------------
 
     let wrapModuleOrNamespaceType id cpath mtyp =
+        capturingLogger.LogDebug(">>> Entering wrapModuleOrNamespaceType(id={Id},cpath={Cpath},mtyp={Mtyp})", id, cpath, mtyp)
         Construct.NewModuleOrNamespace (Some cpath) taccessPublic id XmlDoc.Empty [] (MaybeLazy.Strict mtyp)
 
     let wrapModuleOrNamespaceTypeInNamespace id cpath mtyp =
+        capturingLogger.LogDebug(">>> Entering wrapModuleOrNamespaceTypeInNamespace(id={Id},cpath={Cpath},mtyp={Mtyp})", id, cpath, mtyp)
         let mspec = wrapModuleOrNamespaceType id cpath mtyp
+        capturingLogger.LogDebug("<<< Exiting wrapModuleOrNamespaceTypeInNamespace(id={Id},cpath={Cpath},mtyp={Mtyp})", id, cpath, mtyp)
         Construct.NewModuleOrNamespaceType (Namespace false) [ mspec ] [], mspec
 
     let wrapModuleOrNamespaceContentsInNamespace isModule (id: Ident) (cpath: CompilationPath) mexpr =
+        capturingLogger.LogDebug(">>> Entering wrapModuleOrNamespaceContentsInNamespace(isModule={IsModule},id={Id},cpath={Cpath})", isModule, id, cpath)
         let mspec =
+            capturingLogger.LogDebug(">>> Entering mspec()")
             wrapModuleOrNamespaceType id cpath (Construct.NewEmptyModuleOrNamespaceType(Namespace(not isModule)))
 
         TMDefRec(false, [], [], [ ModuleOrNamespaceBinding.Module(mspec, mexpr) ], id.idRange)
@@ -65,8 +71,11 @@ module internal SignatureOps =
         }
 
         member remapInfo.ImplToSigMapping g =
+            capturingLogger.LogDebug(">>> Entering ImplToSigMapping(g={G})", g)
             { TypeEquivEnv.EmptyWithNullChecks g with
                 EquivTycons = TyconRefMap.OfList remapInfo.RepackagedEntities
+            capturingLogger.LogDebug("<<< Exiting ImplToSigMapping(g={G})", g)
+            capturingLogger.LogDebug("ImplToSigMapping(g={G}): EquivTycons → {EquivTycons}", g, EquivTycons)
             }
 
         static member Empty =
@@ -94,15 +103,24 @@ module internal SignatureOps =
             }
 
     let addValRemap v vNew tmenv =
+        capturingLogger.LogDebug(">>> Entering addValRemap(v={V},vNew={VNew},tmenv={Tmenv})", v, vNew, tmenv)
         { tmenv with
+            capturingLogger.LogDebug("addValRemap(v={V},vNew={VNew},tmenv={Tmenv}): valRemap → {ValRemap}", v, vNew, tmenv, valRemap)
+            capturingLogger.LogDebug("<<< Exiting addValRemap(v={V},vNew={VNew},tmenv={Tmenv})", v, vNew, tmenv)
             valRemap = tmenv.valRemap.Add v (mkLocalValRef vNew)
         }
 
     let mkRepackageRemapping mrpi =
+        capturingLogger.LogDebug(">>> Entering mkRepackageRemapping(mrpi={Mrpi})", mrpi)
         {
             valRemap = ValMap.OfList(mrpi.RepackagedVals |> List.map (fun (vref, x) -> vref.Deref, x))
             tpinst = emptyTyparInst
             tyconRefRemap = TyconRefMap.OfList mrpi.RepackagedEntities
+            capturingLogger.LogDebug("mkRepackageRemapping(mrpi={Mrpi}): tpinst → {Tpinst}", mrpi, tpinst)
+            capturingLogger.LogDebug("mkRepackageRemapping(mrpi={Mrpi}): valRemap → {ValRemap}", mrpi, valRemap)
+            capturingLogger.LogDebug("mkRepackageRemapping(mrpi={Mrpi}): tyconRefRemap → {TyconRefRemap}", mrpi, tyconRefRemap)
+            capturingLogger.LogDebug("mkRepackageRemapping(mrpi={Mrpi}): removeTraitSolutions → {RemoveTraitSolutions}", mrpi, removeTraitSolutions)
+            capturingLogger.LogDebug("<<< Exiting mkRepackageRemapping(mrpi={Mrpi})", mrpi)
             removeTraitSolutions = false
         }
 
@@ -112,6 +130,7 @@ module internal SignatureOps =
 
     let accEntityRemap (msigty: ModuleOrNamespaceType) (entity: Entity) (mrpi, mhi) =
         let sigtyconOpt =
+            capturingLogger.LogDebug(">>> Entering sigtyconOpt()")
             (NameMap.tryFind entity.LogicalName msigty.AllEntitiesByCompiledAndLogicalMangledNames)
 
         match sigtyconOpt with
@@ -119,6 +138,9 @@ module internal SignatureOps =
             // The type constructor is not present in the signature. Hence it is hidden.
             let mhi =
                 { mhi with
+                    capturingLogger.LogDebug(">>> Entering mhi()")
+                    capturingLogger.LogDebug("<<< Exiting mhi()")
+                    capturingLogger.LogDebug("mhi(): HiddenTyconReprs → {HiddenTyconReprs}", HiddenTyconReprs)
                     HiddenTycons = Zset.add entity mhi.HiddenTycons
                 }
 
@@ -130,6 +152,7 @@ module internal SignatureOps =
 
             let mrpi =
                 { mrpi with
+                    capturingLogger.LogDebug("<<< Exiting mrpi()")
                     RepackagedEntities = ((tcref, sigtcref) :: mrpi.RepackagedEntities)
                 }
             // OK, now look for hidden things
@@ -144,6 +167,7 @@ module internal SignatureOps =
                 then
                     // The type representation is absent in the signature, hence it is hidden
                     { mhi with
+                        capturingLogger.LogDebug("mhi(): HiddenRecdFields → {HiddenRecdFields}", HiddenRecdFields)
                         HiddenTyconReprs = Zset.add entity mhi.HiddenTyconReprs
                     }
                 else
@@ -161,6 +185,7 @@ module internal SignatureOps =
                                 let rfref = tcref.MakeNestedRecdFieldRef rfield
 
                                 { mhi with
+                                    capturingLogger.LogDebug("mhi(): HiddenUnionCases → {HiddenUnionCases}", HiddenUnionCases)
                                     HiddenRecdFields = Zset.add rfref mhi.HiddenRecdFields
                                 })
 
@@ -179,11 +204,14 @@ module internal SignatureOps =
                                     HiddenUnionCases = Zset.add ucref mhi.HiddenUnionCases
                                 })
 
+                    capturingLogger.LogDebug(">>> Entering accEntityRemap(entity={Entity})", entity)
+                    capturingLogger.LogDebug("<<< Exiting accEntityRemap(entity={Entity})", entity)
                     mhi
 
             (mrpi, mhi)
 
     let accSubEntityRemap (msigty: ModuleOrNamespaceType) (entity: Entity) (mrpi, mhi) =
+        capturingLogger.LogDebug(">>> Entering accSubEntityRemap(msigty={Msigty},mhi={Mhi})", msigty, mhi)
         let sigtyconOpt =
             (NameMap.tryFind entity.LogicalName msigty.AllEntitiesByCompiledAndLogicalMangledNames)
 
@@ -203,6 +231,7 @@ module internal SignatureOps =
 
             let mrpi =
                 { mrpi with
+                    capturingLogger.LogDebug(">>> Entering mrpi()")
                     RepackagedEntities = ((tcref, sigtcref) :: mrpi.RepackagedEntities)
                 }
 
@@ -213,14 +242,20 @@ module internal SignatureOps =
         && (if v1.IsMember && v2.IsMember then
                 typeAEquivAux EraseAll g aenv v1.Type v2.Type
             else
+                capturingLogger.LogDebug("<<< Exiting valLinkageAEquiv(g={G},aenv={Aenv},v1={V1},v2={V2})", g, aenv, v1, v2)
                 true)
 
     let accValRemap g aenv (msigty: ModuleOrNamespaceType) (implVal: Val) (mrpi, mhi) =
+        capturingLogger.LogDebug(">>> Entering accValRemap(g={G},aenv={Aenv},msigty={Msigty},implVal={ImplVal})", g, aenv, msigty, implVal)
         let implValKey = implVal.GetLinkagePartialKey()
+        capturingLogger.LogDebug("<<< Exiting accValRemap(g={G},aenv={Aenv},msigty={Msigty},implVal={ImplVal})", g, aenv, msigty, implVal)
+        capturingLogger.LogDebug("accValRemap(g={G},aenv={Aenv},msigty={Msigty},implVal={ImplVal}): implValKey → {ImplValKey}", g, aenv, msigty, implVal, implValKey)
 
         let sigValOpt =
+            capturingLogger.LogDebug(">>> Entering sigValOpt()")
             msigty.AllValsAndMembersByPartialLinkageKey
             |> MultiMap.find implValKey
+            capturingLogger.LogDebug("<<< Exiting sigValOpt()")
             |> List.tryFind (fun sigVal -> valLinkageAEquiv g aenv implVal sigVal)
 
         let vref = mkLocalValRef implVal
@@ -237,17 +272,25 @@ module internal SignatureOps =
             // The value is in the signature. Add the repackage entry.
             let mrpi =
                 { mrpi with
+                    capturingLogger.LogDebug("mrpi(): RepackagedVals → {RepackagedVals}", RepackagedVals)
+                    capturingLogger.LogDebug(">>> Entering mrpi(as={As},entityRemap={EntityRemap})", as, entityRemap)
                     RepackagedVals = (vref, mkLocalValRef sigVal) :: mrpi.RepackagedVals
+                capturingLogger.LogDebug(">>> Entering accValRemap(vspec={Vspec})", vspec)
+                capturingLogger.LogDebug("<<< Exiting accValRemap(vspec={Vspec})", vspec)
+                capturingLogger.LogDebug("accValRemap(vspec={Vspec}): valRemap → {ValRemap}", vspec, valRemap)
                 }
 
             (mrpi, mhi)
 
     let getCorrespondingSigTy nm (msigty: ModuleOrNamespaceType) =
+        capturingLogger.LogDebug(">>> Entering getCorrespondingSigTy(nm={Nm},msigty={Msigty})", nm, msigty)
         match NameMap.tryFind nm msigty.AllEntitiesByCompiledAndLogicalMangledNames with
+            capturingLogger.LogDebug("<<< Exiting getCorrespondingSigTy(nm={Nm},msigty={Msigty})", nm, msigty)
         | None -> Construct.NewEmptyModuleOrNamespaceType ModuleOrType
         | Some sigsubmodul -> sigsubmodul.ModuleOrNamespaceType
 
     let rec accEntityRemapFromModuleOrNamespaceType (mty: ModuleOrNamespaceType) (msigty: ModuleOrNamespaceType) acc =
+        capturingLogger.LogDebug(">>> Entering accEntityRemapFromModuleOrNamespaceType(mty={Mty})", mty)
         let acc =
             (mty.AllEntities, acc)
             ||> QueueList.foldBack (fun e acc ->
@@ -257,6 +300,7 @@ module internal SignatureOps =
         acc
 
     let rec accValRemapFromModuleOrNamespaceType g aenv (mty: ModuleOrNamespaceType) msigty acc =
+        capturingLogger.LogDebug(">>> Entering accValRemapFromModuleOrNamespaceType(g={G},aenv={Aenv},mty={Mty})", g, aenv, mty)
         let acc =
             (mty.AllEntities, acc)
             ||> QueueList.foldBack (fun e acc ->
@@ -268,12 +312,15 @@ module internal SignatureOps =
         acc
 
     let ComputeRemappingFromInferredSignatureToExplicitSignature g mty msigty =
+        capturingLogger.LogDebug(">>> Entering ComputeRemappingFromInferredSignatureToExplicitSignature(g={G},mty={Mty},msigty={Msigty})", g, mty, msigty)
         let mrpi, _ as entityRemap =
+            capturingLogger.LogDebug(">>> Entering mrpi(as={As},entityRemap={EntityRemap})", as, entityRemap)
             accEntityRemapFromModuleOrNamespaceType mty msigty (SignatureRepackageInfo.Empty, SignatureHidingInfo.Empty)
 
         let aenv = mrpi.ImplToSigMapping g
 
         let valAndEntityRemap =
+            capturingLogger.LogDebug(">>> Entering valAndEntityRemap()")
             accValRemapFromModuleOrNamespaceType g aenv mty msigty entityRemap
 
         valAndEntityRemap
@@ -286,18 +333,23 @@ module internal SignatureOps =
     /// though they are tucked away inside the tycon. This helper function extracts the
     /// virtual slots to aid with finding this babies.
     let abstractSlotValRefsOfTycons (tycons: Tycon list) =
+        capturingLogger.LogDebug(">>> Entering abstractSlotValRefsOfTycons(tycons={Tycons})", tycons)
         tycons
         |> List.collect (fun tycon ->
             if tycon.IsFSharpObjectModelTycon then
                 tycon.FSharpTyconRepresentationData.fsobjmodel_vslots
             else
+                capturingLogger.LogDebug("<<< Exiting abstractSlotValRefsOfTycons(tycons={Tycons})", tycons)
                 [])
 
     let abstractSlotValsOfTycons (tycons: Tycon list) =
+        capturingLogger.LogDebug(">>> Entering abstractSlotValsOfTycons(tycons={Tycons})", tycons)
         abstractSlotValRefsOfTycons tycons |> List.map (fun v -> v.Deref)
 
     let rec accEntityRemapFromModuleOrNamespace msigty x acc =
+        capturingLogger.LogDebug(">>> Entering accEntityRemapFromModuleOrNamespace(msigty={Msigty},x={X},acc={Acc})", msigty, x, acc)
         match x with
+            capturingLogger.LogDebug("<<< Exiting accEntityRemapFromModuleOrNamespace(msigty={Msigty},x={X},acc={Acc})", msigty, x, acc)
         | TMDefRec(_, _, tycons, mbinds, _) ->
             let acc =
                 (mbinds, acc) ||> List.foldBack (accEntityRemapFromModuleOrNamespaceBind msigty)
@@ -325,7 +377,9 @@ module internal SignatureOps =
             accSubEntityRemap msigty mspec (accEntityRemapFromModuleOrNamespace (getCorrespondingSigTy mspec.LogicalName msigty) def acc)
 
     let rec accValRemapFromModuleOrNamespace g aenv msigty x acc =
+        capturingLogger.LogDebug(">>> Entering accValRemapFromModuleOrNamespace(g={G},aenv={Aenv},msigty={Msigty},x={X},acc={Acc})", g, aenv, msigty, x, acc)
         match x with
+            capturingLogger.LogDebug("<<< Exiting accValRemapFromModuleOrNamespace(g={G},aenv={Aenv},msigty={Msigty},x={X},acc={Acc})", g, aenv, msigty, x, acc)
         | TMDefRec(_, _, tycons, mbinds, _) ->
             let acc =
                 (mbinds, acc)
@@ -352,6 +406,7 @@ module internal SignatureOps =
         List.foldBack (accValRemapFromModuleOrNamespace g aenv msigty) mdefs acc
 
     let ComputeRemappingFromImplementationToSignature g mdef msigty =
+        capturingLogger.LogDebug(">>> Entering ComputeRemappingFromImplementationToSignature(g={G},mdef={Mdef},msigty={Msigty})", g, mdef, msigty)
         let mrpi, _ as entityRemap =
             accEntityRemapFromModuleOrNamespace msigty mdef (SignatureRepackageInfo.Empty, SignatureHidingInfo.Empty)
 
@@ -370,6 +425,10 @@ module internal SignatureOps =
         if not (canAccessFromEverywhere tycon.Accessibility) then
             // The type constructor is not public, hence hidden at the assembly boundary.
             { mhi with
+                capturingLogger.LogDebug(">>> Entering accTyconHidingInfoAtAssemblyBoundary(tycon={Tycon})", tycon)
+                capturingLogger.LogDebug("accTyconHidingInfoAtAssemblyBoundary(tycon={Tycon}): HiddenTyconReprs → {HiddenTyconReprs}", tycon, HiddenTyconReprs)
+                capturingLogger.LogDebug("accTyconHidingInfoAtAssemblyBoundary(tycon={Tycon}): HiddenTycons → {HiddenTycons}", tycon, HiddenTycons)
+                capturingLogger.LogDebug("<<< Exiting accTyconHidingInfoAtAssemblyBoundary(tycon={Tycon})", tycon)
                 HiddenTycons = Zset.add tycon mhi.HiddenTycons
             }
         elif not (canAccessFromEverywhere tycon.TypeReprAccessibility) then
@@ -409,7 +468,9 @@ module internal SignatureOps =
     // determine if something is considered hidden. This is used in turn to eliminate optimization
     // information at the assembly boundary and to decide to label things as "internal".
     let accValHidingInfoAtAssemblyBoundary (vspec: Val) mhi =
+        capturingLogger.LogDebug(">>> Entering accValHidingInfoAtAssemblyBoundary(vspec={Vspec})", vspec)
         if // anything labelled "internal" or more restrictive is considered to be hidden at the assembly boundary
+        capturingLogger.LogDebug("<<< Exiting accValHidingInfoAtAssemblyBoundary(vspec={Vspec})", vspec)
             not (canAccessFromEverywhere vspec.Accessibility)
             ||
             // compiler generated members for class function 'let' bindings are considered to be hidden at the assembly boundary
@@ -420,12 +481,14 @@ module internal SignatureOps =
         then
             // The value is not public, hence hidden at the assembly boundary.
             { mhi with
+                capturingLogger.LogDebug("accValHidingInfoAtAssemblyBoundary(vspec={Vspec}): HiddenVals → {HiddenVals}", vspec, HiddenVals)
                 HiddenVals = Zset.add vspec mhi.HiddenVals
             }
         else
             mhi
 
     let rec accModuleOrNamespaceHidingInfoAtAssemblyBoundary mty acc =
+        capturingLogger.LogDebug(">>> Entering accModuleOrNamespaceHidingInfoAtAssemblyBoundary(mty={Mty},acc={Acc})", mty, acc)
         let acc =
             QueueList.foldBack
                 (fun (e: Entity) acc -> accModuleOrNamespaceHidingInfoAtAssemblyBoundary e.ModuleOrNamespaceType acc)
@@ -436,23 +499,30 @@ module internal SignatureOps =
             QueueList.foldBack accTyconHidingInfoAtAssemblyBoundary mty.AllEntities acc
 
         let acc =
+            capturingLogger.LogDebug(">>> Entering acc()")
             QueueList.foldBack accValHidingInfoAtAssemblyBoundary mty.AllValsAndMembers acc
 
         acc
 
     let ComputeSignatureHidingInfoAtAssemblyBoundary mty acc =
+        capturingLogger.LogDebug(">>> Entering ComputeSignatureHidingInfoAtAssemblyBoundary(mty={Mty},acc={Acc})", mty, acc)
         accModuleOrNamespaceHidingInfoAtAssemblyBoundary mty acc
 
     let rec accImplHidingInfoAtAssemblyBoundary mdef acc =
+        capturingLogger.LogDebug(">>> Entering accImplHidingInfoAtAssemblyBoundary(mdef={Mdef},acc={Acc})", mdef, acc)
         match mdef with
+            capturingLogger.LogDebug("<<< Exiting accImplHidingInfoAtAssemblyBoundary(mdef={Mdef},acc={Acc})", mdef, acc)
         | TMDefRec(_isRec, _opens, tycons, mbinds, _m) ->
             let acc = List.foldBack accTyconHidingInfoAtAssemblyBoundary tycons acc
 
             let acc =
+                capturingLogger.LogDebug(">>> Entering acc()")
                 (mbinds, acc)
                 ||> List.foldBack (fun mbind acc ->
                     match mbind with
-                    | ModuleOrNamespaceBinding.Binding bind -> accValHidingInfoAtAssemblyBoundary bind.Var acc
+                    | ModuleOrNamespaceBinding.Binding bind ->
+                      capturingLogger.LogDebug("<<< Exiting acc()")
+                      accValHidingInfoAtAssemblyBoundary bind.Var acc
                     | ModuleOrNamespaceBinding.Module(_mspec, def) -> accImplHidingInfoAtAssemblyBoundary def acc)
 
             acc
@@ -466,11 +536,15 @@ module internal SignatureOps =
         | TMDefs defs -> List.foldBack accImplHidingInfoAtAssemblyBoundary defs acc
 
     let ComputeImplementationHidingInfoAtAssemblyBoundary mty acc =
+        capturingLogger.LogDebug(">>> Entering ComputeImplementationHidingInfoAtAssemblyBoundary(mty={Mty},acc={Acc})", mty, acc)
         accImplHidingInfoAtAssemblyBoundary mty acc
 
     let DoRemap setF remapF =
+        capturingLogger.LogDebug(">>> Entering DoRemap(setF={SetF},remapF={RemapF})", setF, remapF)
         let rec remap mrmi x =
+            capturingLogger.LogDebug(">>> Entering remap(mrmi={Mrmi},x={X})", mrmi, x)
 
+            capturingLogger.LogDebug("<<< Exiting remap(mrmi={Mrmi},x={X})", mrmi, x)
             match mrmi with
             | [] -> x
             | (rpi, mhi) :: rest ->
@@ -483,17 +557,22 @@ module internal SignatureOps =
         fun mrmi x -> remap mrmi x
 
     let DoRemapTycon mrmi x =
+        capturingLogger.LogDebug(">>> Entering DoRemapTycon(mrmi={Mrmi},x={X})", mrmi, x)
         DoRemap (fun mhi -> mhi.HiddenTycons) (fun rpi x -> (remapTyconRef rpi.tyconRefRemap (mkLocalTyconRef x)).Deref) mrmi x
 
     let DoRemapVal mrmi x =
+        capturingLogger.LogDebug(">>> Entering DoRemapVal(mrmi={Mrmi},x={X})", mrmi, x)
         DoRemap (fun mhi -> mhi.HiddenVals) (fun rpi x -> (remapValRef rpi (mkLocalValRef x)).Deref) mrmi x
 
     //--------------------------------------------------------------------------
     // Compute instances of the above for mexpr -> mty
     //--------------------------------------------------------------------------
     let IsHidden setF accessF remapF =
+        capturingLogger.LogDebug(">>> Entering IsHidden(setF={SetF},accessF={AccessF},remapF={RemapF})", setF, accessF, remapF)
         let rec check mrmi x =
+            capturingLogger.LogDebug(">>> Entering check(mrmi={Mrmi},x={X})", mrmi, x)
             // Internal/private?
+            capturingLogger.LogDebug("<<< Exiting check(mrmi={Mrmi},x={X})", mrmi, x)
             not (canAccessFromEverywhere (accessF x))
             || (match mrmi with
                 | [] -> false // Ah! we escaped to freedom!
@@ -507,7 +586,9 @@ module internal SignatureOps =
         check
 
     let IsHiddenTycon mrmi x =
+        capturingLogger.LogDebug(">>> Entering IsHiddenTycon(mrmi={Mrmi},x={X})", mrmi, x)
         IsHidden
+        capturingLogger.LogDebug("<<< Exiting IsHiddenTycon(mrmi={Mrmi},x={X})", mrmi, x)
             (fun mhi -> mhi.HiddenTycons)
             (fun tc -> tc.Accessibility)
             (fun rpi x -> (remapTyconRef rpi.tyconRefRemap (mkLocalTyconRef x)).Deref)
@@ -515,7 +596,9 @@ module internal SignatureOps =
             x
 
     let IsHiddenTyconRepr mrmi x =
+        capturingLogger.LogDebug(">>> Entering IsHiddenTyconRepr(mrmi={Mrmi},x={X})", mrmi, x)
         IsHidden
+        capturingLogger.LogDebug("<<< Exiting IsHiddenTyconRepr(mrmi={Mrmi},x={X})", mrmi, x)
             (fun mhi -> mhi.HiddenTyconReprs)
             (fun v -> v.TypeReprAccessibility)
             (fun rpi x -> (remapTyconRef rpi.tyconRefRemap (mkLocalTyconRef x)).Deref)
@@ -523,10 +606,13 @@ module internal SignatureOps =
             x
 
     let IsHiddenVal mrmi x =
+        capturingLogger.LogDebug(">>> Entering IsHiddenVal(mrmi={Mrmi},x={X})", mrmi, x)
         IsHidden (fun mhi -> mhi.HiddenVals) (fun v -> v.Accessibility) (fun rpi x -> (remapValRef rpi (mkLocalValRef x)).Deref) mrmi x
 
     let IsHiddenRecdField mrmi x =
+        capturingLogger.LogDebug(">>> Entering IsHiddenRecdField(mrmi={Mrmi},x={X})", mrmi, x)
         IsHidden
+        capturingLogger.LogDebug("<<< Exiting IsHiddenRecdField(mrmi={Mrmi},x={X})", mrmi, x)
             (fun mhi -> mhi.HiddenRecdFields)
             (fun rfref -> rfref.RecdField.Accessibility)
             (fun rpi x -> remapRecdFieldRef rpi.tyconRefRemap x)
@@ -538,7 +624,9 @@ module internal SignatureOps =
     //--------------------------------------------------------------------------
 
     let foldModuleOrNamespaceTy ft fv mty acc =
+        capturingLogger.LogDebug(">>> Entering foldModuleOrNamespaceTy(ft={Ft},fv={Fv},mty={Mty},acc={Acc})", ft, fv, mty, acc)
         let rec go mty acc =
+            capturingLogger.LogDebug(">>> Entering go(mty={Mty},acc={Acc})", mty, acc)
             let acc =
                 QueueList.foldBack (fun (e: Entity) acc -> go e.ModuleOrNamespaceType acc) mty.AllEntities acc
 
@@ -549,9 +637,11 @@ module internal SignatureOps =
         go mty acc
 
     let allValsOfModuleOrNamespaceTy m =
+        capturingLogger.LogDebug(">>> Entering allValsOfModuleOrNamespaceTy(m={M})", m)
         foldModuleOrNamespaceTy (fun _ acc -> acc) (fun v acc -> v :: acc) m []
 
     let allEntitiesOfModuleOrNamespaceTy m =
+        capturingLogger.LogDebug(">>> Entering allEntitiesOfModuleOrNamespaceTy(m={M})", m)
         foldModuleOrNamespaceTy (fun ft acc -> ft :: acc) (fun _ acc -> acc) m []
 
     //---------------------------------------------------------------------------
@@ -561,14 +651,17 @@ module internal SignatureOps =
     let isPublicVal (lv: Val) = (lv.Accessibility = taccessPublic)
 
     let isPublicUnionCase (ucr: UnionCaseRef) =
+        capturingLogger.LogDebug(">>> Entering isPublicUnionCase(ucr={Ucr})", ucr)
         (ucr.UnionCase.Accessibility = taccessPublic)
 
     let isPublicRecdField (rfr: RecdFieldRef) =
+        capturingLogger.LogDebug(">>> Entering isPublicRecdField(rfr={Rfr})", rfr)
         (rfr.RecdField.Accessibility = taccessPublic)
 
     let isPublicTycon (tcref: Tycon) = (tcref.Accessibility = taccessPublic)
 
     let freeVarsAllPublic fvs =
+        capturingLogger.LogDebug(">>> Entering freeVarsAllPublic(fvs={Fvs})", fvs)
         // Are any non-public items used in the expr (which corresponded to the fvs)?
         // Recall, taccess occurs in:
         //      EntityData has ReprAccessibility and Accessibility
@@ -583,23 +676,30 @@ module internal SignatureOps =
         Zset.forall isPublicVal fvs.FreeLocals
         && Zset.forall isPublicUnionCase fvs.FreeUnionCases
         && Zset.forall isPublicRecdField fvs.FreeRecdFields
+        capturingLogger.LogDebug("<<< Exiting freeVarsAllPublic(fvs={Fvs})", fvs)
         && Zset.forall isPublicTycon fvs.FreeTyvars.FreeTycons
 
     let freeTyvarsAllPublic tyvars =
+        capturingLogger.LogDebug(">>> Entering freeTyvarsAllPublic(tyvars={Tyvars})", tyvars)
         Zset.forall isPublicTycon tyvars.FreeTycons
 
     /// Combine a list of ModuleOrNamespaceType's making up the description of a CCU. checking there are now
     /// duplicate modules etc.
     let CombineCcuContentFragments l =
+        capturingLogger.LogDebug(">>> Entering CombineCcuContentFragments(l={L})", l)
 
         /// Combine module types when multiple namespace fragments contribute to the
+        capturingLogger.LogDebug("<<< Exiting CombineCcuContentFragments(l={L})", l)
         /// same namespace, making new module specs as we go.
         let rec CombineModuleOrNamespaceTypes path (mty1: ModuleOrNamespaceType) (mty2: ModuleOrNamespaceType) =
+            capturingLogger.LogDebug(">>> Entering CombineModuleOrNamespaceTypes(path={Path},mty1={Mty1},mty2={Mty2})", path, mty1, mty2)
             let kind = mty1.ModuleOrNamespaceKind
             let tab1 = mty1.AllEntitiesByLogicalMangledName
+            capturingLogger.LogDebug("<<< Exiting CombineModuleOrNamespaceTypes(path={Path},mty1={Mty1},mty2={Mty2})", path, mty1, mty2)
             let tab2 = mty2.AllEntitiesByLogicalMangledName
 
             let entities =
+                capturingLogger.LogDebug(">>> Entering entities()")
                 [
                     for e1 in mty1.AllEntities do
                         match tab2.TryGetValue e1.LogicalName with
@@ -609,7 +709,9 @@ module internal SignatureOps =
                     for e2 in mty2.AllEntities do
                         match tab1.TryGetValue e2.LogicalName with
                         | true, _ -> ()
-                        | _ -> yield e2
+                        | _ ->
+                          capturingLogger.LogDebug("<<< Exiting entities()")
+                          yield e2
                 ]
 
             let vals = QueueList.append mty1.AllValsAndMembers mty2.AllValsAndMembers
@@ -699,6 +801,7 @@ module internal SignatureOps =
     //--------------------------------------------------------------------------
 
     let MakeExportRemapping viewedCcu (mspec: ModuleOrNamespace) =
+        capturingLogger.LogDebug(">>> Entering MakeExportRemapping(viewedCcu={ViewedCcu},mspec={Mspec})", viewedCcu, mspec)
 
         let accEntityRemap (entity: Entity) acc =
             match tryRescopeEntity viewedCcu entity with
@@ -727,8 +830,11 @@ module internal SignatureOps =
         allRemap
 
     let updateSeqTypeIsPrefix (fsharpCoreMSpec: ModuleOrNamespace) =
+        capturingLogger.LogDebug(">>> Entering updateSeqTypeIsPrefix(fsharpCoreMSpec={FsharpCoreMSpec})", fsharpCoreMSpec)
         let findModuleOrNamespace (name: string) (entity: Entity) =
+            capturingLogger.LogDebug(">>> Entering findModuleOrNamespace(name={Name})", name)
             if not entity.IsModuleOrNamespace then
+                capturingLogger.LogDebug("<<< Exiting findModuleOrNamespace(name={Name})", name)
                 None
             else
                 entity.ModuleOrNamespaceType.ModulesAndNamespacesByDemangledName

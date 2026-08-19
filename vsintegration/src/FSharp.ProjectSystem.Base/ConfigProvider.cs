@@ -29,6 +29,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [ComVisible(true)]
     public class ConfigProvider : IVsCfgProvider2, IVsProjectCfgProvider, IVsExtensibleObject
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private ProjectNode project;
         private EventSinkCollection cfgEventSinks = new EventSinkCollection();
         private List<KeyValuePair<KeyValuePair<string, string>, string>> newCfgProps = new List<KeyValuePair<KeyValuePair<string, string>, string>>();
@@ -63,7 +64,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal ConfigProvider(ProjectNode manager)
         {
+			Scope.LogDebug(">>> Entering ConfigProvider(manager={Manager})", manager);
             this.project = manager;
+			Scope.LogDebug("ConfigProvider(manager={Manager}): this.project → {Arg1}", manager, this.project);
+			Scope.LogDebug("ConfigProvider(manager={Manager}): project → {Project}", manager, project);
+			Scope.LogDebug("<<< Exiting ConfigProvider(manager={Manager})", manager);
         }
 
         /// <summary>
@@ -73,6 +78,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An instance of a ProjectConfig object.</returns>
         internal ProjectConfig GetProjectConfiguration(ConfigCanonicalName canonicalName)
         {
+			Scope.LogDebug(">>> Entering GetProjectConfiguration(canonicalName={CanonicalName})", canonicalName);
             // if we already created it, return the cached one
             if (configurationsList.ContainsKey(canonicalName))
             {
@@ -80,13 +86,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             ProjectConfig requestedConfiguration = CreateProjectConfiguration(canonicalName);
+			Scope.LogDebug("GetProjectConfiguration(canonicalName={CanonicalName}): requestedConfiguration → {RequestedConfiguration}", canonicalName, requestedConfiguration);
             configurationsList.Add(canonicalName, requestedConfiguration);
 
+			Scope.LogDebug("<<< Exiting GetProjectConfiguration(canonicalName={CanonicalName})", canonicalName);
             return requestedConfiguration;
         }
 
         internal virtual ProjectConfig CreateProjectConfiguration(ConfigCanonicalName canonicalName)
         {
+			Scope.LogDebug(">>> Entering CreateProjectConfiguration(canonicalName={CanonicalName})", canonicalName);
+			Scope.LogDebug("<<< Exiting CreateProjectConfiguration(canonicalName={CanonicalName})", canonicalName);
             return new ProjectConfig(this.project, canonicalName);
         }
 
@@ -98,12 +108,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int OpenProjectCfg(string projectCfgCanonicalName, out IVsProjectCfg projectCfg)
         {
+			Scope.LogDebug(">>> Entering OpenProjectCfg(projectCfgCanonicalName={ProjectCfgCanonicalName})", projectCfgCanonicalName);
             if (projectCfgCanonicalName == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from OpenProjectCfg(projectCfgCanonicalName={ProjectCfgCanonicalName})", projectCfgCanonicalName);
                 throw new ArgumentNullException("projectCfgCanonicalName");
             }
 
             projectCfg = null;
+			Scope.LogDebug("OpenProjectCfg(projectCfgCanonicalName={ProjectCfgCanonicalName}): projectCfg → {ProjectCfg}", projectCfgCanonicalName, projectCfg);
 
             // Be robust in release
             if (projectCfgCanonicalName == null)
@@ -117,6 +130,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             string[] configs = GetPropertiesConditionedOn(ProjectFileConstants.Configuration);
             string[] platforms = GetPropertiesConditionedOn(ProjectFileConstants.Platform);
             var configCanonicalName = new ConfigCanonicalName(projectCfgCanonicalName);
+			Scope.LogDebug("OpenProjectCfg(projectCfgCanonicalName={ProjectCfgCanonicalName}): configCanonicalName → {ConfigCanonicalName}", projectCfgCanonicalName, configCanonicalName);
 
             foreach (string config in configs)
             {
@@ -137,6 +151,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting OpenProjectCfg(projectCfgCanonicalName={ProjectCfgCanonicalName})", projectCfgCanonicalName);
             return VSConstants.E_INVALIDARG;
         }
 
@@ -147,7 +162,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int get_UsesIndependentConfigurations(out int usesIndependentConfigurations)
         {
+			Scope.LogDebug(">>> Entering get_UsesIndependentConfigurations()");
             usesIndependentConfigurations = 1;
+			Scope.LogDebug("get_UsesIndependentConfigurations(): usesIndependentConfigurations → {UsesIndependentConfigurations}", usesIndependentConfigurations);
+			Scope.LogDebug("<<< Exiting get_UsesIndependentConfigurations()");
             return VSConstants.S_OK;
         }
 
@@ -161,17 +179,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int AddCfgsOfCfgName(string name, string cloneName, int fPrivate)
         {
+			Scope.LogDebug(">>> Entering AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate})", name, cloneName, fPrivate);
             // We need to QE/QS the project file
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate})", name, cloneName, fPrivate);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
             // Get all configs
             this.project.BuildProject.ReevaluateIfNecessary();
             List<Microsoft.Build.Construction.ProjectPropertyGroupElement> configGroup = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>(this.project.BuildProject.Xml.PropertyGroups);
+			Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): configGroup → {ConfigGroup}", name, cloneName, fPrivate, configGroup);
             // platform -> property group
             var configToClone = new Dictionary<string,Microsoft.Build.Construction.ProjectPropertyGroupElement>(StringComparer.Ordinal);
+			Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): configToClone → {ConfigToClone}", name, cloneName, fPrivate, configToClone);
 
 
             if (cloneName != null)
@@ -183,6 +205,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (currentConfig.Condition == null || currentConfig.Condition.Length == 0)
                         continue;
                     var configCanonicalName = ConfigCanonicalName.OfCondition(currentConfig.Condition);
+					Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): configCanonicalName → {ConfigCanonicalName}", name, cloneName, fPrivate, configCanonicalName);
 
                     // Skip if it isn't the group we want
                     if (String.Compare(configCanonicalName.ConfigName, cloneName, StringComparison.OrdinalIgnoreCase) != 0)
@@ -195,6 +218,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
 
             var platforms = GetPlatformsFromProject();
+			Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): platforms → {Platforms}", name, cloneName, fPrivate, platforms);
             if (platforms.Length == 0) platforms = new[] { String.Empty };
 
             foreach (var platform in platforms)
@@ -202,8 +226,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // If we have any property groups to clone, and we do not have source for this platform, skip
                 if (configToClone.Count > 0 && !configToClone.ContainsKey(platform)) continue;
                 var newCanonicalName = new ConfigCanonicalName(name, platform);
+				Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): newCanonicalName → {NewCanonicalName}", name, cloneName, fPrivate, newCanonicalName);
 
                 Microsoft.Build.Construction.ProjectPropertyGroupElement newConfig = null;
+				Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): newConfig → {NewConfig}", name, cloneName, fPrivate, newConfig);
                 if (configToClone.ContainsKey(platform))
                 {
                     // Clone the configuration settings
@@ -231,25 +257,32 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // Set the condition that will define the new configuration
                 string newCondition = newCanonicalName.ToMSBuildCondition();
+				Scope.LogDebug("AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate}): newConfig.Condition → {Arg3}", name, cloneName, fPrivate, newConfig.Condition);
                 newConfig.Condition = newCondition;
             }
             NotifyOnCfgNameAdded(name);
+			Scope.LogDebug("<<< Exiting AddCfgsOfCfgName(name={Name},cloneName={CloneName},fPrivate={FPrivate})", name, cloneName, fPrivate);
             return VSConstants.S_OK;
         }
 
 
         private void PopulateEmptyConfig(ref Microsoft.Build.Construction.ProjectPropertyGroupElement newConfig)
         {
+			Scope.LogDebug(">>> Entering PopulateEmptyConfig(newConfig={NewConfig})", newConfig);
             newConfig = this.project.BuildProject.Xml.AddPropertyGroup();
             // Get the list of property name, condition value from the config provider
+			Scope.LogDebug("PopulateEmptyConfig(newConfig={NewConfig}): newConfig → {NewConfig1}", newConfig, newConfig);
             IList<KeyValuePair<KeyValuePair<string, string>, string>> propVals = this.NewConfigProperties;
             foreach (KeyValuePair<KeyValuePair<string, string>, string> data in propVals)
             {
                 KeyValuePair<string, string> propData = data.Key;
                 string value = data.Value;
                 Microsoft.Build.Construction.ProjectPropertyElement newProperty = newConfig.AddProperty(propData.Key, value);
+				Scope.LogDebug("PopulateEmptyConfig(newConfig={NewConfig}): newProperty → {NewProperty}", newConfig, newProperty);
                 if (!String.IsNullOrEmpty(propData.Value))
                     newProperty.Condition = propData.Value;
+					Scope.LogDebug("PopulateEmptyConfig(newConfig={NewConfig}): newProperty.Condition → {Arg1}", newConfig, newProperty.Condition);
+			Scope.LogDebug("<<< Exiting PopulateEmptyConfig(newConfig={NewConfig})", newConfig);
             }
 
         }
@@ -257,10 +290,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private void AddOutputPath(Microsoft.Build.Construction.ProjectPropertyGroupElement newConfig, string configName)
         {
+			Scope.LogDebug(">>> Entering AddOutputPath(newConfig={NewConfig},configName={ConfigName})", newConfig, configName);
             //add the output path
             string outputBasePath = this.ProjectMgr.OutputBaseRelativePath;
+			Scope.LogDebug("AddOutputPath(newConfig={NewConfig},configName={ConfigName}): outputBasePath → {OutputBasePath}", newConfig, configName, outputBasePath);
             if (outputBasePath.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
                 outputBasePath = Path.GetDirectoryName(outputBasePath);
+			Scope.LogDebug("<<< Exiting AddOutputPath(newConfig={NewConfig},configName={ConfigName})", newConfig, configName);
             newConfig.AddProperty("OutputPath", Path.Combine(outputBasePath, configName) + Path.DirectorySeparatorChar.ToString());
 
         }
@@ -273,17 +309,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int AddCfgsOfPlatformName(string platformName, string clonePlatformName)
         {
+			Scope.LogDebug(">>> Entering AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName})", platformName, clonePlatformName);
             // We need to QE/QS the project file
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName})", platformName, clonePlatformName);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
             // Get all configs
             this.project.BuildProject.ReevaluateIfNecessary();
             List<Microsoft.Build.Construction.ProjectPropertyGroupElement> configGroup = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>(this.project.BuildProject.Xml.PropertyGroups);
+			Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): configGroup → {ConfigGroup}", platformName, clonePlatformName, configGroup);
             // configName -> property group
             var configToClone = new Dictionary<string, Microsoft.Build.Construction.ProjectPropertyGroupElement>(StringComparer.Ordinal);
+			Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): configToClone → {ConfigToClone}", platformName, clonePlatformName, configToClone);
 
 
             if (clonePlatformName != null)
@@ -295,6 +335,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (currentConfig.Condition == null || currentConfig.Condition.Length == 0)
                         continue;
                     var configCanonicalName = ConfigCanonicalName.OfCondition(currentConfig.Condition);
+					Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): configCanonicalName → {ConfigCanonicalName}", platformName, clonePlatformName, configCanonicalName);
 
                     // Skip if it isn't the group we want
                     if (!configCanonicalName.MatchesPlatform(clonePlatformName))
@@ -307,6 +348,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
 
             var configNames = GetPropertiesConditionedOn(ProjectFileConstants.Configuration);
+			Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): configNames → {ConfigNames}", platformName, clonePlatformName, configNames);
             if (configNames.Length == 0) return VSConstants.E_FAIL;
 
             foreach (var configName in configNames)
@@ -314,8 +356,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // If we have any property groups to clone, and we do not have source for this config, skip
                 if (configToClone.Count > 0 && !configToClone.ContainsKey(configName)) continue;
                 var newCanonicalName = new ConfigCanonicalName(configName, platformName);
+				Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): newCanonicalName → {NewCanonicalName}", platformName, clonePlatformName, newCanonicalName);
 
                 Microsoft.Build.Construction.ProjectPropertyGroupElement newConfig = null;
+				Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): newConfig → {NewConfig}", platformName, clonePlatformName, newConfig);
                 if (configToClone.ContainsKey(configName))
                 {
                     // Clone the configuration settings
@@ -340,9 +384,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // Set the condition that will define the new configuration
                 string newCondition = newCanonicalName.ToMSBuildCondition();
+				Scope.LogDebug("AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName}): newConfig.Condition → {Arg2}", platformName, clonePlatformName, newConfig.Condition);
                 newConfig.Condition = newCondition;
             }
             NotifyOnPlatformNameAdded(platformName);
+			Scope.LogDebug("<<< Exiting AddCfgsOfPlatformName(platformName={PlatformName},clonePlatformName={ClonePlatformName})", platformName, clonePlatformName);
             return VSConstants.S_OK;
 
         }
@@ -354,14 +400,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int DeleteCfgsOfCfgName(string name)
         {
+			Scope.LogDebug(">>> Entering DeleteCfgsOfCfgName(name={Name})", name);
             // We need to QE/QS the project file
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from DeleteCfgsOfCfgName(name={Name})", name);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
             if (name == null)
             {
+				var __logStart = System.Diagnostics.Stopwatch.StartNew();
+				Scope.LogInformation("DeleteCfgsOfCfgName(name)={Name}: find query executed in {Arg1} ms", name, __logStart.ElapsedMilliseconds);
                 Debug.Fail(String.Format(CultureInfo.CurrentCulture, "Name of the configuration should not be null if you want to delete it from project: {0}", MSBuildProject.GetFullPath((this.project.BuildProject))));
                 // The configuration " '$(Configuration)' ==  " does not exist, so technically the goal
                 // is achieved so return S_OK
@@ -370,11 +420,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             this.project.BuildProject.ReevaluateIfNecessary();
             var configGroups = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>(this.project.BuildProject.Xml.PropertyGroups);
+			Scope.LogDebug("DeleteCfgsOfCfgName(name={Name}): configGroups → {ConfigGroups}", name, configGroups);
             var groupsToDelete = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>();
+			Scope.LogDebug("DeleteCfgsOfCfgName(name={Name}): groupsToDelete → {GroupsToDelete}", name, groupsToDelete);
 
             foreach (var config in configGroups)
             {
                 var configCanonicalName = ConfigCanonicalName.OfCondition(config.Condition);
+				Scope.LogDebug("DeleteCfgsOfCfgName(name={Name}): configCanonicalName → {ConfigCanonicalName}", name, configCanonicalName);
                 if (configCanonicalName.MatchesConfigName(name))
                 {
                     groupsToDelete.Add(config);
@@ -389,6 +442,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             NotifyOnCfgNameDeleted(name);
 
+			Scope.LogDebug("<<< Exiting DeleteCfgsOfCfgName(name={Name})", name);
             return VSConstants.S_OK;
         }
 
@@ -399,25 +453,32 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int DeleteCfgsOfPlatformName(string platName)
         {
+			Scope.LogDebug(">>> Entering DeleteCfgsOfPlatformName(platName={PlatName})", platName);
             // We need to QE/QS the project file
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from DeleteCfgsOfPlatformName(platName={PlatName})", platName);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
             if (platName == null)
             {
+				var __logStart = System.Diagnostics.Stopwatch.StartNew();
+				Scope.LogInformation("DeleteCfgsOfPlatformName(platName)={PlatName}: find query executed in {Arg1} ms", platName, __logStart.ElapsedMilliseconds);
                 Debug.Fail(String.Format(CultureInfo.CurrentCulture, "Name of the platform should not be null if you want to delete it from project: {0}", MSBuildProject.GetFullPath((this.project.BuildProject))));
                 return VSConstants.S_OK;
             }
 
             this.project.BuildProject.ReevaluateIfNecessary();
             var configGroups = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>(this.project.BuildProject.Xml.PropertyGroups);
+			Scope.LogDebug("DeleteCfgsOfPlatformName(platName={PlatName}): configGroups → {ConfigGroups}", platName, configGroups);
             var groupsToDelete = new List<Microsoft.Build.Construction.ProjectPropertyGroupElement>();
+			Scope.LogDebug("DeleteCfgsOfPlatformName(platName={PlatName}): groupsToDelete → {GroupsToDelete}", platName, groupsToDelete);
 
             foreach (var config in configGroups)
             {
                 var configCanonicalName = ConfigCanonicalName.OfCondition(config.Condition);
+				Scope.LogDebug("DeleteCfgsOfPlatformName(platName={PlatName}): configCanonicalName → {ConfigCanonicalName}", platName, configCanonicalName);
                 if (configCanonicalName.MatchesPlatform(platName))
                 {
                     groupsToDelete.Add(config);
@@ -432,6 +493,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             NotifyOnPlatformNameDeleted(platName);
 
+			Scope.LogDebug("<<< Exiting DeleteCfgsOfPlatformName(platName={PlatName})", platName);
             return VSConstants.S_OK;
 
         }
@@ -446,6 +508,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetCfgNames(uint celt, string[] names, uint[] actual)
         {
+			Scope.LogDebug(">>> Entering GetCfgNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             // get's called twice, once for allocation, then for retrieval            
             int i = 0;
 
@@ -453,6 +516,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (configList.Length == 0)
             {
                 configList = new[] { ProjectConfig.Debug };
+				Scope.LogDebug("GetCfgNames(celt={Celt},names={Names},actual={Actual}): configList → {ConfigList}", celt, names, actual, configList);
             }
 
             if (names != null)
@@ -472,6 +536,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 actual[0] = (uint)i;
             }
 
+			Scope.LogDebug("<<< Exiting GetCfgNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             return VSConstants.S_OK;
         }
 
@@ -484,9 +549,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetCfgOfName(string name, string platName, out IVsCfg cfg)
         {
+			Scope.LogDebug(">>> Entering GetCfgOfName(name={Name},platName={PlatName})", name, platName);
             cfg = null;
             cfg = this.GetProjectConfiguration(new ConfigCanonicalName(name, platName));
 
+			Scope.LogDebug("GetCfgOfName(name={Name},platName={PlatName}): cfg → {Cfg}", name, platName, cfg);
+			Scope.LogDebug("<<< Exiting GetCfgOfName(name={Name},platName={PlatName})", name, platName);
             return VSConstants.S_OK;
         }
 
@@ -498,6 +566,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetCfgProviderProperty(int propid, out object var)
         {
+			Scope.LogDebug(">>> Entering GetCfgProviderProperty(propid={Propid})", propid);
             var = false;
             switch ((__VSCFGPROPID)propid)
             {
@@ -521,6 +590,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     var = true;
                     break;
             }
+			Scope.LogDebug("<<< Exiting GetCfgProviderProperty(propid={Propid})", propid);
             return VSConstants.S_OK;
         }
 
@@ -534,6 +604,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetCfgs(uint celt, IVsCfg[] a, uint[] actual, uint[] flags)
         {
+			Scope.LogDebug(">>> Entering GetCfgs(celt={Celt},a={A},actual={Actual},flags={Flags})", celt, a, actual, flags);
             if (flags != null)
                 flags[0] = 0;
 
@@ -543,10 +614,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (configList.Length == 0)
             {
                 configList = new[] { ProjectConfig.Debug };
+				Scope.LogDebug("GetCfgs(celt={Celt},a={A},actual={Actual},flags={Flags}): configList → {ConfigList}", celt, a, actual, flags, configList);
             }
             if (platforms.Length == 0)
             {
                 platforms = new[] { ProjectConfig.AnyCPU };
+				Scope.LogDebug("GetCfgs(celt={Celt},a={A},actual={Actual},flags={Flags}): platforms → {Platforms}", celt, a, actual, flags, platforms);
             }
 
             if (a != null)
@@ -571,6 +644,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (actual != null)
                 actual[0] = (uint)i;
 
+			Scope.LogDebug("<<< Exiting GetCfgs(celt={Celt},a={A},actual={Actual},flags={Flags})", celt, a, actual, flags);
             return VSConstants.S_OK;
         }
 
@@ -583,7 +657,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetPlatformNames(uint celt, string[] names, uint[] actual)
         {
+			Scope.LogDebug(">>> Entering GetPlatformNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             string[] platforms = this.GetPlatformsFromProject();
+			Scope.LogDebug("<<< Exiting GetPlatformNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             return GetPlatforms(celt, names, actual, platforms);
         }
 
@@ -596,7 +672,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int GetSupportedPlatformNames(uint celt, string[] names, uint[] actual)
         {
+			Scope.LogDebug(">>> Entering GetSupportedPlatformNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             string[] platforms = this.GetSupportedPlatformsFromProject();
+			Scope.LogDebug("<<< Exiting GetSupportedPlatformNames(celt={Celt},names={Names},actual={Actual})", celt, names, actual);
             return GetPlatforms(celt, names, actual, platforms);
         }
 
@@ -608,6 +686,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int RenameCfgsOfCfgName(string old, string newname)
         {
+			Scope.LogDebug(">>> Entering RenameCfgsOfCfgName(old={Old},newname={Newname})", old, newname);
             this.project.BuildProject.ReevaluateIfNecessary();
             foreach (var config in this.project.BuildProject.Xml.PropertyGroups)
             {
@@ -616,24 +695,30 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     continue;
 
                 var configCanonicalName = ConfigCanonicalName.OfCondition(config.Condition);
+				Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): configCanonicalName → {ConfigCanonicalName}", old, newname, configCanonicalName);
                 // Skip if it isn't the group we want
                 if (!configCanonicalName.MatchesConfigName(old))
                     continue;
 
                 var newCanonicalName = new ConfigCanonicalName(newname, configCanonicalName.Platform);
+				Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): newCanonicalName → {NewCanonicalName}", old, newname, newCanonicalName);
                 // Change the name 
                 config.Condition = newCanonicalName.ToMSBuildCondition();
                 var propertyCollection = config.Properties;
                 var outputPathProperty = propertyCollection.Where(p => p.Name == ProjectFileConstants.OutputPath).FirstOrDefault();
+				Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): outputPathProperty → {OutputPathProperty}", old, newname, outputPathProperty);
                 if (outputPathProperty != null)
                 {
                     string outputBasePath = this.ProjectMgr.OutputBaseRelativePath;
+					Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): outputBasePath → {OutputBasePath}", old, newname, outputBasePath);
                     if (outputBasePath.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
                         outputBasePath = Path.GetDirectoryName(outputBasePath);
                     var expectedOutputPathValue = Path.Combine(outputBasePath, old);
+					Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): expectedOutputPathValue → {ExpectedOutputPathValue}", old, newname, expectedOutputPathValue);
                     if (String.Equals(expectedOutputPathValue, outputPathProperty.Value, StringComparison.OrdinalIgnoreCase))
                     {
                         var newOutputPathValue = Path.Combine(outputBasePath, newname);
+						Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): newOutputPathValue → {NewOutputPathValue}", old, newname, newOutputPathValue);
                         config.SetProperty(ProjectFileConstants.OutputPath, newOutputPathValue);
                     }
                 }
@@ -645,11 +730,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     configurationsList.Add(newCanonicalName, configuration);
                     // notify the configuration of its new name
                     configuration.ConfigName = newname;
+					Scope.LogDebug("RenameCfgsOfCfgName(old={Old},newname={Newname}): configuration.ConfigName → {Arg2}", old, newname, configuration.ConfigName);
                 }                
 
             }
             NotifyOnCfgNameRenamed(old, newname);
 
+			Scope.LogDebug("<<< Exiting RenameCfgsOfCfgName(old={Old},newname={Newname})", old, newname);
             return VSConstants.S_OK;
         }
 
@@ -660,7 +747,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int UnadviseCfgProviderEvents(uint cookie)
         {
+			Scope.LogDebug(">>> Entering UnadviseCfgProviderEvents(cookie=<redacted>)");
             this.cfgEventSinks.RemoveAt(cookie);
+			Scope.LogDebug("<<< Exiting UnadviseCfgProviderEvents(cookie=<redacted>)");
             return VSConstants.S_OK;
         }
 
@@ -672,7 +761,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public virtual int AdviseCfgProviderEvents(IVsCfgProviderEvents sink, out uint cookie)
         {
+			Scope.LogDebug(">>> Entering AdviseCfgProviderEvents(sink={Sink})", sink);
             cookie = this.cfgEventSinks.Add(sink);
+			Scope.LogDebug("AdviseCfgProviderEvents(sink={Sink}): cookie → {Cookie}", sink, cookie);
+			Scope.LogDebug("<<< Exiting AdviseCfgProviderEvents(sink={Sink})", sink);
             return VSConstants.S_OK;
         }
 
@@ -684,10 +776,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>S_OK if successful</returns>
         public virtual int GetAutomationObject(string configurationName, out object configurationProperties)
         {
+			Scope.LogDebug(">>> Entering GetAutomationObject(configurationName={ConfigurationName})", configurationName);
             //Init out param
             configurationProperties = null;
 
+			Scope.LogDebug("GetAutomationObject(configurationName={ConfigurationName}): configurationProperties → {ConfigurationProperties}", configurationName, configurationProperties);
             var canonicalCfgName = new ConfigCanonicalName(configurationName);
+			Scope.LogDebug("GetAutomationObject(configurationName={ConfigurationName}): canonicalCfgName → {CanonicalCfgName}", configurationName, canonicalCfgName);
 
             // Get the configuration
             IVsCfg cfg;
@@ -696,6 +791,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Get the properties of the configuration
             configurationProperties = ((ProjectConfig)cfg).ConfigurationProperties;
 
+			Scope.LogDebug("<<< Exiting GetAutomationObject(configurationName={ConfigurationName})", configurationName);
             return VSConstants.S_OK;
 
         }
@@ -706,10 +802,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="name">The name of configuration just added.</param>
         private void NotifyOnCfgNameAdded(string name)
         {
+			Scope.LogDebug(">>> Entering NotifyOnCfgNameAdded(name={Name})", name);
             foreach (IVsCfgProviderEvents sink in this.cfgEventSinks)
             {
                 ErrorHandler.ThrowOnFailure(sink.OnCfgNameAdded(name));
             }
+			Scope.LogDebug("<<< Exiting NotifyOnCfgNameAdded(name={Name})", name);
         }
 
         /// <summary>
@@ -718,10 +816,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="name">The name of the configuration.</param>
         private void NotifyOnCfgNameDeleted(string name)
         {
+			Scope.LogDebug(">>> Entering NotifyOnCfgNameDeleted(name={Name})", name);
             foreach (IVsCfgProviderEvents sink in this.cfgEventSinks)
             {
                 ErrorHandler.ThrowOnFailure(sink.OnCfgNameDeleted(name));
             }
+			Scope.LogDebug("<<< Exiting NotifyOnCfgNameDeleted(name={Name})", name);
         }
 
 
@@ -732,10 +832,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="newName">New configuration name</param>
         private void NotifyOnCfgNameRenamed(string oldName, string newName)
         {
+			Scope.LogDebug(">>> Entering NotifyOnCfgNameRenamed(oldName={OldName},newName={NewName})", oldName, newName);
             foreach (IVsCfgProviderEvents sink in this.cfgEventSinks)
             {
                 ErrorHandler.ThrowOnFailure(sink.OnCfgNameRenamed(oldName, newName));
             }
+			Scope.LogDebug("<<< Exiting NotifyOnCfgNameRenamed(oldName={OldName},newName={NewName})", oldName, newName);
         }
 
         /// <summary>
@@ -745,10 +847,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         private void NotifyOnPlatformNameAdded(string platformName)
         {
+			Scope.LogDebug(">>> Entering NotifyOnPlatformNameAdded(platformName={PlatformName})", platformName);
             foreach (IVsCfgProviderEvents sink in this.cfgEventSinks)
             {
                 ErrorHandler.ThrowOnFailure(sink.OnPlatformNameAdded(platformName));
             }
+			Scope.LogDebug("<<< Exiting NotifyOnPlatformNameAdded(platformName={PlatformName})", platformName);
         }
 
         /// <summary>
@@ -758,10 +862,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         private void NotifyOnPlatformNameDeleted(string platformName)
         {
+			Scope.LogDebug(">>> Entering NotifyOnPlatformNameDeleted(platformName={PlatformName})", platformName);
             foreach (IVsCfgProviderEvents sink in this.cfgEventSinks)
             {
                 ErrorHandler.ThrowOnFailure(sink.OnPlatformNameDeleted(platformName));
             }
+			Scope.LogDebug("<<< Exiting NotifyOnPlatformNameDeleted(platformName={PlatformName})", platformName);
         }
 
         /// <summary>
@@ -770,10 +876,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An array of platform names.</returns>
         private string[] GetPlatformsFromProject()
         {
+			Scope.LogDebug(">>> Entering GetPlatformsFromProject()");
             string[] platforms = GetPropertiesConditionedOn(ProjectFileConstants.Platform);
             if (platforms.Length == 0)
             {
                 platforms = new[] { ProjectConfig.AnyCPU };
+				Scope.LogDebug("GetPlatformsFromProject(): platforms → {Platforms}", platforms);
             }
 
             for (int i = 0; i < platforms.Length; i++)
@@ -781,6 +889,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 platforms[i] = new ConfigCanonicalName("", platforms[i]).Platform;
             }
 
+			Scope.LogDebug("<<< Exiting GetPlatformsFromProject()");
             return platforms;
         }
 
@@ -790,8 +899,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An array of supported platform names.</returns>
         private string[] GetSupportedPlatformsFromProject()
         {
+			Scope.LogDebug(">>> Entering GetSupportedPlatformsFromProject()");
             this.project.BuildProject.ReevaluateIfNecessary();
             string platforms = this.ProjectMgr.BuildProject.GetPropertyValue(ProjectFileConstants.AvailablePlatforms);
+			Scope.LogDebug("GetSupportedPlatformsFromProject(): platforms → {Platforms}", platforms);
 
             if (platforms == null)
             {
@@ -800,6 +911,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (platforms.Contains(","))
             {
+			Scope.LogDebug("<<< Exiting GetSupportedPlatformsFromProject()");
                 return platforms.Split(',');
             }
 
@@ -818,11 +930,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <devremark>The platforms array is never null. It is assured by the callers.</devremark>
         private static int GetPlatforms(uint celt, string[] names, uint[] actual, string[] platforms)
         {
+			Scope.LogDebug(">>> Entering GetPlatforms(celt={Celt},names={Names},actual={Actual},platforms={Platforms})", celt, names, actual, platforms);
             Debug.Assert(platforms != null, "The platforms array should never be null");
             if (names == null)
             {
                 if (actual == null || actual.Length == 0)
                 {
+					Scope.LogWarning("Throwing ArgumentException from GetPlatforms(celt={Celt},names={Names},actual={Actual},platforms={Platforms})", celt, names, actual, platforms);
                     throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "actual");
                 }
 
@@ -855,6 +969,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (celt > returned)
             {
+			Scope.LogDebug("<<< Exiting GetPlatforms(celt={Celt},names={Names},actual={Actual},platforms={Platforms})", celt, names, actual, platforms);
                 return VSConstants.S_FALSE;
             }
 
@@ -866,9 +981,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private string[] GetPropertiesConditionedOn(string constant)
         {
+			Scope.LogDebug(">>> Entering GetPropertiesConditionedOn(constant={Constant})", constant);
             List<string> configurations;            
             this.project.BuildProject.ReevaluateIfNecessary();
             this.project.BuildProject.ConditionedProperties.TryGetValue(constant, out configurations);
+			Scope.LogDebug("<<< Exiting GetPropertiesConditionedOn(constant={Constant})", constant);
             return (configurations == null) ? new string[] { } : configurations.ToArray();
         }
     }

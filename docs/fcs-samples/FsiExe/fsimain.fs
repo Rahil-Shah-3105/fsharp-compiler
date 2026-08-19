@@ -23,7 +23,9 @@ open System.Windows.Forms
 
 open FSharp.Compiler.Interactive.Shell
 open FSharp.Compiler
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "55"
 
 [<assembly: System.Runtime.InteropServices.ComVisible(false)>]
@@ -32,7 +34,9 @@ do()
 
 /// Set the current ui culture for the current thread.
 let internal SetCurrentUICultureForThread (lcid : int option) =
+    LogRiteLogging._logger.LogDebug(">>> Entering SetCurrentUICultureForThread(lcid={Lcid})", lcid)
     match lcid with
+      LogRiteLogging._logger.LogDebug("<<< Exiting SetCurrentUICultureForThread(lcid={Lcid})", lcid)
     | Some n -> Thread.CurrentThread.CurrentUICulture <- new CultureInfo(n)
     | None -> ()
 
@@ -47,14 +51,19 @@ type internal DummyForm() =
 #if USE_WINFORMS_EVENT_LOOP
 /// This is the event loop implementation for winforms
 let WinFormsEventLoop(lcid : int option) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering WinFormsEventLoop(lcid={Lcid})", lcid)
     let mainForm = new DummyForm() 
     do mainForm.DoCreateHandle();
+    LogRiteLogging._logger.LogDebug("WinFormsEventLoop(lcid={Lcid}): mainForm → {MainForm}", lcid, mainForm)
     // Set the default thread exception handler
     let restart = ref false
+    LogRiteLogging._logger.LogDebug("<<< Exiting WinFormsEventLoop(lcid={Lcid})", lcid)
     { new FSharp.Compiler.Interactive.IEventLoop with
          member x.Run() =  
+             LogRiteLogging._logger.LogDebug(">>> Entering Run()")
              restart := false
              Application.Run()
+             LogRiteLogging._logger.LogDebug("<<< Exiting Run()")
              !restart
          member x.Invoke (f: unit -> 'T) : 'T =   
             if not mainForm.InvokeRequired then 
@@ -94,7 +103,9 @@ let WinFormsEventLoop(lcid : int option) =
 #endif
 
 let StartServer (fsiSession : FsiEvaluationSession) (fsiServerName) = 
+    LogRiteLogging._logger.LogDebug(">>> Entering StartServer(fsiSession={FsiSession})", fsiSession)
     let server =
+        LogRiteLogging._logger.LogDebug(">>> Entering server()")
         {new Server.Shared.FSharpInteractiveServer() with
            member this.Interrupt() = 
             //printf "FSI-SERVER: received CTRL-C request...\n"
@@ -113,7 +124,9 @@ let StartServer (fsiSession : FsiEvaluationSession) (fsiServerName) =
 //----------------------------------------------------------------------------
 
 let internal TrySetUnhandledExceptionMode() =  
+    LogRiteLogging._logger.LogDebug(">>> Entering TrySetUnhandledExceptionMode()")
     let i = ref 0 // stop inlining 
+    LogRiteLogging._logger.LogDebug("<<< Exiting TrySetUnhandledExceptionMode()")
     try 
       Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException) 
     with _ -> 
@@ -124,14 +137,18 @@ let internal TrySetUnhandledExceptionMode() =
 [<STAThread()>]    
 [<LoaderOptimization(LoaderOptimization.MultiDomainHost)>]     
 let MainMain argv = 
+  LogRiteLogging._logger.LogDebug(">>> Entering MainMain(argv={Argv})", argv)
   ignore argv
   let argv = System.Environment.GetCommandLineArgs()
+  LogRiteLogging._logger.LogDebug("MainMain(argv={Argv}): argv → {Argv1}", argv, argv)
 
   let isShadowCopy x = (x = "/shadowcopyreferences" || x = "--shadowcopyreferences" || x = "/shadowcopyreferences+" || x = "--shadowcopyreferences+")
+  LogRiteLogging._logger.LogDebug("<<< Exiting MainMain(argv={Argv})", argv)
   if AppDomain.CurrentDomain.IsDefaultAppDomain() && argv |> Array.exists isShadowCopy then
       let setupInformation = AppDomain.CurrentDomain.SetupInformation
       setupInformation.ShadowCopyFiles <- "true"
       let helper = AppDomain.CreateDomain("FSI_Domain", null, setupInformation)
+      LogRiteLogging._logger.LogDebug("MainMain(argv={Argv}): helper → {Helper}", argv, helper)
       helper.ExecuteAssemblyByName(Assembly.GetExecutingAssembly().GetName()) 
   else
     // When VFSI is running, set the input/output encoding to UTF8.
@@ -151,8 +168,11 @@ let MainMain argv =
     try
         let console = new FSharp.Compiler.Interactive.ReadLineConsole()
         let getConsoleReadLine (probeToSeeIfConsoleWorks) = 
+            LogRiteLogging._logger.LogDebug(">>> Entering getConsoleReadLine(probeToSeeIfConsoleWorks={ProbeToSeeIfConsoleWorks})", probeToSeeIfConsoleWorks)
             let consoleIsOperational =
+              LogRiteLogging._logger.LogDebug(">>> Entering consoleIsOperational()")
               if probeToSeeIfConsoleWorks then 
+                    LogRiteLogging._logger.LogDebug("<<< Exiting consoleIsOperational()")
                     //if progress then fprintfn outWriter "probing to see if console works..."
                     try
                         // Probe to see if the console looks functional on this version of .NET
@@ -177,6 +197,7 @@ let MainMain argv =
         let fsiConfig0 = FsiEvaluationSession.GetDefaultConfiguration()
 #endif        
         let rec fsiConfig = 
+            LogRiteLogging._logger.LogDebug(">>> Entering fsiConfig()")
             { // Update the configuration to include 'StartServer' and 'OptionalConsoleReadLine'
               new FsiEvaluationSessionHostConfig () with 
                 member __.FormatProvider = fsiConfig0.FormatProvider
@@ -198,6 +219,7 @@ let MainMain argv =
                 member __.StartServer(fsiServerName) = StartServer fsiSession fsiServerName
                 
                 // Connect the configuration through to the 'fsi' Event loop
+                LogRiteLogging._logger.LogDebug("<<< Exiting fsiConfig()")
                 member __.GetOptionalConsoleReadLine(probe) = getConsoleReadLine(probe) }
 
         and fsiSession = FsiEvaluationSession.Create (fsiConfig, argv, Console.In, Console.Out, Console.Error)

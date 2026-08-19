@@ -19,6 +19,7 @@ open Microsoft.VisualStudio.Text.PatternMatching
 open FSharp.Compiler.EditorServices
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpNavigateToSearchService>); Shared>]
 type internal FSharpNavigateToSearchService
     [<ImportingConstructor>]
@@ -35,7 +36,9 @@ type internal FSharpNavigateToSearchService
 
     let getNavigableItems (document: Document) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering getNavigableItems(document={Document})", document)
             let! ct = CancellableTask.getCancellationToken ()
+            _logBlock.LogDebug("<<< Exiting getNavigableItems(document={Document})", document)
             let! currentVersion = document.GetTextVersionAsync(ct)
 
             match cache.TryGetValue document.Id with
@@ -48,6 +51,7 @@ type internal FSharpNavigateToSearchService
         }
 
     let kindsProvided =
+        _logBlock.LogDebug(">>> Entering kindsProvided()")
         ImmutableHashSet.Create(
             FSharpNavigateToItemKind.Module,
             FSharpNavigateToItemKind.Class,
@@ -55,11 +59,14 @@ type internal FSharpNavigateToSearchService
             FSharpNavigateToItemKind.Property,
             FSharpNavigateToItemKind.Method,
             FSharpNavigateToItemKind.Enum,
+            _logBlock.LogDebug("<<< Exiting kindsProvided()")
             FSharpNavigateToItemKind.EnumItem
         )
 
     let navigateToItemKindToRoslynKind =
+        _logBlock.LogDebug(">>> Entering navigateToItemKindToRoslynKind()")
         function
+            _logBlock.LogDebug("<<< Exiting navigateToItemKindToRoslynKind()")
         | NavigableItemKind.Module -> FSharpNavigateToItemKind.Module
         | NavigableItemKind.ModuleAbbreviation -> FSharpNavigateToItemKind.Module
         | NavigableItemKind.Exception -> FSharpNavigateToItemKind.Class
@@ -73,7 +80,9 @@ type internal FSharpNavigateToSearchService
         | NavigableItemKind.UnionCase -> FSharpNavigateToItemKind.EnumItem
 
     let navigateToItemKindToGlyph =
+        _logBlock.LogDebug(">>> Entering navigateToItemKindToGlyph()")
         function
+            _logBlock.LogDebug("<<< Exiting navigateToItemKindToGlyph()")
         | NavigableItemKind.Module -> Glyph.ModulePublic
         | NavigableItemKind.ModuleAbbreviation -> Glyph.ModulePublic
         | NavigableItemKind.Exception -> Glyph.ClassPublic
@@ -87,10 +96,14 @@ type internal FSharpNavigateToSearchService
         | NavigableItemKind.UnionCase -> Glyph.EnumPublic
 
     let formatInfo (container: NavigableContainer) (document: Document) =
+        _logBlock.LogDebug(">>> Entering formatInfo(container={Container})", container)
         let projectName = document.Project.Name
+        _logBlock.LogDebug("<<< Exiting formatInfo(container={Container})", container)
 
         let description =
+            _logBlock.LogDebug(">>> Entering description()")
             match container.Type with
+                _logBlock.LogDebug("<<< Exiting description()")
             | NavigableContainerType.File -> $"{Path.GetFileName container.Name} - project {projectName}"
             | NavigableContainerType.Exception
             | NavigableContainerType.Type -> $"in {container.Name} - project {projectName}"
@@ -103,7 +116,9 @@ type internal FSharpNavigateToSearchService
             description
 
     let patternMatchKindToNavigateToMatchKind =
+        _logBlock.LogDebug(">>> Entering patternMatchKindToNavigateToMatchKind()")
         function
+            _logBlock.LogDebug("<<< Exiting patternMatchKindToNavigateToMatchKind()")
         | PatternMatchKind.Exact -> FSharpNavigateToMatchKind.Exact
         | PatternMatchKind.Prefix -> FSharpNavigateToMatchKind.Prefix
         | PatternMatchKind.Substring -> FSharpNavigateToMatchKind.Substring
@@ -116,13 +131,19 @@ type internal FSharpNavigateToSearchService
         | _ -> FSharpNavigateToMatchKind.None
 
     let createMatcherFor searchPattern =
+        _logBlock.LogDebug(">>> Entering createMatcherFor(searchPattern={SearchPattern})", searchPattern)
         let patternMatcher =
+            _logBlock.LogDebug(">>> Entering patternMatcher()")
             patternMatcherFactory.CreatePatternMatcher(
                 searchPattern,
                 PatternMatcherCreationOptions(
                     cultureInfo = CultureInfo.CurrentUICulture,
                     flags = PatternMatcherCreationFlags.AllowFuzzyMatching,
                     containerSplitCharacters = [ '.' ]
+                _logBlock.LogDebug("patternMatcher(): containerSplitCharacters → {ContainerSplitCharacters}", containerSplitCharacters)
+                _logBlock.LogDebug("patternMatcher(): flags → {Flags}", flags)
+                _logBlock.LogDebug("patternMatcher(): cultureInfo → {CultureInfo}", cultureInfo)
+                _logBlock.LogDebug("<<< Exiting patternMatcher()")
                 )
             )
 
@@ -145,13 +166,16 @@ type internal FSharpNavigateToSearchService
 
     let processDocument (tryMatch: NavigableItem -> PatternMatch voption) (kinds: IImmutableSet<string>) (document: Document) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering processDocument(tryMatch={TryMatch})", tryMatch)
             let! ct = CancellableTask.getCancellationToken ()
+            _logBlock.LogDebug("<<< Exiting processDocument(tryMatch={TryMatch})", tryMatch)
 
             let! sourceText = document.GetTextAsync ct
 
             let! items = getNavigableItems document
 
             let processed =
+                _logBlock.LogDebug(">>> Entering processed()")
                 [|
                     for item in items do
                         let contains = kinds.Contains(navigateToItemKindToRoslynKind item.Kind)
@@ -181,7 +205,11 @@ type internal FSharpNavigateToSearchService
                                             sourceSpan
                                         )
                                     )
-                        | _ -> ()
+                        | _ ->
+                          _logBlock.LogDebug("processed(): contains → {Contains}", contains)
+                          _logBlock.LogDebug("processed(): sourceSpan → {SourceSpan}", sourceSpan)
+                          _logBlock.LogDebug("<<< Exiting processed()")
+                          ()
                 |]
 
             return processed
@@ -195,8 +223,10 @@ type internal FSharpNavigateToSearchService
                 let tryMatch = createMatcherFor searchPattern
 
                 let tasks =
+                    _logBlock.LogDebug(">>> Entering tasks()")
                     [|
                         for doc in project.Documents do
+                    _logBlock.LogDebug("<<< Exiting tasks()")
                             yield processDocument tryMatch kinds doc
                     |]
 
@@ -215,6 +245,7 @@ type internal FSharpNavigateToSearchService
 
         member _.SearchDocumentAsync(document: Document, searchPattern, kinds, cancellationToken) =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering SearchDocumentAsync(document={Document},searchPattern={SearchPattern},kinds={Kinds},cancellationToken=<redacted>)", document, searchPattern, kinds)
                 let! result = processDocument (createMatcherFor searchPattern) kinds document
                 return Array.toImmutableArray result
             }

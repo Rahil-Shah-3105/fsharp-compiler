@@ -13,6 +13,7 @@ open Internal.Utilities.Library
 
 open System.Text
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 exception IllegalFileNameChar of string * char
 
 #nowarn "9"
@@ -38,12 +39,15 @@ module internal Bytes =
     let blit (a: byte[]) b c d e = Array.blit a b c d e
 
     let ofInt32Array (arr: int[]) =
+        capturingLogger.LogDebug(">>> Entering ofInt32Array(arr={Arr})", arr)
         Array.init arr.Length (fun i -> byte arr[i])
 
     let stringAsUtf8NullTerminated (s: string) =
+        capturingLogger.LogDebug(">>> Entering stringAsUtf8NullTerminated(s={S})", s)
         Array.append (Encoding.UTF8.GetBytes s) (ofInt32Array [| 0x0 |])
 
     let stringAsUnicodeNullTerminated (s: string) =
+        capturingLogger.LogDebug(">>> Entering stringAsUnicodeNullTerminated(s={S})", s)
         Array.append (Encoding.Unicode.GetBytes s) (ofInt32Array [| 0x0; 0x0 |])
 
 [<AbstractClass>]
@@ -69,6 +73,8 @@ type ByteArrayMemory(bytes: byte[], offset, length) =
 
     let checkCount count =
         if count < 0 then
+            capturingLogger.LogDebug(">>> Entering checkCount(count={Count})", count)
+            capturingLogger.LogDebug("<<< Exiting checkCount(count={Count})", count)
             raise (ArgumentOutOfRangeException("count", "Count is less than zero."))
 
     do
@@ -212,10 +218,13 @@ type RawByteMemory(addr: nativeptr<byte>, length: int, holder: obj) =
     inherit ByteMemory()
 
     let check i =
+        capturingLogger.LogDebug(">>> Entering check(i={I})", i)
         if i < 0 || i >= length then
+            capturingLogger.LogDebug("<<< Exiting check(i={I})", i)
             raise (ArgumentOutOfRangeException(nameof i))
 
     let checkCount count =
+        capturingLogger.LogDebug(">>> Entering checkCount(count={Count})", count)
         if count < 0 then
             raise (ArgumentOutOfRangeException(nameof count, "Count is less than zero."))
 
@@ -337,11 +346,13 @@ type ReadOnlyByteMemory(bytes: ByteMemory) =
     member _.ReadUtf8String(pos, count) = bytes.ReadUtf8String(pos, count)
 
     member _.Slice(pos, count) =
+        capturingLogger.LogDebug(">>> Entering Slice(pos={Pos},count={Count})", pos, count)
         bytes.Slice(pos, count) |> ReadOnlyByteMemory
 
     member _.CopyTo stream = bytes.CopyTo stream
 
     member _.Copy(srcOffset, dest, destOffset, count) =
+        capturingLogger.LogDebug(">>> Entering Copy(srcOffset={SrcOffset},dest={Dest},destOffset={DestOffset},count={Count})", srcOffset, dest, destOffset, count)
         bytes.Copy(srcOffset, dest, destOffset, count)
 
     member _.ToArray() = bytes.ToArray()
@@ -356,6 +367,7 @@ module MemoryMappedFileExtensions =
     let private trymmf length copyTo =
         let length = int64 length
 
+        capturingLogger.LogDebug("<<< Exiting trymmf(length={Length},copyTo={CopyTo})", length, copyTo)
         if length = 0L then
             None
         else
@@ -368,6 +380,8 @@ module MemoryMappedFileExtensions =
                         length,
                         MemoryMappedFileAccess.ReadWrite,
                         MemoryMappedFileOptions.None,
+                        capturingLogger.LogDebug(">>> Entering mmf()")
+                        capturingLogger.LogDebug("<<< Exiting mmf()")
                         HandleInheritability.None
                     )
 
@@ -397,29 +411,36 @@ module MemoryMappedFileExtensions =
 [<RequireQualifiedAccess>]
 module internal FileSystemUtils =
     let checkPathForIllegalChars =
+        capturingLogger.LogDebug(">>> Entering checkPathForIllegalChars()")
         let chars = System.Collections.Generic.HashSet<_>(Path.GetInvalidPathChars())
 
+        capturingLogger.LogDebug("<<< Exiting checkPathForIllegalChars()")
         (fun (path: string) ->
             for c in path do
                 if chars.Contains c then
+                    capturingLogger.LogDebug("checkPathForIllegalChars(): chars → {Chars}", chars)
                     raise (IllegalFileNameChar(path, c)))
 
     let checkSuffix (path: string) (suffix: string) = path.EndsWithOrdinalIgnoreCase(suffix)
 
     let hasExtensionWithValidate (validate: bool) (s: string) =
+        capturingLogger.LogDebug(">>> Entering hasExtensionWithValidate(validate={Validate})", validate)
         if validate then
             (checkPathForIllegalChars s)
 
         let sLen = s.Length
 
+        capturingLogger.LogDebug("<<< Exiting hasExtensionWithValidate(validate={Validate})", validate)
         (sLen >= 1 && s[sLen - 1] = '.' && s <> ".." && s <> ".")
         || Path.HasExtension(s)
 
     let hasExtension (path: string) = hasExtensionWithValidate true path
 
     let chopExtension (path: string) =
+        capturingLogger.LogDebug(">>> Entering chopExtension(path={Path})", path)
         checkPathForIllegalChars path
 
+        capturingLogger.LogDebug("<<< Exiting chopExtension(path={Path})", path)
         if path = "." then
             ""
         else // for OCaml compatibility
@@ -429,16 +450,21 @@ module internal FileSystemUtils =
             Path.Combine(!!Path.GetDirectoryName(path), !!Path.GetFileNameWithoutExtension(path))
 
     let fileNameOfPath path =
+        capturingLogger.LogDebug(">>> Entering fileNameOfPath(path={Path})", path)
         checkPathForIllegalChars path
+        capturingLogger.LogDebug("<<< Exiting fileNameOfPath(path={Path})", path)
         !!Path.GetFileName(path)
 
     let fileNameWithoutExtensionWithValidate (validate: bool) path =
+        capturingLogger.LogDebug(">>> Entering fileNameWithoutExtensionWithValidate(validate={Validate})", validate)
         if validate then
+            capturingLogger.LogDebug("<<< Exiting fileNameWithoutExtensionWithValidate(validate={Validate})", validate)
             checkPathForIllegalChars path
 
         !!Path.GetFileNameWithoutExtension(path)
 
     let fileNameWithoutExtension path =
+        capturingLogger.LogDebug(">>> Entering fileNameWithoutExtension(path={Path})", path)
         !! fileNameWithoutExtensionWithValidate true path
 
     let trimQuotes (path: string) = path.Trim([| ' '; '\"' |])
@@ -530,6 +556,7 @@ type DefaultFileSystem() as this =
             fileStream :> Stream
         else
             let mmf =
+                capturingLogger.LogDebug(">>> Entering mmf()")
                 if shouldShadowCopy then
                     let mmf =
                         MemoryMappedFile.CreateNew(
@@ -541,6 +568,7 @@ type DefaultFileSystem() as this =
                         )
 
                     use stream = mmf.CreateViewStream(0L, length, MemoryMappedFileAccess.ReadWrite)
+                    capturingLogger.LogDebug("mmf(): stream → {Stream}", stream)
                     fileStream.CopyTo(stream)
                     fileStream.Dispose()
                     mmf
@@ -551,6 +579,7 @@ type DefaultFileSystem() as this =
                         length,
                         MemoryMappedFileAccess.Read,
                         HandleInheritability.None,
+                        capturingLogger.LogDebug("mmf(): leaveOpen → {LeaveOpen}", leaveOpen)
                         leaveOpen = false
                     )
 
@@ -577,7 +606,9 @@ type DefaultFileSystem() as this =
 
     default this.GetFullFilePathInDirectoryShim (dir: string) (fileName: string) =
         let p =
+            capturingLogger.LogDebug(">>> Entering p()")
             if (this :> IFileSystem).IsPathRootedShim(fileName) then
+                capturingLogger.LogDebug("<<< Exiting p()")
                 fileName
             else
                 Path.Combine(dir, fileName)
@@ -611,7 +642,9 @@ type DefaultFileSystem() as this =
 
     default _.IsInvalidPathShim(path: string) =
         let isInvalidPath (p: (string | null)) =
+            capturingLogger.LogDebug(">>> Entering isInvalidPath(p={P})", p)
             match p with
+                capturingLogger.LogDebug("<<< Exiting isInvalidPath(p={P})", p)
             | Null -> true
             | NonNull p ->
                 if String.IsNullOrEmpty(p) then
@@ -620,7 +653,9 @@ type DefaultFileSystem() as this =
                     p.IndexOfAny(Path.GetInvalidPathChars()) <> -1
 
         let isInvalidFilename (p: (string | null)) =
+            capturingLogger.LogDebug(">>> Entering isInvalidFilename(p={P})", p)
             match p with
+                capturingLogger.LogDebug("<<< Exiting isInvalidFilename(p={P})", p)
             | Null -> true
             | NonNull p ->
                 if String.IsNullOrEmpty(p) then
@@ -629,7 +664,9 @@ type DefaultFileSystem() as this =
                     p.IndexOfAny(Path.GetInvalidFileNameChars()) <> -1
 
         let isInvalidDirectory (d: (string | null)) =
+            capturingLogger.LogDebug(">>> Entering isInvalidDirectory(d={D})", d)
             match d with
+                capturingLogger.LogDebug("<<< Exiting isInvalidDirectory(d={D})", d)
             | Null -> true
             | NonNull d -> d.IndexOfAny(Path.GetInvalidPathChars()) <> -1
 
@@ -712,19 +749,24 @@ type DefaultFileSystem() as this =
         member _.AssemblyLoader = this.AssemblyLoader
 
         member _.OpenFileForReadShim(filePath: string, ?useMemoryMappedFile: bool, ?shouldShadowCopy: bool) : Stream =
+            capturingLogger.LogDebug(">>> Entering OpenFileForReadShim(filePath={FilePath})", filePath)
             let shouldShadowCopy = defaultArg shouldShadowCopy false
             let useMemoryMappedFile = defaultArg useMemoryMappedFile false
+            capturingLogger.LogDebug("<<< Exiting OpenFileForReadShim(filePath={FilePath})", filePath)
             this.OpenFileForReadShim(filePath, useMemoryMappedFile, shouldShadowCopy)
 
         member _.OpenFileForWriteShim(filePath: string, ?fileMode: FileMode, ?fileAccess: FileAccess, ?fileShare: FileShare) : Stream =
+            capturingLogger.LogDebug(">>> Entering OpenFileForWriteShim(filePath={FilePath})", filePath)
             let fileMode = defaultArg fileMode FileMode.OpenOrCreate
             let fileAccess = defaultArg fileAccess FileAccess.ReadWrite
             let fileShare = defaultArg fileShare FileShare.Delete ||| FileShare.ReadWrite
+            capturingLogger.LogDebug("<<< Exiting OpenFileForWriteShim(filePath={FilePath})", filePath)
             this.OpenFileForWriteShim(filePath, fileMode, fileAccess, fileShare)
 
         member _.GetFullPathShim(fileName: string) = this.GetFullPathShim fileName
 
         member _.GetFullFilePathInDirectoryShim (dir: string) (fileName: string) =
+            capturingLogger.LogDebug(">>> Entering GetFullFilePathInDirectoryShim(dir={Dir})", dir)
             this.GetFullFilePathInDirectoryShim dir fileName
 
         member _.IsPathRootedShim(path: string) = this.IsPathRootedShim path
@@ -745,6 +787,7 @@ type DefaultFileSystem() as this =
         member _.IsStableFileHeuristic(fileName: string) = this.IsStableFileHeuristic fileName
 
         member _.ChangeExtensionShim(path: string, extension: string) =
+            capturingLogger.LogDebug(">>> Entering ChangeExtensionShim(path={Path},extension={Extension})", path, extension)
             this.ChangeExtensionShim(path, extension)
 
 [<AutoOpen>]
@@ -754,13 +797,18 @@ module public StreamExtensions =
     type Stream with
 
         member s.GetWriter(?encoding: Encoding) : TextWriter =
+            capturingLogger.LogDebug(">>> Entering GetWriter()")
             let encoding = defaultArg encoding utf8noBOM
+            capturingLogger.LogDebug("<<< Exiting GetWriter()")
             new StreamWriter(s, encoding) :> TextWriter
 
         member s.WriteAllLines(contents: string seq, ?encoding: Encoding) =
+            capturingLogger.LogDebug(">>> Entering WriteAllLines(contents={Contents})", contents)
             let encoding = defaultArg encoding utf8noBOM
             use writer = s.GetWriter(encoding)
+            capturingLogger.LogDebug("WriteAllLines(contents={Contents}): writer → {Writer}", contents, writer)
 
+            capturingLogger.LogDebug("<<< Exiting WriteAllLines(contents={Contents})", contents)
             for l in contents do
                 writer.WriteLine(l)
 
@@ -821,7 +869,10 @@ module public StreamExtensions =
             let encoding = defaultArg encoding Encoding.UTF8
 
             seq {
+            capturingLogger.LogDebug(">>> Entering ReadLines()")
+            capturingLogger.LogDebug("ReadLines(): sr → {Sr}", sr)
                 use sr = new StreamReader(s, encoding, true)
+                capturingLogger.LogDebug("<<< Exiting ReadLines()")
 
                 while not <| sr.EndOfStream do
                     yield !!sr.ReadLine()
@@ -1049,7 +1100,9 @@ type internal ByteBuffer =
         let useArrayPool = defaultArg useArrayPool false
 
         {
+        capturingLogger.LogDebug(">>> Entering Position()")
             useArrayPool = useArrayPool
+            capturingLogger.LogDebug("<<< Exiting Position()")
             isDisposed = false
             bbArray =
                 if useArrayPool then

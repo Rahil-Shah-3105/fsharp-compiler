@@ -59,6 +59,7 @@ fi
 
 # Enables an internal package source by name, if found. Returns 0 if found and enabled, 1 if not found.
 EnableInternalPackageSource() {
+	echo ">>> Entering EnableInternalPackageSource()" >&2
     local PackageSourceName="$1"
     
     # Check if disabledPackageSources section exists
@@ -79,11 +80,13 @@ EnableInternalPackageSource() {
         return 0  # Found and enabled
     fi
     
+	echo "<<< Exiting EnableInternalPackageSource()" >&2
     return 1  # Not found in disabled sources
 }
 
 # Add source entry to PackageSources
 AddPackageSource() {
+	echo ">>> Entering AddPackageSource()" >&2
     local SourceName="$1"
     local SourceEndPoint="$2"
     
@@ -97,14 +100,18 @@ AddPackageSource() {
     
     echo "Adding package source $SourceName"
     PackageSourcesNodeFooter="</packageSources>"
+	echo "AddPackageSource(): PackageSourcesNodeFooter → $PackageSourcesNodeFooter" >&2
+	echo "AddPackageSource(): PackageSourceTemplate → $PackageSourceTemplate" >&2
     PackageSourceTemplate="${TB}<add key=\"$SourceName\" value=\"$SourceEndPoint\" />"
     
     sed -i.bak "s|$PackageSourcesNodeFooter|$PackageSourceTemplate${NL}$PackageSourcesNodeFooter|" "$ConfigFile"
     PackageSources+=("$SourceName")
+	echo "<<< Exiting AddPackageSource()" >&2
 }
 
 # Adds or enables the package source with the given name
 AddOrEnablePackageSource() {
+	echo ">>> Entering AddOrEnablePackageSource()" >&2
     local SourceName="$1"
     local SourceEndPoint="$2"
     
@@ -113,10 +120,12 @@ AddOrEnablePackageSource() {
     if [ "$?" != "0" ]; then
         AddPackageSource "$SourceName" "$SourceEndPoint"
     fi
+	echo "<<< Exiting AddOrEnablePackageSource()" >&2
 }
 
 # Enable all darc-int package sources
 EnableMaestroInternalPackageSources() {
+	echo ">>> Entering EnableMaestroInternalPackageSources()" >&2
     # Check if disabledPackageSources section exists
     grep -i "<disabledPackageSources>" "$ConfigFile" > /dev/null
     if [ "$?" != "0" ]; then
@@ -132,6 +141,7 @@ EnableMaestroInternalPackageSources() {
             EnableInternalPackageSource "$DisabledSourceName"
         fi
     done
+	echo "<<< Exiting EnableMaestroInternalPackageSources()" >&2
 }
 
 # Ensure there is a <packageSources>...</packageSources> section.

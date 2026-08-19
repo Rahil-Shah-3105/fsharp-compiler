@@ -9,13 +9,16 @@ open FSharp.Compiler.AbstractIL.IL
 open FSharp.Compiler.IlxGenSupport
 open FSharp.Compiler.Syntax.PrettyNaming
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // --------------------------------------------------------------------
 // Erase closures and function types
 // by compiling down to code pointers, classes etc.
 // --------------------------------------------------------------------
 
 let rec stripUpTo n test dest x =
+    capturingLogger.LogDebug(">>> Entering stripUpTo(n={N},test={Test},dest={Dest},x={X})", n, test, dest, x)
     if n = 0 then
+        capturingLogger.LogDebug("<<< Exiting stripUpTo(n={N},test={Test},dest={Dest},x={X})", n, test, dest, x)
         ([], x)
     else if test x then
         let l, r = dest x
@@ -35,21 +38,28 @@ let rec stripUpTo n test dest x =
 // --------------------------------------------------------------------
 
 let destTyLambda =
+    capturingLogger.LogDebug(">>> Entering destTyLambda()")
     function
+        capturingLogger.LogDebug("<<< Exiting destTyLambda()")
     | Lambdas_forall(l, r) -> (l, r)
     | _ -> failwith "no"
 
 let isTyLambda =
+    capturingLogger.LogDebug(">>> Entering isTyLambda()")
     function
+        capturingLogger.LogDebug("<<< Exiting isTyLambda()")
     | Lambdas_forall _ -> true
     | _ -> false
 
 let isTyApp =
+    capturingLogger.LogDebug(">>> Entering isTyApp()")
     function
+        capturingLogger.LogDebug("<<< Exiting isTyApp()")
     | Apps_tyapp _ -> true
     | _ -> false
 
 let stripTyLambdasUpTo n lambdas =
+    capturingLogger.LogDebug(">>> Entering stripTyLambdasUpTo(n={N},lambdas={Lambdas})", n, lambdas)
     stripUpTo n isTyLambda destTyLambda lambdas
 
 // --------------------------------------------------------------------
@@ -66,7 +76,9 @@ let stripTyLambdasUpTo n lambdas =
 // Nb. later code currently takes advantage of the fact that term
 // and type applications are never mixed in a single step.
 let stripSupportedIndirectCall apps =
+    capturingLogger.LogDebug(">>> Entering stripSupportedIndirectCall(apps={Apps})", apps)
     match apps with
+        capturingLogger.LogDebug("<<< Exiting stripSupportedIndirectCall(apps={Apps})", apps)
     | Apps_app(x, Apps_app(y, Apps_app(z, Apps_app(w, Apps_app(v, rest))))) -> [], [ x; y; z; w; v ], rest
     | Apps_app(x, Apps_app(y, Apps_app(z, Apps_app(w, rest)))) -> [], [ x; y; z; w ], rest
     | Apps_app(x, Apps_app(y, Apps_app(z, rest))) -> [], [ x; y; z ], rest
@@ -89,7 +101,9 @@ let stripSupportedIndirectCall apps =
 // Nb. later code currently takes advantage of the fact that term
 // and type applications are never mixed in a single step.
 let stripSupportedAbstraction lambdas =
+    capturingLogger.LogDebug(">>> Entering stripSupportedAbstraction(lambdas={Lambdas})", lambdas)
     match lambdas with
+        capturingLogger.LogDebug("<<< Exiting stripSupportedAbstraction(lambdas={Lambdas})", lambdas)
     | Lambdas_lambda(x, Lambdas_lambda(y, Lambdas_lambda(z, Lambdas_lambda(w, Lambdas_lambda(v, rest))))) -> [], [ x; y; z; w; v ], rest
     | Lambdas_lambda(x, Lambdas_lambda(y, Lambdas_lambda(z, Lambdas_lambda(w, rest)))) -> [], [ x; y; z; w ], rest
     | Lambdas_lambda(x, Lambdas_lambda(y, Lambdas_lambda(z, rest))) -> [], [ x; y; z ], rest
@@ -110,7 +124,9 @@ let stripSupportedAbstraction lambdas =
 let fsharpCoreNamespace = "Microsoft.FSharp.Core"
 
 let mkFuncTypeRef fsharpCoreAssemblyScopeRef n =
+    capturingLogger.LogDebug(">>> Entering mkFuncTypeRef(fsharpCoreAssemblyScopeRef={FsharpCoreAssemblyScopeRef},n={N})", fsharpCoreAssemblyScopeRef, n)
     if n = 1 then
+        capturingLogger.LogDebug("<<< Exiting mkFuncTypeRef(fsharpCoreAssemblyScopeRef={FsharpCoreAssemblyScopeRef},n={N})", fsharpCoreAssemblyScopeRef, n)
         mkILTyRef (fsharpCoreAssemblyScopeRef, fsharpCoreNamespace + ".FSharpFunc`2")
     else
         mkILNestedTyRef (fsharpCoreAssemblyScopeRef, [ fsharpCoreNamespace + ".OptimizedClosures" ], "FSharpFunc`" + string (n + 1))
@@ -133,14 +149,17 @@ type cenv =
     override _.ToString() = "<cenv>"
 
 let addMethodGeneratedAttrsToTypeDef cenv (tdef: ILTypeDef) =
+    capturingLogger.LogDebug(">>> Entering addMethodGeneratedAttrsToTypeDef(cenv={Cenv},tdef={Tdef})", cenv, tdef)
     tdef.With(
         methods =
             (tdef.Methods.AsList()
              |> List.map (fun md -> md |> cenv.addMethodGeneratedAttrs)
+            capturingLogger.LogDebug("<<< Exiting addMethodGeneratedAttrsToTypeDef(cenv={Cenv},tdef={Tdef})", cenv, tdef)
              |> mkILMethods)
     )
 
 let newIlxPubCloEnv (ilg, addMethodGeneratedAttrs, addFieldGeneratedAttrs, addFieldNeverAttrs) =
+    capturingLogger.LogDebug(">>> Entering newIlxPubCloEnv(ilg={Ilg},addMethodGeneratedAttrs={AddMethodGeneratedAttrs},addFieldGeneratedAttrs={AddFieldGeneratedAttrs},addFieldNeverAttrs={AddFieldNeverAttrs})", ilg, addMethodGeneratedAttrs, addFieldGeneratedAttrs, addFieldNeverAttrs)
     {
         ilg = ilg
         tref_Func = Array.init 10 (fun i -> mkFuncTypeRef ilg.fsharpCoreAssemblyScopeRef (i + 1))
@@ -148,24 +167,31 @@ let newIlxPubCloEnv (ilg, addMethodGeneratedAttrs, addFieldGeneratedAttrs, addFi
             ILType.Boxed(mkILNonGenericTySpec (mkILTyRef (ilg.fsharpCoreAssemblyScopeRef, fsharpCoreNamespace + ".FSharpTypeFunc")))
         addMethodGeneratedAttrs = addMethodGeneratedAttrs
         addFieldGeneratedAttrs = addFieldGeneratedAttrs
+        capturingLogger.LogDebug("newIlxPubCloEnv(ilg={Ilg},addMethodGeneratedAttrs={AddMethodGeneratedAttrs},addFieldGeneratedAttrs={AddFieldGeneratedAttrs},addFieldNeverAttrs={AddFieldNeverAttrs}): tref_Func → {Tref_Func}", ilg, addMethodGeneratedAttrs, addFieldGeneratedAttrs, addFieldNeverAttrs, tref_Func)
+        capturingLogger.LogDebug("<<< Exiting newIlxPubCloEnv(ilg={Ilg},addMethodGeneratedAttrs={AddMethodGeneratedAttrs},addFieldGeneratedAttrs={AddFieldGeneratedAttrs},addFieldNeverAttrs={AddFieldNeverAttrs})", ilg, addMethodGeneratedAttrs, addFieldGeneratedAttrs, addFieldNeverAttrs)
         addFieldNeverAttrs = addFieldNeverAttrs
     }
 
 let mkILTyFuncTy cenv = cenv.mkILTyFuncTy
 
 let inline private (|IsVoidPtr|_|) ty =
+    capturingLogger.LogDebug(">>> Entering inline(private={Private})", private)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting inline(private={Private})", private)
     | ILType.Ptr ILType.Void -> true
     | _ -> false
 
 let private fixVoidPtrForGenericArg (ilg: ILGlobals) ty =
+    capturingLogger.LogDebug(">>> Entering fixVoidPtrForGenericArg(ilg={Ilg})", ilg)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting fixVoidPtrForGenericArg(ilg={Ilg})", ilg)
     | IsVoidPtr -> ilg.typ_IntPtr
     | _ -> ty
 
 let mkILFuncTy cenv dty rty =
     let dty = fixVoidPtrForGenericArg cenv.ilg dty
     let rty = fixVoidPtrForGenericArg cenv.ilg rty
+    capturingLogger.LogDebug("<<< Exiting mkILFuncTy(cenv={Cenv},dty={Dty},rty={Rty})", cenv, dty, rty)
     mkILBoxedTy cenv.tref_Func[0] [ dty; rty ]
 
 let mkILCurriedFuncTy cenv dtys rty =
@@ -175,23 +201,30 @@ let typ_Func cenv (dtys: ILType list) rty =
     let n = dtys.Length
 
     let tref =
+        capturingLogger.LogDebug(">>> Entering tref()")
         if n <= 10 then
+            capturingLogger.LogDebug("<<< Exiting tref()")
             cenv.tref_Func[n - 1]
         else
             mkFuncTypeRef cenv.ilg.fsharpCoreAssemblyScopeRef n
 
     let dtys = dtys |> List.map (fixVoidPtrForGenericArg cenv.ilg)
     let rty = fixVoidPtrForGenericArg cenv.ilg rty
+    capturingLogger.LogDebug("<<< Exiting typ_Func(cenv={Cenv},dtys={Dtys})", cenv, dtys)
     mkILBoxedTy tref (dtys @ [ rty ])
 
 let rec mkTyOfApps cenv apps =
+    capturingLogger.LogDebug(">>> Entering mkTyOfApps(cenv={Cenv},apps={Apps})", cenv, apps)
     match apps with
+        capturingLogger.LogDebug("<<< Exiting mkTyOfApps(cenv={Cenv},apps={Apps})", cenv, apps)
     | Apps_tyapp _ -> cenv.mkILTyFuncTy
     | Apps_app(dty, rest) -> mkILFuncTy cenv dty (mkTyOfApps cenv rest)
     | Apps_done rty -> rty
 
 let rec mkTyOfLambdas cenv lam =
+    capturingLogger.LogDebug(">>> Entering mkTyOfLambdas(cenv={Cenv},lam={Lam})", cenv, lam)
     match lam with
+        capturingLogger.LogDebug("<<< Exiting mkTyOfLambdas(cenv={Cenv},lam={Lam})", cenv, lam)
     | Lambdas_return rty -> rty
     | Lambdas_lambda(d, r) -> mkILFuncTy cenv d.Type (mkTyOfLambdas cenv r)
     | Lambdas_forall _ -> cenv.mkILTyFuncTy
@@ -205,9 +238,11 @@ let mkMethSpecForMultiApp cenv (argTys: ILType list, retTy) =
     let formalArgTys = List.mapi (fun i _ -> ILType.TypeVar(uint16 i)) argTys
     let formalRetTy = ILType.TypeVar(uint16 n)
     let argTys = argTys |> List.map (fixVoidPtrForGenericArg cenv.ilg)
+    capturingLogger.LogDebug("mkMethSpecForMultiApp(cenv={Cenv},argTys={ArgTys}): argTys → {ArgTys1}", cenv, argTys, argTys)
     let retTy = fixVoidPtrForGenericArg cenv.ilg retTy
     let inst = argTys @ [ retTy ]
 
+    capturingLogger.LogDebug("<<< Exiting mkMethSpecForMultiApp(cenv={Cenv},argTys={ArgTys})", cenv, argTys)
     if n = 1 then
         true, (mkILNonGenericInstanceMethSpecInTy (mkILBoxedTy cenv.tref_Func[0] inst, "Invoke", formalArgTys, formalRetTy))
     else
@@ -227,6 +262,7 @@ let mkCallBlockForMultiValueApp cenv doTailCall (argTys, retTy) =
         (if callvirt then
              I_callvirt(doTailCall, mr, None)
          else
+             capturingLogger.LogDebug("<<< Exiting mkCallBlockForMultiValueApp(cenv={Cenv},doTailCall={DoTailCall})", cenv, doTailCall)
              I_call(doTailCall, mr, None))
     ]
 
@@ -235,12 +271,15 @@ let mkCallBlockForMultiValueApp cenv doTailCall (argTys, retTy) =
 // --------------------------------------------------------------------
 
 let mkLdFreeVar (clospec: IlxClosureSpec) (fv: IlxClosureFreeVar) =
+    capturingLogger.LogDebug(">>> Entering mkLdFreeVar(clospec={Clospec})", clospec)
     [
         mkLdarg0
+    capturingLogger.LogDebug("<<< Exiting mkLdFreeVar(clospec={Clospec})", clospec)
         mkNormalLdfld (mkILFieldSpecInTy (clospec.ILType, fv.fvName, fv.fvType))
     ]
 
 let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
+    capturingLogger.LogDebug(">>> Entering mkCallFunc(cenv={Cenv},allocLocal={AllocLocal},numThisGenParams={NumThisGenParams},tailness={Tailness},apps={Apps})", cenv, allocLocal, numThisGenParams, tailness, apps)
 
     // "callfunc" and "callclo" instructions become a series of indirect
     // calls or a single direct call.
@@ -252,9 +291,12 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
     // first call.
     // Loaders and storers are returned in groups.  Storers are used to pop
     // the arguments off the stack that correspond to all the arguments in
+    capturingLogger.LogDebug("<<< Exiting mkCallFunc(cenv={Cenv},allocLocal={AllocLocal},numThisGenParams={NumThisGenParams},tailness={Tailness},apps={Apps})", cenv, allocLocal, numThisGenParams, tailness, apps)
     // the apps, and the loaders are used to load them back on.
     let rec unwind apps =
+        capturingLogger.LogDebug(">>> Entering unwind(apps={Apps})", apps)
         match apps with
+            capturingLogger.LogDebug("<<< Exiting unwind(apps={Apps})", apps)
         | Apps_tyapp(actual, rest) ->
             let rest = instAppsAux varCount [ actual ] rest
             let storers, loaders = unwind rest
@@ -263,14 +305,18 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
             let storers, loaders = unwind rest
 
             let argStorers, argLoaders =
+                capturingLogger.LogDebug(">>> Entering argStorers(argLoaders={ArgLoaders})", argLoaders)
                 let locn = allocLocal arg
+                capturingLogger.LogDebug("<<< Exiting argStorers(argLoaders={ArgLoaders})", argLoaders)
                 [ mkStloc locn ], [ mkLdloc locn ]
 
             argStorers :: storers, argLoaders :: loaders
         | Apps_done _ -> [], []
 
     let rec computePreCall fst n rest (loaders: ILInstr list) =
+        capturingLogger.LogDebug(">>> Entering computePreCall(fst={Fst},n={N},rest={Rest},loaders={Loaders})", fst, n, rest, loaders)
         if fst then
+            capturingLogger.LogDebug("<<< Exiting computePreCall(fst={Fst},n={N},rest={Rest},loaders={Loaders})", fst, n, rest, loaders)
             let storers, (loaders2: ILInstr list list) = unwind rest
             (List.rev (List.concat storers): ILInstr list), List.concat loaders2
         else
@@ -285,19 +331,23 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
                 loaders
 
     let rec buildApp fst loaders apps =
+        capturingLogger.LogDebug(">>> Entering buildApp(fst={Fst},loaders={Loaders},apps={Apps})", fst, loaders, apps)
         // Strip off one valid indirect call.  [fst] indicates if this is the
         // first indirect call we're making. The code below makes use of the
         // fact that term and type applications are never currently mixed for
         // direct calls.
         match stripSupportedIndirectCall apps with
+            capturingLogger.LogDebug("<<< Exiting buildApp(fst={Fst},loaders={Loaders},apps={Apps})", fst, loaders, apps)
         // Type applications: REVIEW: get rid of curried tyapps - just tuple them
         | tyargs, [], _ when not (isNil tyargs) ->
             // strip again, instantiating as we go.  we could do this while we count.
             let revInstTyArgs, rest' =
+                capturingLogger.LogDebug(">>> Entering revInstTyArgs()")
                 (([], apps), tyargs)
                 ||> List.fold (fun (revArgsSoFar, cs) _ ->
                     let actual, rest' = destTyFuncApp cs
                     let rest'' = instAppsAux varCount [ actual ] rest'
+                    capturingLogger.LogDebug("<<< Exiting revInstTyArgs()")
                     ((actual :: revArgsSoFar), rest''))
 
             let instTyargs = List.rev revInstTyArgs
@@ -311,6 +361,8 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
                         doTailCall,
                         (mkILInstanceMethSpecInTy (cenv.mkILTyFuncTy, "Specialize", [], cenv.ilg.typ_Object, instTyargs)),
                         None
+                    capturingLogger.LogDebug(">>> Entering instrs1()")
+                    capturingLogger.LogDebug("<<< Exiting instrs1()")
                     )
                 ]
 
@@ -319,6 +371,7 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
                 // For value types, recover result via unbox and load.
                 // For reference types, recover via cast.
                 let rtnTy = mkTyOfApps cenv rest'
+                capturingLogger.LogDebug("instrs1(): rtnTy → {RtnTy}", rtnTy)
                 instrs1 @ [ I_unbox_any rtnTy ]
 
             if doTailCall = Tailcall then
@@ -331,8 +384,11 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
             let precall, loaders' = computePreCall fst args.Length rest loaders
 
             let isLast =
+                capturingLogger.LogDebug(">>> Entering isLast()")
                 (match rest with
-                 | Apps_done _ -> true
+                 | Apps_done _ ->
+                   capturingLogger.LogDebug("<<< Exiting isLast()")
+                   true
                  | _ -> false)
 
             let rty = mkTyOfApps cenv rest
@@ -355,7 +411,9 @@ let mkCallFunc cenv allocLocal numThisGenParams tailness apps =
 
 // Fix up I_ret instruction. Generalise to selected instr. Remove tailcalls.
 let convReturnInstr ty instr =
+    capturingLogger.LogDebug(">>> Entering convReturnInstr(ty={Ty},instr={Instr})", ty, instr)
     match instr with
+        capturingLogger.LogDebug("<<< Exiting convReturnInstr(ty={Ty},instr={Instr})", ty, instr)
     | I_ret -> [ I_box ty; I_ret ]
     | I_call(_, mspec, varargs) -> [ I_call(Normalcall, mspec, varargs) ]
     | I_callvirt(_, mspec, varargs) -> [ I_callvirt(Normalcall, mspec, varargs) ]
@@ -364,9 +422,12 @@ let convReturnInstr ty instr =
     | _ -> [ instr ]
 
 let convILMethodBody (thisClo, boxReturnTy) (il: ILMethodBody) =
+    capturingLogger.LogDebug(">>> Entering convILMethodBody(thisClo={ThisClo})", thisClo)
     // This increase in maxstack is historical, though it's harmless
     let newMax =
+        capturingLogger.LogDebug(">>> Entering newMax()")
         match thisClo with
+            capturingLogger.LogDebug("<<< Exiting newMax()")
         | Some _ -> il.MaxStack + 2
         | None -> il.MaxStack
 
@@ -379,19 +440,26 @@ let convILMethodBody (thisClo, boxReturnTy) (il: ILMethodBody) =
         | Some ty -> morphILInstrsInILCode (convReturnInstr ty) code
 
     { il with
+        capturingLogger.LogDebug(">>> Entering code()")
         MaxStack = newMax
+        capturingLogger.LogDebug("<<< Exiting code()")
         Code = code
     }
 
 let convMethodBody thisClo =
+    capturingLogger.LogDebug(">>> Entering convMethodBody(thisClo={ThisClo})", thisClo)
     function
+        capturingLogger.LogDebug("<<< Exiting convMethodBody(thisClo={ThisClo})", thisClo)
     | MethodBody.IL il ->
         let convil = convILMethodBody (thisClo, None) il.Value
+        capturingLogger.LogDebug("convMethodBody(thisClo={ThisClo}): convil → {Convil}", thisClo, convil)
         MethodBody.IL(notlazy convil)
     | x -> x
 
 let convMethodDef thisClo (md: ILMethodDef) =
+    capturingLogger.LogDebug(">>> Entering convMethodDef(thisClo={ThisClo},md={Md})", thisClo, md)
     let b' = convMethodBody thisClo md.Body
+    capturingLogger.LogDebug("<<< Exiting convMethodDef(thisClo={ThisClo},md={Md})", thisClo, md)
     md.With(body = notlazy b')
 
 // --------------------------------------------------------------------
@@ -469,7 +537,10 @@ let rec convIlxClosureDef cenv encl (td: ILTypeDef) clo =
 
             let ldenvCode =
                 argToFreeVarMap
-                |> List.mapi (fun n (_, fv) -> mkLdFreeVar laterCloSpec fv @ [ mkStloc (uint16 (n + numLocals)) ])
+                |> List.mapi (fun n (_, fv) ->
+                  capturingLogger.LogDebug(">>> Entering ldenvCode()")
+                  capturingLogger.LogDebug("<<< Exiting ldenvCode()")
+                  mkLdFreeVar laterCloSpec fv @ [ mkStloc (uint16 (n + numLocals)) ])
                 |> List.concat
 
             let code = prependInstrsToCode ldenvCode mainCode
@@ -525,7 +596,12 @@ let rec convIlxClosureDef cenv encl (td: ILTypeDef) clo =
                         encl
                         (td.With(genericParams = laterGenericParams, name = laterTypeName, methods = emptyILMethods, fields = emptyILFields))
                         { clo with
+                            capturingLogger.LogDebug(">>> Entering laterTypeDefs()")
+                            capturingLogger.LogDebug("laterTypeDefs(): cloStructure → {CloStructure}", cloStructure)
+                            capturingLogger.LogDebug("laterTypeDefs(): cloFreeVars → {CloFreeVars}", cloFreeVars)
+                            capturingLogger.LogDebug("laterTypeDefs(): cloCode → {CloCode}", cloCode)
                             cloStructure = laterStruct
+                            capturingLogger.LogDebug("<<< Exiting laterTypeDefs()")
                             cloFreeVars = laterFields
                             cloCode = notlazy laterCode
                         }
@@ -553,7 +629,11 @@ let rec convIlxClosureDef cenv encl (td: ILTypeDef) clo =
                         encl
                         td
                         { clo with
+                            capturingLogger.LogDebug(">>> Entering nowTypeDefs()")
+                            capturingLogger.LogDebug("nowTypeDefs(): cloStructure → {CloStructure}", cloStructure)
+                            capturingLogger.LogDebug("nowTypeDefs(): cloCode → {CloCode}", cloCode)
                             cloStructure = nowStruct
+                            capturingLogger.LogDebug("<<< Exiting nowTypeDefs()")
                             cloCode = notlazy nowCode
                         }
 
@@ -703,6 +783,9 @@ let rec convIlxClosureDef cenv encl (td: ILTypeDef) clo =
                     nowParams
                     |> List.map (fun (p: ILParameter) ->
                         { p with
+                            capturingLogger.LogDebug(">>> Entering fixedNowParams()")
+                            capturingLogger.LogDebug("fixedNowParams(): Type → {Type}", Type)
+                            capturingLogger.LogDebug("<<< Exiting fixedNowParams()")
                             Type = fixVoidPtrForGenericArg cenv.ilg p.Type
                         })
 

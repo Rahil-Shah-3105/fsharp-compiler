@@ -9,6 +9,17 @@
 #
 # Return:
 #   non-portable rid
+echo ">>> Entering getNonPortableDistroRid()" >&2
+echo "getNonPortableDistroRid(): targetArch → $targetArch" >&2
+echo "getNonPortableDistroRid(): rootfsDir → $rootfsDir" >&2
+echo "getNonPortableDistroRid(): nonPortableRid → $nonPortableRid" >&2
+echo "getNonPortableDistroRid(): targetOs → $targetOs" >&2
+echo "getNonPortableDistroRid(): __freebsd_major_version → $__freebsd_major_version" >&2
+echo "getNonPortableDistroRid(): __android_sdk_version → $__android_sdk_version" >&2
+echo "getNonPortableDistroRid(): __uname_version → $__uname_version" >&2
+echo "getNonPortableDistroRid(): __solaris_major_version → $__solaris_major_version" >&2
+echo "getNonPortableDistroRid(): __uname_release → $__uname_release" >&2
+echo "<<< Exiting getNonPortableDistroRid()" >&2
 getNonPortableDistroRid()
 {
     targetOs="$1"
@@ -74,6 +85,10 @@ getNonPortableDistroRid()
 #   exports the following variables on success:
 #     __DistroRid   : Non-portable rid of the target platform.
 #     __PortableTargetOS  : OS-part of the portable rid that corresponds to the target platform.
+echo ">>> Entering initDistroRidGlobal()" >&2
+echo "initDistroRidGlobal(): targetArch → $targetArch" >&2
+echo "initDistroRidGlobal(): rootfsDir → $rootfsDir" >&2
+echo "<<< Exiting initDistroRidGlobal()" >&2
 initDistroRidGlobal()
 {
     targetOs="$1"

@@ -4,11 +4,13 @@ Imports Microsoft.VisualStudio.Editors.DesignerFramework
 Imports System
 Imports System.Diagnostics
 Imports System.Windows.Forms
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
     Public NotInheritable Class PropPageHostDialog
         Inherits BaseDialog
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits Form
 
         Private m_propPage As PropPageUserControlBase
@@ -170,6 +172,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="ServiceProvider"></param>
         ''' <remarks></remarks>
         Public Sub New(ByVal ServiceProvider As System.IServiceProvider, ByVal F1Keyword As String)
+			_logger.LogDebug(">>> Entering New(ServiceProvider={ServiceProvider},F1Keyword={F1Keyword})", ServiceProvider, F1Keyword)
             MyBase.New(ServiceProvider)
 
             'This call is required by the Windows Form Designer.
@@ -177,26 +180,37 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             'Add any initialization after the InitializeComponent() call
             Me.F1Keyword = F1Keyword
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider},F1Keyword={F1Keyword}): Me.F1Keyword → {Arg2}", ServiceProvider, F1Keyword, Me.F1Keyword)
 
             Me.AcceptButton = Me.OK
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider},F1Keyword={F1Keyword}): Me.AcceptButton → {Arg2}", ServiceProvider, F1Keyword, Me.AcceptButton)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider},F1Keyword={F1Keyword}): Me.CancelButton → {Arg2}", ServiceProvider, F1Keyword, Me.CancelButton)
             Me.CancelButton = Me.Cancel
+			_logger.LogDebug("<<< Exiting New(ServiceProvider={ServiceProvider},F1Keyword={F1Keyword})", ServiceProvider, F1Keyword)
         End Sub
 
         Protected Overrides Sub OnShown(ByVal e As EventArgs)
+			_logger.LogDebug(">>> Entering OnShown(e={E})", e)
             MyBase.OnShown(e)
 
             If Me.MinimumSize.IsEmpty Then
                 Me.MinimumSize = Me.Size
+				_logger.LogDebug("OnShown(e={E}): Me.MinimumSize → {Arg1}", e, Me.MinimumSize)
+				_logger.LogDebug("OnShown(e={E}): Me.AutoSize → {Arg1}", e, Me.AutoSize)
                 Me.AutoSize = False
             End If
+			_logger.LogDebug("<<< Exiting OnShown(e={E})", e)
         End Sub
 
         Private Sub Cancel_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles Cancel.Click
+			_logger.LogDebug(">>> Entering Cancel_Click(sender={Sender},e={E})", sender, e)
             PropPage.RestoreInitialValues()
             Me.Close()
+			_logger.LogDebug("<<< Exiting Cancel_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub OK_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles OK.Click
+			_logger.LogDebug(">>> Entering OK_Click(sender={Sender},e={E})", sender, e)
             'Save the changes if current values
             Try
                 'No errors in the values, apply & close the dialog
@@ -205,6 +219,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
                 Me.Close()
             Catch ex As ValidationException
+				_logger.LogError("Exception in OK_Click(sender={Sender},e={E}): {Arg2}", sender, e, ex.getMessage())
                 m_propPage.ShowErrorMessage(ex)
                 ex.RestoreFocus()
                 Return
@@ -217,24 +232,31 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 m_propPage.ShowErrorMessage(ex)
                 Return
             End Try
+			_logger.LogDebug("<<< Exiting OK_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Protected Overrides Sub OnFormClosing(ByVal e As FormClosingEventArgs)
+			_logger.LogDebug(">>> Entering OnFormClosing(e={E})", e)
             If e.CloseReason = CloseReason.None Then
                 ' That happens when the user clicks the OK button, but validation failed
                 ' That is how we block the user leave when something wrong.
                 e.Cancel = True
+				_logger.LogDebug("OnFormClosing(e={E}): e.Cancel → {Arg1}", e, e.Cancel)
             ElseIf Me.DialogResult <> System.Windows.Forms.DialogResult.OK Then
                 ' If the user cancelled the edit, we should restore the initial values...
                 PropPage.RestoreInitialValues()
             End If
+			_logger.LogDebug("<<< Exiting OnFormClosing(e={E})", e)
         End Sub
 
         Public Sub SetFocusToPage()
+			_logger.LogDebug(">>> Entering SetFocusToPage()")
             If Not m_FirstFocusHandled AndAlso m_propPage IsNot Nothing Then
                 m_FirstFocusHandled = True
+				_logger.LogDebug("SetFocusToPage(): m_FirstFocusHandled → {M_FirstFocusHandled}", m_FirstFocusHandled)
                 For i As Integer = 0 To m_propPage.Controls.Count - 1
                     With m_propPage.Controls.Item(i)
+						_logger.LogError("Exception in SetFocusToPage(): {Arg0}", ex.Message)
                         If .CanFocus() Then
                             .Focus()
                             Return
@@ -242,11 +264,15 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     End With
                 Next i
             End If
+			_logger.LogDebug("<<< Exiting SetFocusToPage()")
         End Sub
 
         Private Sub PropPageHostDialog_HelpButtonClicked(ByVal sender As System.Object, ByVal e As System.ComponentModel.CancelEventArgs) Handles MyBase.HelpButtonClicked
+			_logger.LogDebug(">>> Entering PropPageHostDialog_HelpButtonClicked(sender={Sender},e={E})", sender, e)
+			_logger.LogDebug("PropPageHostDialog_HelpButtonClicked(sender={Sender},e={E}): e.Cancel → {Arg2}", sender, e, e.Cancel)
             e.Cancel = True
             ShowHelp()
+			_logger.LogDebug("<<< Exiting PropPageHostDialog_HelpButtonClicked(sender={Sender},e={E})", sender, e)
         End Sub
     End Class
 

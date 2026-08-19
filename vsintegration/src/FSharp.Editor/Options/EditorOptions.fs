@@ -6,6 +6,7 @@ open System.Runtime.InteropServices
 open Microsoft.VisualStudio.FSharp.UIResources
 open Microsoft.CodeAnalysis
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module DefaultTuning =
     /// How long is the per-document data saved before it is eligible for eviction from the cache? 10 seconds.
     /// Re-tokenizing is fast so we don't need to save this data long.
@@ -238,44 +239,57 @@ module EditorOptionsExtensions =
     type Project with
 
         member private this.EditorOptions =
+            _logBlock.LogDebug(">>> Entering private()")
             this.Solution.Workspace.Services.GetService<EditorOptions>()
 
         member this.AreFSharpInMemoryCrossProjectReferencesEnabled =
+            _logBlock.LogDebug(">>> Entering AreFSharpInMemoryCrossProjectReferencesEnabled()")
             this.EditorOptions.LanguageServicePerformance.EnableInMemoryCrossProjectReferences
 
         member this.IsFSharpCodeFixesAlwaysPlaceOpensAtTopLevelEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpCodeFixesAlwaysPlaceOpensAtTopLevelEnabled()")
             this.EditorOptions.CodeFixes.AlwaysPlaceOpensAtTopLevel
 
         member this.IsFSharpCodeFixesUnusedDeclarationsEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpCodeFixesUnusedDeclarationsEnabled()")
             this.EditorOptions.CodeFixes.UnusedDeclarations
 
         member this.IsFSharpStaleCompletionResultsEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpStaleCompletionResultsEnabled()")
             this.EditorOptions.LanguageServicePerformance.AllowStaleCompletionResults
 
         member this.FSharpTimeUntilStaleCompletion =
+            _logBlock.LogDebug(">>> Entering FSharpTimeUntilStaleCompletion()")
             this.EditorOptions.LanguageServicePerformance.TimeUntilStaleCompletion
 
         member this.IsFSharpCodeFixesSimplifyNameEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpCodeFixesSimplifyNameEnabled()")
             this.EditorOptions.CodeFixes.SimplifyName
 
         member this.IsFSharpCodeFixesUnusedOpensEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpCodeFixesUnusedOpensEnabled()")
             this.EditorOptions.CodeFixes.UnusedOpens
 
         member this.IsFsharpRemoveParensEnabled = this.EditorOptions.CodeFixes.RemoveParens
 
         member this.IsFSharpCodeFixesSuggestNamesForErrorsEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpCodeFixesSuggestNamesForErrorsEnabled()")
             this.EditorOptions.CodeFixes.SuggestNamesForErrors
 
         member this.IsFSharpBlockStructureEnabled =
+            _logBlock.LogDebug(">>> Entering IsFSharpBlockStructureEnabled()")
             this.EditorOptions.Advanced.IsBlockStructureEnabled
 
         member this.IsFastFindReferencesEnabled =
+            _logBlock.LogDebug(">>> Entering IsFastFindReferencesEnabled()")
             this.EditorOptions.LanguageServicePerformance.EnableFastFindReferencesAndRename
 
         member this.UseTransparentCompiler = this.EditorOptions.Advanced.UseTransparentCompiler
 
         member this.IsTransparentCompilerSnapshotReuseEnabled =
+            _logBlock.LogDebug(">>> Entering IsTransparentCompilerSnapshotReuseEnabled()")
             this.EditorOptions.Advanced.TransparentCompilerSnapshotReuse
 
         member this.TransparentCompilerCacheFactor =
+            _logBlock.LogDebug(">>> Entering TransparentCompilerCacheFactor()")
             this.EditorOptions.LanguageServicePerformance.TransparentCompilerCacheFactor

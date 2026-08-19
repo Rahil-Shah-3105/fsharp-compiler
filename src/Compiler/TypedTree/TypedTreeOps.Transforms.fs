@@ -34,6 +34,7 @@ open FSharp.Compiler.TypedTreeBasics
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 [<AutoOpen>]
 module internal XmlDocSignatures =
@@ -42,11 +43,16 @@ module internal XmlDocSignatures =
     let angleEnc str = "{" + str + "}"
 
     let ticksAndArgCountTextOfTyconRef (tcref: TyconRef) =
+        capturingLogger.LogDebug(">>> Entering ticksAndArgCountTextOfTyconRef(tcref={Tcref})", tcref)
         let path = Array.toList (fullMangledPathToTyconRef tcref) @ [ tcref.CompiledName ]
+        capturingLogger.LogDebug("<<< Exiting ticksAndArgCountTextOfTyconRef(tcref={Tcref})", tcref)
+        capturingLogger.LogDebug("ticksAndArgCountTextOfTyconRef(tcref={Tcref}): path → {Path}", tcref, path)
         textOfPath path
 
     let typarEnc (_g: TcGlobals) (gtpsType, gtpsMethod) typar =
+        capturingLogger.LogDebug(">>> Entering typarEnc(_g={_g},gtpsMethod={GtpsMethod})", _g, gtpsMethod)
         match List.tryFindIndex (typarEq typar) gtpsType with
+            capturingLogger.LogDebug("<<< Exiting typarEnc(_g={_g},gtpsMethod={GtpsMethod})", _g, gtpsMethod)
         | Some idx -> "`" + string idx
         | None ->
             match List.tryFindIndex (typarEq typar) gtpsMethod with

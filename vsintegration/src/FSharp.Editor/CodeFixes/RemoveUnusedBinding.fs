@@ -12,6 +12,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.RemoveUnusedBinding); Shared>]
 type internal RemoveUnusedBindingCodeFixProvider [<ImportingConstructor>] () =
 
@@ -32,14 +33,19 @@ type internal RemoveUnusedBindingCodeFixProvider [<ImportingConstructor>] () =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! token = CancellableTask.getCancellationToken ()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! sourceText = context.Document.GetTextAsync token
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof RemoveUnusedBindingCodeFixProvider)
 
                 let change =
+                    _logBlock.LogDebug(">>> Entering change()")
                     let bindingRangeOpt =
+                        _logBlock.LogDebug(">>> Entering bindingRangeOpt()")
                         RoslynHelpers.TextSpanToFSharpRange(context.Document.FilePath, context.Span, sourceText)
+                        _logBlock.LogDebug("<<< Exiting bindingRangeOpt()")
                         |> fun r -> parseResults.TryRangeOfBindingWithHeadPatternWithPos(r.Start)
 
                     match bindingRangeOpt with
@@ -47,8 +53,11 @@ type internal RemoveUnusedBindingCodeFixProvider [<ImportingConstructor>] () =
                         let span = RoslynHelpers.FSharpRangeToTextSpan(sourceText, range)
 
                         let keywordEndColumn =
+                            _logBlock.LogDebug(">>> Entering keywordEndColumn()")
                             let rec loop ch pos =
+                                _logBlock.LogDebug(">>> Entering loop(ch={Ch},pos={Pos})", ch, pos)
                                 if not (Char.IsWhiteSpace(ch)) then
+                                    _logBlock.LogDebug("<<< Exiting loop(ch={Ch},pos={Pos})", ch, pos)
                                     pos
                                 else
                                     loop sourceText.[pos - 1] (pos - 1)
@@ -64,10 +73,13 @@ type internal RemoveUnusedBindingCodeFixProvider [<ImportingConstructor>] () =
                         let span = RoslynHelpers.FSharpRangeToTextSpan(sourceText, range)
 
                         let rec findAs index (str: SourceText) =
+                            _logBlock.LogDebug(">>> Entering findAs(index={Index},str={Str})", index, str)
                             if str[index] <> ' ' then index else findAs (index - 1) str
 
                         let rec findEqual index (str: SourceText) =
+                            _logBlock.LogDebug(">>> Entering findEqual(index={Index},str={Str})", index, str)
                             if str[index] <> ' ' then
+                                _logBlock.LogDebug("<<< Exiting findEqual(index={Index},str={Str})", index, str)
                                 index
                             else
                                 findEqual (index + 1) str

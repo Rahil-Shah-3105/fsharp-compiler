@@ -20,6 +20,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Tokenization
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal InlineRenameReplacementInfo(newSolution: Solution, replacementTextValid: bool, documentIds: IEnumerable<DocumentId>) =
     inherit FSharpInlineRenameReplacementInfo()
 
@@ -47,6 +48,7 @@ type internal InlineRenameLocationSet
                 let! oldSource = document.GetTextAsync(cancellationToken)
 
                 let newSource =
+                    _logBlock.LogDebug(">>> Entering newSource()")
                     oldSource.WithChanges(locations |> List.map (fun l -> TextChange(l.TextSpan, replacementText)))
 
                 return! applyChanges replacementText (solution.WithDocumentText(document.Id, newSource)) rest
@@ -61,13 +63,16 @@ type internal InlineRenameLocationSet
                 applyChanges replacementText originalSolution (locations |> Array.toList |> List.groupBy (fun x -> x.Document))
 
             let replacementText =
+                _logBlock.LogDebug(">>> Entering replacementText()")
                 match symbolKind with
+                    _logBlock.LogDebug("<<< Exiting replacementText()")
                 | LexerSymbolKind.GenericTypeParameter
                 | LexerSymbolKind.StaticallyResolvedTypeParameter
                 | LexerSymbolKind.Operator -> replacementText
                 | _ -> FSharpKeywords.NormalizeIdentifierBackticks replacementText
 
             let replacementTextValid =
+                _logBlock.LogDebug(">>> Entering replacementTextValid()")
                 Tokenizer.isValidNameForSymbol (symbolKind, symbol, replacementText)
 
             let documentIds = locations |> Seq.map (fun doc -> doc.Document.Id) |> Seq.distinct
@@ -93,11 +98,14 @@ type internal InlineRenameInfo
         | true, text -> CancellableTask.singleton text
         | _ ->
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering getDocumentText(document={Document})", document)
                 let! cancellationToken = CancellableTask.getCancellationToken ()
+                _logBlock.LogDebug("<<< Exiting getDocumentText(document={Document})", document)
                 return! document.GetTextAsync(cancellationToken)
             }
 
     let symbolUses =
+        _logBlock.LogDebug(">>> Entering symbolUses()")
         SymbolHelpers.getSymbolUsesInSolution (symbolUse, checkFileResults, document) ct
 
     let symbolDisplayName = symbolUse.Symbol.DisplayName
@@ -123,7 +131,9 @@ type internal InlineRenameInfo
 
     override _.GetReferenceEditSpan(location, cancellationToken) =
         let text =
+            _logBlock.LogDebug(">>> Entering text()")
             if location.Document = document then
+                _logBlock.LogDebug("<<< Exiting text()")
                 sourceText
             else
                 let textTask = getDocumentText location.Document
@@ -202,10 +212,12 @@ type internal InlineRenameService [<ImportingConstructor>] () =
                 let! _, checkFileResults = document.GetFSharpParseAndCheckResultsAsync(nameof (InlineRenameService))
 
                 let symbolUse =
+                    _logBlock.LogDebug(">>> Entering symbolUse()")
                     checkFileResults.GetSymbolUseAtLocation(
                         fcsTextLineNumber,
                         symbol.Ident.idRange.EndColumn,
                         textLine.Text.ToString(),
+                        _logBlock.LogDebug("<<< Exiting symbolUse()")
                         symbol.FullIsland
                     )
 
@@ -218,6 +230,7 @@ type internal InlineRenameService [<ImportingConstructor>] () =
                         match textSpan with
                         | Tokenizer.FixedSpan sourceText symbolUse.Symbol.DisplayName triggerSpan ->
                             let result =
+                                _logBlock.LogDebug(">>> Entering result()")
                                 InlineRenameInfo(document, triggerSpan, sourceText, symbol, symbolUse, checkFileResults, ct)
 
                             return result :> FSharpInlineRenameInfo

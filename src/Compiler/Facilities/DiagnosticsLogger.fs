@@ -43,6 +43,7 @@ exception WrappedError of exn * range with
 exception ReportedError of exn option with
     override this.Message =
         let msg =
+            diagnosticsLogger.LogDebug(">>> Entering msg()")
             "The exception has been reported. This internal exception should now be caught at an error recovery point on the stack."
 
         match this :> exn with
@@ -50,7 +51,9 @@ exception ReportedError of exn option with
         | _ -> msg
 
 let rec findOriginalException err =
+    diagnosticsLogger.LogDebug(">>> Entering findOriginalException(err={Err})", err)
     match err with
+        diagnosticsLogger.LogDebug("<<< Exiting findOriginalException(err={Err})", err)
     | ReportedError(Some err) -> err
     | WrappedError(err, _) -> findOriginalException err
     | _ -> err
@@ -153,35 +156,52 @@ let Error ((n, text): int * RichText, m) = DiagnosticWithText(n, text, m)
 ///
 /// We will eventually rename this to remove this use of "Error"
 let ErrorWithSuggestions ((n, message), m, id, suggestions) =
+    diagnosticsLogger.LogDebug(">>> Entering ErrorWithSuggestions(m={M},id={Id},suggestions={Suggestions})", m, id, suggestions)
     DiagnosticWithSuggestions(n, message, m, id, suggestions)
 
 let ErrorEnabledWithLanguageFeature ((n, message), m, enabledByLangFeature) =
+    diagnosticsLogger.LogDebug(">>> Entering ErrorEnabledWithLanguageFeature(m={M},enabledByLangFeature={EnabledByLangFeature})", m, enabledByLangFeature)
     DiagnosticEnabledWithLanguageFeature(n, message, m, enabledByLangFeature)
 
 let inline protectAssemblyExploration dflt ([<InlineIfLambda>] f) =
+    diagnosticsLogger.LogDebug(">>> Entering inline(protectAssemblyExploration={ProtectAssemblyExploration},dflt={Dflt})", protectAssemblyExploration, dflt)
     try
+        diagnosticsLogger.LogDebug("<<< Exiting inline(protectAssemblyExploration={ProtectAssemblyExploration},dflt={Dflt})", protectAssemblyExploration, dflt)
         f ()
     with
-    | UnresolvedPathReferenceNoRange _ -> dflt
+    | UnresolvedPathReferenceNoRange _ ->
+      diagnosticsLogger.LogDebug(">>> Entering inline(protectAssemblyExplorationF={ProtectAssemblyExplorationF},dflt={Dflt})", protectAssemblyExplorationF, dflt)
+      diagnosticsLogger.LogDebug("<<< Exiting inline(protectAssemblyExplorationF={ProtectAssemblyExplorationF},dflt={Dflt})", protectAssemblyExplorationF, dflt)
+      dflt
     | _ -> reraise ()
 
 let inline protectAssemblyExplorationF dflt ([<InlineIfLambda>] f) =
     try
+        diagnosticsLogger.LogDebug("<<< Exiting inline(protectAssemblyExplorationF={ProtectAssemblyExplorationF},dflt={Dflt})", protectAssemblyExplorationF, dflt)
         f ()
     with
-    | UnresolvedPathReferenceNoRange(asmName, path) -> dflt (asmName, path)
+    | UnresolvedPathReferenceNoRange(asmName, path) ->
+      diagnosticsLogger.LogDebug(">>> Entering inline(protectAssemblyExplorationNoReraise={ProtectAssemblyExplorationNoReraise},dflt1={Dflt1},dflt2={Dflt2})", protectAssemblyExplorationNoReraise, dflt1, dflt2)
+      diagnosticsLogger.LogDebug("<<< Exiting inline(protectAssemblyExplorationNoReraise={ProtectAssemblyExplorationNoReraise},dflt1={Dflt1},dflt2={Dflt2})", protectAssemblyExplorationNoReraise, dflt1, dflt2)
+      dflt (asmName, path)
     | _ -> reraise ()
 
 let inline protectAssemblyExplorationNoReraise dflt1 dflt2 ([<InlineIfLambda>] f) =
     try
+        diagnosticsLogger.LogDebug("<<< Exiting inline(protectAssemblyExplorationNoReraise={ProtectAssemblyExplorationNoReraise},dflt1={Dflt1},dflt2={Dflt2})", protectAssemblyExplorationNoReraise, dflt1, dflt2)
         f ()
     with
-    | UnresolvedPathReferenceNoRange _ -> dflt1
+    | UnresolvedPathReferenceNoRange _ ->
+      diagnosticsLogger.LogDebug(">>> Entering inline(bind={Bind},f={F},res={Res})", bind, f, res)
+      diagnosticsLogger.LogDebug("<<< Exiting inline(bind={Bind},f={F},res={Res})", bind, f, res)
+      dflt1
     | _ -> dflt2
 
 // Attach a range if this is a range dual exception.
 let rec AttachRange m (exn: exn) =
+    diagnosticsLogger.LogDebug(">>> Entering AttachRange(m={M},exn={Exn})", m, exn)
     if Range.equals m range0 then
+        diagnosticsLogger.LogDebug("<<< Exiting AttachRange(m={M},exn={Exn})", m, exn)
         exn
     else
         match exn with
@@ -197,6 +217,7 @@ type Exiter =
     abstract Exit: int -> 'T
 
 let QuitProcessExiter =
+    diagnosticsLogger.LogDebug(">>> Entering QuitProcessExiter()")
     { new Exiter with
         member _.Exit n =
             try
@@ -302,6 +323,7 @@ type PhasedDiagnostic =
         }
 
     member this.DebugDisplay() =
+        diagnosticsLogger.LogDebug(">>> Entering DebugDisplay()")
         sprintf "%s: %s" (this.Subcategory()) this.Exception.Message
 
     /// This is the textual subcategory to display in error and warning messages (shows only under --vserrors):
@@ -309,7 +331,9 @@ type PhasedDiagnostic =
     ///     file1.fs(72): subcategory warning FS0072: This is a warning message
     ///
     member pe.Subcategory() =
+        diagnosticsLogger.LogDebug(">>> Entering Subcategory()")
         match pe.Phase with
+            diagnosticsLogger.LogDebug("<<< Exiting Subcategory()")
         | BuildPhase.DefaultPhase -> BuildPhaseSubcategory.DefaultPhase
         | BuildPhase.Compile -> BuildPhaseSubcategory.Compile
         | BuildPhase.Parameter -> BuildPhaseSubcategory.Parameter
@@ -351,7 +375,9 @@ type PhasedDiagnostic =
     /// Return true if this phase is one that's known to be part of the 'compile'. This is the initial phase of the entire compilation that
     /// the language service knows about.
     member pe.IsPhaseInCompile() =
+        diagnosticsLogger.LogDebug(">>> Entering IsPhaseInCompile()")
         match pe.Phase with
+            diagnosticsLogger.LogDebug("<<< Exiting IsPhaseInCompile()")
         | BuildPhase.Compile
         | BuildPhase.Parameter
         | BuildPhase.Parse
@@ -376,15 +402,19 @@ type DiagnosticsLogger(nameForDebugging: string) =
         sprintf "DiagnosticsLogger(%s)" nameForDebugging
 
 let DiscardErrorsLogger =
+    diagnosticsLogger.LogDebug(">>> Entering DiscardErrorsLogger()")
     { new DiagnosticsLogger("DiscardErrorsLogger") with
         member _.DiagnosticSink(diagnostic) = ()
+        diagnosticsLogger.LogDebug("<<< Exiting DiscardErrorsLogger()")
         member _.ErrorCount = 0
     }
 
 let AssertFalseDiagnosticsLogger =
+    diagnosticsLogger.LogDebug(">>> Entering AssertFalseDiagnosticsLogger()")
     { new DiagnosticsLogger("AssertFalseDiagnosticsLogger") with
         // TODO: reenable these asserts in the compiler service
         member _.DiagnosticSink(diagnostic) = (* assert false; *) ()
+        diagnosticsLogger.LogDebug("<<< Exiting AssertFalseDiagnosticsLogger()")
         member _.ErrorCount = (* assert false; *) 0
     }
 
@@ -395,7 +425,9 @@ type CapturingDiagnosticsLogger(nm, ?eagerFormat) =
 
     override _.DiagnosticSink(diagnostic) =
         let diagnostic =
+            diagnosticsLogger.LogDebug(">>> Entering diagnostic()")
             match eagerFormat with
+                diagnosticsLogger.LogDebug("<<< Exiting diagnostic()")
             | None -> diagnostic
             | Some f -> f diagnostic
 
@@ -409,8 +441,11 @@ type CapturingDiagnosticsLogger(nm, ?eagerFormat) =
     member _.Diagnostics = diagnostics |> Seq.toList
 
     member _.CommitDelayedDiagnostics(diagnosticsLogger: DiagnosticsLogger) =
+        diagnosticsLogger.LogDebug(">>> Entering CommitDelayedDiagnostics(diagnosticsLogger={DiagnosticsLogger})", diagnosticsLogger)
         // Eagerly grab all the errors and warnings from the mutable collection
         let errors = diagnostics.ToArray()
+        diagnosticsLogger.LogDebug("<<< Exiting CommitDelayedDiagnostics(diagnosticsLogger={DiagnosticsLogger})", diagnosticsLogger)
+        diagnosticsLogger.LogDebug("CommitDelayedDiagnostics(diagnosticsLogger={DiagnosticsLogger}): errors → {Errors}", diagnosticsLogger, errors)
         errors |> Array.iter diagnosticsLogger.DiagnosticSink
 
 let buildPhase = AsyncLocal<BuildPhase voption>()
@@ -433,17 +468,24 @@ module DiagnosticsLoggerExtensions =
     // Dev15.0 shipped with a bug in diasymreader in the portable pdb symbol reader which causes an AV
     // This uses a simple heuristic to detect it (the vsversion is < 16.0)
     let tryAndDetectDev15 =
+        diagnosticsLogger.LogDebug(">>> Entering tryAndDetectDev15()")
         let vsVersion = Environment.GetEnvironmentVariable("VisualStudioVersion")
 
+        diagnosticsLogger.LogDebug("<<< Exiting tryAndDetectDev15()")
+        diagnosticsLogger.LogDebug("tryAndDetectDev15(): vsVersion → {VsVersion}", vsVersion)
         match Double.TryParse vsVersion with
         | true, v -> v < 16.0
         | _ -> false
 
     /// Instruct the exception not to reset itself when thrown again.
     let PreserveStackTrace exn =
+        diagnosticsLogger.LogDebug(">>> Entering PreserveStackTrace(exn={Exn})", exn)
         try
+            diagnosticsLogger.LogDebug("<<< Exiting PreserveStackTrace(exn={Exn})", exn)
             if not tryAndDetectDev15 then
                 let preserveStackTrace =
+                    diagnosticsLogger.LogDebug(">>> Entering preserveStackTrace()")
+                    diagnosticsLogger.LogDebug("<<< Exiting PreserveStackTrace(exn={Exn})", exn)
                     !!typeof<Exception>.GetMethod("InternalPreserveStackTrace", BindingFlags.Instance ||| BindingFlags.NonPublic)
 
                 preserveStackTrace.Invoke(exn, null) |> ignore
@@ -455,6 +497,7 @@ module DiagnosticsLoggerExtensions =
     type DiagnosticsLogger with
 
         member x.EmitDiagnostic(exn, severity) =
+            diagnosticsLogger.LogDebug(">>> Entering EmitDiagnostic(exn={Exn},severity={Severity})", exn, severity)
 
             match exn with
             | InternalError(s, _)
@@ -462,6 +505,7 @@ module DiagnosticsLoggerExtensions =
             | Failure s as exn -> Debug.Assert(false, sprintf "Unexpected exception raised in compiler: %s\n%s" s (exn.ToString()))
             | _ -> ()
 
+            diagnosticsLogger.LogDebug("<<< Exiting EmitDiagnostic(exn={Exn},severity={Severity})", exn, severity)
             match exn with
             | StopProcessing
             | ReportedError _ ->
@@ -470,26 +514,35 @@ module DiagnosticsLoggerExtensions =
             | _ -> x.DiagnosticSink(PhasedDiagnostic.Create(exn, DiagnosticsThreadStatics.BuildPhase, severity))
 
         member x.ErrorR exn =
+            diagnosticsLogger.LogDebug(">>> Entering ErrorR(exn={Exn})", exn)
             x.EmitDiagnostic(exn, FSharpDiagnosticSeverity.Error)
 
         member x.Warning exn =
+            diagnosticsLogger.LogDebug(">>> Entering Warning(exn={Exn})", exn)
             x.EmitDiagnostic(exn, FSharpDiagnosticSeverity.Warning)
 
         member x.InformationalWarning exn =
+            diagnosticsLogger.LogDebug(">>> Entering InformationalWarning(exn={Exn})", exn)
             x.EmitDiagnostic(exn, FSharpDiagnosticSeverity.Info)
 
         member x.Error exn =
+            diagnosticsLogger.LogDebug(">>> Entering Error(exn={Exn})", exn)
             x.ErrorR exn
+            diagnosticsLogger.LogDebug("<<< Exiting Error(exn={Exn})", exn)
             raise (ReportedError(Some exn))
 
         member x.SimulateError(diagnostic) =
+            diagnosticsLogger.LogDebug(">>> Entering SimulateError(diagnostic={Diagnostic})", diagnostic)
             x.DiagnosticSink(diagnostic)
+            diagnosticsLogger.LogDebug("<<< Exiting SimulateError(diagnostic={Diagnostic})", diagnostic)
             raise (ReportedError(Some diagnostic.Exception))
 
         member x.ErrorRecovery (exn: exn) (m: range) =
+            diagnosticsLogger.LogDebug(">>> Entering ErrorRecovery(exn={Exn})", exn)
             // Never throws ReportedError.
             // Throws StopProcessing and exceptions raised by the DiagnosticSink(exn) handler.
             match exn with
+                diagnosticsLogger.LogDebug("<<< Exiting ErrorRecovery(exn={Exn})", exn)
             // Don't send ThreadAbortException down the error channel
             | :? ThreadAbortException
             | WrappedError(:? ThreadAbortException, _) -> ()
@@ -507,10 +560,12 @@ module DiagnosticsLoggerExtensions =
                 | WrappedError(ReportedError _, _) -> ()
 
         member x.StopProcessingRecovery (exn: exn) (m: range) =
+            diagnosticsLogger.LogDebug(">>> Entering StopProcessingRecovery(exn={Exn})", exn)
             // Do standard error recovery.
             // Additionally ignore/catch StopProcessing. [This is the only catch handler for StopProcessing].
             // Additionally ignore/catch ReportedError.
             // Can throw other exceptions raised by the DiagnosticSink(exn) handler.
+            diagnosticsLogger.LogDebug("<<< Exiting StopProcessingRecovery(exn={Exn})", exn)
             match exn with
             | StopProcessing
             | WrappedError(StopProcessing, _) -> () // suppress, so skip error recovery.
@@ -531,6 +586,8 @@ let UseBuildPhase (phase: BuildPhase) =
     DiagnosticsThreadStatics.BuildPhase <- phase
 
     { new IDisposable with
+        diagnosticsLogger.LogDebug(">>> Entering UseBuildPhase(phase={Phase})", phase)
+        diagnosticsLogger.LogDebug("<<< Exiting UseBuildPhase(phase={Phase})", phase)
         member x.Dispose() = buildPhase.Value <- oldBuildPhase
     }
 
@@ -540,17 +597,22 @@ let UseTransformedDiagnosticsLogger (transformer: DiagnosticsLogger -> Diagnosti
     DiagnosticsThreadStatics.DiagnosticsLogger <- transformer oldLogger
 
     { new IDisposable with
+        diagnosticsLogger.LogDebug(">>> Entering UseTransformedDiagnosticsLogger(transformer={Transformer})", transformer)
         member _.Dispose() =
+            diagnosticsLogger.LogDebug("<<< Exiting UseTransformedDiagnosticsLogger(transformer={Transformer})", transformer)
             DiagnosticsThreadStatics.DiagnosticsLogger <- oldLogger
     }
 
 let UseDiagnosticsLogger newLogger =
+    diagnosticsLogger.LogDebug(">>> Entering UseDiagnosticsLogger(newLogger={NewLogger})", newLogger)
     UseTransformedDiagnosticsLogger(fun _ -> newLogger)
 
 let SetThreadBuildPhaseNoUnwind (phase: BuildPhase) =
+    diagnosticsLogger.LogDebug(">>> Entering SetThreadBuildPhaseNoUnwind(phase={Phase})", phase)
     DiagnosticsThreadStatics.BuildPhase <- phase
 
 let SetThreadDiagnosticsLoggerNoUnwind diagnosticsLogger =
+    diagnosticsLogger.LogDebug(">>> Entering SetThreadDiagnosticsLoggerNoUnwind(diagnosticsLogger={DiagnosticsLogger})", diagnosticsLogger)
     DiagnosticsThreadStatics.DiagnosticsLogger <- diagnosticsLogger
 
 /// This represents the thread-local state established as each task function runs as part of the build.
@@ -575,34 +637,43 @@ type CompilationGlobalsScope(diagnosticsLogger: DiagnosticsLogger, buildPhase: B
 
 /// Raises an exception with error recovery and returns unit.
 let errorR exn =
+    diagnosticsLogger.LogDebug(">>> Entering errorR(exn={Exn})", exn)
     DiagnosticsThreadStatics.DiagnosticsLogger.ErrorR exn
 
 /// Raises a warning with error recovery and returns unit.
 let warning exn =
+    diagnosticsLogger.LogDebug(">>> Entering warning(exn={Exn})", exn)
     DiagnosticsThreadStatics.DiagnosticsLogger.Warning exn
 
 /// Raises a warning with error recovery and returns unit.
 let informationalWarning exn =
+    diagnosticsLogger.LogDebug(">>> Entering informationalWarning(exn={Exn})", exn)
     DiagnosticsThreadStatics.DiagnosticsLogger.InformationalWarning exn
 
 /// Raises a special exception and returns 'T - can be caught later at an errorRecovery point.
 let error exn =
+    diagnosticsLogger.LogDebug(">>> Entering error(exn={Exn})", exn)
     DiagnosticsThreadStatics.DiagnosticsLogger.Error exn
 
 /// Simulates an error. For test purposes only.
 let simulateError diagnostic =
+    diagnosticsLogger.LogDebug(">>> Entering simulateError(diagnostic={Diagnostic})", diagnostic)
     DiagnosticsThreadStatics.DiagnosticsLogger.SimulateError(diagnostic)
 
 let diagnosticSink diagnostic =
+    diagnosticsLogger.LogDebug(">>> Entering diagnosticSink(diagnostic={Diagnostic})", diagnostic)
     DiagnosticsThreadStatics.DiagnosticsLogger.DiagnosticSink(diagnostic)
 
 let errorRecovery exn m =
+    diagnosticsLogger.LogDebug(">>> Entering errorRecovery(exn={Exn},m={M})", exn, m)
     DiagnosticsThreadStatics.DiagnosticsLogger.ErrorRecovery exn m
 
 let stopProcessingRecovery exn m =
+    diagnosticsLogger.LogDebug(">>> Entering stopProcessingRecovery(exn={Exn},m={M})", exn, m)
     DiagnosticsThreadStatics.DiagnosticsLogger.StopProcessingRecovery exn m
 
 let errorRecoveryNoRange exn =
+    diagnosticsLogger.LogDebug(">>> Entering errorRecoveryNoRange(exn={Exn})", exn)
     DiagnosticsThreadStatics.DiagnosticsLogger.ErrorRecoveryNoRange exn
 
 let deprecatedWithError (s: RichText) m = errorR (Deprecated(s, m))
@@ -612,16 +683,21 @@ let libraryOnlyError m = errorR (LibraryUseOnly m)
 let libraryOnlyWarning m = warning (LibraryUseOnly m)
 
 let deprecatedOperator m =
+    diagnosticsLogger.LogDebug(">>> Entering deprecatedOperator(m={M})", m)
     deprecatedWithError (RichText.mkText (FSComp.SR.elDeprecatedOperator ())) m
 
 [<DebuggerStepThrough>]
 let suppressErrorReporting f =
+    diagnosticsLogger.LogDebug(">>> Entering suppressErrorReporting(f={F})", f)
     let diagnosticsLogger = DiagnosticsThreadStatics.DiagnosticsLogger
 
+    diagnosticsLogger.LogDebug("<<< Exiting suppressErrorReporting(f={F})", f)
     try
         let diagnosticsLogger =
+            diagnosticsLogger.LogDebug(">>> Entering diagnosticsLogger()")
             { new DiagnosticsLogger("suppressErrorReporting") with
                 member _.DiagnosticSink(_diagnostic) = ()
+                diagnosticsLogger.LogDebug("<<< Exiting diagnosticsLogger()")
                 member _.ErrorCount = 0
             }
 
@@ -632,6 +708,7 @@ let suppressErrorReporting f =
 
 [<DebuggerStepThrough>]
 let conditionallySuppressErrorReporting cond f =
+    diagnosticsLogger.LogDebug(">>> Entering conditionallySuppressErrorReporting(cond={Cond},f={F})", cond, f)
     if cond then suppressErrorReporting f else f ()
 
 //------------------------------------------------------------------------
@@ -646,12 +723,16 @@ type OperationResult<'T> =
 type ImperativeOperationResult = OperationResult<unit>
 
 let ReportWarnings warns =
+    diagnosticsLogger.LogDebug(">>> Entering ReportWarnings(warns={Warns})", warns)
     match warns with
+        diagnosticsLogger.LogDebug("<<< Exiting ReportWarnings(warns={Warns})", warns)
     | [] -> () // shortcut in common case
     | _ -> List.iter warning warns
 
 let CommitOperationResult res =
+    diagnosticsLogger.LogDebug(">>> Entering CommitOperationResult(res={Res})", res)
     match res with
+        diagnosticsLogger.LogDebug("<<< Exiting CommitOperationResult(res={Res})", res)
     | OkResult(warns, res) ->
         ReportWarnings warns
         res
@@ -670,37 +751,48 @@ let CompleteD = OkResult([], ())
 let inline ResultD x = OkResult([], x)
 
 let CheckNoErrorsAndGetWarnings res =
+    diagnosticsLogger.LogDebug(">>> Entering CheckNoErrorsAndGetWarnings(res={Res})", res)
     match res with
+        diagnosticsLogger.LogDebug("<<< Exiting CheckNoErrorsAndGetWarnings(res={Res})", res)
     | OkResult(warns, res2) -> Some(warns, res2)
     | ErrorResult _ -> None
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let inline bind f res =
     match res with
+        diagnosticsLogger.LogDebug("<<< Exiting inline(bind={Bind},f={F},res={Res})", bind, f, res)
     | OkResult([], res) -> (* tailcall *) f res
     | OkResult(warns, res) ->
         match f res with
         | OkResult(warns2, res2) -> OkResult(warns @ warns2, res2)
-        | ErrorResult(warns2, err) -> ErrorResult(warns @ warns2, err)
+        | ErrorResult(warns2, err) ->
+          diagnosticsLogger.LogDebug(">>> Entering inline(AtLeastOneD={AtLeastOneD},f={F},l={L})", AtLeastOneD, f, l)
+          ErrorResult(warns @ warns2, err)
     | ErrorResult(warns, err) -> ErrorResult(warns, err)
 
 /// Stop on first error. Accumulate warnings and continue.
 [<DebuggerHidden; DebuggerStepThrough>]
 let rec IterateD f xs =
+    diagnosticsLogger.LogDebug(">>> Entering IterateD(f={F},xs={Xs})", f, xs)
     match xs with
+        diagnosticsLogger.LogDebug("<<< Exiting IterateD(f={F},xs={Xs})", f, xs)
     | [] -> CompleteD
     | h :: t -> f h |> bind (fun () -> IterateD f t)
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let rec WhileD gd body =
+    diagnosticsLogger.LogDebug(">>> Entering WhileD(gd={Gd},body={Body})", gd, body)
     if gd () then
+        diagnosticsLogger.LogDebug("<<< Exiting WhileD(gd={Gd},body={Body})", gd, body)
         body () |> bind (fun () -> WhileD gd body)
     else
         CompleteD
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let rec MapD_loop f acc xs =
+    diagnosticsLogger.LogDebug(">>> Entering MapD_loop(f={F},acc={Acc},xs={Xs})", f, acc, xs)
     match xs with
+        diagnosticsLogger.LogDebug("<<< Exiting MapD_loop(f={F},acc={Acc},xs={Xs})", f, acc, xs)
     | [] -> ResultD(List.rev acc)
     | h :: t -> f h |> bind (fun x -> MapD_loop f (x :: acc) t)
 
@@ -723,15 +815,20 @@ let trackErrors = TrackErrorsBuilder()
 /// Stop on first error. Accumulate warnings and continue.
 [<DebuggerHidden; DebuggerStepThrough>]
 let OptionD f xs =
+    diagnosticsLogger.LogDebug(">>> Entering OptionD(f={F},xs={Xs})", f, xs)
     match xs with
+        diagnosticsLogger.LogDebug("<<< Exiting OptionD(f={F},xs={Xs})", f, xs)
     | None -> CompleteD
     | Some h -> f h
 
 /// Stop on first error. Report index
 [<DebuggerHidden; DebuggerStepThrough>]
 let IterateIdxD f xs =
+    diagnosticsLogger.LogDebug(">>> Entering IterateIdxD(f={F},xs={Xs})", f, xs)
     let rec loop xs i =
+        diagnosticsLogger.LogDebug(">>> Entering loop(xs={Xs},i={I})", xs, i)
         match xs with
+            diagnosticsLogger.LogDebug("<<< Exiting loop(xs={Xs},i={I})", xs, i)
         | [] -> CompleteD
         | h :: t -> f i h |> bind (fun () -> loop t (i + 1))
 
@@ -740,7 +837,9 @@ let IterateIdxD f xs =
 /// Stop on first error. Accumulate warnings and continue.
 [<DebuggerHidden; DebuggerStepThrough>]
 let rec Iterate2D f xs ys =
+    diagnosticsLogger.LogDebug(">>> Entering Iterate2D(f={F},xs={Xs},ys={Ys})", f, xs, ys)
     match xs, ys with
+        diagnosticsLogger.LogDebug("<<< Exiting Iterate2D(f={F},xs={Xs},ys={Ys})", f, xs, ys)
     | [], [] -> CompleteD
     | h1 :: t1, h2 :: t2 -> f h1 h2 |> bind (fun () -> Iterate2D f t1 t2)
     | _ -> failwith "Iterate2D"
@@ -751,22 +850,28 @@ let TryD f g =
     match f () with
     | ErrorResult(warns, err) ->
         trackErrors {
+        diagnosticsLogger.LogDebug(">>> Entering TryD(f={F},g={G})", f, g)
             do! OkResult(warns, ())
+            diagnosticsLogger.LogDebug("<<< Exiting TryD(f={F},g={G})", f, g)
             return! g err
         }
     | res -> res
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let rec RepeatWhileD nDeep body =
+    diagnosticsLogger.LogDebug(">>> Entering RepeatWhileD(nDeep={NDeep},body={Body})", nDeep, body)
     body nDeep
+    diagnosticsLogger.LogDebug("<<< Exiting RepeatWhileD(nDeep={NDeep},body={Body})", nDeep, body)
     |> bind (fun x -> if x then RepeatWhileD (nDeep + 1) body else CompleteD)
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let inline AtLeastOneD f l =
+    diagnosticsLogger.LogDebug(">>> Entering inline(AtLeastOne2D={AtLeastOne2D},f={F},xs={Xs},ys={Ys})", AtLeastOne2D, f, xs, ys)
     MapD f l |> bind (fun res -> ResultD(List.exists id res))
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let inline AtLeastOne2D f xs ys =
+    diagnosticsLogger.LogDebug(">>> Entering inline(MapReduceD={MapReduceD},mapper={Mapper},zero={Zero},reducer={Reducer},l={L})", MapReduceD, mapper, zero, reducer, l)
     List.zip xs ys |> AtLeastOneD(fun (x, y) -> f x y)
 
 [<DebuggerHidden; DebuggerStepThrough>]
@@ -776,11 +881,15 @@ let inline MapReduceD mapper zero reducer l =
         ResultD(
             match res with
             | [] -> zero
-            | _ -> List.reduce reducer res
+            | _ ->
+              diagnosticsLogger.LogDebug("<<< Exiting inline(MapReduceD={MapReduceD},mapper={Mapper},zero={Zero},reducer={Reducer},l={L})", MapReduceD, mapper, zero, reducer, l)
+              diagnosticsLogger.LogDebug(">>> Entering inline(MapReduce2D={MapReduce2D},mapper={Mapper},zero={Zero},reducer={Reducer},xs={Xs},ys={Ys})", MapReduce2D, mapper, zero, reducer, xs, ys)
+              List.reduce reducer res
         ))
 
 [<DebuggerHidden; DebuggerStepThrough>]
 let inline MapReduce2D mapper zero reducer xs ys =
+    diagnosticsLogger.LogDebug(">>> Entering inline(MapReduce2D={MapReduce2D},mapper={Mapper},zero={Zero},reducer={Reducer},xs={Xs},ys={Ys})", MapReduce2D, mapper, zero, reducer, xs, ys)
     List.zip xs ys |> MapReduceD (fun (x, y) -> mapper x y) zero reducer
 
 [<RequireQualifiedAccess>]
@@ -970,8 +1079,11 @@ module StackGuardMetrics =
         let listener = Listen()
 
         { new IDisposable with
+            diagnosticsLogger.LogDebug(">>> Entering CaptureStatsAndWriteToConsole()")
             member _.Dispose() =
                 listener.Dispose()
+                diagnosticsLogger.LogDebug("<<< Exiting CaptureStatsAndWriteToConsole()")
+                diagnosticsLogger.LogDebug(">>> Entering Dispose()")
                 StatsToString() |> printfn "%s"
         }
 
@@ -1041,11 +1153,14 @@ module MultipleDiagnosticsLoggers =
                     // Inject capturing logger into the computation. Signal the TaskCompletionSource when done.
                     let computationsWithLoggers =
                         async {
+                        diagnosticsLogger.LogDebug(">>> Entering Parallel(computations={Computations})", computations)
                             SetThreadDiagnosticsLoggerNoUnwind logger
+                            diagnosticsLogger.LogDebug(">>> Entering computationsWithLoggers()")
 
                             try
                                 return! computation
                             finally
+                                diagnosticsLogger.LogDebug("<<< Exiting computationsWithLoggers(diagnosticsReady={DiagnosticsReady})", diagnosticsReady)
                                 diagnosticsReady.SetResult logger
                         }
 
@@ -1056,7 +1171,9 @@ module MultipleDiagnosticsLoggers =
         // Commit diagnostics from computations as soon as it is possible, preserving the order.
         let replayDiagnostics =
             backgroundTask {
+            diagnosticsLogger.LogDebug(">>> Entering replayDiagnostics()")
                 let target = DiagnosticsThreadStatics.DiagnosticsLogger
+                diagnosticsLogger.LogDebug("<<< Exiting replayDiagnostics()")
 
                 for tcs in diagnosticsReady do
                     let! finishedLogger = tcs.Task
@@ -1084,7 +1201,10 @@ module MultipleDiagnosticsLoggers =
 
     let Sequential computations =
         async {
+        diagnosticsLogger.LogDebug(">>> Entering Sequential(computations={Computations})", computations)
             let results = ResizeArray()
+            diagnosticsLogger.LogDebug("<<< Exiting Sequential(computations={Computations})", computations)
+            diagnosticsLogger.LogDebug("Sequential(computations={Computations}): results → {Results}", computations, results)
 
             for computation in computations do
                 let! result = computation

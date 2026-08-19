@@ -3,6 +3,7 @@
 Imports System
 Imports VSLangProj80
 Imports Microsoft.VisualStudio.Shell
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -10,15 +11,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     'Currently only supports whether a property is visible on the
     'property pages.  Any other SKU specific info should go here.
     Friend NotInheritable Class SKUMatrix
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         ' This guid is duplicated in "src\appid\VW8Express\stub\guids.h" and "src\wizard\vbdesigner\AppDesigner\PropPages\SKUMatrix.vb"
         Private Shared Readonly m_guidShowEnableUnmanagedDebugging As New Guid("2172A533-76E4-483F-BFB9-71D9B8253B13")
 
         Private Sub New()
+			_logger.LogDebug(">>> Entering New()")
             'Disallow creation
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         Friend Shared Function IsHidden(ByVal PropertyId As Integer) As Boolean
+		_logger.LogDebug(">>> Entering IsHidden(PropertyId={PropertyId})", PropertyId)
 
             If VSProductSKU.IsExpress Then
                 'These properties are to be hidden for all Express SKU
@@ -58,6 +63,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End Select
             End If
 
+			_logger.LogDebug("<<< Exiting IsHidden(PropertyId={PropertyId})", PropertyId)
             Return False
         End Function
 

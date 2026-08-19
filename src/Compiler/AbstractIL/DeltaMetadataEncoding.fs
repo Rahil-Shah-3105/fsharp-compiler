@@ -2,6 +2,7 @@ module internal FSharp.Compiler.AbstractIL.DeltaMetadataEncoding
 
 open FSharp.Compiler.AbstractIL.BinaryConstants
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Encodes row-element tags for delta table rows.
 /// This stays hot-reload-owned so delta serialization can evolve without expanding ilwrite.fsi.
 module RowElementTags =
@@ -144,6 +145,7 @@ type CodedIndexDefinition = { TagBits: int; Tables: int[] }
 module CodedIndices =
     /// TypeDef(0), TypeRef(1), TypeSpec(2)
     let TypeDefOrRef =
+        capturingLogger.LogDebug(">>> Entering TypeDefOrRef()")
         {
             TagBits = 2
             Tables =
@@ -151,20 +153,28 @@ module CodedIndices =
                     TableNames.TypeDef.Index
                     TableNames.TypeRef.Index
                     TableNames.TypeSpec.Index
+                capturingLogger.LogDebug("TypeDefOrRef(): TagBits → {TagBits}", TagBits)
+                capturingLogger.LogDebug("<<< Exiting TypeDefOrRef()")
                 |]
         }
 
     /// TypeDef(0), MethodDef(1)
     let TypeOrMethodDef =
+        capturingLogger.LogDebug(">>> Entering TypeOrMethodDef()")
         {
             TagBits = 1
+        capturingLogger.LogDebug("TypeOrMethodDef(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting TypeOrMethodDef()")
             Tables = [| TableNames.TypeDef.Index; TableNames.Method.Index |]
         }
 
     /// Field(0), Param(1), Property(2)
     let HasConstant =
+        capturingLogger.LogDebug(">>> Entering HasConstant()")
         {
             TagBits = 2
+        capturingLogger.LogDebug("HasConstant(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting HasConstant()")
             Tables = [| TableNames.Field.Index; TableNames.Param.Index; TableNames.Property.Index |]
         }
 
@@ -173,6 +183,7 @@ module CodedIndices =
     /// ModuleRef(12), TypeSpec(13), Assembly(14), AssemblyRef(15), File(16),
     /// ExportedType(17), ManifestResource(18), GenericParam(19), GenericParamConstraint(20), MethodSpec(21)
     let HasCustomAttribute =
+        capturingLogger.LogDebug(">>> Entering HasCustomAttribute()")
         {
             TagBits = 5
             Tables =
@@ -199,18 +210,24 @@ module CodedIndices =
                     TableNames.GenericParam.Index
                     TableNames.GenericParamConstraint.Index
                     TableNames.MethodSpec.Index
+                capturingLogger.LogDebug("HasCustomAttribute(): TagBits → {TagBits}", TagBits)
+                capturingLogger.LogDebug("<<< Exiting HasCustomAttribute()")
                 |]
         }
 
     /// Field(0), Param(1)
     let HasFieldMarshal =
+        capturingLogger.LogDebug(">>> Entering HasFieldMarshal()")
         {
             TagBits = 1
+        capturingLogger.LogDebug("HasFieldMarshal(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting HasFieldMarshal()")
             Tables = [| TableNames.Field.Index; TableNames.Param.Index |]
         }
 
     /// TypeDef(0), MethodDef(1), Assembly(2)
     let HasDeclSecurity =
+        capturingLogger.LogDebug(">>> Entering HasDeclSecurity()")
         {
             TagBits = 2
             Tables =
@@ -218,11 +235,14 @@ module CodedIndices =
                     TableNames.TypeDef.Index
                     TableNames.Method.Index
                     TableNames.Assembly.Index
+                capturingLogger.LogDebug("HasDeclSecurity(): TagBits → {TagBits}", TagBits)
+                capturingLogger.LogDebug("<<< Exiting HasDeclSecurity()")
                 |]
         }
 
     /// TypeDef(0), TypeRef(1), ModuleRef(2), MethodDef(3), TypeSpec(4)
     let MemberRefParent =
+        capturingLogger.LogDebug(">>> Entering MemberRefParent()")
         {
             TagBits = 3
             Tables =
@@ -232,32 +252,44 @@ module CodedIndices =
                     TableNames.ModuleRef.Index
                     TableNames.Method.Index
                     TableNames.TypeSpec.Index
+                capturingLogger.LogDebug("MemberRefParent(): TagBits → {TagBits}", TagBits)
+                capturingLogger.LogDebug("<<< Exiting MemberRefParent()")
                 |]
         }
 
     /// Event(0), Property(1)
     let HasSemantics =
+        capturingLogger.LogDebug(">>> Entering HasSemantics()")
         {
             TagBits = 1
+        capturingLogger.LogDebug("HasSemantics(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting HasSemantics()")
             Tables = [| TableNames.Event.Index; TableNames.Property.Index |]
         }
 
     /// MethodDef(0), MemberRef(1)
     let MethodDefOrRef =
+        capturingLogger.LogDebug(">>> Entering MethodDefOrRef()")
         {
             TagBits = 1
+        capturingLogger.LogDebug("MethodDefOrRef(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting MethodDefOrRef()")
             Tables = [| TableNames.Method.Index; TableNames.MemberRef.Index |]
         }
 
     /// Field(0), MethodDef(1)
     let MemberForwarded =
+        capturingLogger.LogDebug(">>> Entering MemberForwarded()")
         {
             TagBits = 1
+        capturingLogger.LogDebug("MemberForwarded(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting MemberForwarded()")
             Tables = [| TableNames.Field.Index; TableNames.Method.Index |]
         }
 
     /// File(0), AssemblyRef(1), ExportedType(2)
     let Implementation =
+        capturingLogger.LogDebug(">>> Entering Implementation()")
         {
             TagBits = 2
             Tables =
@@ -265,18 +297,24 @@ module CodedIndices =
                     TableNames.File.Index
                     TableNames.AssemblyRef.Index
                     TableNames.ExportedType.Index
+                capturingLogger.LogDebug("Implementation(): TagBits → {TagBits}", TagBits)
+                capturingLogger.LogDebug("<<< Exiting Implementation()")
                 |]
         }
 
     /// MethodDef(2), MemberRef(3)
     let CustomAttributeType =
+        capturingLogger.LogDebug(">>> Entering CustomAttributeType()")
         {
             TagBits = 3
+        capturingLogger.LogDebug("CustomAttributeType(): TagBits → {TagBits}", TagBits)
+        capturingLogger.LogDebug("<<< Exiting CustomAttributeType()")
             Tables = [| TableNames.Method.Index; TableNames.MemberRef.Index |]
         }
 
     /// Module(0), ModuleRef(1), AssemblyRef(2), TypeRef(3)
     let ResolutionScope =
+        capturingLogger.LogDebug(">>> Entering ResolutionScope()")
         {
             TagBits = 2
             Tables =
@@ -285,5 +323,6 @@ module CodedIndices =
                     TableNames.ModuleRef.Index
                     TableNames.AssemblyRef.Index
                     TableNames.TypeRef.Index
+                capturingLogger.LogDebug("<<< Exiting ResolutionScope()")
                 |]
         }

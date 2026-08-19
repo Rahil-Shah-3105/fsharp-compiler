@@ -15,6 +15,7 @@ open Microsoft.CodeAnalysis.Text
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Editor.Implementation.Debugging
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpLanguageDebugInfoService>)>]
 type internal FSharpLanguageDebugInfoService [<ImportingConstructor>] () =
 
@@ -53,6 +54,7 @@ type internal FSharpLanguageDebugInfoService [<ImportingConstructor>] () =
             (document: Document, position: int, cancellationToken: CancellationToken)
             : Task<FSharpDebugDataTipInfo> =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetLocationInfoAsync()")
                 let defines, langVersion = document.GetFsharpParsingOptions()
 
                 let! cancellationToken = CancellableTask.getCancellationToken ()
@@ -73,7 +75,9 @@ type internal FSharpLanguageDebugInfoService [<ImportingConstructor>] () =
                 )
 
                 let result =
+                    _logBlock.LogDebug(">>> Entering result()")
                     match FSharpLanguageDebugInfoService.GetDataTipInformation(sourceText, position, classifiedSpans) with
+                        _logBlock.LogDebug("<<< Exiting result()")
                     | None -> FSharpDebugDataTipInfo()
                     | Some textSpan -> FSharpDebugDataTipInfo(textSpan, sourceText.GetSubText(textSpan).ToString())
 

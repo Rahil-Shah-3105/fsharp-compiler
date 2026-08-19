@@ -28,6 +28,7 @@ open CancellableTasks
 open FSharp.Compiler.Text
 open Microsoft.VisualStudio.Editor
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 #nowarn "9" // NativePtr.toNativeInt
 #nowarn "57" // Experimental stuff
 
@@ -35,13 +36,17 @@ type internal RoamingProfileStorageLocation(keyName: string) =
     inherit OptionStorageLocation()
 
     member _.GetKeyNameForLanguage(languageName: string) =
+        _logBlock.LogDebug(">>> Entering GetKeyNameForLanguage(languageName={LanguageName})", languageName)
         let unsubstitutedKeyName = keyName
 
+        _logBlock.LogDebug("<<< Exiting GetKeyNameForLanguage(languageName={LanguageName})", languageName)
         match languageName with
         | null -> unsubstitutedKeyName
         | _ ->
             let substituteLanguageName =
+                _logBlock.LogDebug(">>> Entering substituteLanguageName()")
                 if languageName = FSharpConstants.FSharpLanguageName then
+                    _logBlock.LogDebug("<<< Exiting substituteLanguageName()")
                     "FSharp"
                 else
                     languageName
@@ -55,8 +60,11 @@ type internal FSharpWorkspaceServiceFactory
     (editorOptions: EditorOptions, metadataAsSourceService: FSharpMetadataAsSourceService) =
 
     let tryGetMetadataSnapshot (workspace: VisualStudioWorkspace) (path, timeStamp) =
+        _logBlock.LogDebug(">>> Entering tryGetMetadataSnapshot(workspace={Workspace},timeStamp={TimeStamp})", workspace, timeStamp)
         try
+            _logBlock.LogError("Exception in tryGetMetadataSnapshot(): {Arg0}", workspace.getMessage())
             let md =
+                _logBlock.LogDebug(">>> Entering md()")
                 LanguageServices.FSharpVisualStudioWorkspaceExtensions.GetMetadata(workspace, path, timeStamp)
 
             let amd = (md :?> AssemblyMetadata)
@@ -77,11 +85,14 @@ type internal FSharpWorkspaceServiceFactory
         with ex ->
             // We catch all and let the backup routines in the F# compiler find the error
             Assert.Exception(ex)
+        _logBlock.LogDebug("<<< Exiting tryGetMetadataSnapshot()")
             None
 
     let getSource (workspace: Workspace) filename =
         async {
+        _logBlock.LogDebug(">>> Entering getSource(workspace={Workspace})", workspace)
             let! ct = Async.CancellationToken
+            _logBlock.LogDebug("<<< Exiting getSource(workspace={Workspace})", workspace)
 
             match workspace.CurrentSolution.TryGetDocumentFromPath filename with
             | ValueSome document ->
@@ -91,37 +102,46 @@ type internal FSharpWorkspaceServiceFactory
         }
 
     let enableParallelReferenceResolution =
+        _logBlock.LogDebug(">>> Entering enableParallelReferenceResolution()")
         editorOptions.LanguageServicePerformance.EnableParallelReferenceResolution
 
     let enableLiveBuffers = editorOptions.Advanced.IsUseLiveBuffersEnabled
 
     let enableInMemoryCrossProjectReferences =
+        _logBlock.LogDebug(">>> Entering enableInMemoryCrossProjectReferences()")
         editorOptions.LanguageServicePerformance.EnableInMemoryCrossProjectReferences
 
     let enableFastFindReferences =
+        _logBlock.LogDebug(">>> Entering enableFastFindReferences()")
         editorOptions.LanguageServicePerformance.EnableFastFindReferencesAndRename
 
     let isInlayParameterNameHintsEnabled =
+        _logBlock.LogDebug(">>> Entering isInlayParameterNameHintsEnabled()")
         editorOptions.Advanced.IsInlayParameterNameHintsEnabled
 
     let isInlayTypeHintsEnabled = editorOptions.Advanced.IsInlayTypeHintsEnabled
 
     let isInlayReturnTypeHintsEnabled =
+        _logBlock.LogDebug(">>> Entering isInlayReturnTypeHintsEnabled()")
         editorOptions.Advanced.IsInlayReturnTypeHintsEnabled
 
     let enablePartialTypeChecking =
+        _logBlock.LogDebug(">>> Entering enablePartialTypeChecking()")
         editorOptions.LanguageServicePerformance.EnablePartialTypeChecking
 
     // Default should be false
     let keepAllBackgroundResolutions =
+        _logBlock.LogDebug(">>> Entering keepAllBackgroundResolutions()")
         editorOptions.LanguageServicePerformance.KeepAllBackgroundResolutions
 
     // Default should be false
     let keepAllBackgroundSymbolUses =
+        _logBlock.LogDebug(">>> Entering keepAllBackgroundSymbolUses()")
         editorOptions.LanguageServicePerformance.KeepAllBackgroundSymbolUses
 
     // Default should be true
     let enableBackgroundItemKeyStoreAndSemanticClassification =
+        _logBlock.LogDebug(">>> Entering enableBackgroundItemKeyStoreAndSemanticClassification()")
         editorOptions.LanguageServicePerformance.EnableBackgroundItemKeyStoreAndSemanticClassification
 
     let useTransparentCompiler = editorOptions.Advanced.UseTransparentCompiler
@@ -168,13 +188,20 @@ type internal FSharpWorkspaceServiceFactory
                     (if enableLiveBuffers then
                          (DocumentSource.Custom(fun filename ->
                              async {
+                                 _logBlock.LogDebug(">>> Entering checker()")
+                                 _logBlock.LogDebug("checker(): legacyReferenceResolver → {LegacyReferenceResolver}", legacyReferenceResolver)
+                                 _logBlock.LogDebug("checker(): captureIdentifiersWhenParsing → {CaptureIdentifiersWhenParsing}", captureIdentifiersWhenParsing)
+                                 _logBlock.LogDebug("checker(): parallelReferenceResolution → {ParallelReferenceResolution}", parallelReferenceResolution)
+                                 _logBlock.LogDebug("checker(): projectCacheSize → {ProjectCacheSize}", projectCacheSize)
                                  match! getSource filename with
                                  | Some source -> return Some(source :> ISourceText)
+                                 _logBlock.LogDebug("<<< Exiting checker()")
                                  | None -> return None
                              }))
                      else
                          DocumentSource.FileSystem),
                 useTransparentCompiler = useTransparentCompiler
+            _logBlock.LogDebug("<<< Exiting create(getSource={GetSource},tryGetMetadataSnapshot={TryGetMetadataSnapshot})", getSource, tryGetMetadataSnapshot)
             )
 
         checker
@@ -182,7 +209,10 @@ type internal FSharpWorkspaceServiceFactory
     interface IWorkspaceServiceFactory with
 
         member _.CreateService(workspaceServices) =
+            _logBlock.LogDebug(">>> Entering CreateService(workspaceServices={WorkspaceServices})", workspaceServices)
             let workspace = workspaceServices.Workspace
+            _logBlock.LogDebug("<<< Exiting CreateService(workspaceServices={WorkspaceServices})", workspaceServices)
+            _logBlock.LogDebug("CreateService(workspaceServices={WorkspaceServices}): workspace → {Workspace}", workspaceServices, workspace)
             let getSource = getSource workspace
 
             let tryGetMetadataSnapshot =
@@ -219,9 +249,11 @@ type private FSharpSolutionEvents(projectManager: FSharpProjectOptionsManager, m
     interface IVsSolutionEvents with
 
         member _.OnAfterCloseSolution(_) =
+            _logBlock.LogDebug(">>> Entering OnAfterCloseSolution()")
             projectManager.Checker.ClearLanguageServiceRootCachesAndCollectAndFinalizeAllTransients()
             metadataAsSource.ClearGeneratedFiles()
             projectManager.ClearAllCaches()
+            _logBlock.LogDebug("<<< Exiting OnAfterCloseSolution()")
             VSConstants.S_OK
 
         member _.OnAfterLoadProject(_, _) = VSConstants.E_NOTIMPL
@@ -308,7 +340,9 @@ type internal FSharpPackage() as this =
     let mutable vfsiToolWindow = Unchecked.defaultof<FSharp.Interactive.FsiToolWindow>
 
     let GetToolWindowAsITestVFSI () =
+        _logBlock.LogDebug(">>> Entering GetToolWindowAsITestVFSI()")
         if vfsiToolWindow = Unchecked.defaultof<_> then
+            _logBlock.LogDebug("<<< Exiting GetToolWindowAsITestVFSI()")
             vfsiToolWindow <- this.FindToolWindow(typeof<FSharp.Interactive.FsiToolWindow>, 0, true) :?> FSharp.Interactive.FsiToolWindow
 
         vfsiToolWindow :> FSharp.Interactive.ITestVFSI
@@ -361,6 +395,7 @@ type internal FSharpPackage() as this =
                     let workspace = exportProvider.GetExportedValue<VisualStudioWorkspace>()
 
                     let fsharpWorkspaceService =
+                        _logBlock.LogDebug(">>> Entering fsharpWorkspaceService()")
                         workspace.Services.GetService<IFSharpWorkspaceService>()
 
                     let optionsManager = fsharpWorkspaceService.FSharpProjectOptionsManager
@@ -379,12 +414,15 @@ type internal FSharpPackage() as this =
                     solution.AdviseSolutionEvents(solutionEvents) |> ignore
 
                     let projectContextFactory =
+                        _logBlock.LogDebug(">>> Entering projectContextFactory()")
                         this.ComponentModel.GetService<FSharpWorkspaceProjectContextFactory>()
 
                     let _ =
+                        _logBlock.LogDebug(">>> Entering _()")
                         this.ComponentModel.DefaultExportProvider.GetExport<HackCpsCommandLineChanges>()
 
                     let miscFilesWorkspace =
+                        _logBlock.LogDebug(">>> Entering miscFilesWorkspace()")
                         this.ComponentModel.GetService<MiscellaneousFilesWorkspace>()
 
                     do
@@ -398,6 +436,7 @@ type internal FSharpPackage() as this =
                     let globalOptions = exportProvider.GetExport<FSharpGlobalOptions>().Value
 
                     let solutionAnalysis =
+                        _logBlock.LogDebug(">>> Entering solutionAnalysis()")
                         workspace.Services.GetService<EditorOptions>().Advanced.SolutionBackgroundAnalysis
 
                     globalOptions.SetBackgroundAnalysisScope(openFilesOnly = not solutionAnalysis)
@@ -433,9 +472,11 @@ type internal FSharpPackage() as this =
 
     interface FSharp.Interactive.ITestVFSI with
         member _.SendTextInteraction(s: string) =
+            _logBlock.LogDebug(">>> Entering SendTextInteraction(s={S})", s)
             GetToolWindowAsITestVFSI().SendTextInteraction(s)
 
         member _.GetMostRecentLines(n: int) : string[] =
+            _logBlock.LogDebug(">>> Entering GetMostRecentLines(n={N})", n)
             GetToolWindowAsITestVFSI().GetMostRecentLines(n)
 
 [<Guid(FSharpConstants.languageServiceGuidString)>]
@@ -456,9 +497,11 @@ type internal FSharpLanguageService(package: FSharpPackage) =
 
         // Toggles outlining (or code folding) based on settings
         let outliningManagerService =
+            _logBlock.LogDebug(">>> Entering outliningManagerService()")
             this.Package.ComponentModel.GetService<IOutliningManagerService>()
 
         let wpfTextView =
+            _logBlock.LogDebug(">>> Entering wpfTextView()")
             this.Package.ComponentModel.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(textView)
 
         let outliningManager = outliningManagerService.GetOutliningManager(wpfTextView)
@@ -494,7 +537,9 @@ type internal HackCpsCommandLineChanges
             Logger.LogBlock(LogEditorFunctionId.LanguageService_HandleCommandLineArgs)
 
         let projectId =
+            _logBlock.LogDebug(">>> Entering projectId()")
             match
+            _logBlock.LogDebug("<<< Exiting projectId()")
                 Microsoft.CodeAnalysis.ExternalAccess.FSharp.LanguageServices.FSharpVisualStudioWorkspaceExtensions.TryGetProjectIdByBinPath(
                     workspace,
                     path
@@ -509,14 +554,19 @@ type internal HackCpsCommandLineChanges
                 )
 
         let path =
+            _logBlock.LogDebug(">>> Entering path()")
             Microsoft.CodeAnalysis.ExternalAccess.FSharp.LanguageServices.FSharpVisualStudioWorkspaceExtensions.GetProjectFilePath(
                 workspace,
+            _logBlock.LogDebug("<<< Exiting path()")
                 projectId
             )
 
         let getFullPath p =
+            _logBlock.LogDebug(">>> Entering getFullPath(p={P})", p)
             let p' =
+                _logBlock.LogDebug(">>> Entering p()")
                 if Path.IsPathRooted(p) || path = null then
+                    _logBlock.LogDebug("<<< Exiting p()")
                     p
                 else
                     Path.Combine(Path.GetDirectoryName(path), p)

@@ -5,7 +5,9 @@
 open System
 open System.IO
 open System.Diagnostics
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let fail (msg: string) : 'a = eprintfn "ERROR: %s" msg; exit 1
 
 let opts = System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -41,8 +43,10 @@ if not (Directory.Exists corePackagesDir) then
     fail (sprintf "FSharp.Core package folder not found: %s (build the compiler with `-c %s -pack`)" corePackagesDir configuration)
 
 let nupkg =
+    LogRiteLogging._logger.LogDebug(">>> Entering nupkg()")
     // Arcade routes FSharp.Core to a `Shipping` leaf that varies by layout (Release/Shipping locally,
     // Dependency/Shipping on CI), so search recursively and prefer that folder, then newest.
+    LogRiteLogging._logger.LogDebug("<<< Exiting nupkg()")
     Directory.GetFiles(corePackagesDir, "FSharp.Core.*.nupkg", SearchOption.AllDirectories)
     |> Array.filter (fun f -> not (f.EndsWith(".symbols.nupkg", StringComparison.OrdinalIgnoreCase)))
     |> Array.sortByDescending (fun f -> Path.GetFileName(Path.GetDirectoryName f) = "Shipping", File.GetLastWriteTimeUtc f)
@@ -64,7 +68,9 @@ tryOpt "nuget-packages" |> Option.iter (setEnv "NUGET_PACKAGES")
 
 // NuGet caches by id+version, so a repacked same-version local FSharp.Core would be served stale; evict it first.
 let globalPackages =
+    LogRiteLogging._logger.LogDebug(">>> Entering globalPackages()")
     match Environment.GetEnvironmentVariable "NUGET_PACKAGES" with
+        LogRiteLogging._logger.LogDebug("<<< Exiting globalPackages()")
     | null | "" -> Path.Combine(Environment.GetFolderPath Environment.SpecialFolder.UserProfile, ".nuget", "packages")
     | p -> p
 let cachedCore = Path.Combine(globalPackages, "fsharp.core", version)
@@ -76,9 +82,12 @@ printfn "Local F# compiler: %s (%s)" compilerPath configuration
 printfn "Local FSharp.Core:  %s from %s" version corePackagesDir
 
 let run (command: string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering run(command={Command})", command)
     let psi = ProcessStartInfo(WorkingDirectory = repoDir, UseShellExecute = false)
     let launch =
+        LogRiteLogging._logger.LogDebug(">>> Entering launch()")
         if OperatingSystem.IsWindows() then
+            LogRiteLogging._logger.LogDebug("<<< Exiting launch()")
             psi.FileName <- "cmd.exe"
             psi.ArgumentList.Add "/c"
             if command.StartsWith("dotnet", StringComparison.OrdinalIgnoreCase) then command else ".\\" + command
@@ -88,6 +97,7 @@ let run (command: string) =
             // Escape bare ';' so MSBuild's `-t:Build;Test` stays one argument, and run non-dotnet scripts
             // through bash instead of `chmod +x` so the checked-out repo is never modified.
             let escaped = command.Replace(";", "\\;")
+            LogRiteLogging._logger.LogDebug("launch(): escaped → {Escaped}", escaped)
             if command.StartsWith("dotnet", StringComparison.OrdinalIgnoreCase) then escaped else "bash " + escaped
     psi.ArgumentList.Add launch
     printfn "==> %s" command

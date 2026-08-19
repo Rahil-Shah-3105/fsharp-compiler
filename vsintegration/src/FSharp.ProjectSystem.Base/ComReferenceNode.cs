@@ -24,6 +24,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [ComVisible(true)]
     public class ComReferenceNode : ReferenceNode
     {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
         private enum RegKind
         {
@@ -116,17 +117,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ComReferenceNode(ProjectNode root, ProjectElement element)
             : base(root, element)
         {
+			Scope.LogDebug(">>> Entering ComReferenceNode(root={Root},element={Element})", root, element);
             this.typeName = this.ItemNode.GetMetadata(ProjectFileConstants.Include);
             string typeGuidAsString = this.ItemNode.GetMetadata(ProjectFileConstants.Guid);
             if (typeGuidAsString != null)
             {
                 this.typeGuid = new Guid(typeGuidAsString);
+				Scope.LogDebug("ComReferenceNode(root={Root},element={Element}): typeGuid → {TypeGuid}", root, element, typeGuid);
             }
 
             this.majorVersionNumber = this.ItemNode.GetMetadata(ProjectFileConstants.VersionMajor);
             this.minorVersionNumber = this.ItemNode.GetMetadata(ProjectFileConstants.VersionMinor);
             this.lcid = int.Parse(this.ItemNode.GetMetadata(ProjectFileConstants.Lcid));
+			Scope.LogDebug("ComReferenceNode(root={Root},element={Element}): lcid → {Lcid}", root, element, lcid);
             this.SetProjectItemsThatRelyOnReferencesToBeResolved(false);
+			Scope.LogDebug("<<< Exiting ComReferenceNode(root={Root},element={Element})", root, element);
             this.SetInstalledFilePath();
         }
 
@@ -140,18 +145,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         {
             if (root == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from ComReferenceNode(root={Root},selectorData={SelectorData})", root, selectorData);
                 throw new ArgumentNullException("root");
             }
             if (selectorData.type == VSCOMPONENTTYPE.VSCOMPONENTTYPE_Project
                 || selectorData.type == VSCOMPONENTTYPE.VSCOMPONENTTYPE_ComPlus)
             {
+				Scope.LogWarning("Throwing ArgumentException from ComReferenceNode(root={Root},selectorData={SelectorData})", root, selectorData);
                 throw new ArgumentException();
             }
 
             // Initialize private state
             this.typeName = selectorData.bstrTitle;
+			Scope.LogDebug("ComReferenceNode(root={Root},selectorData={SelectorData}): this.typeName → {Arg2}", root, selectorData, this.typeName);
+			Scope.LogDebug("ComReferenceNode(root={Root},selectorData={SelectorData}): lcid → {Lcid}", root, selectorData, lcid);
             this.typeGuid = selectorData.guidTypeLibrary;
             this.majorVersionNumber = selectorData.wTypeLibraryMajorVersion.ToString(CultureInfo.InvariantCulture);
+			Scope.LogDebug("ComReferenceNode(root={Root},selectorData={SelectorData}): typeGuid → {TypeGuid}", root, selectorData, typeGuid);
+			Scope.LogDebug("ComReferenceNode(root={Root},selectorData={SelectorData}): this.typeGuid → {Arg2}", root, selectorData, this.typeGuid);
             this.minorVersionNumber = selectorData.wTypeLibraryMinorVersion.ToString(CultureInfo.InvariantCulture);
             this.lcid = (int) selectorData.lcidTypeLibrary;
 
@@ -161,6 +172,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (String.IsNullOrEmpty(this.installedFilePath))
             {
                 var message = string.Format(SR.GetString(SR.ReferenceCouldNotBeAdded, CultureInfo.CurrentUICulture), selectorData.bstrTitle);
+				Scope.LogWarning("Throwing InvalidOperationException from ComReferenceNode(root={Root},selectorData={SelectorData})", root, selectorData);
+				Scope.LogDebug("ComReferenceNode(root={Root},selectorData={SelectorData}): message → {Message}", root, selectorData, message);
                 throw new InvalidOperationException(message);
             }
         }
@@ -171,6 +184,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         {
             object otypeLib = null;
             ComTypes.ITypeLib typeLib = null;
+			Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): typeLib → {TypeLib}", root, filePath, typeLib);
             IntPtr ptrToLibAttr = IntPtr.Zero;
             try
             {
@@ -178,14 +192,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 typeLib = (ComTypes.ITypeLib)otypeLib;
                 if (typeLib == null)
                 {
+					Scope.LogWarning("Throwing ArgumentException from ComReferenceNode(root={Root},filePath={FilePath})", root, filePath);
                     throw new ArgumentException();
                 }
                 ComTypes.TYPELIBATTR typeAttr = new ComTypes.TYPELIBATTR();
+				Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): typeAttr → {TypeAttr}", root, filePath, typeAttr);
                 typeLib.GetLibAttr(out ptrToLibAttr);
                 typeAttr = (ComTypes.TYPELIBATTR)Marshal.PtrToStructure(ptrToLibAttr, typeAttr.GetType());
 
                 // Initialize state
                 this.typeGuid = typeAttr.guid;
+				Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): typeGuid → {TypeGuid}", root, filePath, typeGuid);
+				Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): this.typeGuid → {Arg2}", root, filePath, this.typeGuid);
+				Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): lcid → {Lcid}", root, filePath, lcid);
+				Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): this.lcid → {Arg2}", root, filePath, this.lcid);
                 this.majorVersionNumber = typeAttr.wMajorVerNum.ToString(CultureInfo.InvariantCulture);
                 this.minorVersionNumber = typeAttr.wMinorVerNum.ToString(CultureInfo.InvariantCulture);
                 this.lcid = typeAttr.lcid;
@@ -196,6 +216,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (String.IsNullOrEmpty(this.installedFilePath))
                 {
                     var message = string.Format(SR.GetString(SR.ReferenceCouldNotBeAdded, CultureInfo.CurrentUICulture), filePath);
+					Scope.LogWarning("Throwing InvalidOperationException from ComReferenceNode(root={Root},filePath={FilePath})", root, filePath);
+					Scope.LogDebug("ComReferenceNode(root={Root},filePath={FilePath}): message → {Message}", root, filePath, message);
                     throw new InvalidOperationException(message);
                 }
             }
@@ -210,6 +232,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override void BindReferenceData()
         {
+			Scope.LogDebug(">>> Entering BindReferenceData()");
             Debug.Assert(this.ItemNode != null, "The AssemblyName field has not been initialized");
 
             // We need to create the project element at this point if it has not been created.
@@ -223,6 +246,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             this.SetProjectItemsThatRelyOnReferencesToBeResolved(true);
+			Scope.LogDebug("<<< Exiting BindReferenceData()");
         }
 
         /// <summary>
@@ -231,8 +255,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the assembly has already been added.</returns>
         public override bool IsAlreadyAdded(out ReferenceNode existingNode)
         {
+			Scope.LogDebug(">>> Entering IsAlreadyAdded()");
             ReferenceContainerNode referencesFolder = this.ProjectMgr.FindChild(ReferenceContainerNode.ReferencesNodeVirtualName) as ReferenceContainerNode;
             Debug.Assert(referencesFolder != null, "Could not find the References node");
+			Scope.LogDebug("IsAlreadyAdded(): referencesFolder → {ReferencesFolder}", referencesFolder);
 
             for (HierarchyNode n = referencesFolder.FirstChild; n != null; n = n.NextSibling)
             {
@@ -244,12 +270,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (referenceNode.TypeGuid == this.TypeGuid && String.Compare(referenceNode.Caption, this.Caption, StringComparison.OrdinalIgnoreCase) == 0)
                     {
                         existingNode = referenceNode;
+						Scope.LogDebug("IsAlreadyAdded(): existingNode → {ExistingNode}", existingNode);
                         return true;
                     }
                 }
             }
 
             existingNode = null;
+			Scope.LogDebug("<<< Exiting IsAlreadyAdded()");
             return false;
         }
 
@@ -259,6 +287,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override bool CanShowDefaultIcon()
         {
+			Scope.LogDebug(">>> Entering CanShowDefaultIcon()");
+			Scope.LogDebug("<<< Exiting CanShowDefaultIcon()");
             return !String.IsNullOrEmpty(this.installedFilePath);
         }
 
@@ -272,8 +302,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Globalization", "CA1308:NormalizeStringsToUppercase")]
         private ProjectElement GetProjectElementBasedOnInputFromComponentSelectorData()
         {
+			Scope.LogDebug(">>> Entering GetProjectElementBasedOnInputFromComponentSelectorData()");
             ProjectElement element = new ProjectElement(this.ProjectMgr, this.typeName, ProjectFileConstants.COMReference);
 
+			Scope.LogDebug("GetProjectElementBasedOnInputFromComponentSelectorData(): element → {Element}", element);
             // Set the basic information regarding this COM component
             element.SetMetadata(ProjectFileConstants.Guid, this.typeGuid.ToString("B"));
             element.SetMetadata(ProjectFileConstants.VersionMajor, this.majorVersionNumber);
@@ -283,6 +315,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // See if a PIA exist for this component
             TypeLibConverter typelib = new TypeLibConverter();
+			Scope.LogDebug("GetProjectElementBasedOnInputFromComponentSelectorData(): typelib → {Typelib}", typelib);
             string assemblyName;
             string assemblyCodeBase;
             if (typelib.GetPrimaryInteropAssembly(this.typeGuid, Int32.Parse(this.majorVersionNumber, CultureInfo.InvariantCulture), Int32.Parse(this.minorVersionNumber, CultureInfo.InvariantCulture), this.lcid, out assemblyName, out assemblyCodeBase))
@@ -295,21 +328,26 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 element.SetMetadata(ProjectFileConstants.WrapperTool, WrapperToolAttributeValue.TlbImp.ToString().ToLowerInvariant());
                 element.SetMetadata(ProjectFileConstants.Private, true.ToString());
             }
+			Scope.LogDebug("<<< Exiting GetProjectElementBasedOnInputFromComponentSelectorData()");
             return element;
         }
 
         private void SetProjectItemsThatRelyOnReferencesToBeResolved(bool renameItemNode)
         {
+			Scope.LogDebug(">>> Entering SetProjectItemsThatRelyOnReferencesToBeResolved(renameItemNode={RenameItemNode})", renameItemNode);
             // Call MSBuild to build the target ResolveComReferences
             bool success;
             ErrorHandler.ThrowOnFailure(this.ProjectMgr.BuildTarget(MsBuildTarget.ResolveComReferences, out success));
             if (!success)
+				Scope.LogWarning("Throwing InvalidOperationException from SetProjectItemsThatRelyOnReferencesToBeResolved(renameItemNode={RenameItemNode})", renameItemNode);
                 throw new InvalidOperationException();
 
             // Now loop through the generated COM References to find the corresponding one
             var instance = this.ProjectMgr.BuildProject.CreateProjectInstance();
+			Scope.LogDebug("SetProjectItemsThatRelyOnReferencesToBeResolved(renameItemNode={RenameItemNode}): instance → {Instance}", renameItemNode, instance);
             AssemblyReferenceNode.BuildInstance(this.ProjectMgr, ref instance, MsBuildTarget.ResolveAssemblyReferences);
             var comReferences = instance.GetItems(MsBuildGeneratedItemType.ComReferenceWrappers);
+			Scope.LogDebug("SetProjectItemsThatRelyOnReferencesToBeResolved(renameItemNode={RenameItemNode}): comReferences → {ComReferences}", renameItemNode, comReferences);
             foreach (var reference in comReferences)
             {
                 if (String.Compare(MSBuildItem.GetMetadataValue(reference, ProjectFileConstants.Guid), this.typeGuid.ToString("B"), StringComparison.OrdinalIgnoreCase) == 0
@@ -321,6 +359,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (Path.IsPathRooted(name))
                     {
                         this.projectRelativeFilePath = name;
+						Scope.LogDebug("SetProjectItemsThatRelyOnReferencesToBeResolved(renameItemNode={RenameItemNode}): this.projectRelativeFilePath → {Arg1}", renameItemNode, this.projectRelativeFilePath);
                     }
                     else
                     {
@@ -342,6 +381,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         private void SetInstalledFilePath()
         {
+			Scope.LogDebug(">>> Entering SetInstalledFilePath()");
             int major = this.MajorVersionNumber;
             int minor = this.MinorVersionNumber;
             string registryPath = string.Format(CultureInfo.InvariantCulture, @"TYPELIB\{0}\{1}.{2}", this.typeGuid.ToString("B"), major.ToString("x"), minor.ToString("x"));
@@ -368,6 +408,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting SetInstalledFilePath()");
         }
     }
 }

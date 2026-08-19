@@ -12,6 +12,7 @@ Set-StrictMode -version 2.0
 $ErrorActionPreference = "Stop"
 
 function Print-Usage() {
+Write-Host "[DEBUG] >>> Entering Print-Usage()"
   Write-Host "Usage: test-determinism.ps1"
   Write-Host "  -configuration <value>    Build configuration ('Debug' or 'Release')"
   Write-Host "  -msbuildEngine <value>    Msbuild engine to use to run build ('dotnet', 'vs', or unspecified)."
@@ -19,6 +20,7 @@ function Print-Usage() {
   Write-Host "  -altRootDrive             The drive we build on (via subst) for verifying pathmap implementation"
   Write-Host "  -mode <value>             'same' (default): build twice with identical flags (race-detector)"
   Write-Host "                            'seq-vs-par': first build sequential, second build parallel (deterministic 1-shot diff)"
+Write-Host "[DEBUG] <<< Exiting Print-Usage()"
 }
 
 if ($help) {
@@ -33,6 +35,7 @@ if ($help) {
 # the gate stays STRICT for every binary.
 $script:skipList = @()
 function Run-Build([string]$rootDir, [string]$increment, [string]$additionalFscFlags = "") {
+Write-Host "[DEBUG] >>> Entering Run-Build()"
 
   $logFileName = $increment
 
@@ -72,6 +75,7 @@ function Run-Build([string]$rootDir, [string]$increment, [string]$additionalFscF
   if ($additionalFscFlags -ne "") {
     Write-Host "  AdditionalFscCmdFlags = '$additionalFscFlags'"
   }
+Write-Host "[DEBUG] <<< Exiting Run-Build()"
   MSBuild $toolsetBuildProj `
     /p:Configuration=$configuration `
     /p:Projects=$solution `
@@ -186,10 +190,12 @@ function Record-Binaries([string]$rootDir, [string]$increment) {
 # the core data map. Essentially to ensure things like if we change our directory layout
 # that this test fails beacuse we didn't record the binaries we intended to record.
 function Test-MapContents($dataMap) {
+Write-Host "[DEBUG] >>> Entering Test-MapContents($dataMap=$dataMap)"
 
   # Sanity check to ensure we didn't return a false positive because we failed
   # to examine any binaries.
   if ($dataMap.Count -lt 40) {
+	Write-Host "[WARN] Throwing exception from Test-MapContents($dataMap=$dataMap)"
     throw "Didn't find the expected count of binaries"
   }
 
@@ -198,6 +204,7 @@ function Test-MapContents($dataMap) {
   # actually examined real compiler output.
   $list = @(
     "FSharp.Core.dll",
+	Write-Host "[DEBUG] <<< Exiting Test-MapContents($dataMap=$dataMap)"
     "FSharp.Compiler.Service.dll")
 
   foreach ($fileName in $list) {
@@ -216,6 +223,7 @@ function Test-MapContents($dataMap) {
 }
 
 function Test-Build([string]$rootDir, $dataMap, [string]$increment, [string]$additionalFscFlags = "") {
+Write-Host "[DEBUG] >>> Entering Test-Build($dataMap=$dataMap)"
   $logFileName = $increment
   Run-Build $rootDir -increment $increment -additionalFscFlags $additionalFscFlags
 
@@ -223,6 +231,7 @@ function Test-Build([string]$rootDir, $dataMap, [string]$increment, [string]$add
   $allGood = $true
 
   Write-Host "Testing the binaries: $rootDir"
+Write-Host "[DEBUG] <<< Exiting Test-Build($dataMap=$dataMap)"
   $stopWatch = [System.Diagnostics.StopWatch]::StartNew()
   foreach ($fileData in Get-FilesToProcess $rootDir $increment) {
     $fileId = $fileData.FileId

@@ -29,6 +29,7 @@ open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 open FSharp.Compiler.TcGlobals
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Describe a comment as either a block of text or a file+signature reference into an intellidoc file.
 [<RequireQualifiedAccess>]
 type FSharpXmlDoc =
@@ -43,18 +44,23 @@ module EnvMisc2 =
 module internal SymbolHelpers =
 
     let rangeOfValRef preferFlag (vref: ValRef) =
+        capturingLogger.LogDebug(">>> Entering rangeOfValRef(preferFlag={PreferFlag},vref={Vref})", preferFlag, vref)
         match preferFlag with
+            capturingLogger.LogDebug("<<< Exiting rangeOfValRef(preferFlag={PreferFlag},vref={Vref})", preferFlag, vref)
         | None -> vref.Range
         | Some false -> vref.DefinitionRange
         | Some true -> vref.SigRange
 
     let rangeOfEntityRef preferFlag (eref: EntityRef) =
+        capturingLogger.LogDebug(">>> Entering rangeOfEntityRef(preferFlag={PreferFlag},eref={Eref})", preferFlag, eref)
         match preferFlag with
+            capturingLogger.LogDebug("<<< Exiting rangeOfEntityRef(preferFlag={PreferFlag},eref={Eref})", preferFlag, eref)
         | None -> eref.Range
         | Some false -> eref.DefinitionRange
         | Some true -> eref.SigRange
 
     let rangeOfPropInfo preferFlag (pinfo: PropInfo) =
+        capturingLogger.LogDebug(">>> Entering rangeOfPropInfo(preferFlag={PreferFlag},pinfo=<redacted>)", preferFlag)
         match pinfo with
 #if !NO_TYPEPROVIDERS
         |   ProvidedProp(_, pi, _) ->
@@ -64,6 +70,7 @@ module internal SymbolHelpers =
         |   _ -> pinfo.ArbitraryValRef |> Option.map (rangeOfValRef preferFlag)
 
     let rangeOfMethInfo (g: TcGlobals) preferFlag (minfo: MethInfo) =
+        capturingLogger.LogDebug(">>> Entering rangeOfMethInfo(g={G})", g)
         match minfo with
 #if !NO_TYPEPROVIDERS
         |   ProvidedMeth(_, mi, _, _) ->
@@ -75,6 +82,7 @@ module internal SymbolHelpers =
         |   _ -> minfo.ArbitraryValRef |> Option.map (rangeOfValRef preferFlag)
 
     let rangeOfEventInfo preferFlag (einfo: EventInfo) =
+        capturingLogger.LogDebug(">>> Entering rangeOfEventInfo(preferFlag={PreferFlag},einfo={Einfo})", preferFlag, einfo)
         match einfo with
 #if !NO_TYPEPROVIDERS
         | ProvidedEvent(_, ei, _) ->
@@ -84,22 +92,29 @@ module internal SymbolHelpers =
         | _ -> einfo.ArbitraryValRef |> Option.map (rangeOfValRef preferFlag)
 
     let rangeOfUnionCaseInfo preferFlag (ucinfo: UnionCaseInfo) =
+        capturingLogger.LogDebug(">>> Entering rangeOfUnionCaseInfo(preferFlag={PreferFlag},ucinfo={Ucinfo})", preferFlag, ucinfo)
         match preferFlag with
+            capturingLogger.LogDebug("<<< Exiting rangeOfUnionCaseInfo(preferFlag={PreferFlag},ucinfo={Ucinfo})", preferFlag, ucinfo)
         | None -> ucinfo.UnionCase.Range
         | Some false -> ucinfo.UnionCase.DefinitionRange
         | Some true -> ucinfo.UnionCase.SigRange
 
     let rangeOfRecdField preferFlag (rField: RecdField) =
+        capturingLogger.LogDebug(">>> Entering rangeOfRecdField(preferFlag={PreferFlag},rField={RField})", preferFlag, rField)
         match preferFlag with
+            capturingLogger.LogDebug("<<< Exiting rangeOfRecdField(preferFlag={PreferFlag},rField={RField})", preferFlag, rField)
         | None -> rField.Range
         | Some false -> rField.DefinitionRange
         | Some true -> rField.SigRange
 
     let rangeOfRecdFieldInfo preferFlag (rfinfo: RecdFieldInfo) =
+        capturingLogger.LogDebug(">>> Entering rangeOfRecdFieldInfo(preferFlag={PreferFlag},rfinfo={Rfinfo})", preferFlag, rfinfo)
         rangeOfRecdField preferFlag rfinfo.RecdField
 
     let rec rangeOfItem (g: TcGlobals) preferFlag d =
+        capturingLogger.LogDebug(">>> Entering rangeOfItem(g={G})", g)
         match d with
+            capturingLogger.LogDebug("<<< Exiting rangeOfItem(g={G})", g)
         | Item.Value vref  | Item.CustomBuilder (_, vref) -> Some (rangeOfValRef preferFlag vref)
         | Item.UnionCase(ucinfo, _)     -> Some (rangeOfUnionCaseInfo preferFlag ucinfo)
         | Item.ActivePatternCase apref -> Some (rangeOfValRef preferFlag apref.ActivePatternVal)
@@ -138,7 +153,9 @@ module internal SymbolHelpers =
         ccuOfTyconRef tcref
 
     let ccuOfMethInfo (g: TcGlobals) (minfo: MethInfo) =
+        capturingLogger.LogDebug(">>> Entering ccuOfMethInfo(g={G})", g)
         match minfo with
+            capturingLogger.LogDebug("<<< Exiting ccuOfMethInfo(g={G})", g)
         | DefaultStructCtor(_, AppTy g (tcref, _)) ->
             computeCcuOfTyconRef tcref
 
@@ -148,6 +165,7 @@ module internal SymbolHelpers =
             |> Option.orElseWith (fun () -> minfo.DeclaringTyconRef |> computeCcuOfTyconRef)
 
     let rec ccuOfItem (g: TcGlobals) d =
+        capturingLogger.LogDebug(">>> Entering ccuOfItem(g={G})", g)
         match d with
         | Item.Value vref
         | Item.CustomBuilder (_, vref) ->
@@ -223,13 +241,16 @@ module internal SymbolHelpers =
         // This is not expected: implicit operator references only occur in the current assembly
         | Item.ImplicitOp _  -> None
 
+        capturingLogger.LogDebug("<<< Exiting ccuOfItem(g={G})", g)
         // This is not expected: NewDef only occurs within checking
         | Item.NewDef _  -> None
 
     /// Work out the source file for an item and fix it up relative to the CCU if it is relative.
     let fileNameOfItem (g: TcGlobals) qualProjectDir (m: range) h =
+        capturingLogger.LogDebug(">>> Entering fileNameOfItem(g={G})", g)
         let file = m.FileName
         if verbose then dprintf "file stored in metadata is '%s'\n" file
+        capturingLogger.LogDebug("<<< Exiting fileNameOfItem(g={G})", g)
         if not (FileSystem.IsPathRootedShim file) then
             match ccuOfItem g h with
             | Some ccu ->
@@ -241,7 +262,9 @@ module internal SymbolHelpers =
          else file
 
     let ParamNameAndTypesOfUnaryCustomOperation g minfo =
+        capturingLogger.LogDebug(">>> Entering ParamNameAndTypesOfUnaryCustomOperation(g={G},minfo={Minfo})", g, minfo)
         match minfo with
+            capturingLogger.LogDebug("<<< Exiting ParamNameAndTypesOfUnaryCustomOperation(g={G},minfo={Minfo})", g, minfo)
         | FSMeth(_, _, vref, _) ->
             let argInfos = ArgInfosOfMember g vref |> List.concat
             // Drop the first 'seq<T>' argument representing the computation space
@@ -254,12 +277,16 @@ module internal SymbolHelpers =
         | _ -> []
 
     let mkXmlComment thing =
+        capturingLogger.LogDebug(">>> Entering mkXmlComment(thing={Thing})", thing)
         match thing with
+            capturingLogger.LogDebug("<<< Exiting mkXmlComment(thing={Thing})", thing)
         | Some (Some fileName, xmlDocSig) -> FSharpXmlDoc.FromXmlFile(fileName, xmlDocSig)
         | _ -> FSharpXmlDoc.None
 
     let GetXmlDocFromLoader (infoReader: InfoReader) xmlDoc =
+        capturingLogger.LogDebug(">>> Entering GetXmlDocFromLoader(infoReader={InfoReader})", infoReader)
         match xmlDoc with
+            capturingLogger.LogDebug("<<< Exiting GetXmlDocFromLoader(infoReader={InfoReader})", infoReader)
         | FSharpXmlDoc.None
         | FSharpXmlDoc.FromXmlText _ -> xmlDoc
         | FSharpXmlDoc.FromXmlFile(dllName, xmlSig) ->
@@ -269,6 +296,7 @@ module internal SymbolHelpers =
 
     /// This function gets the signature to pass to Visual Studio to use its lookup functions for .NET stuff.
     let rec GetXmlDocHelpSigOfItemForLookup (infoReader: InfoReader) m d =
+        capturingLogger.LogDebug(">>> Entering GetXmlDocHelpSigOfItemForLookup(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
         match d with
         | Item.ActivePatternCase (APElemRef(_, vref, _, _))
@@ -337,6 +365,7 @@ module internal SymbolHelpers =
         | Item.AnonRecdField _
         | Item.ImplicitOp _
 
+        capturingLogger.LogDebug("<<< Exiting GetXmlDocHelpSigOfItemForLookup(infoReader={InfoReader})", infoReader)
         // These empty lists are not expected to occur
         | Item.CtorGroup (_, [])
         | Item.MethodGroup (_, [], _)
@@ -361,10 +390,13 @@ module internal SymbolHelpers =
     /// The returned cref token is only ever compared for equality against itself by the resolver
     /// built in GetXmlCommentForItemAux, so its exact spelling does not need to match a real cref.
     let private tryGetImplicitInheritTarget (infoReader: InfoReader) m (d: Item) : (string * string) option =
+        capturingLogger.LogDebug(">>> Entering tryGetImplicitInheritTarget(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
+        capturingLogger.LogDebug("<<< Exiting tryGetImplicitInheritTarget(infoReader={InfoReader})", infoReader)
         let amap = infoReader.amap
 
         let docTextOf (xmlDoc: XmlDoc) =
+            capturingLogger.LogDebug(">>> Entering docTextOf(xmlDoc={XmlDoc})", xmlDoc)
             if xmlDoc.IsEmpty then None else Some(xmlDoc.GetXmlText())
 
         // Base class (skipping obj) or, failing that, the first implemented interface of a type.
@@ -372,13 +404,17 @@ module internal SymbolHelpers =
         // for a class whose only supertype is object; F# instead falls through to the first
         // interface (or nothing) to avoid surfacing System.Object's summary as tooltip noise.
         let tryBaseTypeTarget (ty: TType) =
+            capturingLogger.LogDebug(">>> Entering tryBaseTypeTarget(ty={Ty})", ty)
             // Roslyn GetCandidateSymbol: structs, enums and delegates have no inheritance candidate.
+            capturingLogger.LogDebug("<<< Exiting tryBaseTypeTarget(ty={Ty})", ty)
             if isStructTy g ty || isEnumTy g ty || isDelegateTy g ty then
                 None
             else
 
             let baseTyOpt =
+                capturingLogger.LogDebug(">>> Entering baseTyOpt()")
                 match GetSuperTypeOfType g amap m ty with
+                    capturingLogger.LogDebug("<<< Exiting baseTyOpt()")
                 | Some baseTy when not (isObjTyAnyNullness g baseTy) -> Some baseTy
                 | _ ->
                     match GetImmediateInterfacesOfType SkipUnrefInterfaces.Yes g amap m ty with
@@ -401,10 +437,15 @@ module internal SymbolHelpers =
         // override of a base-CLASS virtual such as ToString). Both are only used after the caller has
         // confirmed a genuine F# override, so ImplementedSlotSignatures is safe to read.
         let overriddenMemberBaseTypes (slotSigs: SlotSig list) (apparentEnclosingTy: TType) =
+            capturingLogger.LogDebug(">>> Entering overriddenMemberBaseTypes(slotSigs={SlotSigs})", slotSigs)
             let fromSlots = slotSigs |> List.map (fun slot -> slot.DeclaringType)
+            capturingLogger.LogDebug("<<< Exiting overriddenMemberBaseTypes(slotSigs={SlotSigs})", slotSigs)
+            capturingLogger.LogDebug("overriddenMemberBaseTypes(slotSigs={SlotSigs}): fromSlots → {FromSlots}", slotSigs, fromSlots)
 
             let fromDirectBase =
+                capturingLogger.LogDebug(">>> Entering fromDirectBase()")
                 match GetSuperTypeOfType g amap m apparentEnclosingTy with
+                    capturingLogger.LogDebug("<<< Exiting fromDirectBase()")
                 | Some baseTy when not (isObjTyAnyNullness g baseTy) -> [ baseTy ]
                 | _ -> []
 
@@ -415,7 +456,9 @@ module internal SymbolHelpers =
         // interface implementation, which is not resolvable at this InfoReader layer). Signature
         // matching disambiguates overloaded base members so the correct overload's docs are used.
         let tryBaseMethodTarget (minfo: MethInfo) =
+            capturingLogger.LogDebug(">>> Entering tryBaseMethodTarget(minfo={Minfo})", minfo)
             if not minfo.IsDefiniteFSharpOverride then
+                capturingLogger.LogDebug("<<< Exiting tryBaseMethodTarget(minfo={Minfo})", minfo)
                 None
             else
                 overriddenMemberBaseTypes minfo.ImplementedSlotSignatures minfo.ApparentEnclosingType
@@ -425,7 +468,9 @@ module internal SymbolHelpers =
                     |> List.tryPick (fun baseMinfo -> docTextOf baseMinfo.XmlDoc |> Option.map (fun xmlText -> "M:" + minfo.LogicalName, xmlText)))
 
         let tryBasePropertyTarget (pinfo: PropInfo) =
+            capturingLogger.LogDebug(">>> Entering tryBasePropertyTarget(pinfo=<redacted>)")
             if not pinfo.IsDefiniteFSharpOverride then
+                capturingLogger.LogDebug("<<< Exiting tryBasePropertyTarget(pinfo=<redacted>)")
                 None
             else
                 overriddenMemberBaseTypes pinfo.ImplementedSlotSignatures pinfo.ApparentEnclosingType
@@ -441,8 +486,10 @@ module internal SymbolHelpers =
         // full-signature comparer would never match a base constructor. Structs/enums/delegates have
         // no inheritance candidate.
         let tryBaseCtorTarget (minfo: MethInfo) =
+            capturingLogger.LogDebug(">>> Entering tryBaseCtorTarget(minfo={Minfo})", minfo)
             let enclTy = minfo.ApparentEnclosingType
 
+            capturingLogger.LogDebug("<<< Exiting tryBaseCtorTarget(minfo={Minfo})", minfo)
             if isStructTy g enclTy || isEnumTy g enclTy || isDelegateTy g enclTy then
                 None
             else
@@ -467,7 +514,9 @@ module internal SymbolHelpers =
 
     /// Produce an XmlComment with a signature or raw text, given the F# comment and the item
     let GetXmlCommentForItemAux (xmlDoc: XmlDoc option) (infoReader: InfoReader) m d =
+        capturingLogger.LogDebug(">>> Entering GetXmlCommentForItemAux(xmlDoc={XmlDoc})", xmlDoc)
         match xmlDoc with
+            capturingLogger.LogDebug("<<< Exiting GetXmlCommentForItemAux(xmlDoc={XmlDoc})", xmlDoc)
         | Some xmlDoc when not xmlDoc.IsEmpty ->
             // Fast path: scan the raw (unelaborated) lines for "<inheritdoc" before paying for a
             // GetXmlText() elaboration + concat. This runs on every documented tooltip/completion/
@@ -477,7 +526,9 @@ module internal SymbolHelpers =
             // text merely mentions "<inheritdoc" but it gets XML-escaped into an implicit <summary>
             // is caught by the precise GetXmlText() check below.
             let mightContainInheritDoc =
+                capturingLogger.LogDebug(">>> Entering mightContainInheritDoc()")
                 xmlDoc.UnprocessedLines
+                capturingLogger.LogDebug("<<< Exiting mightContainInheritDoc()")
                 |> Array.exists (fun line -> line.IndexOf("<inheritdoc", System.StringComparison.Ordinal) >= 0)
 
             if not mightContainInheritDoc then
@@ -492,10 +543,14 @@ module internal SymbolHelpers =
                 // Only implicit <inheritdoc/> is resolvable at this layer (no SymbolEnv/CCU walk to
                 // resolve explicit crefs). Compute the base target and expand against it.
                 let implicitTargetCrefOpt, resolveCref =
+                    capturingLogger.LogDebug(">>> Entering implicitTargetCrefOpt(resolveCref={ResolveCref})", resolveCref)
                     match tryGetImplicitInheritTarget infoReader m d with
+                        capturingLogger.LogDebug("<<< Exiting implicitTargetCrefOpt(resolveCref={ResolveCref})", resolveCref)
                     | Some(baseCref, baseXmlText) ->
                         let resolve cref =
+                            capturingLogger.LogDebug(">>> Entering resolve(cref={Cref})", cref)
                             if System.String.Equals(cref, baseCref, System.StringComparison.Ordinal) then
+                                capturingLogger.LogDebug("<<< Exiting resolve(cref={Cref})", cref)
                                 Some baseXmlText
                             else
                                 None
@@ -504,6 +559,7 @@ module internal SymbolHelpers =
                     | None -> None, (fun _ -> None)
 
                 let expandedText =
+                    capturingLogger.LogDebug(">>> Entering expandedText()")
                     expandInheritDocFromXmlText resolveCref implicitTargetCrefOpt Set.empty xmlText
 
                 if System.String.Equals(xmlText, expandedText, System.StringComparison.Ordinal) then
@@ -517,13 +573,16 @@ module internal SymbolHelpers =
         | _ -> GetXmlDocHelpSigOfItemForLookup infoReader m d
 
     let GetXmlCommentForMethInfoItem infoReader m d (minfo: MethInfo) =
+        capturingLogger.LogDebug(">>> Entering GetXmlCommentForMethInfoItem(infoReader={InfoReader},m={M},d={D},minfo={Minfo})", infoReader, m, d, minfo)
         if minfo.HasDirectXmlComment || minfo.XmlDoc.NonEmpty then
+            capturingLogger.LogDebug("<<< Exiting GetXmlCommentForMethInfoItem(infoReader={InfoReader},m={M},d={D},minfo={Minfo})", infoReader, m, d, minfo)
             GetXmlCommentForItemAux (Some minfo.XmlDoc) infoReader m d
         else
             mkXmlComment (GetXmlDocSigOfMethInfo infoReader m minfo)
 
     let FormatTyparMapping denv (prettyTyparInst: TyparInstantiation) =
         [ for tp, ty in prettyTyparInst ->
+            capturingLogger.LogDebug("<<< Exiting FormatTyparMapping(denv={Denv},prettyTyparInst={PrettyTyparInst})", denv, prettyTyparInst)
             wordL (tagTypeParameter ("'" + tp.DisplayName))  ^^ wordL (tagText (FSComp.SR.descriptionWordIs())) ^^ NicePrint.layoutType denv ty  ]
 
     [<return: Struct>]
@@ -539,6 +598,7 @@ module internal SymbolHelpers =
     ///  if this is what we want to show to the user, because we're comparing just the name
     //   for some cases e.g. when using 'fullDisplayTextOfModRef')
     let ItemDisplayPartialEquality g =
+      capturingLogger.LogDebug(">>> Entering ItemDisplayPartialEquality(g={G})", g)
       { new IPartialEqualityComparer<_> with
           member x.InEqualityRelation item =
               match item  with
@@ -685,12 +745,16 @@ module internal SymbolHelpers =
 
     /// Remove all duplicate items
     let RemoveDuplicateItems g (items: ItemWithInst list) =
+        capturingLogger.LogDebug(">>> Entering RemoveDuplicateItems(g={G},items={Items})", g, items)
         if isNil items then items else
+            capturingLogger.LogDebug("<<< Exiting RemoveDuplicateItems(g={G},items={Items})", g, items)
         items |> IPartialEqualityComparer.partialDistinctBy (IPartialEqualityComparer.On (fun item -> item.Item) (ItemDisplayPartialEquality g))
 
     let IsExplicitlySuppressed (g: TcGlobals) (item: Item) =
+        capturingLogger.LogDebug(">>> Entering IsExplicitlySuppressed(g={G})", g)
         // This may explore assemblies that are not in the reference set.
         // In this case just assume the item is not suppressed.
+        capturingLogger.LogDebug("<<< Exiting IsExplicitlySuppressed(g={G})", g)
         protectAssemblyExploration true (fun () ->
             match item with
             | Item.Types(it, [ty]) ->
@@ -711,21 +775,31 @@ module internal SymbolHelpers =
 
     /// Filter types that are explicitly suppressed from the IntelliSense (such as uppercase "FSharpList", "Option", etc.)
     let RemoveExplicitlySuppressed (g: TcGlobals) (items: ItemWithInst list) =
+        capturingLogger.LogDebug(">>> Entering RemoveExplicitlySuppressed(g={G})", g)
         items |> List.filter (fun item -> not (IsExplicitlySuppressed g item.Item))
 
     let SimplerDisplayEnv denv =
+        capturingLogger.LogDebug(">>> Entering SimplerDisplayEnv(denv={Denv})", denv)
         { denv with shortConstraints=true
                     showStaticallyResolvedTyparAnnotations=false
                     showNullnessAnnotations = Some true
                     abbreviateAdditionalConstraints=false
                     suppressNestedTypes=true
+                    capturingLogger.LogDebug("SimplerDisplayEnv(denv={Denv}): abbreviateAdditionalConstraints → {AbbreviateAdditionalConstraints}", denv, abbreviateAdditionalConstraints)
+                    capturingLogger.LogDebug("SimplerDisplayEnv(denv={Denv}): showNullnessAnnotations → {ShowNullnessAnnotations}", denv, showNullnessAnnotations)
+                    capturingLogger.LogDebug("SimplerDisplayEnv(denv={Denv}): suppressNestedTypes → {SuppressNestedTypes}", denv, suppressNestedTypes)
+                    capturingLogger.LogDebug("SimplerDisplayEnv(denv={Denv}): showStaticallyResolvedTyparAnnotations → {ShowStaticallyResolvedTyparAnnotations}", denv, showStaticallyResolvedTyparAnnotations)
+                    capturingLogger.LogDebug("<<< Exiting SimplerDisplayEnv(denv={Denv})", denv)
                     maxMembers=Some EnvMisc2.maxMembers }
 
     let rec FullNameOfItem g item =
         let denv = DisplayEnv.Empty g
         match item with
         | Item.ImplicitOp(_, { contents = Some(TraitConstraintSln.FSMethSln(vref=vref)) })
-        | Item.Value vref | Item.CustomBuilder (_, vref) -> fullDisplayTextOfValRef vref
+        | Item.Value vref | Item.CustomBuilder (_, vref) ->
+          capturingLogger.LogDebug(">>> Entering FullNameOfItem(g={G},item={Item})", g, item)
+          capturingLogger.LogDebug("<<< Exiting FullNameOfItem(g={G},item={Item})", g, item)
+          fullDisplayTextOfValRef vref
         | Item.UnionCase (ucinfo, _) -> fullDisplayTextOfUnionCaseRef  ucinfo.UnionCaseRef
         | Item.ActivePatternResult(apinfo, _ty, idx, _) -> apinfo.DisplayNameByIdx idx
         | Item.ActivePatternCase apref -> FullNameOfItem g (Item.Value apref.ActivePatternVal)  + "." + apref.DisplayName
@@ -749,12 +823,14 @@ module internal SymbolHelpers =
         | Item.Trait traitInfo -> traitInfo.MemberLogicalName
         | Item.ModuleOrNamespaces(modref :: _ as modrefs) ->
             let definiteNamespace = modrefs |> List.forall (fun modref -> modref.IsNamespace)
+            capturingLogger.LogDebug("FullNameOfItem(g={G},item={Item}): definiteNamespace → {DefiniteNamespace}", g, item, definiteNamespace)
             if definiteNamespace then fullDisplayTextOfModRef modref else modref.DisplayName
         | Item.TypeVar _
         | Item.OtherName _ -> item.DisplayName
         | Item.SetterArg (_, item) -> FullNameOfItem g item
         | Item.ImplicitOp(id, _) -> id.idText
-        | Item.UnionCaseField (UnionCaseInfo (_, ucref), fieldIndex) -> ucref.FieldByIndex(fieldIndex).DisplayName
+        | Item.UnionCaseField (UnionCaseInfo (_, ucref), fieldIndex) ->
+          ucref.FieldByIndex(fieldIndex).DisplayName
         // unreachable
         | Item.UnqualifiedType([])
         | Item.Types(_, [])
@@ -765,7 +841,9 @@ module internal SymbolHelpers =
 
     /// Output the description of a language item
     let rec GetXmlCommentForItem (infoReader: InfoReader) m item =
+        capturingLogger.LogDebug(">>> Entering GetXmlCommentForItem(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
+        capturingLogger.LogDebug("<<< Exiting GetXmlCommentForItem(infoReader={InfoReader})", infoReader)
         match item with
         | Item.ImplicitOp(_, sln) ->
             match sln.Value with
@@ -839,6 +917,8 @@ module internal SymbolHelpers =
                     if tyconRefUsesLocalXmlDoc g.compilingFSharpCore tcref || tcref.XmlDoc.NonEmpty then
                         Some tcref.XmlDoc
                     else
+                        capturingLogger.LogDebug(">>> Entering doc()")
+                        capturingLogger.LogDebug("<<< Exiting doc()")
                         None
                 | _ -> None
             GetXmlCommentForItemAux doc infoReader m item
@@ -892,7 +972,9 @@ module internal SymbolHelpers =
         |> GetXmlDocFromLoader infoReader
 
     let IsAttribute (infoReader: InfoReader) item =
+        capturingLogger.LogDebug(">>> Entering IsAttribute(infoReader={InfoReader})", infoReader)
         try
+            capturingLogger.LogDebug("<<< Exiting IsAttribute(infoReader={InfoReader})", infoReader)
             let g = infoReader.g
             let amap = infoReader.amap
             match item with
@@ -900,7 +982,9 @@ module internal SymbolHelpers =
             | Item.UnqualifiedType(tcref :: _) ->
                 let ty = generalizedTyconRef g tcref
                 ExistsHeadTypeInEntireHierarchy g amap range0 ty g.tcref_System_Attribute
-            | _ -> false
+            | _ ->
+              capturingLogger.LogError("Exception in IsAttribute(infoReader={InfoReader}): {Arg1}", infoReader, _.Message)
+              false
         with _ -> false
 
 #if !NO_TYPEPROVIDERS
@@ -928,7 +1012,9 @@ module internal SymbolHelpers =
             | [AppTy g (tcref, _typeInst)] ->
                 if tcref.IsProvidedErasedTycon || tcref.IsProvidedGeneratedTycon then
                     let typeBeforeArguments =
+                        capturingLogger.LogDebug(">>> Entering typeBeforeArguments()")
                         match tcref.TypeReprInfo with
+                            capturingLogger.LogDebug("<<< Exiting typeBeforeArguments()")
                         | TProvidedTypeRepr info -> info.ProvidedType
                         | _ -> failwith "unreachable"
                     let staticParameters = typeBeforeArguments.PApplyWithProvider((fun (typeBeforeArguments, provider) -> typeBeforeArguments.GetStaticParameters provider), range=m)
@@ -965,9 +1051,12 @@ module internal SymbolHelpers =
 
     /// Get the "F1 Keyword" associated with an item, for looking up documentation help indexes on the web
     let rec GetF1Keyword (g: TcGlobals) item =
+        capturingLogger.LogDebug(">>> Entering GetF1Keyword(g={G})", g)
 
         let rec getKeywordForMethInfo (minfo : MethInfo) =
+            capturingLogger.LogDebug(">>> Entering getKeywordForMethInfo(minfo={Minfo})", minfo)
             match minfo with
+                capturingLogger.LogDebug("<<< Exiting getKeywordForMethInfo(minfo={Minfo})", minfo)
             | FSMeth(_, _, vref, _) ->
                 match vref.TryDeclaringEntity with
                 | Parent tcref ->
@@ -977,7 +1066,9 @@ module internal SymbolHelpers =
             | ILMeth (_, minfo, _) ->
                 let typeString = minfo.DeclaringTyconRef |> ticksAndArgCountTextOfTyconRef
                 let paramString =
+                    capturingLogger.LogDebug(">>> Entering paramString()")
                     let nGenericParams = minfo.RawMetadata.GenericParams.Length
+                    capturingLogger.LogDebug("<<< Exiting paramString()")
                     if nGenericParams > 0 then "``"+nGenericParams.ToString() else ""
                 sprintf "%s.%s%s" typeString minfo.RawMetadata.Name paramString |> Some
 
@@ -994,7 +1085,9 @@ module internal SymbolHelpers =
             if v.IsModuleBinding && v.HasDeclaringEntity then
                 let tyconRef = v.DeclaringEntity
                 let paramsString =
+                    capturingLogger.LogDebug(">>> Entering paramsString()")
                     match v.Typars with
+                        capturingLogger.LogDebug("<<< Exiting paramsString()")
                     |   [] -> ""
                     |   l -> "``"+(List.length l).ToString()
 

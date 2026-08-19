@@ -23,6 +23,7 @@ Imports VslangProj100
 Imports System.Runtime.Versioning
 Imports Microsoft.VisualStudio.FSharp.ProjectSystem
 Imports Microsoft.VisualStudio.Shell
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -34,6 +35,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     ''' 
     Friend Class ApplicationPropPage
         Inherits ApplicationPropPageBase
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits UserControl
 
         Protected Const Const_SubMain As String = "Sub Main"
@@ -82,12 +84,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
         'Form overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
                 End If
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
         'Required by the Windows Form Designer
@@ -318,7 +322,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="OutputType"></param>
         ''' <remarks></remarks>
         Private Sub PopulateControlSet(ByVal OutputType As VSLangProj.prjOutputType)
+			_logger.LogDebug(">>> Entering PopulateControlSet(OutputType={OutputType})", OutputType)
             Debug.Assert(m_Objects.Length <= 1, "Multiple project updates not supported")
+			_logger.LogDebug("<<< Exiting PopulateControlSet(OutputType={OutputType})", OutputType)
         End Sub
 
         ''' <summary>

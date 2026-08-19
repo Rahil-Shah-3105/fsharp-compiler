@@ -7,6 +7,7 @@ Imports System.Collections.Generic
 
 Imports Microsoft.VisualStudio.Shell.Design
 Imports Microsoft.VisualStudio.Shell.Interop
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
@@ -15,6 +16,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     ''' </summary>
     ''' <remarks></remarks>
     Public NotInheritable Class SourceCodeControlManager
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 #Region "Private fields"
         ' Service provider used to get services
@@ -52,7 +54,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <param name="mkDocument"></param>
         ''' <remarks></remarks>
         Public Sub ManageFile(ByVal mkDocument As String)
+			_logger.LogDebug(">>> Entering ManageFile(mkDocument={MkDocument})", mkDocument)
             m_managedFiles(mkDocument) = True
+			_logger.LogDebug("<<< Exiting ManageFile(mkDocument={MkDocument})", mkDocument)
         End Sub
 
         ''' <summary>
@@ -97,7 +101,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' Will throw CheckoutExceptions is checkout fails...
         ''' </remarks>
         Public Sub EnsureFilesEditable()
+			_logger.LogDebug(">>> Entering EnsureFilesEditable()")
             QueryEditableFilesInternal(False, True)
+			_logger.LogDebug("<<< Exiting EnsureFilesEditable()")
         End Sub
 
         ''' <summary>
@@ -107,6 +113,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function AreFilesEditable() As Boolean
+			_logger.LogDebug(">>> Entering AreFilesEditable()")
+			_logger.LogDebug("<<< Exiting AreFilesEditable()")
             Return QueryEditableFilesInternal(True, False)
         End Function
 #End Region
@@ -138,6 +146,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <remarks>Disallows in memory edits for IVsQueryEditQuerySave2</remarks>
         Public Shared Function QueryEditableFiles(ByVal sp As IServiceProvider, ByVal files As Collections.Generic.List(Of String), ByVal throwOnFailure As Boolean, ByVal checkOnly As Boolean) As Boolean
             Dim dummy As Boolean
+			_logger.LogDebug("<<< Exiting QueryEditableFiles(sp={Sp},files={Files})", sp, files)
             Return QueryEditableFiles(sp, files, throwOnFailure, checkOnly, dummy)
         End Function
 
@@ -269,6 +278,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function QuerySave(ByVal sp As IServiceProvider, ByVal files As Collections.Generic.List(Of String), ByVal throwOnFailure As Boolean) As Boolean
+			_logger.LogDebug(">>> Entering QuerySave(sp={Sp},files={Files})", sp, files)
             If sp Is Nothing Then
                 Throw New ArgumentNullException("sp")
             End If
@@ -283,6 +293,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
             Dim qEdit2 As IVsQueryEditQuerySave2
             qEdit2 = TryCast(sp.GetService(GetType(SVsQueryEditQuerySave)), IVsQueryEditQuerySave2)
+			_logger.LogDebug("QuerySave(sp={Sp},files={Files}): qEdit2 → {QEdit2}", sp, files, qEdit2)
 
             If qEdit2 IsNot Nothing Then
                 Dim filesToCheckOut(files.Count - 1) As String
@@ -319,6 +330,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
             End If
 
             ' Assume we can save the file...
+			_logger.LogDebug("<<< Exiting QuerySave(sp={Sp},files={Files})", sp, files)
             Return True
         End Function
 #End Region

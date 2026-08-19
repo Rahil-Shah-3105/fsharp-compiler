@@ -5,6 +5,7 @@ Imports System.ComponentModel.Design
 Imports Microsoft.VisualStudio.Shell.Interop
 Imports Microsoft.VisualStudio.Editors.Interop
 Imports System.Diagnostics
+Imports Microsoft.Extensions.Logging
 
 
 Namespace Microsoft.VisualStudio.Editors
@@ -13,8 +14,10 @@ Namespace Microsoft.VisualStudio.Editors
 
 
         Function GetLastShownApplicationDesignerTab(ByVal projectHierarchy As IVsHierarchy) As Integer
+		_logger.LogDebug(">>> Entering GetLastShownApplicationDesignerTab(projectHierarchy={ProjectHierarchy})", projectHierarchy)
 
         Sub SetLastShownApplicationDesignerTab(ByVal projectHierarchy As IVsHierarchy, ByVal tab As Integer)
+		_logger.LogDebug(">>> Entering SetLastShownApplicationDesignerTab(projectHierarchy={ProjectHierarchy},tab={Tab})", projectHierarchy, tab)
 
         ReadOnly Property GetService(ByVal serviceType As Type) As Object
 
@@ -24,6 +27,7 @@ Namespace Microsoft.VisualStudio.Editors
 
 
     Public Class VBPackageUtils
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Shared m_editorsPackage As IVBPackage
         Public Delegate Function getServiceDelegate(ByVal ServiceType As Type) As Object

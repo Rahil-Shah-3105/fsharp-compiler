@@ -97,7 +97,9 @@ module ScriptPreprocessClosure =
         let seen = Dictionary<_, bool>()
 
         member _.SetSeen check =
+            diagnosticsLogger.LogDebug(">>> Entering SetSeen(check={Check})", check)
             if not (seen.ContainsKey check) then
+                diagnosticsLogger.LogDebug("<<< Exiting SetSeen(check={Check})", check)
                 seen.Add(check, true)
 
         member _.HaveSeen check = seen.ContainsKey check
@@ -119,7 +121,9 @@ module ScriptPreprocessClosure =
         //     .fs -- EDITING + COMPILED\!INTERACTIVE
         //     .fsx -- EDITING + !COMPILED\INTERACTIVE
         let defines =
+            diagnosticsLogger.LogDebug(">>> Entering defines()")
             match codeContext with
+                diagnosticsLogger.LogDebug("<<< Exiting defines()")
             | CodeContext.CompilationAndEvaluation -> [ "INTERACTIVE" ]
             | CodeContext.Compilation -> [ "COMPILED" ]
             | CodeContext.Editing ->
@@ -134,6 +138,7 @@ module ScriptPreprocessClosure =
         let tcConfig = TcConfig.Create(tcConfigB, false)
 
         let lexbuf =
+            diagnosticsLogger.LogDebug(">>> Entering lexbuf()")
             UnicodeLexing.SourceTextAsLexbuf(true, tcConfig.langVersion, sourceText)
 
         // The root compiland is last in the list of compilands.
@@ -165,6 +170,7 @@ module ScriptPreprocessClosure =
         let rangeForErrors = mkFirstLineOfFile fileName
 
         let tcConfigB =
+            diagnosticsLogger.LogDebug(">>> Entering tcConfigB()")
             TcConfigBuilder.CreateNew(
                 legacyReferenceResolver,
                 defaultFSharpBinariesDir,
@@ -175,6 +181,7 @@ module ScriptPreprocessClosure =
                 CopyFSharpCoreFlag.No,
                 tryGetMetadataSnapshot,
                 sdkDirOverride,
+                diagnosticsLogger.LogDebug("<<< Exiting tcConfigB()")
                 rangeForErrors
             )
 
@@ -182,6 +189,8 @@ module ScriptPreprocessClosure =
             if assumeDotNetFramework then
                 PrimaryAssembly.Mscorlib
             else
+                diagnosticsLogger.LogDebug(">>> Entering primaryAssembly()")
+                diagnosticsLogger.LogDebug("<<< Exiting primaryAssembly()")
                 PrimaryAssembly.System_Runtime
 
         tcConfigB.SetPrimaryAssembly primaryAssembly
@@ -191,20 +200,28 @@ module ScriptPreprocessClosure =
 
         // Work out the references for the script in its location. This may produce diagnostics.
         let scriptDefaultReferencesDiagnostics =
+            diagnosticsLogger.LogDebug(">>> Entering scriptDefaultReferencesDiagnostics()")
 
+            diagnosticsLogger.LogDebug("<<< Exiting scriptDefaultReferencesDiagnostics()")
             match basicReferences with
             | None ->
                 let diagnosticsLogger = CapturingDiagnosticsLogger("ScriptDefaultReferences")
+                diagnosticsLogger.LogDebug("scriptDefaultReferencesDiagnostics(): diagnosticsLogger → {DiagnosticsLogger}", diagnosticsLogger)
                 use _ = UseDiagnosticsLogger diagnosticsLogger
 
                 let references, useDotNetFramework =
+                    diagnosticsLogger.LogDebug(">>> Entering references(useDotNetFramework={UseDotNetFramework})", useDotNetFramework)
+                    diagnosticsLogger.LogDebug(">>> Entering references(resolutionDiagnostics={ResolutionDiagnostics})", resolutionDiagnostics)
+                    diagnosticsLogger.LogDebug("<<< Exiting references(resolutionDiagnostics={ResolutionDiagnostics})", resolutionDiagnostics)
                     tcConfigB.FxResolver.GetDefaultReferences useFsiAuxLib
 
                 // If the user requested .NET Core scripting but something went wrong and we reverted to
                 // .NET Framework scripting then we must adjust both the primaryAssembly and fxResolver
                 if useDotNetFramework <> assumeDotNetFramework then
                     let primaryAssembly =
+                        diagnosticsLogger.LogDebug(">>> Entering primaryAssembly()")
                         if useDotNetFramework then
+                            diagnosticsLogger.LogDebug("<<< Exiting primaryAssembly()")
                             PrimaryAssembly.Mscorlib
                         else
                             PrimaryAssembly.System_Runtime
@@ -242,9 +259,12 @@ module ScriptPreprocessClosure =
         TcConfig.Create(tcConfigB, validate = true), scriptDefaultReferencesDiagnostics
 
     let ClosureSourceOfFilename (fileName, m, inputCodePage, parseRequired) =
+        diagnosticsLogger.LogDebug(">>> Entering ClosureSourceOfFilename(fileName={FileName},m={M},inputCodePage={InputCodePage},parseRequired={ParseRequired})", fileName, m, inputCodePage, parseRequired)
         try
+            diagnosticsLogger.LogDebug("<<< Exiting ClosureSourceOfFilename(fileName={FileName},m={M},inputCodePage={InputCodePage},parseRequired={ParseRequired})", fileName, m, inputCodePage, parseRequired)
             let fileName = FileSystem.GetFullPathShim fileName
             use stream = FileSystem.OpenFileForReadShim(fileName)
+            diagnosticsLogger.LogDebug("ClosureSourceOfFilename(fileName={FileName},m={M},inputCodePage={InputCodePage},parseRequired={ParseRequired}): stream → {Stream}", fileName, m, inputCodePage, parseRequired, stream)
 
             use reader =
                 match inputCodePage with
@@ -252,19 +272,26 @@ module ScriptPreprocessClosure =
                 | Some(n: int) -> new StreamReader(stream, Encoding.GetEncoding n)
 
             let source = reader.ReadToEnd()
+            diagnosticsLogger.LogDebug("ClosureSourceOfFilename(fileName={FileName},m={M},inputCodePage={InputCodePage},parseRequired={ParseRequired}): source → {Source}", fileName, m, inputCodePage, parseRequired, source)
             [ ClosureSource(fileName, m, SourceText.ofString source, None, parseRequired) ]
         with RecoverableException exn ->
+            diagnosticsLogger.LogError("Exception in ClosureSourceOfFilename(fileName={FileName},m={M},inputCodePage={InputCodePage},parseRequired={ParseRequired}): {Arg4}", fileName, m, inputCodePage, parseRequired, None.Message)
             errorRecovery exn m
             []
 
     let ApplyMetaCommandsFromInputToTcConfig (tcConfig: TcConfig, inp: ParsedInput, pathOfMetaCommandSource, dependencyProvider) =
+        diagnosticsLogger.LogDebug(">>> Entering ApplyMetaCommandsFromInputToTcConfig(tcConfig={TcConfig},inp={Inp},pathOfMetaCommandSource={PathOfMetaCommandSource},dependencyProvider={DependencyProvider})", tcConfig, inp, pathOfMetaCommandSource, dependencyProvider)
 
+        diagnosticsLogger.LogDebug("<<< Exiting ApplyMetaCommandsFromInputToTcConfig(tcConfig={TcConfig},inp={Inp},pathOfMetaCommandSource={PathOfMetaCommandSource},dependencyProvider={DependencyProvider})", tcConfig, inp, pathOfMetaCommandSource, dependencyProvider)
         let tcConfigB = tcConfig.CloneToBuilder()
+        diagnosticsLogger.LogDebug("ApplyMetaCommandsFromInputToTcConfig(tcConfig={TcConfig},inp={Inp},pathOfMetaCommandSource={PathOfMetaCommandSource},dependencyProvider={DependencyProvider}): tcConfigB → {TcConfigB}", tcConfig, inp, pathOfMetaCommandSource, dependencyProvider, tcConfigB)
 
         let addReferenceDirective () (m, s, directive) =
+            diagnosticsLogger.LogDebug(">>> Entering addReferenceDirective(s={S},directive={Directive})", s, directive)
             tcConfigB.AddReferenceDirective(dependencyProvider, m, s, directive)
 
         let addLoadedSource () (m, s) =
+            diagnosticsLogger.LogDebug(">>> Entering addLoadedSource(s={S})", s)
             tcConfigB.AddLoadedSource(m, s, pathOfMetaCommandSource)
 
         try
@@ -281,7 +308,9 @@ module ScriptPreprocessClosure =
             TcConfig.Create(tcConfigB, validate = false)
 
     let getDirective d =
+        diagnosticsLogger.LogDebug(">>> Entering getDirective(d={D})", d)
         match d with
+            diagnosticsLogger.LogDebug("<<< Exiting getDirective(d={D})", d)
         | Directive.Resolution -> "r"
         | Directive.Include -> "i"
 
@@ -303,12 +332,16 @@ module ScriptPreprocessClosure =
 
         // Resolve the packages
         let rec resolveDependencyManagerSources scriptName (caret: Position option) =
+            diagnosticsLogger.LogDebug(">>> Entering resolveDependencyManagerSources(scriptName={ScriptName},caret={Caret})", scriptName, caret)
             let caretLine =
+                diagnosticsLogger.LogDebug(">>> Entering caretLine()")
                 match caret with
+                    diagnosticsLogger.LogDebug("<<< Exiting caretLine()")
                 | None -> Int32.MinValue
                 | Some pos -> pos.Line
 
             let isEditorCursorInPackageLines (line: PackageManagerLine) =
+                diagnosticsLogger.LogDebug(">>> Entering isEditorCursorInPackageLines(line={Line})", line)
                 caretLine >= line.Range.StartLine && caretLine <= line.Range.EndLine
 
             [
@@ -500,13 +533,16 @@ module ScriptPreprocessClosure =
         let sources = closureSources |> List.collect processClosureSource
 
         let packageReferences =
+            diagnosticsLogger.LogDebug(">>> Entering packageReferences()")
             packageReferences |> Seq.map (fun kvp -> kvp.Key, kvp.Value) |> Seq.toArray
 
         sources, tcConfig, packageReferences
 
     /// Mark the last file as isLastCompiland.
     let MarkLastCompiland (tcConfig: TcConfig, lastClosureFile) =
+        diagnosticsLogger.LogDebug(">>> Entering MarkLastCompiland(tcConfig={TcConfig},lastClosureFile={LastClosureFile})", tcConfig, lastClosureFile)
         let (ClosureFile(fileName, m, lastParsedInput, parseDiagnostics, metaDiagnostics)) =
+            diagnosticsLogger.LogDebug("<<< Exiting MarkLastCompiland(tcConfig={TcConfig},lastClosureFile={LastClosureFile})", tcConfig, lastClosureFile)
             lastClosureFile
 
         match lastParsedInput with
@@ -516,11 +552,14 @@ module ScriptPreprocessClosure =
                 lastParsedImplFile
 
             let isLastCompiland = (true, tcConfig.target.IsExe)
+            diagnosticsLogger.LogDebug("MarkLastCompiland(tcConfig={TcConfig},lastClosureFile={LastClosureFile}): isLastCompiland → {IsLastCompiland}", tcConfig, lastClosureFile, isLastCompiland)
 
             let lastParsedImplFileR =
+                diagnosticsLogger.LogDebug(">>> Entering lastParsedImplFileR()")
                 ParsedImplFileInput(name, isScript, qualNameOfFile, hashDirectives, implFileFlags, isLastCompiland, trivia, identifiers)
 
             let lastClosureFileR =
+                diagnosticsLogger.LogDebug(">>> Entering lastClosureFileR()")
                 ClosureFile(fileName, m, Some(ParsedInput.ImplFile lastParsedImplFileR), parseDiagnostics, metaDiagnostics)
 
             lastClosureFileR
@@ -528,20 +567,27 @@ module ScriptPreprocessClosure =
 
     /// Reduce the full directive closure into LoadClosure
     let GetLoadClosure (rootFilename, closureFiles, tcConfig: TcConfig, codeContext, packageReferences, earlierDiagnostics) : LoadClosure =
+        diagnosticsLogger.LogDebug(">>> Entering GetLoadClosure(rootFilename={RootFilename},closureFiles={ClosureFiles},tcConfig={TcConfig},codeContext={CodeContext},packageReferences={PackageReferences},earlierDiagnostics={EarlierDiagnostics})", rootFilename, closureFiles, tcConfig, codeContext, packageReferences, earlierDiagnostics)
 
+        diagnosticsLogger.LogDebug("<<< Exiting GetLoadClosure(rootFilename={RootFilename},closureFiles={ClosureFiles},tcConfig={TcConfig},codeContext={CodeContext},packageReferences={PackageReferences},earlierDiagnostics={EarlierDiagnostics})", rootFilename, closureFiles, tcConfig, codeContext, packageReferences, earlierDiagnostics)
         // Mark the last file as isLastCompiland.
         let closureFiles =
+            diagnosticsLogger.LogDebug(">>> Entering closureFiles()")
             match List.tryFrontAndBack closureFiles with
+                diagnosticsLogger.LogDebug("<<< Exiting closureFiles()")
             | None -> closureFiles
             | Some(rest, lastClosureFile) ->
                 let lastClosureFileR = MarkLastCompiland(tcConfig, lastClosureFile)
+                diagnosticsLogger.LogDebug("closureFiles(): lastClosureFileR → {LastClosureFileR}", lastClosureFileR)
                 rest @ [ lastClosureFileR ]
 
         // Get all source files.
         let sourceFiles =
+            diagnosticsLogger.LogDebug(">>> Entering sourceFiles()")
             [ for ClosureFile(fileName, m, _, _, _) in closureFiles -> (fileName, m) ]
 
         let sourceInputs =
+            diagnosticsLogger.LogDebug(">>> Entering sourceInputs()")
             [
                 for closureFile in closureFiles ->
                     let (ClosureFile(fileName, _, input, parseDiagnostics, metaDiagnostics)) =
@@ -562,9 +608,11 @@ module ScriptPreprocessClosure =
         let references, unresolvedReferences, resolutionDiagnostics =
             let diagnosticsLogger = CapturingDiagnosticsLogger("GetLoadClosure")
 
+            diagnosticsLogger.LogDebug("references(resolutionDiagnostics={ResolutionDiagnostics}): diagnosticsLogger → {DiagnosticsLogger}", resolutionDiagnostics, diagnosticsLogger)
             use _ = UseDiagnosticsLogger diagnosticsLogger
 
             let references, unresolvedReferences =
+                diagnosticsLogger.LogDebug("<<< Exiting references(resolutionDiagnostics={ResolutionDiagnostics})", resolutionDiagnostics)
                 TcAssemblyResolutions.GetAssemblyResolutionInformation(tcConfig)
 
             let references = references |> List.map (fun ar -> ar.resolvedPath, ar)
@@ -572,21 +620,28 @@ module ScriptPreprocessClosure =
 
         // Root errors and warnings - look at the last item in the closureFiles list
         let loadClosureRootDiagnostics, allRootDiagnostics =
+            diagnosticsLogger.LogDebug(">>> Entering loadClosureRootDiagnostics(allRootDiagnostics={AllRootDiagnostics})", allRootDiagnostics)
             match List.rev closureFiles with
+                diagnosticsLogger.LogDebug("<<< Exiting loadClosureRootDiagnostics(allRootDiagnostics={AllRootDiagnostics})", allRootDiagnostics)
             | ClosureFile(_, _, _, parseDiagnostics, metaDiagnostics) :: _ ->
                 (earlierDiagnostics @ metaDiagnostics @ resolutionDiagnostics),
                 (parseDiagnostics @ earlierDiagnostics @ metaDiagnostics @ resolutionDiagnostics)
             | _ -> [], [] // When no file existed.
 
         let isRootRange (diagnostic: PhasedDiagnostic) =
+            diagnosticsLogger.LogDebug(">>> Entering isRootRange(diagnostic={Diagnostic})", diagnostic)
             match diagnostic.Range with
+                diagnosticsLogger.LogDebug("<<< Exiting isRootRange(diagnostic={Diagnostic})", diagnostic)
             | Some m ->
                 // Return true if the error was *not* from a #load-ed file.
                 let isArgParameterWhileNotEditing =
+                    diagnosticsLogger.LogDebug(">>> Entering isArgParameterWhileNotEditing()")
                     (codeContext <> CodeContext.Editing)
+                    diagnosticsLogger.LogDebug("<<< Exiting isArgParameterWhileNotEditing()")
                     && (equals m range0 || equals m rangeStartup || equals m rangeCmdArgs)
 
                 let isThisFileName =
+                    diagnosticsLogger.LogDebug(">>> Entering isThisFileName()")
                     (0 = String.Compare(rootFilename, m.FileName, StringComparison.OrdinalIgnoreCase))
 
                 isArgParameterWhileNotEditing || isThisFileName
@@ -635,7 +690,9 @@ module ScriptPreprocessClosure =
         // This is tries to mimic the action of running the script in F# Interactive - the initial context for scripting is created
         // first, then #I and other directives are processed.
         let references0, assumeDotNetFramework, scriptDefaultReferencesDiagnostics =
+            diagnosticsLogger.LogDebug(">>> Entering references0(scriptDefaultReferencesDiagnostics={ScriptDefaultReferencesDiagnostics})", scriptDefaultReferencesDiagnostics)
             let tcConfig, scriptDefaultReferencesDiagnostics =
+                diagnosticsLogger.LogDebug(">>> Entering tcConfig(scriptDefaultReferencesDiagnostics={ScriptDefaultReferencesDiagnostics})", scriptDefaultReferencesDiagnostics)
                 CreateScriptTextTcConfig(
                     legacyReferenceResolver,
                     defaultFSharpBinariesDir,
@@ -649,16 +706,19 @@ module ScriptPreprocessClosure =
                     useSdkRefs,
                     sdkDirOverride,
                     tryGetMetadataSnapshot,
+                    diagnosticsLogger.LogDebug("<<< Exiting tcConfig(scriptDefaultReferencesDiagnostics={ScriptDefaultReferencesDiagnostics})", scriptDefaultReferencesDiagnostics)
                     reduceMemoryUsage
                 )
 
             let resolutions0, _unresolvedReferences =
+                diagnosticsLogger.LogDebug(">>> Entering resolutions0(_unresolvedReferences={_unresolvedReferences})", _unresolvedReferences)
                 TcAssemblyResolutions.GetAssemblyResolutionInformation(tcConfig)
 
             let references0 =
                 resolutions0
                 |> List.map (fun r -> r.originalReference.Range, r.resolvedPath)
                 |> Seq.distinct
+                diagnosticsLogger.LogDebug("<<< Exiting references0()")
                 |> List.ofSeq
 
             references0, tcConfig.assumeDotNetFramework, scriptDefaultReferencesDiagnostics
@@ -683,6 +743,7 @@ module ScriptPreprocessClosure =
         let closureSources = [ ClosureSource(fileName, range0, sourceText, caret, true) ]
 
         let closureFiles, tcConfig, packageReferences =
+            diagnosticsLogger.LogDebug(">>> Entering closureFiles(packageReferences={PackageReferences})", packageReferences)
             FindClosureFiles(fileName, closureSources, tcConfig, codeContext, lexResourceManager, dependencyProvider)
 
         GetLoadClosure(fileName, closureFiles, tcConfig, codeContext, packageReferences, scriptDefaultReferencesDiagnostics)
@@ -696,7 +757,9 @@ module ScriptPreprocessClosure =
         let mainFile, _mainFileRange = List.last files
 
         let closureSources =
+            diagnosticsLogger.LogDebug(">>> Entering closureSources()")
             files
+            diagnosticsLogger.LogDebug("<<< Exiting closureSources()")
             |> List.collect (fun (fileName, m) -> ClosureSourceOfFilename(fileName, m, tcConfig.inputCodePage, true))
 
         let closureFiles, tcConfig, packageReferences =

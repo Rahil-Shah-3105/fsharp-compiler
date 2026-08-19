@@ -22,6 +22,7 @@ open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypedTreeOps.DebugPrint
 open FSharp.Compiler.TcGlobals
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let verboseTLR = false
 
 //-------------------------------------------------------------------------
@@ -32,7 +33,9 @@ let internalError str = dprintf "Error: %s\n" str;raise (Failure str)
 
 module Zmap =
     let force k   mp (str, soK) =
+        capturingLogger.LogDebug(">>> Entering force(k={K},mp={Mp})", k, mp)
         try Zmap.find k mp
+        capturingLogger.LogDebug("<<< Exiting force(k={K},mp={Mp})", k, mp)
         with exn ->
             dprintf "Zmap.force: %s %s\n" str (soK k)
             PreserveStackTrace exn
@@ -48,8 +51,11 @@ type Tree<'T> =
     | LeafNode of 'T
 
 let fringeTR tr =
+    capturingLogger.LogDebug(">>> Entering fringeTR(tr={Tr})", tr)
     let rec collect tr acc =
+        capturingLogger.LogDebug(">>> Entering collect(tr={Tr},acc={Acc})", tr, acc)
         match tr with
+         capturingLogger.LogDebug("<<< Exiting collect(tr={Tr},acc={Acc})", tr, acc)
         | TreeNode subts -> List.foldBack collect subts acc
         | LeafNode x     -> x :: acc
 
@@ -68,7 +74,9 @@ let emptyTR = TreeNode[]
 // CLEANUP NOTE: mkApps ensures applications are kept in a collapsed
 // and combined form, so this function should not be needed
 let destApp (f, fty, tys, args, m) =
+    capturingLogger.LogDebug(">>> Entering destApp(f={F},fty={Fty},tys={Tys},args={Args},m={M})", f, fty, tys, args, m)
     match stripExpr f with
+     capturingLogger.LogDebug("<<< Exiting destApp(f={F},fty={Fty},tys={Tys},args={Args},m={M})", f, fty, tys, args, m)
     | Expr.App (f2, fty2, tys2, [], _) -> (f2, fty2, tys2 @ tys, args, m)
     | Expr.App _ -> (f, fty, tys, args, m) (* has args, so not combine ty args *)
     | f -> (f, fty, tys, args, m)
@@ -80,7 +88,9 @@ let showTyparSet tps = showL (commaListL (List.map typarL (Zset.elements tps)))
 // CLEANUP NOTE: don't like the look of this function - this distinction
 // should never be needed
 let isDelayedRepr (f: Val) e =
+    capturingLogger.LogDebug(">>> Entering isDelayedRepr(f={F})", f)
     let _tps, vss, _b, _rty = stripTopLambda (e, f.Type)
+    capturingLogger.LogDebug("<<< Exiting isDelayedRepr(f={F})", f)
     not(List.isEmpty vss)
 
 
@@ -133,8 +143,11 @@ let mkLocalNameTypeArity compgen m name ty valReprInfo =
 //-------------------------------------------------------------------------
 
 let GetValsBoundUnderShouldInline xinfo =
+    capturingLogger.LogDebug(">>> Entering GetValsBoundUnderShouldInline(xinfo={Xinfo})", xinfo)
     let accRejectFrom (v: Val) repr rejectS =
+      capturingLogger.LogDebug(">>> Entering accRejectFrom(v={V})", v)
       if v.InlineInfo = ValInline.Always then
+        capturingLogger.LogDebug("<<< Exiting accRejectFrom(v={V})", v)
         Zset.union (GetValsBoundInExpr repr) rejectS
       else rejectS
     let rejectS = Zset.empty valOrder
@@ -157,6 +170,7 @@ let IsRefusedTLR g (f: Val) =
     let isResumableCode = isReturnsResumableCodeTy g f.Type
     let isInlineIfLambda = f.InlineIfLambda
     let refuseTest = alreadyChosen || mutableVal || byrefVal || specialVal || dllImportStubOrOtherNeverInline || isResumableCode || isInlineIfLambda
+    capturingLogger.LogDebug("<<< Exiting IsRefusedTLR(g={G},f={F})", g, f)
     refuseTest
 
 /// Under --realsig+, a TLR-lifted helper is emitted at module scope (outside its declaring
@@ -169,8 +183,10 @@ let IsRefusedTLR g (f: Val) =
 /// field access is safe; only val/method references whose declaring entity is a class need
 /// to be checked.
 let BodyReferencesTypeScopedPrivate e =
+    capturingLogger.LogDebug(">>> Entering BodyReferencesTypeScopedPrivate(e={E})", e)
     let mutable found = false
     let folder =
+        capturingLogger.LogDebug(">>> Entering folder()")
         { ExprFolder0 with
             exprIntercept = fun _recurseF noInterceptF z expr ->
                 if found then z
@@ -180,18 +196,25 @@ let BodyReferencesTypeScopedPrivate e =
                         match vref.TryDeclaringEntity with
                         | Parent eref when not eref.IsModuleOrNamespace -> found <- true
                         | _ -> ()
-                    | _ -> ()
+                    | _ ->
+                      capturingLogger.LogDebug("folder(): exprIntercept → {ExprIntercept}", exprIntercept)
+                      capturingLogger.LogDebug("<<< Exiting folder()")
+                      ()
                     noInterceptF z expr }
     FoldExpr folder () e |> ignore
     found
 
 let IsMandatoryTopLevel (f: Val) =
+    capturingLogger.LogDebug(">>> Entering IsMandatoryTopLevel(f={F})", f)
     let specialVal = f.MemberInfo.IsSome
     let isModulBinding = f.IsMemberOrModuleBinding
+    capturingLogger.LogDebug("<<< Exiting IsMandatoryTopLevel(f={F})", f)
     specialVal || isModulBinding
 
 let IsMandatoryNonTopLevel g (f: Val) =
+    capturingLogger.LogDebug(">>> Entering IsMandatoryNonTopLevel(g={G},f={F})", g, f)
     let byrefVal = isByrefLikeTy g f.Range f.Type
+    capturingLogger.LogDebug("<<< Exiting IsMandatoryNonTopLevel(g={G},f={F})", g, f)
     byrefVal
 
 //-------------------------------------------------------------------------
@@ -201,12 +224,15 @@ let IsMandatoryNonTopLevel g (f: Val) =
 module Pass1_DetermineTLRAndArities =
 
     let GetMaxNumArgsAtUses xinfo f =
+       capturingLogger.LogDebug(">>> Entering GetMaxNumArgsAtUses(xinfo={Xinfo},f={F})", xinfo, f)
        match Zmap.tryFind f xinfo.Uses with
+        capturingLogger.LogDebug("<<< Exiting GetMaxNumArgsAtUses(xinfo={Xinfo},f={F})", xinfo, f)
        | None       -> 0 (* no call sites *)
        | Some sites ->
            sites |> List.map (fun (_accessors, _tinst, args) -> List.length args) |> List.max
 
     let SelectTLRVals amap g xinfo f e =
+        capturingLogger.LogDebug(">>> Entering SelectTLRVals(amap={Amap},g={G},xinfo={Xinfo},f={F},e={E})", amap, g, xinfo, f, e)
         if IsRefusedTLR g f then
             None
 
@@ -220,6 +246,7 @@ module Pass1_DetermineTLRAndArities =
             None
 
         // #5302: a module-level static lifted out of its family would lose access to a protected base
+        capturingLogger.LogDebug("<<< Exiting SelectTLRVals(amap={Amap},g={G},xinfo={Xinfo},f={F},e={E})", amap, g, xinfo, f, e)
         // field (FieldAccessException), so refuse the lift.
         elif
             g.langVersion.SupportsFeature LanguageFeature.AccessProtectedBaseFieldFromClosure
@@ -241,18 +268,24 @@ module Pass1_DetermineTLRAndArities =
     /// Check if f involves any value recursion (so can skip those).
     /// ValRec considered: recursive && some f in mutual binding is not bound to a lambda
     let IsValueRecursionFree xinfo f =
+        capturingLogger.LogDebug(">>> Entering IsValueRecursionFree(xinfo={Xinfo},f={F})", xinfo, f)
 
         let hasDelayedRepr f = isDelayedRepr f (Zmap.force f xinfo.Defns ("IsValueRecursionFree - hasDelayedRepr", nameOfVal))
         let isRecursive, mudefs = Zmap.force f xinfo.RecursiveBindings ("IsValueRecursionFree", nameOfVal)
+        capturingLogger.LogDebug("<<< Exiting IsValueRecursionFree(xinfo={Xinfo},f={F})", xinfo, f)
         not isRecursive || List.forall hasDelayedRepr mudefs
 
     let DumpArity arityM =
+        capturingLogger.LogDebug(">>> Entering DumpArity(arityM={ArityM})", arityM)
         let dump f n = dprintf "tlr: arity %50s = %d\n" (showL (valL f)) n
+        capturingLogger.LogDebug("<<< Exiting DumpArity(arityM={ArityM})", arityM)
         Zmap.iter dump arityM
 
     let DetermineTLRAndArities amap g expr =
+       capturingLogger.LogDebug(">>> Entering DetermineTLRAndArities(amap={Amap},g={G},expr={Expr})", amap, g, expr)
        let xinfo = GetUsageInfoOfImplFile g expr
        let fArities = Zmap.chooseL (SelectTLRVals amap g xinfo) xinfo.Defns
+       capturingLogger.LogDebug("DetermineTLRAndArities(amap={Amap},g={G},expr={Expr}): fArities → {FArities}", amap, g, expr, fArities)
        let fArities = List.filter (fst >> IsValueRecursionFree xinfo) fArities
        // Do not TLR v if it is bound under a shouldinline defn
        // There is simply no point - the original value will be duplicated and TLR'd anyway
@@ -260,7 +293,10 @@ module Pass1_DetermineTLRAndArities =
        let fArities = List.filter (fun (v, _) -> not (Zset.contains v rejectS)) fArities
        (*-*)
        let tlrS = Zset.ofList valOrder (List.map fst fArities)
+       capturingLogger.LogDebug("DetermineTLRAndArities(amap={Amap},g={G},expr={Expr}): tlrS → {TlrS}", amap, g, expr, tlrS)
        let topValS = xinfo.TopLevelBindings                                 (* genuinely top level *)
+       capturingLogger.LogDebug("<<< Exiting DetermineTLRAndArities(amap={Amap},g={G},expr={Expr})", amap, g, expr)
+       capturingLogger.LogDebug("DetermineTLRAndArities(amap={Amap},g={G},expr={Expr}): topValS → {TopValS}", amap, g, expr, topValS)
        let topValS = Zset.filter (IsMandatoryNonTopLevel g >> not) topValS  (* restrict *)
 #if DEBUG
        (* REPORT MISSED CASES *)
@@ -364,8 +400,10 @@ type ReqdItem =
 
 
 let reqdItemOrder =
+    capturingLogger.LogDebug(">>> Entering reqdItemOrder()")
     let rep = function
       | ReqdSubEnv v -> struct (true, v)
+      capturingLogger.LogDebug("<<< Exiting reqdItemOrder()")
       | ReqdVal    v -> struct (false, v)
 
     Order.orderOn rep (Pair.order (Bool.order, valOrder))
@@ -385,8 +423,11 @@ type ReqdItemsForDefn =
     member env.ReqdVals = [ for x in env.reqdItems do match x with | ReqdSubEnv _ -> () | ReqdVal v -> yield v ]
 
     member env.Extend (typars, items) =
+        capturingLogger.LogDebug(">>> Entering Extend(typars={Typars},items={Items})", typars, items)
         {env with
                reqdTypars = Zset.addList typars env.reqdTypars
+               capturingLogger.LogDebug("Extend(typars={Typars},items={Items}): reqdItems → {ReqdItems}", typars, items, reqdItems)
+        capturingLogger.LogDebug("<<< Exiting Extend(typars={Typars},items={Items})", typars, items)
                reqdItems = Zset.addList items  env.reqdItems}
 
     static member Initial typars m =
@@ -406,6 +447,7 @@ type Generators = Zset<Val>
 
 /// check a named function value applied to sufficient arguments
 let IsArityMet (vref: ValRef)  wf (tys: TypeInst) args =
+    capturingLogger.LogDebug(">>> Entering IsArityMet(vref={Vref})", vref)
     (tys.Length = vref.Typars.Length) && (wf <= List.length args)
 
 module Pass2_DetermineReqdItems =
@@ -467,10 +509,15 @@ module Pass2_DetermineReqdItems =
         }
 
     let state0 =
+        capturingLogger.LogDebug(">>> Entering state0()")
         { stack = []
           reqdItemsMap = Zmap.empty fclassOrder
           fclassM = Zmap.empty valOrder
           revDeclist = []
+          capturingLogger.LogDebug("state0(): revDeclist → {RevDeclist}", revDeclist)
+          capturingLogger.LogDebug("state0(): fclassM → {FclassM}", fclassM)
+          capturingLogger.LogDebug("state0(): reqdItemsMap → {ReqdItemsMap}", reqdItemsMap)
+          capturingLogger.LogDebug("<<< Exiting state0()")
           recShortCallS = Zset.empty valOrder }
 
     /// PUSH = start collecting for fclass
@@ -479,12 +526,18 @@ module Pass2_DetermineReqdItems =
             state
         else
           {state with
+               capturingLogger.LogDebug(">>> Entering PushFrame(fclass={Fclass},reqdVals0={ReqdVals0},m={M})", fclass, reqdVals0, m)
+               capturingLogger.LogDebug("PushFrame(fclass={Fclass},reqdVals0={ReqdVals0},m={M}): stack → {Stack}", fclass, reqdVals0, m, stack)
+               capturingLogger.LogDebug("PushFrame(fclass={Fclass},reqdVals0={ReqdVals0},m={M}): revDeclist → {RevDeclist}", fclass, reqdVals0, m, revDeclist)
                revDeclist = fclass :: state.revDeclist
+               capturingLogger.LogDebug("<<< Exiting PushFrame(fclass={Fclass},reqdVals0={ReqdVals0},m={M})", fclass, reqdVals0, m)
                stack = (let env = ReqdItemsForDefn.Initial reqdTypars0 m in (fclass, reqdVals0, env) :: state.stack) }
 
     /// POP & SAVE = end collecting for fclass and store
     let SaveFrame     (fclass: BindingGroupSharingSameReqdItems) state =
+        capturingLogger.LogDebug(">>> Entering SaveFrame(fclass={Fclass})", fclass)
         if verboseTLR then dprintf "SaveFrame: %A\n" fclass
+        capturingLogger.LogDebug("<<< Exiting SaveFrame(fclass={Fclass})", fclass)
         if fclass.IsEmpty then
             state
         else
@@ -494,11 +547,14 @@ module Pass2_DetermineReqdItems =
                 {state with
                    stack = stack
                    reqdItemsMap = Zmap.add  fclass env   state.reqdItemsMap
+                   capturingLogger.LogDebug("SaveFrame(fclass={Fclass}): reqdItemsMap → {ReqdItemsMap}", fclass, reqdItemsMap)
                    fclassM = List.fold (fun mp (k, v) -> Zmap.add k v mp) state.fclassM fclass.Pairs }
 
     /// Log requirements for gv in the relevant stack frames
     let LogRequiredFrom gv items state =
+        capturingLogger.LogDebug(">>> Entering LogRequiredFrom(gv={Gv},items={Items},state={State})", gv, items, state)
         let logIntoFrame (fclass, reqdVals0: Zset<Val>, env: ReqdItemsForDefn) =
+           capturingLogger.LogDebug(">>> Entering logIntoFrame(fclass={Fclass},reqdVals0={ReqdVals0},env={Env})", fclass, reqdVals0, env)
            let env =
                if reqdVals0.Contains gv then
                    env.Extend ([], items)
@@ -513,13 +569,18 @@ module Pass2_DetermineReqdItems =
            if verboseTLR then dprintf "shortCall:     rec: %s\n" gv.LogicalName
            // Have short call to gv within it's (mutual) definition(s)
            {state with
+               capturingLogger.LogDebug(">>> Entering LogShortCall(gv={Gv},state={State})", gv, state)
+               capturingLogger.LogDebug("<<< Exiting LogShortCall(gv={Gv},state={State})", gv, state)
                recShortCallS = Zset.add gv state.recShortCallS}
         else
           if verboseTLR then dprintf "shortCall: not-rec: %s\n" gv.LogicalName
           state
 
     let FreeInBindings bs =
+        capturingLogger.LogDebug(">>> Entering FreeInBindings(bs={Bs})", bs)
         let opts = CollectTyparsAndLocalsWithStackGuard()
+        capturingLogger.LogDebug("<<< Exiting FreeInBindings(bs={Bs})", bs)
+        capturingLogger.LogDebug("FreeInBindings(bs={Bs}): opts → {Opts}", bs, opts)
         List.fold (foldOn (freeInBindingRhs opts) unionFreeVars) emptyFreeVars bs
 
     /// Intercepts selected exprs.
@@ -529,6 +590,7 @@ module Pass2_DetermineReqdItems =
     ///
     /// On intercepted nodes, must recurseF fold to collect from subexpressions.
     let ExprEnvIntercept (tlrS, arityM) recurseF noInterceptF z expr = 
+         capturingLogger.LogDebug(">>> Entering ExprEnvIntercept(tlrS={TlrS},arityM={ArityM})", tlrS, arityM)
 
          let accInstance z (fvref: ValRef, tps, args) = 
              let f = fvref.Deref
@@ -548,9 +610,11 @@ module Pass2_DetermineReqdItems =
 
              | None    ->
                  // f is non-TLR
+                 capturingLogger.LogDebug("<<< Exiting accInstance(z={Z},fvref={Fvref})", z, fvref)
                  LogRequiredFrom f [ReqdVal f] z
 
          let accBinds m z (binds: Bindings) =
+             capturingLogger.LogDebug(">>> Entering accBinds(m={M},z={Z},binds={Binds})", m, z, binds)
              let tlrBs, nonTlrBs = binds |> List.partition (fun b -> Zset.contains b.Var tlrS)
              // For bindings marked TLR, collect implied env
              let fclass = BindingGroupSharingSameReqdItems tlrBs
@@ -565,10 +629,12 @@ module Pass2_DetermineReqdItems =
              let reqdVals0 = reqdVals0 |> Zset.ofList valOrder 
              // collect into env over bodies 
              let z = PushFrame fclass (reqdTypars0, reqdVals0,m) z
+             capturingLogger.LogDebug("accBinds(m={M},z={Z},binds={Binds}): z → {Z1}", m, z, binds, z)
              let z = (z, tlrBs) ||> List.fold (foldOn (fun b -> b.Expr) recurseF) 
              let z = SaveFrame fclass z
              // for bindings not marked TRL, collect 
              let z = (z, nonTlrBs) ||> List.fold (foldOn (fun b -> b.Expr) recurseF) 
+             capturingLogger.LogDebug("<<< Exiting accBinds(m={M},z={Z},binds={Binds})", m, z, binds)
              z
 
          match expr with
@@ -618,6 +684,8 @@ module Pass2_DetermineReqdItems =
             let reqdTypars0 = env.reqdTypars
             let reqdTypars = List.fold Zset.union reqdTypars0 directCallReqdTypars
             let changed = changed || (not (Zset.equal reqdTypars0 reqdTypars))
+            capturingLogger.LogDebug("<<< Exiting closeStep(reqdItemsMap={ReqdItemsMap},changed={Changed},fc={Fc},env={Env})", reqdItemsMap, changed, fc, env)
+            capturingLogger.LogDebug("closeStep(reqdItemsMap={ReqdItemsMap},changed={Changed},fc={Fc},env={Env}): changed → {Changed1}", reqdItemsMap, changed, fc, env, changed)
             let env = {env with reqdTypars = reqdTypars}
 #if DEBUG
             if verboseTLR then
@@ -631,8 +699,10 @@ module Pass2_DetermineReqdItems =
             changed, env
 
         let rec fixpoint reqdItemsMap =
+            capturingLogger.LogDebug(">>> Entering fixpoint(reqdItemsMap={ReqdItemsMap})", reqdItemsMap)
             let changed = false
             let changed, reqdItemsMap = Zmap.foldMap (closeStep reqdItemsMap) changed reqdItemsMap
+            capturingLogger.LogDebug("<<< Exiting fixpoint(reqdItemsMap={ReqdItemsMap})", reqdItemsMap)
             if changed then
                 fixpoint reqdItemsMap
             else
@@ -642,13 +712,17 @@ module Pass2_DetermineReqdItems =
 
 #if DEBUG
     let DumpReqdValMap reqdItemsMap =
+        capturingLogger.LogDebug(">>> Entering DumpReqdValMap(reqdItemsMap={ReqdItemsMap})", reqdItemsMap)
         for KeyValue(fc, env) in reqdItemsMap do
+            capturingLogger.LogDebug("<<< Exiting DumpReqdValMap(reqdItemsMap={ReqdItemsMap})", reqdItemsMap)
             dprintf "CLASS=%A\n env=%A\n" fc  env
 #endif
 
     let DetermineReqdItems (tlrS, arityM) expr =
+        capturingLogger.LogDebug(">>> Entering DetermineReqdItems(tlrS={TlrS},arityM={ArityM})", tlrS, arityM)
         if verboseTLR then dprintf "DetermineReqdItems------\n"
         let folder = {ExprFolder0 with exprIntercept = ExprEnvIntercept (tlrS, arityM)}
+        capturingLogger.LogDebug("DetermineReqdItems(tlrS={TlrS},arityM={ArityM}): folder → {Folder}", tlrS, arityM, folder)
         let z = state0
         // Walk the entire assembly
         let z = FoldImplFile folder z expr
@@ -657,6 +731,7 @@ module Pass2_DetermineReqdItems =
         let fclassM = z.fclassM
         let declist = List.rev z.revDeclist
         let recShortCallS = z.recShortCallS
+        capturingLogger.LogDebug("<<< Exiting DetermineReqdItems(tlrS={TlrS},arityM={ArityM})", tlrS, arityM)
         // diagnostic dump
 #if DEBUG
         if verboseTLR then DumpReqdValMap reqdItemsMap
@@ -734,6 +809,7 @@ exception AbortTLR of range
 /// where
 ///   aenvFor(v) = aenvi where (v, aenvi) in cmap.
 let FlatEnvPacks g fclassM topValS declist (reqdItemsMap: Zmap<BindingGroupSharingSameReqdItems, ReqdItemsForDefn>) =
+   capturingLogger.LogDebug(">>> Entering FlatEnvPacks(g={G},fclassM={FclassM},topValS={TopValS},declist={Declist},reqdItemsMap={ReqdItemsMap})", g, fclassM, topValS, declist, reqdItemsMap)
    let fclassOf f = Zmap.force f fclassM ("fclassM", nameOfVal)
    let packEnv carrierMaps (fc: BindingGroupSharingSameReqdItems) =
        if verboseTLR then dprintf "\ntlr: packEnv fc=%A\n" fc
@@ -745,6 +821,7 @@ let FlatEnvPacks g fclassM topValS declist (reqdItemsMap: Zmap<BindingGroupShari
 
        // determine vals(env) - transclosure
        let vals = env.ReqdVals @ List.collect valsSubEnvFor env.ReqdSubEnvs  // list, with repeats
+       capturingLogger.LogDebug("packEnv(carrierMaps={CarrierMaps},fc={Fc}): vals → {Vals}", carrierMaps, fc, vals)
        let vals = vals |> List.distinctBy (fun v -> v.Stamp)
 
        // Remove genuinely toplevel, no need to close over these
@@ -790,6 +867,7 @@ let FlatEnvPacks g fclassM topValS declist (reqdItemsMap: Zmap<BindingGroupShari
 
        // build cmap for env
        let cmapPairs = vals |> List.map (fun v -> (v, (mkCompGenLocal env.m v.LogicalName v.Type |> fst)))
+       capturingLogger.LogDebug("packEnv(carrierMaps={CarrierMaps},fc={Fc}): cmapPairs → {CmapPairs}", carrierMaps, fc, cmapPairs)
        let cmap = Zmap.ofList valOrder cmapPairs
        let aenvFor     v = Zmap.force v cmap ("aenvFor", nameOfVal)
        let aenvExprFor v = exprForVal env.m (aenvFor v)
@@ -797,12 +875,17 @@ let FlatEnvPacks g fclassM topValS declist (reqdItemsMap: Zmap<BindingGroupShari
        // build PackedReqdItems
        let reqdTypars = env.reqdTypars
        let aenvs = Zmap.values cmap
+       capturingLogger.LogDebug("<<< Exiting packEnv(carrierMaps={CarrierMaps},fc={Fc})", carrierMaps, fc)
+       capturingLogger.LogDebug("packEnv(carrierMaps={CarrierMaps},fc={Fc}): pack → {Pack}", carrierMaps, fc, pack)
        let pack = cmapPairs |> List.map (fun (v, aenv) -> mkInvisibleBind aenv (exprForVal env.m v))
        let unpack =
+           capturingLogger.LogDebug(">>> Entering unpack()")
            let unpackCarrier (v, aenv) = mkInvisibleBind (ClearValReprInfo v) (exprForVal env.m aenv)
            let unpackSubenv f =
+               capturingLogger.LogDebug(">>> Entering unpackSubenv(f={F})", f)
                let subCMap = carrierMapFor f
                let vaenvs = Zmap.toList subCMap
+               capturingLogger.LogDebug("<<< Exiting unpackSubenv(f={F})", f)
                vaenvs |> List.map (fun (subv, subaenv) -> mkBind DebugPointAtBinding.NoneAtInvisible subaenv (aenvExprFor subv))
            List.map unpackCarrier (Zmap.toList cmap) @
            List.collect unpackSubenv env.ReqdSubEnvs
@@ -843,8 +926,10 @@ let FlatEnvPacks g fclassM topValS declist (reqdItemsMap: Zmap<BindingGroupShari
 /// For now, pass all environments via arguments since aiming to eliminate allocations.
 /// Later, package as tuples if arg lists get too long.
 let ChooseReqdItemPackings g fclassM topValS  declist reqdItemsMap =
+    capturingLogger.LogDebug(">>> Entering ChooseReqdItemPackings(g={G},fclassM={FclassM},topValS={TopValS},declist={Declist},reqdItemsMap={ReqdItemsMap})", g, fclassM, topValS, declist, reqdItemsMap)
     if verboseTLR then dprintf "ChooseReqdItemPackings------\n"
     let envPackM = FlatEnvPacks g fclassM topValS  declist reqdItemsMap
+    capturingLogger.LogDebug("<<< Exiting ChooseReqdItemPackings(g={G},fclassM={FclassM},topValS={TopValS},declist={Declist},reqdItemsMap={ReqdItemsMap})", g, fclassM, topValS, declist, reqdItemsMap)
     envPackM
 
 //-------------------------------------------------------------------------
@@ -856,31 +941,43 @@ let ChooseReqdItemPackings g fclassM topValS  declist reqdItemsMap =
 let MakeSimpleArityInfo tps n = ValReprInfo (ValReprInfo.InferTyparInfo tps, List.replicate n ValReprInfo.unnamedTopArg, ValReprInfo.unnamedRetVal)
 
 let CreateNewValuesForTLR (scope: PerFileNamingScope) g tlrS arityM fclassM envPackM =
+    capturingLogger.LogDebug(">>> Entering CreateNewValuesForTLR(scope={Scope})", scope)
 
     let createFHat (f: Val) =
+        capturingLogger.LogDebug(">>> Entering createFHat(f={F})", f)
         let wf = Zmap.force f arityM ("createFHat - wf", (valL >> showL))
         let fc = Zmap.force f fclassM ("createFHat - fc", nameOfVal)
+        capturingLogger.LogDebug("createFHat(f={F}): fc → {Fc}", f, fc)
+        capturingLogger.LogDebug("createFHat(f={F}): wf → {Wf}", f, wf)
         let envp = Zmap.force fc envPackM ("CreateNewValuesForTLR - envp", string)
+        capturingLogger.LogDebug("createFHat(f={F}): envp → {Envp}", f, envp)
         let name = f.LogicalName (* + "_TLR_" + string wf *)
+        capturingLogger.LogDebug("createFHat(f={F}): name → {Name}", f, name)
         let m = f.Range
         let tps, tau = f.GeneralizedType
         let argTys, retTy = stripFunTy g tau
+        capturingLogger.LogDebug("<<< Exiting createFHat(f={F})", f)
         let newTps = envp.ep_etps @ tps
 
         let fHatTy =
+            capturingLogger.LogDebug(">>> Entering fHatTy()")
             let newArgTys = List.map typeOfVal envp.ep_aenvs @ argTys
+            capturingLogger.LogDebug("<<< Exiting fHatTy()")
             mkLambdaTy g newTps newArgTys retTy
 
         let fHatArity = MakeSimpleArityInfo newTps (envp.ep_aenvs.Length + wf)
 
         let fHatName =
+            capturingLogger.LogDebug(">>> Entering fHatName()")
             scope.Fresh(name, m)
 
         let fHat = mkLocalNameTypeArity f.IsCompilerGenerated m fHatName fHatTy (Some fHatArity)
         fHat
 
     let fs =
+        capturingLogger.LogDebug(">>> Entering fs()")
         Zset.elements tlrS
+        capturingLogger.LogDebug("<<< Exiting fs()")
         |> List.sortBy valSourceOrderKey
     let ffHats = List.map (fun f -> f, createFHat f) fs
     let fHatM = Zmap.ofList valOrder ffHats
@@ -941,14 +1038,18 @@ module Pass4_RewriteAssembly =
     let ExitInner  z = {z with rws_innerLevel = z.rws_innerLevel - 1}
 
     let EnterShouldInline b z f =
+        capturingLogger.LogDebug(">>> Entering EnterShouldInline(b={B},z={Z},f={F})", b, z, f)
         let orig = z.rws_shouldinline
         let x, z' = f (if b then {z with rws_shouldinline = true } else z)
+        capturingLogger.LogDebug("<<< Exiting EnterShouldInline(b={B},z={Z},f={F})", b, z, f)
         {z' with rws_shouldinline = orig }, x
 
     /// extract PreDecs (iff at top-level)
     let ExtractPreDecs z =
+        capturingLogger.LogDebug(">>> Entering ExtractPreDecs(z={Z})", z)
         // If level=0, so at top-level, then pop decs,
         // else keep until get back to a top-level point.
+        capturingLogger.LogDebug("<<< Exiting ExtractPreDecs(z={Z})", z)
         if z.rws_innerLevel=0 then
           // at top-level, extract preDecs
           let preDecs = fringeTR z.rws_preDecs
@@ -964,11 +1065,14 @@ module Pass4_RewriteAssembly =
 
     /// collect Top* repr bindings - if needed...
     let LiftTopBinds _isRec _penv z binds =
+        capturingLogger.LogDebug(">>> Entering LiftTopBinds(_isRec={_isRec},_penv={_penv},z={Z},binds={Binds})", _isRec, _penv, z, binds)
         z, binds
 
     /// Wrap preDecs (in order) over an expr - use letrec/let as approp
     let MakePreDec  m (isRec, binds: Bindings) expr =
+        capturingLogger.LogDebug(">>> Entering MakePreDec(m={M})", m)
         if isRec=IsRec then
+            capturingLogger.LogDebug("<<< Exiting MakePreDec(m={M})", m)
             // By definition top level bindings don't refer to non-top level bindings, so we can build them in two parts
             let topLevelBinds, nonTopLevelBinds = binds |> List.partition (fun bind -> bind.Var.IsCompiledAsTopLevel)
             mkLetRecBinds m topLevelBinds (mkLetRecBinds m nonTopLevelBinds expr)
@@ -980,8 +1084,11 @@ module Pass4_RewriteAssembly =
     let MakePreDecs m preDecs expr = List.foldBack (MakePreDec m) preDecs expr
 
     let RecursivePreDecs pdsA pdsB =
+        capturingLogger.LogDebug(">>> Entering RecursivePreDecs(pdsA={PdsA},pdsB={PdsB})", pdsA, pdsB)
         let pds = fringeTR (TreeNode[pdsA;pdsB])
         let decs = pds |> List.collect snd
+        capturingLogger.LogDebug("<<< Exiting RecursivePreDecs(pdsA={PdsA},pdsB={PdsB})", pdsA, pdsB)
+        capturingLogger.LogDebug("RecursivePreDecs(pdsA={PdsA},pdsB={PdsB}): pds → {Pds}", pdsA, pdsB, pds)
         LeafNode (IsRec, decs)
 
     //-------------------------------------------------------------------------
@@ -989,7 +1096,9 @@ module Pass4_RewriteAssembly =
     //-------------------------------------------------------------------------
 
     let AdjustBindToValRepr g (TBind(v, repr, _)) =
+        capturingLogger.LogDebug(">>> Entering AdjustBindToValRepr(g={G})", g)
         match v.ValReprInfo with
+         capturingLogger.LogDebug("<<< Exiting AdjustBindToValRepr(g={G})", g)
         | None -> 
             v.SetValReprInfo (Some (InferValReprInfoOfBinding g AllowTypeDirectedDetupling.Yes v repr ))
             // Things that don't have an arity from type inference but are top-level are compiler-generated
@@ -1006,24 +1115,34 @@ module Pass4_RewriteAssembly =
     //   let f<tps> vss = fHat<f_freeTypars> f_freeVars vss
     //   let fHat<tps> f_freeVars vss = f_body[<f_freeTypars>, f_freeVars]
     let TransTLRBindings penv (binds: Bindings) =
+        capturingLogger.LogDebug(">>> Entering TransTLRBindings(penv={Penv},binds={Binds})", penv, binds)
         let g = penv.g
         if isNil binds then [], [] else
         let fc = BindingGroupSharingSameReqdItems binds
+        capturingLogger.LogDebug("<<< Exiting TransTLRBindings(penv={Penv},binds={Binds})", penv, binds)
         let envp = Zmap.force fc penv.envPackM ("TransTLRBindings", string)
+        capturingLogger.LogDebug("TransTLRBindings(penv={Penv},binds={Binds}): envp → {Envp}", penv, binds, envp)
 
         let fRebinding (TBind(fOrig, body, letSeqPtOpt)) =
+            capturingLogger.LogDebug(">>> Entering fRebinding(body={Body})", body)
             let m = fOrig.Range
             let tps, vss, _b, bodyTy = stripTopLambda (body, fOrig.Type)
             let aenvExprs = envp.ep_aenvs |> List.map (exprForVal m)
+            capturingLogger.LogDebug("fRebinding(body={Body}): aenvExprs → {AenvExprs}", body, aenvExprs)
             let vsExprs = vss |> List.map (mkRefTupledVars penv.g m)
+            capturingLogger.LogDebug("fRebinding(body={Body}): vsExprs → {VsExprs}", body, vsExprs)
             let fHat = Zmap.force fOrig penv.fHatM ("fRebinding", nameOfVal)
+            capturingLogger.LogDebug("fRebinding(body={Body}): fHat → {FHat}", body, fHat)
 
             // REVIEW: is this mutation really, really necessary? 
             // Why are we applying TLR if the thing already has an arity? 
+            capturingLogger.LogDebug("<<< Exiting fRebinding(body={Body})", body)
             let fOrig = ClearValReprInfo fOrig
 
             let fBind =
+                 capturingLogger.LogDebug(">>> Entering fBind()")
                  mkMultiLambdaBind g fOrig letSeqPtOpt m tps vss
+                 capturingLogger.LogDebug("<<< Exiting fBind()")
                      (mkApps penv.g
                          ((exprForVal m fHat, fHat.Type),
                           [List.map mkTyparTy (envp.ep_etps @ tps)],
@@ -1031,8 +1150,11 @@ module Pass4_RewriteAssembly =
             fBind
 
         let fHatNewBinding (shortRecBinds: Bindings) (TBind(f, b, letSeqPtOpt)) =
+            capturingLogger.LogDebug(">>> Entering fHatNewBinding(shortRecBinds={ShortRecBinds},b={B})", shortRecBinds, b)
             let wf = Zmap.force f penv.arityM ("fHatNewBinding - arityM", nameOfVal)
             let fHat = Zmap.force f penv.fHatM  ("fHatNewBinding - fHatM", nameOfVal)
+            capturingLogger.LogDebug("fHatNewBinding(shortRecBinds={ShortRecBinds},b={B}): fHat → {FHat}", shortRecBinds, b, fHat)
+            capturingLogger.LogDebug("fHatNewBinding(shortRecBinds={ShortRecBinds},b={B}): wf → {Wf}", shortRecBinds, b, wf)
 
             // Take off the variables
             let tps, vss, body, bodyTy = stripTopLambda (b, f.Type)
@@ -1052,10 +1174,13 @@ module Pass4_RewriteAssembly =
             // Add the 'aenv' and original taken variables to the front
             let fHat_args = List.map List.singleton envp.ep_aenvs @ vssTake
             let fHat_body = mkLetsFromBindings m envp.ep_unpack body
+            capturingLogger.LogDebug("fHatNewBinding(shortRecBinds={ShortRecBinds},b={B}): fHat_body → {FHat_body}", shortRecBinds, b, fHat_body)
             let fHat_body = mkLetsFromBindings m shortRecBinds  fHat_body  // bind "f" if have short recursive calls (somewhere)
 
             // fHat binding, f rebinding
             let fHatBind = mkMultiLambdaBind g fHat letSeqPtOpt m fHat_tps fHat_args (fHat_body, bodyTy)
+            capturingLogger.LogDebug("<<< Exiting fHatNewBinding(shortRecBinds={ShortRecBinds},b={B})", shortRecBinds, b)
+            capturingLogger.LogDebug("fHatNewBinding(shortRecBinds={ShortRecBinds},b={B}): fHatBind → {FHatBind}", shortRecBinds, b, fHatBind)
             fHatBind
 
         let rebinds = binds |> List.map fRebinding
@@ -1064,14 +1189,18 @@ module Pass4_RewriteAssembly =
         newBinds, rebinds
 
     let GetAEnvBindings penv fc =
+        capturingLogger.LogDebug(">>> Entering GetAEnvBindings(penv={Penv},fc={Fc})", penv, fc)
         match Zmap.tryFind fc penv.envPackM with
+         capturingLogger.LogDebug("<<< Exiting GetAEnvBindings(penv={Penv},fc={Fc})", penv, fc)
         | None      -> []           // no env for this mutual binding
         | Some envp -> envp.ep_pack // environment pack bindings
 
     let forceTopBindToHaveArity penv (bind: Binding) =
+        capturingLogger.LogDebug(">>> Entering forceTopBindToHaveArity(penv={Penv},bind={Bind})", penv, bind)
         if penv.topValS.Contains(bind.Var) then AdjustBindToValRepr penv.g bind
 
     let TransBindings xisRec penv (binds: Bindings) =
+        capturingLogger.LogDebug(">>> Entering TransBindings(xisRec={XisRec},penv={Penv},binds={Binds})", xisRec, penv, binds)
         let tlrBs, nonTlrBs = binds |> List.partition (fun b -> Zset.contains b.Var penv.tlrS)
         let fclass = BindingGroupSharingSameReqdItems tlrBs
 
@@ -1083,9 +1212,12 @@ module Pass4_RewriteAssembly =
         nonTlrBs |> List.iter (forceTopBindToHaveArity penv)
         tlrRebinds |> List.iter (forceTopBindToHaveArity penv)
 
+        capturingLogger.LogDebug("<<< Exiting TransBindings(xisRec={XisRec},penv={Penv},binds={Binds})", xisRec, penv, binds)
         // Assemble into replacement bindings
         let bindAs, rebinds =
+            capturingLogger.LogDebug(">>> Entering bindAs(rebinds={Rebinds})", rebinds)
             match xisRec with
+             capturingLogger.LogDebug("<<< Exiting bindAs(rebinds={Rebinds})", rebinds)
             | IsRec  -> newTlrBinds @ tlrRebinds @ nonTlrBs @ aenvBinds, []  // note: aenv last, order matters in letrec!
             | NotRec -> aenvBinds @ newTlrBinds, tlrRebinds @ nonTlrBs // note: aenv go first, they may be used
 
@@ -1096,8 +1228,10 @@ module Pass4_RewriteAssembly =
     //-------------------------------------------------------------------------
 
     let TransApp penv (fx, fty, tys, args, m) =
+        capturingLogger.LogDebug(">>> Entering TransApp(penv={Penv})", penv)
         // Is it a val app, where the val f is TLR with arity wf?
         // CLEANUP NOTE: should be using a mkApps to make all applications
+        capturingLogger.LogDebug("<<< Exiting TransApp(penv={Penv})", penv)
         match fx with
         | Expr.Val (fvref: ValRef, _, vm) when
                 (Zset.contains fvref.Deref penv.tlrS) &&
@@ -1107,10 +1241,15 @@ module Pass4_RewriteAssembly =
                    let f = fvref.Deref
                    (* replace by direct call to corresponding fHat (and additional closure args) *)
                    let fc = Zmap.force f  penv.fclassM ("TransApp - fc", nameOfVal)
+                   capturingLogger.LogDebug("TransApp(penv={Penv}): fc → {Fc}", penv, fc)
                    let envp = Zmap.force fc penv.envPackM ("TransApp - envp", string)
+                   capturingLogger.LogDebug("TransApp(penv={Penv}): envp → {Envp}", penv, envp)
                    let fHat = Zmap.force f  penv.fHatM ("TransApp - fHat", nameOfVal)
+                   capturingLogger.LogDebug("TransApp(penv={Penv}): fHat → {FHat}", penv, fHat)
                    let tys = (List.map mkTyparTy envp.ep_etps) @ tys
+                   capturingLogger.LogDebug("TransApp(penv={Penv}): tys → {Tys}", penv, tys)
                    let aenvExprs = List.map (exprForVal vm) envp.ep_aenvs
+                   capturingLogger.LogDebug("TransApp(penv={Penv}): aenvExprs → {AenvExprs}", penv, aenvExprs)
                    let args = aenvExprs @ args
                    mkApps penv.g ((exprForVal vm fHat, fHat.Type), [tys], args, m) (* change, direct fHat call with closure (reqdTypars, aenvs) *)
         | _ ->
@@ -1127,6 +1266,7 @@ module Pass4_RewriteAssembly =
     /// At free vals, fixup 0-call if it is an arity-met constant.
     /// Other cases rewrite structurally.
     let rec TransExpr (penv: RewriteContext) (z: RewriteState) expr: Expr * RewriteState =
+        capturingLogger.LogDebug(">>> Entering TransExpr(penv={Penv})", penv)
         penv.stackGuard.Guard <| fun () ->
 
         match expr with
@@ -1149,6 +1289,7 @@ module Pass4_RewriteAssembly =
            // match app, and fixup if needed
            let f, fty, tys, args, m = destApp (f, fty, tys, args, m)
            let expr = TransApp penv (f, fty, tys, args, m)
+           capturingLogger.LogDebug("TransExpr(penv={Penv}): expr → {Expr}", penv, expr)
            expr, z
 
         | Expr.Val (v, _, m) ->
@@ -1159,6 +1300,7 @@ module Pass4_RewriteAssembly =
 
         // reclink - suppress
         | Expr.Link r ->
+            capturingLogger.LogDebug("<<< Exiting TransExpr(penv={Penv})", penv)
             TransExpr penv z r.Value
 
         // ilobj - has implicit lambda exprs and recursive/base references
@@ -1166,6 +1308,7 @@ module Pass4_RewriteAssembly =
             let basecall, z = TransExpr penv z basecall
             let overrides, z = List.mapFold (TransMethod penv) z overrides
             let iimpls, z =
+                capturingLogger.LogDebug(">>> Entering iimpls(z={Z})", z)
                 (z, iimpls) ||> List.mapFold (fun z (tType, objExprs) ->
                     let objExprs', z' = List.mapFold (TransMethod penv) z objExprs
                     (tType, objExprs'), z') 

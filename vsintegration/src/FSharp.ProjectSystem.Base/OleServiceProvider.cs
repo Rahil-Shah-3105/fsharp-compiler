@@ -22,6 +22,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     internal class OleServiceProvider : IOleServiceProvider, IDisposable
     {
         public delegate object ServiceCreatorCallback(Type serviceType);
@@ -34,8 +35,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             private bool shouldDispose;
             public ServiceData(Type serviceType, object instance, ServiceCreatorCallback callback, bool shouldDispose)
             {
+				Scope.LogDebug(">>> Entering ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose})", serviceType, instance, callback, shouldDispose);
                 if (null == serviceType)
                 {
+					Scope.LogWarning("Throwing ArgumentNullException from ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose})", serviceType, instance, callback, shouldDispose);
                     throw new ArgumentNullException("serviceType");
                 }
                 if ((null == instance) && (null == callback))
@@ -43,9 +46,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     throw new ArgumentNullException();
                 }
                 this.serviceType = serviceType;
+				Scope.LogDebug("ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose}): serviceType → {ServiceType1}", serviceType, instance, callback, shouldDispose, serviceType);
+				Scope.LogDebug("ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose}): this.serviceType → {Arg4}", serviceType, instance, callback, shouldDispose, this.serviceType);
                 this.instance = instance;
                 this.creator = callback;
+				Scope.LogDebug("ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose}): instance → {Instance1}", serviceType, instance, callback, shouldDispose, instance);
+				Scope.LogDebug("ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose}): creator → {Creator}", serviceType, instance, callback, shouldDispose, creator);
+				Scope.LogDebug("ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose}): this.instance → {Arg4}", serviceType, instance, callback, shouldDispose, this.instance);
                 this.shouldDispose = shouldDispose;
+				Scope.LogDebug("<<< Exiting ServiceData(serviceType={ServiceType},instance={Instance},callback={Callback},shouldDispose={ShouldDispose})", serviceType, instance, callback, shouldDispose);
             }
 
             public object ServiceInstance
@@ -67,6 +76,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             public void Dispose()
             {
+				Scope.LogDebug(">>> Entering Dispose()");
                 if ((shouldDispose) && (null != instance))
                 {
                     IDisposable disp = instance as IDisposable;
@@ -75,8 +85,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         disp.Dispose();
                     }
                     instance = null;
+					Scope.LogDebug("Dispose(): instance → {Instance}", instance);
                 }
                 creator = null;
+				Scope.LogDebug("Dispose(): creator → {Creator}", creator);
+				Scope.LogDebug("<<< Exiting Dispose()");
             }
         }
 
@@ -89,14 +102,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public OleServiceProvider()
         {
+		Scope.LogDebug(">>> Entering OleServiceProvider()");
+		Scope.LogDebug("<<< Exiting OleServiceProvider()");
         }
 
         public int QueryService(ref Guid guidService, ref Guid riid, out IntPtr ppvObject)
         {
+			Scope.LogDebug(">>> Entering QueryService(guidService={GuidService},riid={Riid})", guidService, riid);
             ppvObject = (IntPtr)0;
             int hr = VSConstants.S_OK;
+			Scope.LogDebug("QueryService(guidService={GuidService},riid={Riid}): hr → {Hr}", guidService, riid, hr);
+			Scope.LogDebug("QueryService(guidService={GuidService},riid={Riid}): ppvObject → {PpvObject}", guidService, riid, ppvObject);
 
             ServiceData serviceInstance = null;
+			Scope.LogDebug("QueryService(guidService={GuidService},riid={Riid}): serviceInstance → {ServiceInstance}", guidService, riid, serviceInstance);
 
             if (services != null && services.ContainsKey(guidService))
             {
@@ -119,6 +138,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             else
             {
                 IntPtr pUnk = IntPtr.Zero;
+				Scope.LogDebug("QueryService(guidService={GuidService},riid={Riid}): pUnk → {PUnk}", guidService, riid, pUnk);
                 try
                 {
                     pUnk = Marshal.GetIUnknownForObject(serviceInstance.ServiceInstance);
@@ -134,6 +154,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting QueryService(guidService={GuidService},riid={Riid})", guidService, riid);
             return hr;
         }
 
@@ -155,39 +176,49 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="shouldDisposeServiceInstance">true if the Dispose of the service provider is allowed to dispose the service instance.</param>
         public void AddService(Type serviceType, object serviceInstance, bool shouldDisposeServiceInstance)
         {
+			Scope.LogDebug(">>> Entering AddService(serviceType={ServiceType},serviceInstance={ServiceInstance},shouldDisposeServiceInstance={ShouldDisposeServiceInstance})", serviceType, serviceInstance, shouldDisposeServiceInstance);
             // Create the description of this service. Note that we don't do any validation
             // of the parameter here because the constructor of ServiceData will do it for us.
             ServiceData service = new ServiceData(serviceType, serviceInstance, null, shouldDisposeServiceInstance);
+			Scope.LogDebug("AddService(serviceType={ServiceType},serviceInstance={ServiceInstance},shouldDisposeServiceInstance={ShouldDisposeServiceInstance}): service → {Service}", serviceType, serviceInstance, shouldDisposeServiceInstance, service);
 
             // Now add the service description to the dictionary.
             AddService(service);
+			Scope.LogDebug("<<< Exiting AddService(serviceType={ServiceType},serviceInstance={ServiceInstance},shouldDisposeServiceInstance={ShouldDisposeServiceInstance})", serviceType, serviceInstance, shouldDisposeServiceInstance);
         }
 
         public void AddService(Type serviceType, ServiceCreatorCallback callback, bool shouldDisposeServiceInstance)
         {
+			Scope.LogDebug(">>> Entering AddService(serviceType={ServiceType},callback={Callback},shouldDisposeServiceInstance={ShouldDisposeServiceInstance})", serviceType, callback, shouldDisposeServiceInstance);
             // Create the description of this service. Note that we don't do any validation
             // of the parameter here because the constructor of ServiceData will do it for us.
             ServiceData service = new ServiceData(serviceType, null, callback, shouldDisposeServiceInstance);
+			Scope.LogDebug("AddService(serviceType={ServiceType},callback={Callback},shouldDisposeServiceInstance={ShouldDisposeServiceInstance}): service → {Service}", serviceType, callback, shouldDisposeServiceInstance, service);
 
             // Now add the service description to the dictionary.
             AddService(service);
+			Scope.LogDebug("<<< Exiting AddService(serviceType={ServiceType},callback={Callback},shouldDisposeServiceInstance={ShouldDisposeServiceInstance})", serviceType, callback, shouldDisposeServiceInstance);
         }
 
         private void AddService(ServiceData data)
         {
+			Scope.LogDebug(">>> Entering AddService(data={Data})", data);
             // Make sure that the collection of services is created.
             if (null == services)
             {
                 services = new Dictionary<Guid, ServiceData>();
             }
+			Scope.LogDebug("AddService(data={Data}): services → {Services}", data, services);
 
             // Disallow the addition of duplicate services.
             if (services.ContainsKey(data.Guid))
             {
+				Scope.LogWarning("Throwing InvalidOperationException from AddService(data={Data})", data);
                 throw new InvalidOperationException();
             }
 
             services.Add(data.Guid, data);
+			Scope.LogDebug("<<< Exiting AddService(data={Data})", data);
         }
 
         /// <devdoc>
@@ -195,8 +226,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </devdoc>
         public void RemoveService(Type serviceType)
         {
+			Scope.LogDebug(">>> Entering RemoveService(serviceType={ServiceType})", serviceType);
             if (serviceType == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from RemoveService(serviceType={ServiceType})", serviceType);
                 throw new ArgumentNullException("serviceType");
             }
 
@@ -204,6 +237,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 services.Remove(serviceType.GUID);
             }
+			Scope.LogDebug("<<< Exiting RemoveService(serviceType={ServiceType})", serviceType);
         }
 
         /// <summary>
@@ -212,6 +246,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="disposing"></param>
         public virtual void Dispose(bool disposing)
         {
+			Scope.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
             // Everybody can go here.
             if (!this.isDisposed)
             {
@@ -231,13 +266,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 }
                                 services.Clear();
                                 services = null;
+								Scope.LogDebug("Dispose(disposing={Disposing}): services → {Services}", disposing, services);
                             }
                         }
 
                         this.isDisposed = true;
+						Scope.LogDebug("Dispose(disposing={Disposing}): this.isDisposed → {Arg1}", disposing, this.isDisposed);
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
         }
 
     }

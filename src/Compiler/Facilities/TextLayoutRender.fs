@@ -8,6 +8,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Layout
 open FSharp.Core.Printf
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type NavigableTaggedText(taggedText: TaggedText, range: range) =
     inherit TaggedText(taggedText.Tag, taggedText.Text)
     member val Range = range
@@ -99,6 +100,7 @@ module LayoutRender =
     let spaces n = String(' ', n)
 
     let renderL (rr: LayoutRenderer<_, _>) layout =
+        capturingLogger.LogDebug(">>> Entering renderL(rr={Rr})", rr)
         let rec addL z pos i layout k =
             match layout with
             | ObjLeaf _ -> failwith "ObjLeaf should never appear here"
@@ -123,6 +125,7 @@ module LayoutRender =
                 addL z pos i l
                 <| fun (z, i) ->
                     let z = rr.AddTag z (tag, attrs, false)
+                    capturingLogger.LogDebug("<<< Exiting addL(z={Z},pos={Pos},i={I},layout={Layout},k={K})", z, pos, i, layout, k)
                     k (z, i)
 
         let pos = 0
@@ -132,6 +135,7 @@ module LayoutRender =
 
     /// string render
     let stringR =
+        capturingLogger.LogDebug(">>> Entering stringR()")
         { new LayoutRenderer<string, string list> with
             member _.Start() = []
             member _.AddText rstrs taggedText = taggedText.Text :: rstrs
@@ -144,6 +148,7 @@ module LayoutRender =
 
     /// string render
     let taggedTextListR collector =
+        capturingLogger.LogDebug(">>> Entering taggedTextListR(collector={Collector})", collector)
         { new LayoutRenderer<NoResult, NoState> with
             member _.Start() = NoState
 
@@ -162,6 +167,7 @@ module LayoutRender =
 
     /// channel LayoutRenderer
     let channelR (chan: TextWriter) =
+        capturingLogger.LogDebug(">>> Entering channelR(chan={Chan})", chan)
         { new LayoutRenderer<NoResult, NoState> with
             member r.Start() = NoState
 
@@ -180,6 +186,7 @@ module LayoutRender =
 
     /// buffer render
     let bufferR os =
+        capturingLogger.LogDebug(">>> Entering bufferR(os={Os})", os)
         { new LayoutRenderer<NoResult, NoState> with
             member r.Start() = NoState
 
@@ -199,13 +206,17 @@ module LayoutRender =
     let showL layout = renderL stringR layout
 
     let outL (chan: TextWriter) layout =
+        capturingLogger.LogDebug(">>> Entering outL(chan={Chan})", chan)
         renderL (channelR chan) layout |> ignore
 
     let bufferL os layout = renderL (bufferR os) layout |> ignore
 
     let toArray layout =
+        capturingLogger.LogDebug(">>> Entering toArray(layout={Layout})", layout)
         let output = ResizeArray()
         renderL (taggedTextListR output.Add) layout |> ignore
+        capturingLogger.LogDebug("<<< Exiting toArray(layout={Layout})", layout)
+        capturingLogger.LogDebug("toArray(layout={Layout}): output → {Output}", layout, output)
         output.ToArray()
 
     let toRichText layout = RichText.ofParts (toArray layout)

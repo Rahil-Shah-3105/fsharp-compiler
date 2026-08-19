@@ -15,6 +15,7 @@ open FSharp.Compiler.Text
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddOpen); Shared>]
 type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentProvider: AssemblyContentProvider) =
     inherit CodeFixProvider()
@@ -24,9 +25,14 @@ type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentPr
     let fixUnderscoresInMenuText (text: string) = text.Replace("_", "__")
 
     let qualifySymbolFix (context: CodeFixContext) (fullName, qualifier) =
+        _logBlock.LogDebug(">>> Entering qualifySymbolFix(context={Context},qualifier={Qualifier})", context, qualifier)
         {
             Name = CodeFix.AddOpen
             Message = fixUnderscoresInMenuText fullName
+            _logBlock.LogDebug("qualifySymbolFix(context={Context},qualifier={Qualifier}): Message → {Message}", context, qualifier, Message)
+            _logBlock.LogDebug("qualifySymbolFix(context={Context},qualifier={Qualifier}): Changes → {Changes}", context, qualifier, Changes)
+            _logBlock.LogDebug("qualifySymbolFix(context={Context},qualifier={Qualifier}): Name → {Name}", context, qualifier, Name)
+            _logBlock.LogDebug("<<< Exiting qualifySymbolFix(context={Context},qualifier={Qualifier})", context, qualifier)
             Changes = [ TextChange(context.Span, qualifier) ]
         }
 
@@ -34,12 +40,17 @@ type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentPr
     // points to the line after the module/namespace keyword (excluding attributes).
     // However, we still need to handle implicit top-level modules and nested modules.
     let getOpenDeclaration (sourceText: SourceText) (ctx: InsertionContext) (ns: string) =
+        _logBlock.LogDebug(">>> Entering getOpenDeclaration(sourceText={SourceText})", sourceText)
         // insertion context counts from 2, make the world sane
         let insertionLineNumber = ctx.Pos.Line - 2
+        _logBlock.LogDebug("<<< Exiting getOpenDeclaration(sourceText={SourceText})", sourceText)
         let margin = String(' ', ctx.Pos.Column)
+        _logBlock.LogDebug("getOpenDeclaration(sourceText={SourceText}): margin → {Margin}", sourceText, margin)
 
         let startLineNumber, openDeclaration =
+            _logBlock.LogDebug(">>> Entering startLineNumber(openDeclaration={OpenDeclaration})", openDeclaration)
             match ctx.ScopeKind with
+                _logBlock.LogDebug("<<< Exiting startLineNumber(openDeclaration={OpenDeclaration})", openDeclaration)
             | ScopeKind.TopModule ->
                 match sourceText.Lines[insertionLineNumber].ToString().Trim() with
 
@@ -67,6 +78,7 @@ type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentPr
         {
             Name = CodeFix.AddOpen
             Message = fixUnderscoresInMenuText displayText
+            _logBlock.LogDebug("<<< Exiting openNamespaceFix(ctx={Ctx},name={Name},ns={Ns},multipleNames={MultipleNames},sourceText={SourceText})", ctx, name, ns, multipleNames, sourceText)
             Changes = [ change ]
         }
 
@@ -109,14 +121,18 @@ type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentPr
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let document = context.Document
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! sourceText = context.GetSourceTextAsync()
 
                 let! parseResults, checkResults = document.GetFSharpParseAndCheckResultsAsync(nameof AddOpenCodeFixProvider)
 
                 let line = sourceText.Lines.GetLineFromPosition(context.Span.End)
+                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): line → {Line}", context, line)
                 let linePos = sourceText.Lines.GetLinePosition(context.Span.End)
+                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): linePos → {LinePos}", context, linePos)
 
                 let! defines, langVersion = document.GetFsharpParsingOptionsAsync(nameof AddOpenCodeFixProvider)
 
@@ -186,7 +202,11 @@ type internal AddOpenCodeFixProvider [<ImportingConstructor>] (assemblyContentPr
                                 longIdent
                                 |> List.map (fun ident ->
                                     {
+                                        _logBlock.LogDebug(">>> Entering maybeUnresolvedIdents()")
+                                        _logBlock.LogDebug("maybeUnresolvedIdents(): Ident → {Ident}", Ident)
+                                        _logBlock.LogDebug("maybeUnresolvedIdents(): Resolved → {Resolved}", Resolved)
                                         Ident = ident.idText
+                                        _logBlock.LogDebug("<<< Exiting maybeUnresolvedIdents()")
                                         Resolved = not (ident.idRange = unresolvedIdentRange)
                                     })
                                 |> List.toArray

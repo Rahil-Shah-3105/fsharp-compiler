@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.UseTripleQuotedInterpolation); Shared>]
 type internal UseTripleQuotedInterpolationCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -23,7 +24,9 @@ type internal UseTripleQuotedInterpolationCodeFixProvider [<ImportingConstructor
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof UseTripleQuotedInterpolationCodeFixProvider)
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! sourceText = context.GetSourceTextAsync()
                 let! errorRange = context.GetErrorRangeAsync()
@@ -37,6 +40,9 @@ type internal UseTripleQuotedInterpolationCodeFixProvider [<ImportingConstructor
 
                         {
                             Name = CodeFix.UseTripleQuotedInterpolation
+                        _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                        _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                        _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                             Message = title
                             Changes = [ TextChange(span, "$\"\"" + interpolation[1..] + "\"\"") ]
                         })

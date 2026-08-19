@@ -26,6 +26,8 @@ $ConnectTimeoutMs  = 5000
 $IoTimeoutMs       = 1800000  # 30 min - covers cold-clone warmup (nuget restore + FCS in-memory typecheck of ~2M lines)
 
 function Show-Usage {
+	Write-Host "[DEBUG] >>> Entering Show-Usage()"
+	Write-Host "[DEBUG] <<< Exiting Show-Usage()"
     @"
 Usage:
   get-fsharp-errors.ps1 [-ParseOnly] <file.fs>
@@ -36,17 +38,21 @@ Usage:
 }
 
 function Get-RepoRoot {
+	Write-Host "[DEBUG] >>> Entering Get-RepoRoot()"
     # Server normalizes via Path.GetFullPath; client must do the same before hashing.
     $raw = try { (& git rev-parse --show-toplevel 2>$null) } catch { $null }
     if ([string]::IsNullOrWhiteSpace($raw)) { $raw = (Get-Location).Path }
+	Write-Host "[DEBUG] <<< Exiting Get-RepoRoot()"
     [System.IO.Path]::GetFullPath($raw.Trim())
 }
 
 function Get-Hash16([string]$s) {
+	Write-Host "[DEBUG] >>> Entering Get-Hash16()"
     # Mirrors Server.fs deriveHash exactly.
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($s)
     [System.Convert]::ToHexString(
         [System.Security.Cryptography.SHA256]::HashData($bytes)
+	Write-Host "[DEBUG] <<< Exiting Get-Hash16()"
     ).Substring(0, 16).ToLowerInvariant()
 }
 
@@ -55,22 +61,27 @@ function Get-LogPath   ([string]$root) { Join-Path $SockDir ((Get-Hash16 $root) 
 function Get-LockPath  ([string]$root) { Join-Path $SockDir ((Get-Hash16 $root) + '.startup.lock') }
 
 function Resolve-AbsFile([string]$p) {
+	Write-Host "[DEBUG] >>> Entering Resolve-AbsFile()"
     # Lexical resolution - missing files reach the server's JSON not-found handler.
     if ([System.IO.Path]::IsPathRooted($p)) {
         [System.IO.Path]::GetFullPath($p)
     } else {
         [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $p))
+	Write-Host "[DEBUG] <<< Exiting Resolve-AbsFile()"
     }
 }
 
 function New-DiagSocket {
+	Write-Host "[DEBUG] >>> Entering New-DiagSocket()"
     New-Object System.Net.Sockets.Socket(
         [System.Net.Sockets.AddressFamily]::Unix,
         [System.Net.Sockets.SocketType]::Stream,
+		Write-Host "[DEBUG] <<< Exiting New-DiagSocket()"
         [System.Net.Sockets.ProtocolType]::Unspecified)
 }
 
 function Send-Request([string]$sock, [hashtable]$payload, [int]$timeoutMs = $IoTimeoutMs) {
+	Write-Host "[DEBUG] >>> Entering Send-Request()"
     $json = ($payload | ConvertTo-Json -Compress -Depth 4) + "`n"
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
     $client = New-DiagSocket

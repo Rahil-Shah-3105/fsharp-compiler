@@ -24,21 +24,26 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public ConfigCanonicalName(string configName, string platform)
         {
+			Scope.LogDebug(">>> Entering ConfigCanonicalName(configName={ConfigName},platform={Platform})", configName, platform);
             myConfigName = configName;
             if (CMP.Equals(platform,ProjectConfig.AnyCPU))
                 myPlatform = ProjectConfig.Any_CPU;
             else
                 myPlatform = platform;
+				Scope.LogDebug("ConfigCanonicalName(configCanonicalName={ConfigCanonicalName}): myPlatform → {MyPlatform}", configCanonicalName, myPlatform);
+				Scope.LogDebug("<<< Exiting ConfigCanonicalName(configName={ConfigName},platform={Platform})", configName, platform);
         }
 
         public ConfigCanonicalName(string configCanonicalName)
         {
+			Scope.LogDebug(">>> Entering ConfigCanonicalName(configCanonicalName={ConfigCanonicalName})", configCanonicalName);
             string platform;
             TrySplitConfigurationCanonicalName(configCanonicalName, out myConfigName, out platform);
             if (CMP.Equals(platform, ProjectConfig.AnyCPU))
                 myPlatform = ProjectConfig.Any_CPU;
             else
                 myPlatform = platform;
+				Scope.LogDebug("<<< Exiting ConfigCanonicalName(configCanonicalName={ConfigCanonicalName})", configCanonicalName);
         }
 
         public string ConfigName { get { return myConfigName != null ? myConfigName : String.Empty; } }
@@ -46,11 +51,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public bool MatchesPlatform(string platform)
         {
+			Scope.LogDebug(">>> Entering MatchesPlatform(platform={Platform})", platform);
+			Scope.LogDebug("<<< Exiting MatchesPlatform(platform={Platform})", platform);
             return CMP.Equals(platform, myPlatform);
         }
 
         public bool MatchesConfigName(string configName)
         {
+			Scope.LogDebug(">>> Entering MatchesConfigName(configName={ConfigName})", configName);
+			Scope.LogDebug("<<< Exiting MatchesConfigName(configName={ConfigName})", configName);
             return CMP.Equals(configName, myConfigName);
         }
 
@@ -72,29 +81,38 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override string ToString()
         {
+			Scope.LogDebug(">>> Entering ToString()");
             if (String.IsNullOrEmpty(myPlatform)) return myConfigName;
+			Scope.LogDebug("<<< Exiting ToString()");
             return String.Format("{0}|{1}", myConfigName, myPlatform);
         }
 
         public string ToMSBuildCondition()
         {
+			Scope.LogDebug(">>> Entering ToMSBuildCondition()");
             if (String.IsNullOrEmpty(myPlatform))
             {
                 return String.Format(CultureInfo.InvariantCulture, " '$(Configuration)' == '{0}' ", myConfigName);
             }
             else 
             {
+				Scope.LogDebug("<<< Exiting ToMSBuildCondition()");
                 return String.Format(CultureInfo.InvariantCulture, " '$(Configuration)|$(Platform)' == '{0}|{1}' ", myConfigName, this.MSBuildPlatform);
             }
         }
 
         public override int GetHashCode()
         {            
+			Scope.LogDebug(">>> Entering GetHashCode()");
+			Scope.LogDebug("<<< Exiting GetHashCode()");
             return CMP.GetHashCode(myConfigName) * 29 + CMP.GetHashCode(myPlatform);
         }
 
         public bool Equals(ConfigCanonicalName other)
         {
+			Scope.LogDebug(">>> Entering Equals(other={Other})", other);
+			Scope.LogDebug("<<< Exiting Equals(other={Other})", other);
+			Scope.LogDebug("<<< Exiting Equals(obj={Obj})", obj);
             return CMP.Equals(myConfigName, other.myConfigName) && CMP.Equals(myPlatform, other.myPlatform);
         }
 
@@ -122,10 +140,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if successful.</returns>
         internal static bool TrySplitConfigurationCanonicalName(string canonicalName, out string configName, out string platformName)
         {
+			Scope.LogDebug(">>> Entering TrySplitConfigurationCanonicalName(canonicalName={CanonicalName})", canonicalName);
             // TODO rationalize this code with callers and ProjectNode.OnHandleConfigurationRelatedGlobalProperties, ProjectNode.TellMSBuildCurrentSolutionConfiguration, etc
             configName = String.Empty;
             platformName = String.Empty;
 
+			Scope.LogDebug("TrySplitConfigurationCanonicalName(canonicalName={CanonicalName}): configName → {ConfigName}", canonicalName, configName);
+			Scope.LogDebug("TrySplitConfigurationCanonicalName(canonicalName={CanonicalName}): platformName → {PlatformName}", canonicalName, platformName);
             if (String.IsNullOrEmpty(canonicalName))
             {
                 return false;
@@ -144,24 +165,30 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 platformName = splittedCanonicalName[1];
             }
 
+			Scope.LogDebug("<<< Exiting TrySplitConfigurationCanonicalName(canonicalName={CanonicalName})", canonicalName);
             return true;
         }
 
         public static ConfigCanonicalName OfCondition(string condition)
         {
+			Scope.LogDebug(">>> Entering OfCondition(condition={Condition})", condition);
             const string confOnly = "'$(Configuration)'";
             const string confAndPlatform = "'$(Configuration)|$(Platform)'";
             condition = condition.Trim();
+			Scope.LogDebug("OfCondition(condition={Condition}): condition → {Condition1}", condition, condition);
             if (condition.StartsWith(confOnly) || condition.StartsWith(confAndPlatform))
             {
                 var eqeqIdx = condition.IndexOf("==");
+				Scope.LogDebug("OfCondition(condition={Condition}): eqeqIdx → {EqeqIdx}", condition, eqeqIdx);
                 if (eqeqIdx < 0) return new ConfigCanonicalName();
                 var condTarget = condition.Substring(eqeqIdx + 2).Trim(' ');
+				Scope.LogDebug("OfCondition(condition={Condition}): condTarget → {CondTarget}", condition, condTarget);
                 if (condTarget.StartsWith("'")) condTarget = condTarget.Substring(1);
                 if (condTarget.EndsWith("'")) condTarget = condTarget.Substring(0, condTarget.Length - 1);
                 // In confOnly case condTarget now contains "ConfName"
                 // In confInPlatformCase condTarget now contains "ConfName|Platform"
                 // ConfigCanonicalName constructor is ok with both
+			Scope.LogDebug("<<< Exiting OfCondition(condition={Condition})", condition);
                 return new ConfigCanonicalName(condTarget.Trim());
             }
             return new ConfigCanonicalName();
@@ -170,6 +197,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
     [CLSCompliant(false), ComVisible(true)]
     public class ProjectConfig :
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         IVsCfg,
         IVsProjectCfg,
         IVsProjectCfg2,
@@ -202,11 +230,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private string GetProjectAssemblyName()
         {
+			Scope.LogDebug(">>> Entering GetProjectAssemblyName()");
             if (this.lastCache < this.project.LastModifiedTime || this.projectAssemblyNameCache == null)
             {
                 this.lastCache = this.project.LastModifiedTime;
+				Scope.LogDebug("GetProjectAssemblyName(): lastCache → {LastCache}", lastCache);
+				Scope.LogDebug("GetProjectAssemblyName(): this.lastCache → {Arg0}", this.lastCache);
                 this.projectAssemblyNameCache = this.project.GetAssemblyName(this.configCanonicalName);
             }
+			Scope.LogDebug("<<< Exiting GetProjectAssemblyName()");
             return this.projectAssemblyNameCache;
         }
 
@@ -321,13 +353,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             
         private bool getBool(string projectFileConstant)
         {
+			Scope.LogDebug(">>> Entering getBool(projectFileConstant={ProjectFileConstant})", projectFileConstant);
+			Scope.LogDebug("<<< Exiting getBool(projectFileConstant={ProjectFileConstant})", projectFileConstant);
             return getNullableBool(projectFileConstant) ?? false;
         }
 
         private bool? getNullableBool(string projectFileConstant)
         {
+			Scope.LogDebug(">>> Entering getNullableBool(projectFileConstant={ProjectFileConstant})", projectFileConstant);
             var p = GetConfigurationProperty(projectFileConstant, false);
 
+			Scope.LogDebug("getNullableBool(projectFileConstant={ProjectFileConstant}): p → {P}", projectFileConstant, p);
             if (string.IsNullOrWhiteSpace(p))
                 return null;
 
@@ -336,8 +372,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private void setBool(string projectFileConstant, bool p)
         {
+			Scope.LogDebug(">>> Entering setBool(projectFileConstant={ProjectFileConstant},p={P})", projectFileConstant, p);
             string boolString = p ? "true" : "false";
             SetConfigurationProperty(projectFileConstant, boolString);
+			Scope.LogDebug("<<< Exiting setBool(projectFileConstant={ProjectFileConstant},p={P})", projectFileConstant, p);
         }
 
         public bool EnableSQLServerDebugging
@@ -670,35 +708,52 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal ProjectConfig(ProjectNode project, ConfigCanonicalName configName)
         {
+			Scope.LogDebug(">>> Entering ProjectConfig(project={Project},configName={ConfigName})", project, configName);
             this.project = project;
             this.configCanonicalName = configName;
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): this.project → {Arg2}", project, configName, this.project);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): configCanonicalName → {ConfigCanonicalName}", project, configName, configCanonicalName);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): this.configCanonicalName → {Arg2}", project, configName, this.configCanonicalName);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): lastCache → {LastCache}", project, configName, lastCache);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): this.lastCache → {Arg2}", project, configName, this.lastCache);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): project → {Project1}", project, configName, project);
             this.fCanLaunchCache = -1;
             this.lastCache = DateTime.MinValue;
             this.projectConfigurationProperties = new ProjectConfigProperties(this);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): fCanLaunchCache → {FCanLaunchCache}", project, configName, fCanLaunchCache);
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): this.fCanLaunchCache → {Arg2}", project, configName, this.fCanLaunchCache);
 
             ErrorHandler.ThrowOnFailure(ProjectMgr.InteropSafeIVsProjectFlavorCfgProvider.CreateProjectFlavorCfg(this, out flavoredCfg));
 
             // if the flavored object support XML fragment, initialize it
+			Scope.LogDebug("ProjectConfig(project={Project},configName={ConfigName}): projectConfigurationProperties → {ProjectConfigurationProperties}", project, configName, projectConfigurationProperties);
             IPersistXMLFragment persistXML = flavoredCfg as IPersistXMLFragment;
             if (null != persistXML)
             {
                 this.project.LoadXmlFragment(persistXML, this.DisplayName);
             }
+			Scope.LogDebug("<<< Exiting ProjectConfig(project={Project},configName={ConfigName})", project, configName);
         }
 
         public virtual OutputGroup CreateOutputGroup(ProjectNode project, KeyValuePair<string, string> group)
         {
+			Scope.LogDebug(">>> Entering CreateOutputGroup(project={Project},group={Group})", project, group);
             OutputGroup outputGroup = new OutputGroup(group.Key, group.Value, project, this);
+			Scope.LogDebug("CreateOutputGroup(project={Project},group={Group}): outputGroup → {OutputGroup}", project, group, outputGroup);
+			Scope.LogDebug("<<< Exiting CreateOutputGroup(project={Project},group={Group})", project, group);
             return outputGroup;
         }
 
         public void PrepareBuild(bool clean)
         {
+			Scope.LogDebug(">>> Entering PrepareBuild(clean={Clean})", clean);
             project.PrepareBuild(this.configCanonicalName, clean);
+			Scope.LogDebug("<<< Exiting PrepareBuild(clean={Clean})", clean);
         }
 
         public virtual string GetConfigurationProperty(string propertyName, bool resetCache)
         {
+			Scope.LogDebug(">>> Entering GetConfigurationProperty(propertyName={PropertyName},resetCache={ResetCache})", propertyName, resetCache);
             Microsoft.Build.Evaluation.ProjectProperty property = GetMsBuildProperty(propertyName, resetCache);
             if (property == null)
                 return null;
@@ -708,42 +763,55 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual void SetConfigurationProperty(string propertyName, string propertyValue)
         {
+			Scope.LogDebug(">>> Entering SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue})", propertyName, propertyValue);
             if (!this.project.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue})", propertyName, propertyValue);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
             string condition = this.configCanonicalName.ToMSBuildCondition();
+			Scope.LogDebug("SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): condition → {Condition}", propertyName, propertyValue, condition);
             SetPropertyUnderCondition(propertyName, propertyValue, condition);
 
             // property cache will need to be updated
             this.evaluatedProject = null;
+			Scope.LogDebug("SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): evaluatedProject → {EvaluatedProject}", propertyName, propertyValue, evaluatedProject);
+			Scope.LogDebug("SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): this.evaluatedProject → {Arg2}", propertyName, propertyValue, this.evaluatedProject);
             UpdateOutputGroup();                
+			Scope.LogDebug("<<< Exiting SetConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue})", propertyName, propertyValue);
         }
 
         // Signal the output groups that something is changed
         private void UpdateOutputGroup() {            
+			Scope.LogDebug(">>> Entering UpdateOutputGroup()");
             foreach (OutputGroup group in this.OutputGroups)
             {
                 group.InvalidateGroup();
             }
             this.project.SetProjectFileDirty(true);
+			Scope.LogDebug("<<< Exiting UpdateOutputGroup()");
         }
 
         // This method is to restore the property value with old one when configuration goes wrong.
         // Unlike SetConfigurationProperty(), this method won't reevaluate the project prior to add the value, which may raise exceptions. 
         private void RestoreConfigurationProperty(string propertyName, string propertyValue)
         {
+			Scope.LogDebug(">>> Entering RestoreConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue})", propertyName, propertyValue);
             string condition = this.configCanonicalName.ToMSBuildCondition();
             // Get properties for current configuration from project file and cache it
+			Scope.LogDebug("RestoreConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): condition → {Condition}", propertyName, propertyValue, condition);
             MSBuildProject.SetGlobalProperty(this.project.BuildProject, ProjectFileConstants.Configuration, configCanonicalName.ConfigName);
             MSBuildProject.SetGlobalProperty(this.project.BuildProject, ProjectFileConstants.Platform, configCanonicalName.MSBuildPlatform);
 
             this.evaluatedProject = this.project.BuildProject;
+			Scope.LogDebug("RestoreConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): evaluatedProject → {EvaluatedProject}", propertyName, propertyValue, evaluatedProject);
+			Scope.LogDebug("RestoreConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue}): this.evaluatedProject → {Arg2}", propertyName, propertyValue, this.evaluatedProject);
 
             SetPropertyUnderConditionImpl(propertyName, propertyValue, condition);
             this.evaluatedProject = null;
             UpdateOutputGroup();                
+			Scope.LogDebug("<<< Exiting RestoreConfigurationProperty(propertyName={PropertyName},propertyValue={PropertyValue})", propertyName, propertyValue);
         }
 
         /// <summary>
@@ -752,12 +820,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private void SetPropertyUnderCondition(string propertyName, string propertyValue, string condition)
         {
+			Scope.LogDebug(">>> Entering SetPropertyUnderCondition(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition})", propertyName, propertyValue, condition);
             this.EnsureCache();
             SetPropertyUnderConditionImpl(propertyName, propertyValue, condition);
+			Scope.LogDebug("<<< Exiting SetPropertyUnderCondition(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition})", propertyName, propertyValue, condition);
         }
 
         private void SetPropertyUnderConditionImpl(string propertyName, string propertyValue, string condition)
         {
+			Scope.LogDebug(">>> Entering SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition})", propertyName, propertyValue, condition);
             string conditionTrimmed = (condition == null) ? String.Empty : condition.Trim();
 
             if (conditionTrimmed.Length == 0)
@@ -769,6 +840,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // New OM doesn't have a convenient equivalent for setting a property with a particular property group condition. 
             // So do it ourselves.
             Microsoft.Build.Construction.ProjectPropertyGroupElement newGroup = null;
+			Scope.LogDebug("SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition}): newGroup → {NewGroup}", propertyName, propertyValue, condition, newGroup);
 
             foreach (Microsoft.Build.Construction.ProjectPropertyGroupElement group in this.evaluatedProject.Xml.PropertyGroups)
             {
@@ -783,9 +855,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 newGroup = this.evaluatedProject.Xml.AddPropertyGroup(); // Adds after last existing PG, else at start of project
                 newGroup.Condition = condition;
+				Scope.LogDebug("SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition}): newGroup.Condition → {Arg3}", propertyName, propertyValue, condition, newGroup.Condition);
             }
 
             Microsoft.Build.Construction.ProjectPropertyElement last = null; // If there's dupes, pick the last one so we win
+			Scope.LogDebug("SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition}): last → {Last}", propertyName, propertyValue, condition, last);
             foreach (Microsoft.Build.Construction.ProjectPropertyElement property in newGroup.Properties) 
             {
                 if (String.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase) && property.Condition.Length == 0)
@@ -796,10 +870,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (last != null)
             {
                 last.Value = propertyValue;
+				Scope.LogDebug("SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition}): last.Value → {Arg3}", propertyName, propertyValue, condition, last.Value);
                 return;
             }
 
             newGroup.AddProperty(propertyName, propertyValue);
+			Scope.LogDebug("<<< Exiting SetPropertyUnderConditionImpl(propertyName={PropertyName},propertyValue={PropertyValue},condition={Condition})", propertyName, propertyValue, condition);
         }
 
 
@@ -810,11 +886,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>0 = not dirty</returns>
         public int IsFlavorDirty(_PersistStorageType storageType)
         {
+			Scope.LogDebug(">>> Entering IsFlavorDirty(storageType={StorageType})", storageType);
             int isDirty = 0;
             if (this.flavoredCfg != null && this.flavoredCfg is IPersistXMLFragment)
             {
                 ((IPersistXMLFragment)this.flavoredCfg).IsFragmentDirty((uint)storageType, out isDirty);
             }
+			Scope.LogDebug("<<< Exiting IsFlavorDirty(storageType={StorageType})", storageType);
             return isDirty;
         }
 
@@ -827,32 +905,40 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>HRESULT</returns>
         public int GetXmlFragment(Guid flavor, _PersistStorageType storageType, out string fragment)
         {
+			Scope.LogDebug(">>> Entering GetXmlFragment(flavor={Flavor},storageType={StorageType})", flavor, storageType);
             fragment = null;
             int hr = VSConstants.S_OK;
+			Scope.LogDebug("GetXmlFragment(flavor={Flavor},storageType={StorageType}): hr → {Hr}", flavor, storageType, hr);
+			Scope.LogDebug("GetXmlFragment(flavor={Flavor},storageType={StorageType}): fragment → {Fragment}", flavor, storageType, fragment);
             if (this.flavoredCfg != null && this.flavoredCfg is IPersistXMLFragment)
             {
                 Guid flavorGuid = flavor;
                 hr = ((IPersistXMLFragment)this.flavoredCfg).Save(ref flavorGuid, (uint)storageType, out fragment, 1);
             }
+			Scope.LogDebug("<<< Exiting GetXmlFragment(flavor={Flavor},storageType={StorageType})", flavor, storageType);
             return hr;
         }
 
         public void GetPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetPages(pages={Pages})", pages);
             // We do not check whether the supportsProjectDesigner is set to false on the ProjectNode.
             // We rely that the caller knows what to call on us.
             if (pages == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetPages(pages={Pages})", pages);
                 throw new ArgumentNullException("pages");
             }
 
             if (pages.Length == 0)
             {
+				Scope.LogWarning("Throwing ArgumentException from GetPages(pages={Pages})", pages);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "pages");
             }
             // behave similar to C#\VB - return empty array
             pages[0] = new CAUUID();
             pages[0].cElems = 0;
+			Scope.LogDebug("<<< Exiting GetPages(pages={Pages})", pages);
         }
 
         /// <summary>
@@ -862,7 +948,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>VSConstants.S_OK</returns>        
         public virtual int GetProjectDesignerPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetProjectDesignerPages(pages={Pages})", pages);
             this.GetCfgPropertyPages(pages);
+			Scope.LogDebug("<<< Exiting GetProjectDesignerPages(pages={Pages})", pages);
             return VSConstants.S_OK;
         }
 
@@ -872,7 +960,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual int get_DisplayName(out string name)
         {
+			Scope.LogDebug(">>> Entering get_DisplayName()");
             name = DisplayName;
+			Scope.LogDebug("get_DisplayName(): name → {Name}", name);
+			Scope.LogDebug("<<< Exiting get_DisplayName()");
             return VSConstants.S_OK;
         }
 
@@ -885,70 +976,91 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         }
         public virtual int get_IsDebugOnly(out int fDebug)
         {
+			Scope.LogDebug(">>> Entering get_IsDebugOnly()");
             fDebug = 0;
             if (this.configCanonicalName.ConfigName == Debug)
             {
                 fDebug = 1;
             }
+			Scope.LogDebug("<<< Exiting get_IsDebugOnly()");
             return VSConstants.S_OK;
         }
         public virtual int get_IsReleaseOnly(out int fRelease)
         {
+			Scope.LogDebug(">>> Entering get_IsReleaseOnly()");
             CCITracing.TraceCall();
             fRelease = 0;
             if (this.configCanonicalName.ConfigName == Release)
             {
                 fRelease = 1;
             }
+			Scope.LogDebug("<<< Exiting get_IsReleaseOnly()");
             return VSConstants.S_OK;
         }
 
         public virtual int EnumOutputs(out IVsEnumOutputs eo)
         {
+			Scope.LogDebug(">>> Entering EnumOutputs()");
             CCITracing.TraceCall();
             eo = null;
+			Scope.LogDebug("<<< Exiting EnumOutputs()");
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int get_BuildableProjectCfg(out IVsBuildableProjectCfg pb)
         {
+			Scope.LogDebug(">>> Entering get_BuildableProjectCfg()");
             CCITracing.TraceCall();
             if (buildableCfg == null)
                 buildableCfg = new BuildableProjectConfig(this);
             pb = buildableCfg;
+			Scope.LogDebug("get_BuildableProjectCfg(): buildableCfg → {BuildableCfg}", buildableCfg);
+			Scope.LogDebug("<<< Exiting get_BuildableProjectCfg()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_CanonicalName(out string name)
         {
+			Scope.LogDebug(">>> Entering get_CanonicalName()");
+			Scope.LogDebug("<<< Exiting get_CanonicalName()");
             return ((IVsCfg)this).get_DisplayName(out name);
         }
 
         public virtual int get_IsPackaged(out int pkgd)
         {
+			Scope.LogDebug(">>> Entering get_IsPackaged()");
             CCITracing.TraceCall();
             pkgd = 0;
+			Scope.LogDebug("get_IsPackaged(): pkgd → {Pkgd}", pkgd);
+			Scope.LogDebug("<<< Exiting get_IsPackaged()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_IsSpecifyingOutputSupported(out int f)
         {
+			Scope.LogDebug(">>> Entering get_IsSpecifyingOutputSupported()");
             CCITracing.TraceCall();
             f = 1;
+			Scope.LogDebug("<<< Exiting get_IsSpecifyingOutputSupported()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_Platform(out Guid platform)
         {
+			Scope.LogDebug(">>> Entering get_Platform()");
             CCITracing.TraceCall();
             platform = Guid.Empty;
+			Scope.LogDebug("get_Platform(): platform → {Platform}", platform);
+			Scope.LogDebug("<<< Exiting get_Platform()");
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int get_ProjectCfgProvider(out IVsProjectCfgProvider p)
         {
+			Scope.LogDebug(">>> Entering get_ProjectCfgProvider()");
             CCITracing.TraceCall();
             p = null;
+			Scope.LogDebug("get_ProjectCfgProvider(): p → {P}", p);
             IVsCfgProvider cfgProvider = null;
             this.project.GetCfgProvider(out cfgProvider);
             if (cfgProvider != null)
@@ -956,46 +1068,62 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 p = cfgProvider as IVsProjectCfgProvider;
             }
 
+			Scope.LogDebug("<<< Exiting get_ProjectCfgProvider()");
             return (null == p) ? VSConstants.E_NOTIMPL : VSConstants.S_OK;
         }
 
         public virtual int get_RootURL(out string root)
         {
+			Scope.LogDebug(">>> Entering get_RootURL()");
             CCITracing.TraceCall();
             root = null;
+			Scope.LogWarning("get_RootURL(): root → {Root}", root);
+			Scope.LogDebug("<<< Exiting get_RootURL()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_TargetCodePage(out uint target)
         {
+			Scope.LogDebug(">>> Entering get_TargetCodePage()");
             CCITracing.TraceCall();
             target = (uint)System.Text.Encoding.Default.CodePage;
+			Scope.LogDebug("get_TargetCodePage(): target → {Target}", target);
+			Scope.LogDebug("<<< Exiting get_TargetCodePage()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_UpdateSequenceNumber(ULARGE_INTEGER[] li)
         {
+			Scope.LogDebug(">>> Entering get_UpdateSequenceNumber(li={Li})", li);
             CCITracing.TraceCall();
             li[0] = new ULARGE_INTEGER();
             li[0].QuadPart = 0;
+			Scope.LogDebug("<<< Exiting get_UpdateSequenceNumber(li={Li})", li);
             return VSConstants.S_OK;
         }
 
         public virtual int OpenOutput(string name, out IVsOutput output)
         {
+			Scope.LogDebug(">>> Entering OpenOutput(name={Name})", name);
             CCITracing.TraceCall();
             output = null;
+			Scope.LogDebug("OpenOutput(name={Name}): output → {Output}", name, output);
+			Scope.LogDebug("<<< Exiting OpenOutput(name={Name})", name);
             return VSConstants.E_NOTIMPL;
         }
 
         private VsDebugTargetInfo GetDebugTargetInfo(uint grfLaunch, bool forLaunch)
         {
+			Scope.LogDebug(">>> Entering GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch})", grfLaunch, forLaunch);
             VsDebugTargetInfo info = new VsDebugTargetInfo();
             info.cbSize = (uint)Marshal.SizeOf(info);
+			Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info → {Info}", grfLaunch, forLaunch, info);
+			Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.dlo → {Arg2}", grfLaunch, forLaunch, info.dlo);
             info.dlo = Microsoft.VisualStudio.Shell.Interop.DEBUG_LAUNCH_OPERATION.DLO_CreateProcess;
 
             // On first call, reset the cache, following calls will use the cached values
             string property = GetConfigurationProperty("StartAction", true);
+			Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): property → {Property}", grfLaunch, forLaunch, property);
 
             // Set the debug target
             if (0 == System.String.Compare("Program", property, StringComparison.OrdinalIgnoreCase))
@@ -1003,6 +1131,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 string startProgram = StartProgram;
                 if (!string.IsNullOrEmpty(startProgram))
                     info.bstrExe = startProgram;
+					Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.bstrExe → {Arg2}", grfLaunch, forLaunch, info.bstrExe);
             }
             else
             // property is either null or "Project"
@@ -1010,6 +1139,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 string outputType = project.GetProjectProperty(ProjectFileConstants.OutputType, false);
                 if (forLaunch && 0 == string.Compare("library", outputType, StringComparison.OrdinalIgnoreCase))
+					Scope.LogWarning("Throwing ClassLibraryCannotBeStartedDirectlyException from GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch})", grfLaunch, forLaunch);
                     throw new ClassLibraryCannotBeStartedDirectlyException();
                 info.bstrExe = this.project.GetOutputAssembly(this.configCanonicalName);
             }
@@ -1018,6 +1148,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (property != null && property.Length > 0)
             {
                 info.bstrRemoteMachine = property;
+				Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.bstrRemoteMachine → {Arg2}", grfLaunch, forLaunch, info.bstrRemoteMachine);
             }
             bool isRemoteDebug = (info.bstrRemoteMachine != null);
 
@@ -1032,6 +1163,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (isRemoteDebug)
                 {
                     info.bstrCurDir = property;
+					Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.bstrCurDir → {Arg2}", grfLaunch, forLaunch, info.bstrCurDir);
                 }
                 else
                 {
@@ -1044,10 +1176,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     {
                         // use project folder as a base part when computing full path from given relative
                         var currentDir = Path.GetDirectoryName(this.project.GetOutputAssembly(this.configCanonicalName));
+						Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): currentDir → {CurrentDir}", grfLaunch, forLaunch, currentDir);
                         fullPath = Path.Combine(currentDir, property);
                     }
 
                     if (!Directory.Exists(fullPath))
+						Scope.LogWarning("Throwing WorkingDirectoryNonexistentException from GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch})", grfLaunch, forLaunch);
                         throw new WorkingDirectoryNonexistentException(fullPath);
                     
                     info.bstrCurDir = fullPath;
@@ -1058,9 +1192,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (!string.IsNullOrEmpty(property))
             {
                 info.bstrArg = property;
+				Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.bstrArg → {Arg2}", grfLaunch, forLaunch, info.bstrArg);
             }
 
             info.fSendStdoutToOutputWindow = 0;
+			Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.fSendStdoutToOutputWindow → {Arg2}", grfLaunch, forLaunch, info.fSendStdoutToOutputWindow);
 
             property = GetConfigurationProperty("EnableUnmanagedDebugging", false);
             if (property != null && string.Compare(property, "true", StringComparison.OrdinalIgnoreCase) == 0)
@@ -1073,8 +1209,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 //Set the managed debugger
                 info.clsidCustom = VSConstants.CLSID_ComPlusOnlyDebugEngine;
+				Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.clsidCustom → {Arg2}", grfLaunch, forLaunch, info.clsidCustom);
             }
             info.grfLaunch = grfLaunch;
+			Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): info.grfLaunch → {Arg2}", grfLaunch, forLaunch, info.grfLaunch);
             bool isConsoleApp = string.Compare("exe",
                 project.GetProjectProperty(ProjectFileConstants.OutputType, false),
                 StringComparison.OrdinalIgnoreCase) == 0;
@@ -1085,6 +1223,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 // VSWhidbey 573404: escape the characters ^<>& so that they are passed to the application rather than interpreted by cmd.exe.
                 System.Text.StringBuilder newArg = new System.Text.StringBuilder(info.bstrArg);
+				Scope.LogDebug("GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch}): newArg → {NewArg}", grfLaunch, forLaunch, newArg);
                 newArg.Replace("^", "^^")
                       .Replace("<", "^<")
                       .Replace(">", "^>")
@@ -1098,6 +1237,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 info.bstrArg = newArg.ToString();
                 info.bstrExe = newExe;
             }
+			Scope.LogDebug("<<< Exiting GetDebugTargetInfo(grfLaunch={GrfLaunch},forLaunch={ForLaunch})", grfLaunch, forLaunch);
             return info;
         }
 
@@ -1109,11 +1249,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code</returns>
         public virtual int DebugLaunch(uint grfLaunch)
         {
+			Scope.LogDebug(">>> Entering DebugLaunch(grfLaunch={GrfLaunch})", grfLaunch);
             CCITracing.TraceCall();
 
             try
             {
                 VsDebugTargetInfo info = GetDebugTargetInfo(grfLaunch, forLaunch: true);
+				Scope.LogDebug("DebugLaunch(grfLaunch={GrfLaunch}): info → {Info}", grfLaunch, info);
                 VsShellUtilities.LaunchDebugger(this.project.Site, info);
             }
             catch (ClassLibraryCannotBeStartedDirectlyException)
@@ -1124,6 +1266,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 Trace.WriteLine("Exception : " + e.Message);
 
+			Scope.LogDebug("<<< Exiting DebugLaunch(grfLaunch={GrfLaunch})", grfLaunch);
                 return Marshal.GetHRForException(e);
             }
 
@@ -1139,6 +1282,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>S_OK if the method succeeds, otherwise an error code</returns>
         public virtual int QueryDebugLaunch(uint flags, out int fCanLaunch)
         {
+			Scope.LogDebug(">>> Entering QueryDebugLaunch(flags={Flags})", flags);
             // This method is called ridiculously frequently, even in a relatively ambient environment,
             // hence it must be fast.
             CCITracing.TraceCall();
@@ -1149,15 +1293,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (this.fCanLaunchCache == 0)
                 {
                     string property = GetConfigurationProperty("StartProgram", true);
+					Scope.LogDebug("QueryDebugLaunch(flags={Flags}): property → {Property}", flags, property);
                     this.fCanLaunchCache = (property != null && property.Length > 0) ? 1 : 0;
                 }
             }
             fCanLaunch = this.fCanLaunchCache;
+			Scope.LogDebug("QueryDebugLaunch(flags={Flags}): fCanLaunch → {FCanLaunch}", flags, fCanLaunch);
+			Scope.LogDebug("<<< Exiting QueryDebugLaunch(flags={Flags})", flags);
             return VSConstants.S_OK;
         }
 
         public virtual int QueryDebugTargets(uint grfLaunch, uint cTargets, VsDebugTargetInfo2[] debugTargetInfo, uint[] actualTargets)
         {
+			Scope.LogDebug(">>> Entering QueryDebugTargets(grfLaunch={GrfLaunch},cTargets={CTargets},debugTargetInfo={DebugTargetInfo},actualTargets={ActualTargets})", grfLaunch, cTargets, debugTargetInfo, actualTargets);
             if (debugTargetInfo == null) // caller only queries for number of targets
             {
                 actualTargets[0] = 1;
@@ -1190,6 +1338,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 dlo = (uint)targetInfo.dlo,
             };
             targetInfo2.dwDebugEngineCount = 1;
+			Scope.LogDebug("QueryDebugTargets(grfLaunch={GrfLaunch},cTargets={CTargets},debugTargetInfo={DebugTargetInfo},actualTargets={ActualTargets}): targetInfo2.dwDebugEngineCount → {Arg4}", grfLaunch, cTargets, debugTargetInfo, actualTargets, targetInfo2.dwDebugEngineCount);
             // Disposed by caller.
             targetInfo2.pDebugEngines = Marshal.AllocCoTaskMem(Marshal.SizeOf(typeof(Guid)));
             byte[] guidBytes = targetInfo.clsidCustom.ToByteArray();
@@ -1198,13 +1347,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             debugTargetInfo[0] = targetInfo2;
             if (actualTargets != null)
                 actualTargets[0] = 1;
+			Scope.LogDebug("<<< Exiting QueryDebugTargets(grfLaunch={GrfLaunch},cTargets={CTargets},debugTargetInfo={DebugTargetInfo},actualTargets={ActualTargets})", grfLaunch, cTargets, debugTargetInfo, actualTargets);
             return VSConstants.S_OK;
         }
 
         public virtual int OpenOutputGroup(string szCanonicalName, out IVsOutputGroup ppIVsOutputGroup)
         {
+			Scope.LogDebug(">>> Entering OpenOutputGroup(szCanonicalName={SzCanonicalName})", szCanonicalName);
             ppIVsOutputGroup = null;
             // Search through our list of groups to find the one they are looking for groupName
+			Scope.LogDebug("OpenOutputGroup(szCanonicalName={SzCanonicalName}): ppIVsOutputGroup → {PpIVsOutputGroup}", szCanonicalName, ppIVsOutputGroup);
             foreach (OutputGroup group in OutputGroups)
             {
                 string groupName;
@@ -1215,27 +1367,35 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     break;
                 }
             }
+			Scope.LogDebug("<<< Exiting OpenOutputGroup(szCanonicalName={SzCanonicalName})", szCanonicalName);
             return (ppIVsOutputGroup != null) ? VSConstants.S_OK : VSConstants.E_FAIL;
         }
 
         public virtual int OutputsRequireAppRoot(out int pfRequiresAppRoot)
         {
+			Scope.LogDebug(">>> Entering OutputsRequireAppRoot()");
             pfRequiresAppRoot = 0;
+			Scope.LogDebug("OutputsRequireAppRoot(): pfRequiresAppRoot → {PfRequiresAppRoot}", pfRequiresAppRoot);
+			Scope.LogDebug("<<< Exiting OutputsRequireAppRoot()");
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int get_CfgType(ref Guid iidCfg, out IntPtr ppCfg)
         {
+			Scope.LogDebug(">>> Entering get_CfgType(iidCfg={IidCfg})", iidCfg);
             // Delegate to the flavored configuration (to enable a flavor to take control)
             // Since we can be asked for Configuration we don't support, avoid throwing and return the HRESULT directly
             int hr = flavoredCfg.get_CfgType(ref iidCfg, out ppCfg);
+			Scope.LogDebug("get_CfgType(iidCfg={IidCfg}): hr → {Hr}", iidCfg, hr);
             if (ppCfg !=IntPtr.Zero)
                 return hr;
 
             IntPtr pUnk = IntPtr.Zero;
+			Scope.LogDebug("get_CfgType(iidCfg={IidCfg}): pUnk → {PUnk}", iidCfg, pUnk);
             try
             {
                 pUnk = Marshal.GetIUnknownForObject(this);
+				Scope.LogDebug("<<< Exiting get_CfgType(iidCfg={IidCfg})", iidCfg);
                 return Marshal.QueryInterface(pUnk, ref iidCfg, out ppCfg);
             }
             finally
@@ -1246,17 +1406,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int get_IsPrivate(out int pfPrivate)
         {
+			Scope.LogDebug(">>> Entering get_IsPrivate()");
             pfPrivate = 0;
+			Scope.LogDebug("get_IsPrivate(): pfPrivate → {PfPrivate}", pfPrivate);
+			Scope.LogDebug("<<< Exiting get_IsPrivate()");
             return VSConstants.S_OK;
         }
 
         public virtual int get_OutputGroups(uint celt, IVsOutputGroup[] rgpcfg, uint[] pcActual)
         {
+			Scope.LogDebug(">>> Entering get_OutputGroups(celt={Celt},rgpcfg={Rgpcfg},pcActual={PcActual})", celt, rgpcfg, pcActual);
             // Are they only asking for the number of groups?
             if (celt == 0)
             {
                 if ((null == pcActual) || (0 == pcActual.Length))
                 {
+					Scope.LogWarning("Throwing ArgumentNullException from get_OutputGroups(celt={Celt},rgpcfg={Rgpcfg},pcActual={PcActual})", celt, rgpcfg, pcActual);
                     throw new ArgumentNullException("pcActual");
                 }
                 pcActual[0] = (uint)OutputGroups.Count;
@@ -1284,12 +1449,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 pcActual[0] = count;
 
             // If the number asked for does not match the number returned, return S_FALSE
+			Scope.LogDebug("<<< Exiting get_OutputGroups(celt={Celt},rgpcfg={Rgpcfg},pcActual={PcActual})", celt, rgpcfg, pcActual);
             return (count == celt) ? VSConstants.S_OK : VSConstants.S_FALSE;
         }
 
         public virtual int get_VirtualRoot(out string pbstrVRoot)
         {
+			Scope.LogDebug(">>> Entering get_VirtualRoot()");
             pbstrVRoot = null;
+			Scope.LogDebug("get_VirtualRoot(): pbstrVRoot → {PbstrVRoot}", pbstrVRoot);
+			Scope.LogDebug("<<< Exiting get_VirtualRoot()");
             return VSConstants.E_NOTIMPL;
         }
 
@@ -1300,7 +1469,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int GetCfg(out IVsCfg cfg)
         {
+			Scope.LogDebug(">>> Entering GetCfg()");
             cfg = this;
+			Scope.LogDebug("GetCfg(): cfg → {Cfg}", cfg);
+			Scope.LogDebug("<<< Exiting GetCfg()");
             return VSConstants.S_OK;
         }
 
@@ -1312,8 +1484,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int GetProjectItem(out IVsHierarchy hier, out uint itemid)
         {
+			Scope.LogDebug(">>> Entering GetProjectItem()");
             if (this.project == null || this.project.NodeProperties == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from GetProjectItem()");
+			Scope.LogDebug("<<< Exiting GetProjectItem()");
                 throw new InvalidOperationException();
             }
             return this.project.NodeProperties.GetProjectItem(out hier, out itemid);
@@ -1321,23 +1496,30 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private void EnsureCache()
         {
+			Scope.LogDebug(">>> Entering EnsureCache()");
             // Get properties for current configuration from project file and cache it
             this.project.SetConfiguration(configCanonicalName);
             this.evaluatedProject = this.project.BuildProject;
+			Scope.LogDebug("EnsureCache(): evaluatedProject → {EvaluatedProject}", evaluatedProject);
+			Scope.LogDebug("EnsureCache(): this.evaluatedProject → {Arg0}", this.evaluatedProject);
             // REVIEW: The call below will set the Project configuration to the Solution configuration
             // for the purpose of evaluating properties - this is exactly what we don't want to do.
             // Can anyone think of a reason why we'd want to keep it?
             //project.SetCurrentConfiguration();
+			Scope.LogDebug("<<< Exiting EnsureCache()");
         }
 
         private Microsoft.Build.Evaluation.ProjectProperty GetMsBuildProperty(string propertyName, bool resetCache)
         {
+			Scope.LogDebug(">>> Entering GetMsBuildProperty(propertyName={PropertyName},resetCache={ResetCache})", propertyName, resetCache);
             if (resetCache || this.evaluatedProject == null)
             {
                 this.EnsureCache();
             }
 
             if (this.evaluatedProject == null)
+			Scope.LogWarning("Throwing Exception from GetMsBuildProperty(propertyName={PropertyName},resetCache={ResetCache})", propertyName, resetCache);
+			Scope.LogDebug("<<< Exiting GetMsBuildProperty(propertyName={PropertyName},resetCache={ResetCache})", propertyName, resetCache);
                throw new Exception("Failed to retrieve properties");
 
             // return property asked for
@@ -1350,21 +1532,25 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="pages">The pages to return.</param>
         private void GetCfgPropertyPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetCfgPropertyPages(pages={Pages})", pages);
             // We do not check whether the supportsProjectDesigner is set to true on the ProjectNode.
             // We rely that the caller knows what to call on us.
             if (pages == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetCfgPropertyPages(pages={Pages})", pages);
                 throw new ArgumentNullException("pages");
             }
 
             if (pages.Length == 0)
             {
+				Scope.LogWarning("Throwing ArgumentException from GetCfgPropertyPages(pages={Pages})", pages);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "pages");
             }
 
             // Retrieve the list of guids from hierarchy properties.
             // Because a flavor could modify that list we must make sure we are calling the outer most implementation of IVsHierarchy
             string guidsList = String.Empty;
+			Scope.LogDebug("GetCfgPropertyPages(pages={Pages}): guidsList → {GuidsList}", pages, guidsList);
             IVsHierarchy hierarchy = project.InteropSafeIVsHierarchy;
             object variant = null;
             ErrorHandler.ThrowOnFailure(hierarchy.GetProperty(VSConstants.VSITEMID_ROOT, (int)__VSHPROPID2.VSHPROPID_CfgPropertyPagesCLSIDList, out variant), new int[] { VSConstants.DISP_E_MEMBERNOTFOUND, VSConstants.E_NOTIMPL });
@@ -1380,6 +1566,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 pages[0] = PackageUtilities.CreateCAUUIDFromGuidArray(guids);
             }
+			Scope.LogDebug("<<< Exiting GetCfgPropertyPages(pages={Pages})", pages);
         }
 
         /// <summary>
@@ -1428,13 +1615,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private static bool IsPossibleOutputGroup(string groupName)
         {
+			Scope.LogDebug(">>> Entering IsPossibleOutputGroup(groupName={GroupName})", groupName);
+			Scope.LogDebug("<<< Exiting IsPossibleOutputGroup(groupName={GroupName})", groupName);
             return groupName != "SourceFiles";
         }
 
         private static DateTime? TryGetLastWriteTimeUtc(string path, OutputWindowLogger logger)
         {
+			Scope.LogDebug(">>> Entering TryGetLastWriteTimeUtc(path={Path},logger={Logger})", path, logger);
             Exception exn = null;
 
+			Scope.LogDebug("TryGetLastWriteTimeUtc(path={Path},logger={Logger}): exn → {Exn}", path, logger, exn);
             try
             {
                 if (File.Exists(path))
@@ -1451,11 +1642,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 logger.WriteLine(exn.ToString());
             }
 
+			Scope.LogDebug("<<< Exiting TryGetLastWriteTimeUtc(path={Path},logger={Logger})", path, logger);
             return null;
         }
 
         internal bool GetUTDCheckInputs(HashSet<string> inputs)
         {
+			Scope.LogDebug(">>> Entering GetUTDCheckInputs(inputs={Inputs})", inputs);
             // the project file itself
             inputs.Add(Utilities.CanonicalizeFileNameNoThrow(this.project.BuildProject.FullPath));
 
@@ -1463,6 +1656,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // well-known types of input items
             var itemTypes = new string[] { "Compile", "Content", "Resource", "EmbeddedResource" };
+			Scope.LogDebug("GetUTDCheckInputs(inputs={Inputs}): itemTypes → {ItemTypes}", inputs, itemTypes);
             foreach (var itemType in itemTypes)
             {
                 foreach (var item in this.project.BuildProject.GetItems(itemType))
@@ -1473,9 +1667,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // other well-known inputs exposed as properties
             var properties = new string[] { "Win32Manifest", "Win32Resource", "AssemblyOriginatorKeyFile", "KeyOriginatorFile", "ApplicationIcon", "VersionFile" };
+			Scope.LogDebug("GetUTDCheckInputs(inputs={Inputs}): properties → {Properties}", inputs, properties);
             foreach (var prop in properties)
             {
                 var propVal = this.project.BuildProject.GetPropertyValue(prop);
+				Scope.LogDebug("GetUTDCheckInputs(inputs={Inputs}): propVal → {PropVal}", inputs, propVal);
                 if (!String.IsNullOrWhiteSpace(propVal))
                     inputs.Add(Utilities.CanonicalizeFileNameNoThrow(Path.Combine(projDir, propVal)));
             }
@@ -1520,13 +1716,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetUTDCheckInputs(inputs={Inputs})", inputs);
             return true;
         }
 
         internal void GetUTDCheckOutputs(HashSet<string> inputs, HashSet<string> outputs, out List<Tuple<string, string>> preserveNewestOutputs)
         {
+			Scope.LogDebug(">>> Entering GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs})", inputs, outputs);
             preserveNewestOutputs = new List<Tuple<string, string>>();
 
+			Scope.LogDebug("GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs}): preserveNewestOutputs → {PreserveNewestOutputs}", inputs, outputs, preserveNewestOutputs);
             // Output groups give us the paths to the following outputs
             //   result EXE or DLL in "obj" dir
             //   PDB file in "obj" dir (if project is configured to create this)
@@ -1542,6 +1741,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // final binplace of built assembly
             var outputAssembly = this.project.GetOutputAssembly(this.ConfigCanonicalName);
+			Scope.LogDebug("GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs}): outputAssembly → {OutputAssembly}", inputs, outputs, outputAssembly);
             outputs.Add(Utilities.CanonicalizeFileNameNoThrow(outputAssembly));
 
             bool isExe = outputAssembly.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
@@ -1551,12 +1751,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 (isExe || outputAssembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
             {
                 var pdbPath = outputAssembly.Remove(outputAssembly.Length - 4) + ".pdb";
+				Scope.LogDebug("GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs}): pdbPath → {PdbPath}", inputs, outputs, pdbPath);
                 outputs.Add(Utilities.CanonicalizeFileNameNoThrow(pdbPath));
             }
 
             if (isExe)
             {
                 var appConfig = inputs.FirstOrDefault(x => String.Compare(Path.GetFileName(x), "app.config", StringComparison.OrdinalIgnoreCase) == 0);
+				Scope.LogDebug("GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs}): appConfig → {AppConfig}", inputs, outputs, appConfig);
                 if (appConfig != null)
                 {
                     // the app.config is not removed from the inputs to maintain 
@@ -1564,14 +1766,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     // When a app.config is changed, after the build, the project 
                     // is not up-to-date until a rebuild
                     var exeConfig = Utilities.CanonicalizeFileNameNoThrow(outputAssembly + ".config");
+					Scope.LogDebug("GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs}): exeConfig → {ExeConfig}", inputs, outputs, exeConfig);
                     preserveNewestOutputs.Add(Tuple.Create(appConfig, exeConfig));
                 }
             }
+			Scope.LogDebug("<<< Exiting GetUTDCheckOutputs(inputs={Inputs},outputs={Outputs})", inputs, outputs);
         }
 
         // there is a well-known property users can specify that signals for UTD check to be disabled
         internal bool IsFastUpToDateCheckEnabled()
         {
+			Scope.LogDebug(">>> Entering IsFastUpToDateCheckEnabled()");
             var fastUTDPropVal = this.project.BuildProject.GetPropertyValue("DisableFastUpToDateCheck");
             if (String.IsNullOrWhiteSpace(fastUTDPropVal))
                 return true;
@@ -1582,11 +1787,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal bool IsUpToDate(OutputWindowLogger logger, bool testing)
         {
+			Scope.LogDebug(">>> Entering IsUpToDate(logger={Logger},testing={Testing})", logger, testing);
             logger.WriteLine("Checking whether {0} needs to be rebuilt:", ProjectMgr.Caption);
 
             // in batch build it is possible that config is out of sync.
             // in this case, don't assume we are up to date
             ConfigCanonicalName activeConfig = default(ConfigCanonicalName);
+			Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): activeConfig → {ActiveConfig}", logger, testing, activeConfig);
            
             if(!Utilities.TryGetActiveConfigurationAndPlatform(ServiceProvider.GlobalProvider, this.project.ProjectIDGuid, out activeConfig) ||
                 activeConfig != this.ConfigCanonicalName)
@@ -1597,18 +1804,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var inputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): inputs → {Inputs}", logger, testing, inputs);
             if (!GetUTDCheckInputs(inputs))
                 return false;
 
             var outputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): outputs → {Outputs}", logger, testing, outputs);
             List<Tuple<string, string>> preserveNewestOutputs;
             GetUTDCheckOutputs(inputs, outputs, out preserveNewestOutputs);
 
             // determine the oldest output timestamp
             DateTime stalestOutputTime = DateTime.MaxValue.ToUniversalTime();
+			Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): stalestOutputTime → {StalestOutputTime}", logger, testing, stalestOutputTime);
             foreach (var output in outputs)
             {
                 var timeStamp = TryGetLastWriteTimeUtc(output, logger);
+				Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): timeStamp → {TimeStamp}", logger, testing, timeStamp);
                 if (!timeStamp.HasValue)
                 {
                     logger.WriteLine("Declaring project NOT up to date, can't find expected output {0}", output);
@@ -1623,6 +1834,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // determine the newest input timestamp
             DateTime freshestInputTime = DateTime.MinValue.ToUniversalTime();
+			Scope.LogDebug("IsUpToDate(logger={Logger},testing={Testing}): freshestInputTime → {FreshestInputTime}", logger, testing, freshestInputTime);
             foreach (var input in inputs)
             {
                 var timeStamp = TryGetLastWriteTimeUtc(input, logger);
@@ -1650,11 +1862,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             logger.WriteLine("Up to date: {0}", freshestInputTime <= stalestOutputTime);
 
             // if all outputs are younger than all inputs, we are up to date
+			Scope.LogDebug("<<< Exiting IsUpToDate(logger={Logger},testing={Testing})", logger, testing);
             return freshestInputTime <= stalestOutputTime;
         }
 
         public static bool IsUpToDatePreserveNewest(OutputWindowLogger logger, Func<string, OutputWindowLogger, DateTime?> tryGetLastWriteTimeUtc, string input, string output)
         {
+			Scope.LogDebug(">>> Entering IsUpToDatePreserveNewest(logger={Logger},tryGetLastWriteTimeUtc={TryGetLastWriteTimeUtc},input={Input},output={Output})", logger, tryGetLastWriteTimeUtc, input, output);
             var inputTime = tryGetLastWriteTimeUtc(input, logger);
             if (!inputTime.HasValue)
             {
@@ -1663,6 +1877,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var outputTime = tryGetLastWriteTimeUtc(output, logger);
+			Scope.LogDebug("IsUpToDatePreserveNewest(logger={Logger},tryGetLastWriteTimeUtc={TryGetLastWriteTimeUtc},input={Input},output={Output}): outputTime → {OutputTime}", logger, tryGetLastWriteTimeUtc, input, output, outputTime);
             if (!outputTime.HasValue)
             {
                 logger.WriteLine("Declaring project NOT up to date, can't find expected output {0}", output);
@@ -1675,6 +1890,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (outputTimeValue < inputTimeValue)
             {
                 logger.WriteLine("Declaring project NOT up to date, output {0} is stale", output);
+			Scope.LogDebug("<<< Exiting IsUpToDatePreserveNewest(logger={Logger},tryGetLastWriteTimeUtc={TryGetLastWriteTimeUtc},input={Input},output={Output})", logger, tryGetLastWriteTimeUtc, input, output);
                 return false;
             }
 
@@ -1704,6 +1920,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private bool IsInProgress()
         {
+			Scope.LogDebug(">>> Entering IsInProgress()");
+			Scope.LogDebug("<<< Exiting IsInProgress()");
             return buildManagerAccessor.IsInProgress();
         }
 
@@ -1714,70 +1932,93 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal BuildableProjectConfig(ProjectConfig config)
         {
+			Scope.LogDebug(">>> Entering BuildableProjectConfig(config={Config})", config);
             this.config = config;
             this.buildManagerAccessor = this.config.ProjectMgr.GetService(typeof(SVsBuildManagerAccessor)) as IVsBuildManagerAccessor;
+			Scope.LogDebug("BuildableProjectConfig(config={Config}): buildManagerAccessor → {BuildManagerAccessor}", config, buildManagerAccessor);
+			Scope.LogDebug("BuildableProjectConfig(config={Config}): this.config → {Arg1}", config, this.config);
+			Scope.LogDebug("<<< Exiting BuildableProjectConfig(config={Config})", config);
         }
 
         private const int VSBLDCFGPROPID_SupportsMTBuild = -16000;
 
         public int GetBuildCfgProperty(int propid, out object pvar)
         {
+			Scope.LogDebug(">>> Entering GetBuildCfgProperty(propid={Propid})", propid);
             switch (propid)
             {
                 case VSBLDCFGPROPID_SupportsMTBuild:
                     // Indicate that we support multi-proc builds
                     pvar = true;
+					Scope.LogDebug("GetBuildCfgProperty(propid={Propid}): pvar → {Pvar}", propid, pvar);
                     return VSConstants.S_OK;
                 default:
                     pvar = null;
+					Scope.LogDebug("<<< Exiting GetBuildCfgProperty(propid={Propid})", propid);
                     return VSConstants.E_NOTIMPL;
             }
         }
 
         public int StartBuildEx(uint dwBuildId, IVsOutputWindowPane pIVsOutputWindowPane, uint dwOptions)
         {
+			Scope.LogDebug(">>> Entering StartBuildEx(dwBuildId={DwBuildId},pIVsOutputWindowPane={PIVsOutputWindowPane},dwOptions={DwOptions})", dwBuildId, pIVsOutputWindowPane, dwOptions);
+			Scope.LogDebug("<<< Exiting StartBuildEx(dwBuildId={DwBuildId},pIVsOutputWindowPane={PIVsOutputWindowPane},dwOptions={DwOptions})", dwBuildId, pIVsOutputWindowPane, dwOptions);
             return this.StartBuild(pIVsOutputWindowPane, dwOptions);
         }
 
         public virtual int AdviseBuildStatusCallback(IVsBuildStatusCallback callback, out uint cookie)
         {
+			Scope.LogDebug(">>> Entering AdviseBuildStatusCallback(callback={Callback})", callback);
             CCITracing.TraceCall();
 
             cookie = callbacks.Add(callback);
+			Scope.LogDebug("AdviseBuildStatusCallback(callback={Callback}): cookie → {Cookie}", callback, cookie);
+			Scope.LogDebug("<<< Exiting AdviseBuildStatusCallback(callback={Callback})", callback);
             return VSConstants.S_OK;
         }
 
         public virtual int get_ProjectCfg(out IVsProjectCfg p)
         {
+			Scope.LogDebug(">>> Entering get_ProjectCfg()");
             CCITracing.TraceCall();
 
             p = config;
+			Scope.LogDebug("<<< Exiting get_ProjectCfg()");
             return VSConstants.S_OK;
         }
 
         public virtual int QueryStartBuild(uint options, int[] supported, int[] ready)
         {
+			Scope.LogDebug(">>> Entering QueryStartBuild(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             CCITracing.TraceCall();
             if (supported != null && supported.Length > 0)
                 supported[0] = 1;
             if (ready != null && ready.Length > 0)
                 ready[0] = (IsInProgress()) ? 0 : 1;
+			Scope.LogDebug(">>> Entering StartBuild(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting StartBuild(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting QueryStartBuild(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             return VSConstants.S_OK;
         }
 
         public virtual int QueryStartClean(uint options, int[] supported, int[] ready)
         {
+			Scope.LogDebug(">>> Entering QueryStartClean(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             CCITracing.TraceCall();
             config.PrepareBuild(false);
             if (supported != null && supported.Length > 0)
                 supported[0] = 1;
             if (ready != null && ready.Length > 0)
                 ready[0] = (IsInProgress()) ? 0 : 1;
+			Scope.LogDebug(">>> Entering StartClean(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting StartClean(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting QueryStartClean(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             return VSConstants.S_OK;
         }
 
         public virtual int QueryStartUpToDateCheck(uint options, int[] supported, int[] ready)
         {
+			Scope.LogDebug(">>> Entering QueryStartUpToDateCheck(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             CCITracing.TraceCall();
             config.PrepareBuild(false);
 
@@ -1796,14 +2037,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (ready != null && ready.Length > 0)
                 ready[0] = utdSupportedFlag;
 
+			Scope.LogDebug(">>> Entering StartUpToDateCheck(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting StartUpToDateCheck(pane={Pane},options={Options})", pane, options);
+			Scope.LogDebug("<<< Exiting QueryStartUpToDateCheck(options={Options},supported={Supported},ready={Ready})", options, supported, ready);
             return VSConstants.S_OK;
         }
 
         public virtual int QueryStatus(out int done)
         {
+			Scope.LogDebug(">>> Entering QueryStatus()");
             CCITracing.TraceCall();
 
             done = (IsInProgress()) ? 0 : 1;
+			Scope.LogDebug("QueryStatus(): done → {Done}", done);
+			Scope.LogDebug("<<< Exiting QueryStatus()");
             return VSConstants.S_OK;
         }
 
@@ -1840,29 +2087,36 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int Stop(int fsync)
         {
+			Scope.LogDebug(">>> Entering Stop(fsync={Fsync})", fsync);
             CCITracing.TraceCall();
 
+			Scope.LogDebug("<<< Exiting Stop(fsync={Fsync})", fsync);
             return VSConstants.S_OK;
         }
 
         public virtual int UnadviseBuildStatusCallback(uint cookie)
         {
+			Scope.LogDebug(">>> Entering UnadviseBuildStatusCallback(cookie=<redacted>)");
             CCITracing.TraceCall();
 
 
             callbacks.RemoveAt(cookie);
+			Scope.LogDebug("<<< Exiting UnadviseBuildStatusCallback(cookie=<redacted>)");
             return VSConstants.S_OK;
         }
 
         public virtual int Wait(uint ms, int fTickWhenMessageQNotEmpty)
         {
+			Scope.LogDebug(">>> Entering Wait(ms={Ms},fTickWhenMessageQNotEmpty={FTickWhenMessageQNotEmpty})", ms, fTickWhenMessageQNotEmpty);
             CCITracing.TraceCall();
 
+			Scope.LogDebug("<<< Exiting Wait(ms={Ms},fTickWhenMessageQNotEmpty={FTickWhenMessageQNotEmpty})", ms, fTickWhenMessageQNotEmpty);
             return VSConstants.E_NOTIMPL;
         }
 
         private bool NotifyBuildBegin()
         {
+		Scope.LogDebug(">>> Entering NotifyBuildBegin()");
 
             foreach (IVsBuildStatusCallback cb in callbacks)
             {
@@ -1875,6 +2129,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 catch (Exception e)
                 {
+					Scope.LogError("Exception in NotifyBuildBegin(): {Arg0}", e.Message);
                     // If those who ask for status have bugs in their code it should not prevent the build/notification from happening
                     Debug.Fail(String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.BuildEventError, CultureInfo.CurrentUICulture), e.Message));
                 }
@@ -1882,8 +2137,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // (In theory it would be good to call HandsOff for all compiler outputs; in practice the .XML documentation file is the only one causing trouble.)
             // (Note: path to the documentation file (what gets passed to fsc.exe --doc: option), e.g. Path.Combine(ProjectFolder,DocumentationFile), is 'intermediate' location, intellisense providers are locking the 'final' doc location.)
             var coll1 = MSBuildProject.GetItems(this.config.ProjectMgr.BuildProject, "FinalDocFile");  // Microsoft.Common.targets sets this as part of its startup logic
+			Scope.LogDebug("NotifyBuildBegin(): coll1 → {Coll1}", coll1);
             var coll = coll1;
             var item = System.Linq.Enumerable.FirstOrDefault(coll);                   // should be just one
+			Scope.LogDebug("NotifyBuildBegin(): item → {Item}", item);
             var finalDocLocation = item == null ? null : MSBuildItem.GetEvaluatedInclude(item);
             if (!string.IsNullOrEmpty(finalDocLocation))
             {
@@ -1892,26 +2149,35 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     finalDocLocation = Path.Combine(this.config.ProjectMgr.ProjectFolder, finalDocLocation);
                 }
                 IVsTrackProjectDocuments3 documentTracker = this.config.ProjectMgr.Site.GetService(typeof(SVsTrackProjectDocuments)) as IVsTrackProjectDocuments3;
+				Scope.LogDebug("NotifyBuildBegin(): documentTracker → {DocumentTracker}", documentTracker);
                 var mode = __HANDSOFFMODE.HANDSOFFMODE_AsyncOperation | __HANDSOFFMODE.HANDSOFFMODE_FullAccess;
                 this.filesWeCalledHandsOff = new string[] { finalDocLocation };
+				Scope.LogDebug("NotifyBuildBegin(): filesWeCalledHandsOff → {FilesWeCalledHandsOff}", filesWeCalledHandsOff);
+				Scope.LogDebug("NotifyBuildBegin(): this.filesWeCalledHandsOff → {Arg0}", this.filesWeCalledHandsOff);
                 var hr = documentTracker.HandsOffFiles((uint)mode, filesWeCalledHandsOff.Length, filesWeCalledHandsOff);
+				Scope.LogDebug("NotifyBuildBegin(): hr → {Hr}", hr);
                 if (!ErrorHandler.Succeeded(hr))
                 {
                     // the call to HandsOff did not succeed, so do not subsequently call HandsOn
                     this.filesWeCalledHandsOff = null;
                 }
             }
+			Scope.LogDebug("<<< Exiting NotifyBuildBegin()");
             return true;
         }
         private void NotifyBuildEnd(bool isSuccess)
         {
+			Scope.LogDebug(">>> Entering NotifyBuildEnd(isSuccess={IsSuccess})", isSuccess);
             int success = (isSuccess ? 1 : 0);
 
+			Scope.LogDebug("NotifyBuildEnd(isSuccess={IsSuccess}): success → {Success}", isSuccess, success);
             if (filesWeCalledHandsOff != null)
             {
                 IVsTrackProjectDocuments3 documentTracker = this.config.ProjectMgr.Site.GetService(typeof(SVsTrackProjectDocuments)) as IVsTrackProjectDocuments3;
+				Scope.LogDebug("NotifyBuildEnd(isSuccess={IsSuccess}): documentTracker → {DocumentTracker}", isSuccess, documentTracker);
                 documentTracker.HandsOnFiles(filesWeCalledHandsOff.Length, filesWeCalledHandsOff);
                 filesWeCalledHandsOff = null;
+				Scope.LogDebug("NotifyBuildEnd(isSuccess={IsSuccess}): filesWeCalledHandsOff → {FilesWeCalledHandsOff}", isSuccess, filesWeCalledHandsOff);
             }
 
             foreach (IVsBuildStatusCallback cb in callbacks)
@@ -1922,13 +2188,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 catch (Exception e)
                 {
+					Scope.LogError("Exception in NotifyBuildEnd(isSuccess={IsSuccess}): {Arg1}", isSuccess, e.Message);
                     // If those who ask for status have bugs in their code it should not prevent the build/notification from happening
                     Debug.Fail(String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.BuildEventError, CultureInfo.CurrentUICulture), e.Message));
                 }
             }
+			Scope.LogDebug("<<< Exiting NotifyBuildEnd(isSuccess={IsSuccess})", isSuccess);
         }
         public void Build(uint options, IVsOutputWindowPane output, string target)
         {
+			Scope.LogDebug(">>> Entering Build(options={Options},output={Output},target={Target})", options, output, target);
             // We want to refresh the references if we are building with the Build or Rebuild target.
             bool shouldRepaintReferences = (target == null || target == MsBuildTarget.Build || target == MsBuildTarget.Rebuild);
 
@@ -1945,11 +2214,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 Trace.WriteLine("Exception : " + e.Message);
                 ErrorHandler.ThrowOnFailure(output.OutputStringThreadSafe("Unhandled Exception:" + e.Message + "\n"));
                 this.BuildCoda(new BuildResult(MSBuildResult.Failed, null), output, shouldRepaintReferences);
+			Scope.LogDebug("<<< Exiting Build(options={Options},output={Output},target={Target})", options, output, target);
                 throw;
             }
         }
         private void BuildCoda(BuildResult result, IVsOutputWindowPane output, bool shouldRepaintReferences)
         {
+			Scope.LogDebug(">>> Entering BuildCoda(result={Result},output={Output},shouldRepaintReferences={ShouldRepaintReferences})", result, output, shouldRepaintReferences);
             try
             {
                 // Now repaint references if that is needed. 
@@ -1973,18 +2244,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     NotifyBuildEnd(result.IsSuccessful);
                 }
             }
+			Scope.LogDebug("<<< Exiting BuildCoda(result={Result},output={Output},shouldRepaintReferences={ShouldRepaintReferences})", result, output, shouldRepaintReferences);
         }
         /// <summary>
         /// Refreshes references and redraws them correctly.
         /// </summary>
         private void RefreshReferences(BuildResult buildResult)
         {
+			Scope.LogDebug(">>> Entering RefreshReferences(buildResult={BuildResult})", buildResult);
             // Refresh the reference container node for assemblies that could be resolved.
             IReferenceContainer referenceContainer = this.config.ProjectMgr.GetReferenceContainer();
+			Scope.LogDebug("RefreshReferences(buildResult={BuildResult}): referenceContainer → {ReferenceContainer}", buildResult, referenceContainer);
             foreach (ReferenceNode referenceNode in referenceContainer.EnumReferences())
             {
                 referenceNode.RefreshReference(buildResult);
             }
+			Scope.LogDebug("<<< Exiting RefreshReferences(buildResult={BuildResult})", buildResult);
         }
     }
 }

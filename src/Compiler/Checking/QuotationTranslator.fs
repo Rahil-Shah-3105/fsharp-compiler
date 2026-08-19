@@ -20,6 +20,7 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open System.Collections.Generic
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module QP = QuotationPickler
 
 let verboseCReflect = isEnvVarSet "VERBOSE_CREFLECT"
@@ -81,8 +82,10 @@ type QuotationGenerationScope =
           emitDebugInfoInQuotations = g.emitDebugInfoInQuotations }
 
     member cenv.Close() =
+        capturingLogger.LogDebug(">>> Entering Close()")
         cenv.referencedTypeDefs |> ResizeArray.toList,
         cenv.typeSplices |> ResizeArray.map (fun (ty, m) -> mkTyparTy ty, m) |> ResizeArray.toList,
+        capturingLogger.LogDebug("<<< Exiting Close()")
         cenv.exprSplices |> ResizeArray.toList
 
     static member ComputeQuotationFormat g =
@@ -133,28 +136,40 @@ type QuotationTranslationEnv =
     member env.BindWitnessInfo (witnessInfo: TraitWitnessInfo) =
         let argIdx = env.numValsInScope
         { env with 
+            capturingLogger.LogDebug(">>> Entering BindWitnessInfo(witnessInfo={WitnessInfo})", witnessInfo)
+            capturingLogger.LogDebug("BindWitnessInfo(witnessInfo={WitnessInfo}): numValsInScope → {NumValsInScope}", witnessInfo, numValsInScope)
+            capturingLogger.LogDebug("BindWitnessInfo(witnessInfo={WitnessInfo}): witnessesInScope → {WitnessesInScope}", witnessInfo, witnessesInScope)
             witnessesInScope = env.witnessesInScope.Add(witnessInfo, argIdx)
+            capturingLogger.LogDebug("<<< Exiting BindWitnessInfo(witnessInfo={WitnessInfo})", witnessInfo)
             numValsInScope = env.numValsInScope + 1 }
 
     member env.BindTypars vs =
+        capturingLogger.LogDebug(">>> Entering BindTypars(vs={Vs})", vs)
         (env, vs) ||> List.fold (fun env v -> env.BindTypar v)
 
     member env.BindWitnessInfos witnessInfos =
+        capturingLogger.LogDebug(">>> Entering BindWitnessInfos(witnessInfos={WitnessInfos})", witnessInfos)
         (env, witnessInfos) ||> List.fold (fun env v -> env.BindWitnessInfo v)
 
 let BindFormalTypars (env: QuotationTranslationEnv) vs =
+    capturingLogger.LogDebug(">>> Entering BindFormalTypars(env={Env})", env)
     { env with tyvs = Map.empty }.BindTypars vs
 
 let BindVal env v =
     let n = env.numValsInScope
     { env with
         vs = env.vs.Add v n
+        capturingLogger.LogDebug(">>> Entering BindVal(env={Env},v={V})", env, v)
+        capturingLogger.LogDebug("BindVal(env={Env},v={V}): numValsInScope → {NumValsInScope}", env, v, numValsInScope)
+        capturingLogger.LogDebug("<<< Exiting BindVal(env={Env},v={V})", env, v)
         numValsInScope = env.numValsInScope + 1 }
 
 let BindIsInstVal env v (ty, e) =
+    capturingLogger.LogDebug(">>> Entering BindIsInstVal(env={Env},v={V})", env, v)
     { env with isinstVals = env.isinstVals.Add v (ty, e) }
 
 let BindSubstVal env v e =
+    capturingLogger.LogDebug(">>> Entering BindSubstVal(env={Env},v={V},e={E})", env, v, e)
     { env with substVals = env.substVals.Add v e  }
 
 let BindVals env vs = List.fold BindVal env vs
@@ -170,7 +185,9 @@ let wfail e = raise (InvalidQuotedTerm e)
 [<return: Struct>]
 let (|ModuleValueOrMemberUse|_|) g expr =
     let rec loop expr args =
+        capturingLogger.LogDebug(">>> Entering loop(expr={Expr},args={Args})", expr, args)
         match stripExpr expr with
+            capturingLogger.LogDebug("<<< Exiting loop(expr={Expr},args={Args})", expr, args)
         | Expr.App (InnerExprPat(Expr.Val (vref, vFlags, _) as f), fty, tyargs, actualArgs, _m) when vref.IsMemberOrModuleBinding ->
             ValueSome(vref, vFlags, f, fty, tyargs, actualArgs @ args)
         | Expr.App (f, _fTy, [], actualArgs, _) ->
@@ -222,7 +239,10 @@ let rec EmitDebugInfoIfNecessary cenv env (m: range) astExpr : ExprData =
             let mk_tuple g m es = mkRefTupled g m es (List.map (tyOfExpr g) es)
 
             let rangeExpr =
+                capturingLogger.LogDebug(">>> Entering rangeExpr()")
                 let mm = m.ApplyLineDirectives() // LineDirectives: map ranges for the debugger
+                capturingLogger.LogDebug("<<< Exiting rangeExpr()")
+                capturingLogger.LogDebug("rangeExpr(): mm → {Mm}", mm)
                 mk_tuple cenv.g m
                     [ mkString cenv.g m mm.FileName
                       mkInt cenv.g m mm.StartLine
@@ -230,7 +250,9 @@ let rec EmitDebugInfoIfNecessary cenv env (m: range) astExpr : ExprData =
                       mkInt cenv.g m mm.EndLine
                       mkInt cenv.g m mm.EndColumn ]
             let attrExpr =
+                capturingLogger.LogDebug(">>> Entering attrExpr()")
                 mk_tuple cenv.g m
+                capturingLogger.LogDebug("<<< Exiting attrExpr()")
                     [ mkString cenv.g m "DebugRange"
                       rangeExpr ]
 
@@ -240,6 +262,7 @@ let rec EmitDebugInfoIfNecessary cenv env (m: range) astExpr : ExprData =
         finally
             cenv.emitDebugInfoInQuotations <- true
     else
+        capturingLogger.LogDebug("<<< Exiting EmitDebugInfoIfNecessary(cenv={Cenv},env={Env},m={M})", cenv, env, m)
         astExpr
 
 and ConvExpr cenv env (expr : Expr) =
@@ -249,7 +272,9 @@ and GetWitnessArgs cenv (env : QuotationTranslationEnv) m tps tyargs =
     let g = cenv.g
     if g.generateWitnesses && not env.suppressWitnesses then 
         let witnessExprs = 
+            capturingLogger.LogDebug(">>> Entering witnessExprs()")
             ConstraintSolver.CodegenWitnessesForTyparInst cenv.tcVal g cenv.amap m tps tyargs 
+            capturingLogger.LogDebug("<<< Exiting witnessExprs()")
             |> CommitOperationResult
         let env = { env with suppressWitnesses = true }
         witnessExprs |> List.map (fun arg -> 
@@ -314,10 +339,13 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
         let m = expr.Range
 
         let numEnclTypeArgs, _, isNewObj, valUseFlags, isSelfInit, takesInstanceArg, isPropGet, isPropSet =
+            capturingLogger.LogDebug(">>> Entering numEnclTypeArgs(isPropSet={IsPropSet})", isPropSet)
             GetMemberCallInfo g (vref, vFlags)
 
         let isMember, tps, witnessInfos, curriedArgInfos, retTy =
+            capturingLogger.LogDebug(">>> Entering isMember(retTy={RetTy})", retTy)
             match vref.MemberInfo with
+                capturingLogger.LogDebug("<<< Exiting isMember(retTy={RetTy})", retTy)
             | Some _ when not vref.IsExtensionMember ->
                 // This is an application of a member method
                 // We only count one argument block for these.
@@ -333,7 +361,9 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
         // Compute the object arguments as they appear in a compiled call
         // Strip off the object argument, if any. The curriedArgInfos are already adjusted to compiled member form
         let objArgs, curriedArgs =
+            capturingLogger.LogDebug(">>> Entering objArgs(curriedArgs={CurriedArgs})", curriedArgs)
             match takesInstanceArg, curriedArgs with
+                capturingLogger.LogDebug("<<< Exiting objArgs(curriedArgs={CurriedArgs})", curriedArgs)
             | false, curriedArgs -> [], curriedArgs
             | true, objArg :: curriedArgs -> [objArg], curriedArgs
             | true, [] -> wfail(InternalError("warning: unexpected missing object argument when generating quotation for call to F# object member " + vref.LogicalName, m))
@@ -353,7 +383,9 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
             // Too few arguments or incorrect tupling? Convert to a lambda and beta-reduce the
             // partially applied arguments to 'let' bindings
             let valReprInfo =
+               capturingLogger.LogDebug(">>> Entering valReprInfo()")
                match vref.ValReprInfo with
+                   capturingLogger.LogDebug("<<< Exiting valReprInfo()")
                | None -> error(InternalError("no arity information found for F# value " + vref.LogicalName, vref.Range))
                | Some a -> a
 
@@ -364,22 +396,28 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
             let (curriedArgs: Expr list ), laterArgs = List.splitAt nCurriedArgInfos curriedArgs
 
             let callR =
+                capturingLogger.LogDebug(">>> Entering callR()")
                 // We now have the right number of arguments, w.r.t. currying and tupling.
                 // Next work out what kind of object model call and build an object model call node.
 
+                capturingLogger.LogDebug("<<< Exiting callR()")
                 // detuple the args
                 let untupledCurriedArgs =
+                    capturingLogger.LogDebug(">>> Entering untupledCurriedArgs()")
                     (curriedArgs, curriedArgInfos) ||> List.map2 (fun arg curriedArgInfo ->
                         let numUntupledArgs = curriedArgInfo.Length
                         (if numUntupledArgs = 0 then []
                          elif numUntupledArgs = 1 then [arg]
+                        capturingLogger.LogDebug("<<< Exiting untupledCurriedArgs()")
                          else tryDestRefTupleExpr arg))
 
                 if verboseCReflect then
                     dprintfn "vref.DisplayName  = %A , after unit adjust, #untupledCurriedArgs = %A, #curriedArgInfos = %d" vref.DisplayName  (List.map List.length untupledCurriedArgs) curriedArgInfos.Length
 
                 let witnessArgTys = 
+                    capturingLogger.LogDebug(">>> Entering witnessArgTys()")
                     if g.generateWitnesses && not env.suppressWitnesses then 
+                        capturingLogger.LogDebug("<<< Exiting witnessArgTys()")
                         GenWitnessTys g witnessInfos
                     else
                         []
@@ -387,7 +425,9 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
                 let witnessArgs = GetWitnessArgs cenv env m tps tyargs
 
                 let subCall =
+                    capturingLogger.LogDebug(">>> Entering subCall()")
                     if isMember then
+                        capturingLogger.LogDebug("<<< Exiting subCall()")
 
                         let parentTyconR = ConvTyconRef cenv vref.DeclaringEntity m
                         let isNewObj = isNewObj || valUseFlags || isSelfInit
@@ -597,8 +637,11 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
             let methArgTypesR = ConvTypes cenv env m argTys
             let argsR = ConvExprs cenv env args
             let objR =
+                capturingLogger.LogDebug(">>> Entering objR()")
                 QP.mkCtorCall( { Parent   = parentTyconR
                                  ArgTypes = methArgTypesR },
+                capturingLogger.LogDebug("objR(): ArgTypes → {ArgTypes}", ArgTypes)
+                capturingLogger.LogDebug("<<< Exiting objR()")
                               [], argsR)
             let exnTypeR = ConvType cenv env m g.exn_ty
             mkCoerce(exnTypeR, objR)
@@ -668,7 +711,9 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
 
         | TOp.IntegerForLoop (_, _, FSharpForLoopUp), [], [Expr.Lambda (_, _, _, [_], lim0, _, _); Expr.Lambda (_, _, _, [_], SimpleArrayLoopUpperBound, lm, _); SimpleArrayLoopBody g (arr, elemTy, body)] ->
             let lim1 =
+                capturingLogger.LogDebug(">>> Entering lim1()")
                 let len = mkCallArrayLength g lm elemTy arr // Array.length arr
+                capturingLogger.LogDebug("<<< Exiting lim1()")
                 mkCallSubtractionOperator g lm g.int32_ty len (Expr.Const (Const.Int32 1, m, g.int32_ty)) // len - 1
             QP.mkIntegerForLoop(ConvExpr cenv env lim0, ConvExpr cenv env lim1, ConvExpr cenv env body)
 
@@ -723,8 +768,11 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
             //let g = g
             let inWitnessPassingScope = not env.witnessesInScope.IsEmpty
             let witnessArgInfo = 
+                capturingLogger.LogDebug(">>> Entering witnessArgInfo()")
                 if g.generateWitnesses && inWitnessPassingScope then 
+                    capturingLogger.LogDebug("<<< Exiting witnessArgInfo()")
                     let witnessInfo = traitInfo.GetWitnessInfo()
+                    capturingLogger.LogDebug("witnessArgInfo(): witnessInfo → {WitnessInfo}", witnessInfo)
                     match env.witnessesInScope.TryGetValue witnessInfo with 
                     | true, storage -> Some storage
                     | _ -> None
@@ -744,7 +792,9 @@ and private ConvExprCore cenv (env : QuotationTranslationEnv) (expr: Expr) : Exp
                 assert not inWitnessPassingScope
         
                 let minfoOpt =
+                    capturingLogger.LogDebug(">>> Entering minfoOpt()")
                     if g.generateWitnesses then 
+                        capturingLogger.LogDebug("<<< Exiting minfoOpt()")
                         ConstraintSolver.CodegenWitnessExprForTraitConstraint cenv.tcVal g cenv.amap m traitInfo args |> CommitOperationResult 
                     else
                         None
@@ -858,7 +908,9 @@ and ConvObjectModelCallCore cenv env m (isPropGet, isPropSet, isNewObj, parentTy
     let tyargsR = ConvTypes cenv env m tyargs
     let tupledCurriedArgs = untupledCurriedArgs |> List.concat
     let allArgsR = 
+        capturingLogger.LogDebug(">>> Entering allArgsR()")
         match objArgs with
+            capturingLogger.LogDebug("<<< Exiting allArgsR()")
         | [ obj ] -> ConvLValueExpr cenv env obj :: (witnessArgsR @ ConvExprs cenv env tupledCurriedArgs)
         | [] -> witnessArgsR @ ConvLValueArgs cenv env tupledCurriedArgs
         | _ -> failwith "unreachable"
@@ -875,17 +927,26 @@ and ConvObjectModelCallCore cenv env m (isPropGet, isPropSet, isNewObj, parentTy
     elif isNewObj then
         assert witnessArgTypesR.IsEmpty
         let ctorR : CtorData =
+            capturingLogger.LogDebug(">>> Entering ctorR(CtorData={CtorData})", CtorData)
             { Parent   = parentTyconR
+            capturingLogger.LogDebug("ctorR(CtorData={CtorData}): ArgTypes → {ArgTypes}", CtorData, ArgTypes)
+            capturingLogger.LogDebug("<<< Exiting ctorR(CtorData={CtorData})", CtorData)
               ArgTypes = methArgTypesR }
         mkCtorCall(ctorR, tyargsR, allArgsR)
 
     elif witnessArgTypesR.IsEmpty then
 
         let methR : MethodData =
+            capturingLogger.LogDebug(">>> Entering methR(MethodData={MethodData})", MethodData)
             { Parent = parentTyconR
               ArgTypes = methArgTypesR
               RetType = methRetTypeR
               Name = methName
+              capturingLogger.LogDebug("methR(MethodData={MethodData}): NumGenericArgs → {NumGenericArgs}", MethodData, NumGenericArgs)
+              capturingLogger.LogDebug("methR(MethodData={MethodData}): RetType → {RetType}", MethodData, RetType)
+              capturingLogger.LogDebug("methR(MethodData={MethodData}): ArgTypes → {ArgTypes}", MethodData, ArgTypes)
+              capturingLogger.LogDebug("methR(MethodData={MethodData}): Name → {Name}", MethodData, Name)
+              capturingLogger.LogDebug("<<< Exiting methR(MethodData={MethodData})", MethodData)
               NumGenericArgs = numGenericArgs }
 
         mkMethodCall(methR, tyargsR, allArgsR)
@@ -902,10 +963,16 @@ and ConvObjectModelCallCore cenv env m (isPropGet, isPropSet, isNewObj, parentTy
 
         // The witness-passing method entry point
         let methWR: MethodData =
+            capturingLogger.LogDebug(">>> Entering methWR(MethodData={MethodData})", MethodData)
             { Parent = parentTyconR
               ArgTypes = witnessArgTypesR @ methArgTypesR
               RetType = methRetTypeR
               Name = ExtraWitnessMethodName methName
+              capturingLogger.LogDebug("methWR(MethodData={MethodData}): ArgTypes → {ArgTypes}", MethodData, ArgTypes)
+              capturingLogger.LogDebug("methWR(MethodData={MethodData}): Name → {Name}", MethodData, Name)
+              capturingLogger.LogDebug("methWR(MethodData={MethodData}): RetType → {RetType}", MethodData, RetType)
+              capturingLogger.LogDebug("methWR(MethodData={MethodData}): NumGenericArgs → {NumGenericArgs}", MethodData, NumGenericArgs)
+              capturingLogger.LogDebug("<<< Exiting methWR(MethodData={MethodData})", MethodData)
               NumGenericArgs = numGenericArgs }
 
         mkMethodCallW(methR, methWR, List.length witnessArgTypesR, tyargsR, allArgsR)
@@ -970,6 +1037,8 @@ and ConvUnionCaseRef cenv (ucref: UnionCaseRef) m =
     let nm =
         if cenv.g.unionCaseRefEq ucref cenv.g.cons_ucref then "Cons"
         elif cenv.g.unionCaseRefEq ucref cenv.g.nil_ucref then "Empty"
+        capturingLogger.LogDebug(">>> Entering nm()")
+        capturingLogger.LogDebug("<<< Exiting nm()")
         else ucref.CaseName
     (ucgtypR, nm)
 
@@ -1073,11 +1142,14 @@ and ConvDecisionTree cenv env tgs typR x =
     match x with
     | TDSwitch(e1, csl, dfltOpt, m) ->
         let acc =
+            capturingLogger.LogDebug(">>> Entering acc()")
             match dfltOpt with
+                capturingLogger.LogDebug("<<< Exiting acc()")
             | Some d -> ConvDecisionTree cenv env tgs typR d
             | None -> wfail(Error(FSComp.SR.crefQuotationsCantContainThisPatternMatch(), m))
 
         let converted =
+            capturingLogger.LogDebug(">>> Entering converted()")
             (csl, acc) ||> List.foldBack (fun (TCase(discrim, dtree)) acc ->
 
                 match discrim with
@@ -1130,6 +1202,8 @@ and ConvDecisionTree cenv env tgs typR x =
                     wfail(Error(FSComp.SR.crefQuotationsCantContainArrayPatternMatching(), m))
 
                 | DecisionTreeTest.Error m ->
+                    capturingLogger.LogDebug("converted(): eq → {Eq}", eq)
+                    capturingLogger.LogDebug("<<< Exiting converted()")
                     wfail(InternalError( "DecisionTreeTest.Error in quoted expression", m))
             )
         EmitDebugInfoIfNecessary cenv env m converted
@@ -1176,7 +1250,9 @@ and IsILTypeRefStaticLinkLocal cenv m (tr: ILTypeRef) =
 // Adjust for static linking information, then convert
 and ConvILTypeRefUnadjusted cenv m (tr: ILTypeRef) =
     let trefAdjusted =
+        capturingLogger.LogDebug(">>> Entering trefAdjusted()")
         if IsILTypeRefStaticLinkLocal cenv m tr then
+            capturingLogger.LogDebug("<<< Exiting trefAdjusted()")
             ILTypeRef.Create(ILScopeRef.Local, tr.Enclosing, tr.Name)
         else tr
     ConvILTypeRef cenv trefAdjusted
@@ -1184,7 +1260,9 @@ and ConvILTypeRefUnadjusted cenv m (tr: ILTypeRef) =
 and ConvILTypeRef cenv (tr: ILTypeRef) =
     if cenv.quotationFormat.SupportsDeserializeEx then
         let idx =
+            capturingLogger.LogDebug(">>> Entering idx()")
             match cenv.referencedTypeDefsTable.TryGetValue tr with
+                capturingLogger.LogDebug("<<< Exiting idx()")
             | true, idx -> idx
             | _ ->
                 let idx = cenv.referencedTypeDefs.Count
@@ -1195,7 +1273,9 @@ and ConvILTypeRef cenv (tr: ILTypeRef) =
 
     else
         let assemblyRef =
+            capturingLogger.LogDebug(">>> Entering assemblyRef()")
             match tr.Scope with
+                capturingLogger.LogDebug("<<< Exiting assemblyRef()")
             | ILScopeRef.Local -> "."
             | ILScopeRef.PrimaryAssembly -> cenv.g.ilg.primaryAssemblyScopeRef.QualifiedName
             | _ -> tr.Scope.QualifiedName
@@ -1264,21 +1344,27 @@ and ConvReturnType cenv envinner m retTy =
     | Some ty -> ConvType cenv envinner m ty
 
 let ConvExprPublic cenv suppressWitnesses e =
+    capturingLogger.LogDebug(">>> Entering ConvExprPublic(cenv={Cenv},suppressWitnesses={SuppressWitnesses},e={E})", cenv, suppressWitnesses, e)
     let env = QuotationTranslationEnv.CreateEmpty(cenv.g)
+    capturingLogger.LogDebug("<<< Exiting ConvExprPublic(cenv={Cenv},suppressWitnesses={SuppressWitnesses},e={E})", cenv, suppressWitnesses, e)
     let env = { env with suppressWitnesses = suppressWitnesses }
     let astExpr =
         let astExpr = ConvExpr cenv env e
         // always emit debug info for the top level expression
         cenv.emitDebugInfoInQuotations <- true
         // EmitDebugInfoIfNecessary will check if astExpr is already augmented with debug info and won't wrap it twice
+        capturingLogger.LogDebug(">>> Entering astExpr()")
+        capturingLogger.LogDebug("<<< Exiting astExpr()")
         EmitDebugInfoIfNecessary cenv env e.Range astExpr
 
     astExpr
 
 let ConvMethodBase cenv env (methName, v: Val) =
+    capturingLogger.LogDebug(">>> Entering ConvMethodBase(cenv={Cenv},env={Env})", cenv, env)
     let m = v.Range
     let parentTyconR = ConvTyconRef cenv v.DeclaringEntity m
 
+    capturingLogger.LogDebug("<<< Exiting ConvMethodBase(cenv={Cenv},env={Env})", cenv, env)
     match v.MemberInfo with
     | Some vspr when not v.IsExtensionMember ->
 
@@ -1288,10 +1374,12 @@ let ConvMethodBase cenv env (methName, v: Val) =
         let argTys = argInfos |> List.concat |> List.map fst
 
         let isNewObj = (vspr.MemberFlags.MemberKind = SynMemberKind.Constructor)
+        capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): isNewObj → {IsNewObj}", cenv, env, isNewObj)
 
         // The signature types are w.r.t. to the formal context
         let envinner = BindFormalTypars env tps
         let witnessArgTysR = ConvTypes cenv envinner m (GenWitnessTys cenv.g witnessInfos)
+        capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): witnessArgTysR → {WitnessArgTysR}", cenv, env, witnessArgTysR)
         let methArgTypesR = ConvTypes cenv envinner m argTys
         let methRetTypeR = ConvReturnType cenv envinner m retTy
 
@@ -1300,6 +1388,7 @@ let ConvMethodBase cenv env (methName, v: Val) =
         if isNewObj then
             assert witnessArgTysR.IsEmpty
             MethodBaseData.Ctor
+            capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): ArgTypes → {ArgTypes}", cenv, env, ArgTypes)
                 { Parent = parentTyconR
                   ArgTypes = methArgTypesR }
         else
@@ -1307,6 +1396,9 @@ let ConvMethodBase cenv env (methName, v: Val) =
                 { Parent = parentTyconR
                   ArgTypes = witnessArgTysR @ methArgTypesR
                   RetType = methRetTypeR
+                  capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): RetType → {RetType}", cenv, env, RetType)
+                  capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): Name → {Name}", cenv, env, Name)
+                  capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): NumGenericArgs → {NumGenericArgs}", cenv, env, NumGenericArgs)
                   Name = methName
                   NumGenericArgs=numGenericArgs }
 
@@ -1335,16 +1427,23 @@ let ConvMethodBase cenv env (methName, v: Val) =
         let witnessArgTysR = ConvTypes cenv envinner m (GenWitnessTys cenv.g witnessInfos)
         let nWitnesses = witnessArgTysR.Length
         let witnessData = (if nWitnesses = 0 then None else Some (ExtraWitnessMethodName methName, nWitnesses))
+        capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): witnessData → {WitnessData}", cenv, env, witnessData)
         MethodBaseData.ModuleDefn
             ({ Name = methName
                Module = parentTyconR
+            capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): Module → {Module}", cenv, env, Module)
+            capturingLogger.LogDebug("ConvMethodBase(cenv={Cenv},env={Env}): IsProperty → {IsProperty}", cenv, env, IsProperty)
                IsProperty = IsCompiledAsStaticProperty cenv.g v }, witnessData)
 
 let ConvReflectedDefinition cenv methName v e =
+    capturingLogger.LogDebug(">>> Entering ConvReflectedDefinition(cenv={Cenv},methName={MethName},v={V},e={E})", cenv, methName, v, e)
     let g = cenv.g
+    capturingLogger.LogDebug("<<< Exiting ConvReflectedDefinition(cenv={Cenv},methName={MethName},v={V},e={E})", cenv, methName, v, e)
     let ety = tyOfExpr g e
     let tps, taue, _ =
+        capturingLogger.LogDebug(">>> Entering tps()")
         match e with
+            capturingLogger.LogDebug("<<< Exiting tps()")
         | Expr.TyLambda (_, tps, body, _, _) -> tps, body, applyForallTy g ety (List.map mkTyparTy tps)
         | _ -> [], e, ety
     let env = QuotationTranslationEnv.CreateEmpty(g)
@@ -1364,7 +1463,9 @@ let ConvReflectedDefinition cenv methName v e =
 
     // Add on fake lambdas for implicit arguments for witnesses
     let astExprWithWitnessLambdas = 
+        capturingLogger.LogDebug(">>> Entering astExprWithWitnessLambdas()")
         List.foldBack 
+        capturingLogger.LogDebug("<<< Exiting astExprWithWitnessLambdas()")
             (fun witnessInfo e -> 
                 let ty = GenWitnessTy g witnessInfo
                 let tyR = ConvType cenv env v.DefinitionRange ty

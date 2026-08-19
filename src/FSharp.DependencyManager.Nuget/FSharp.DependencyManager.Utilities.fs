@@ -7,7 +7,9 @@ open System.IO
 open System.Security.Cryptography
 open System.Text.RegularExpressions
 open FSDependencyManager
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 [<AttributeUsage(AttributeTargets.Assembly ||| AttributeTargets.Class, AllowMultiple = false)>]
 type DependencyManagerAttribute() =
     inherit Attribute()
@@ -42,9 +44,11 @@ type PackageBuildResolutionResult =
 module internal Utilities =
 
     let verifyFilesExist files =
+        LogRiteLogging._logger.LogDebug(">>> Entering verifyFilesExist(files={Files})", files)
         files |> List.tryFind (File.Exists >> not) |> Option.isNone
 
     let findLoadsFromResolutions (resolutions: Resolution[]) =
+        LogRiteLogging._logger.LogDebug(">>> Entering findLoadsFromResolutions(resolutions={Resolutions})", resolutions)
         resolutions
         |> Array.filter (fun r ->
             not (
@@ -52,11 +56,15 @@ module internal Utilities =
                 || String.IsNullOrEmpty(r.InitializeSourcePath)
             )
             && File.Exists(r.InitializeSourcePath))
-        |> Array.map (fun r -> r.InitializeSourcePath)
+        |> Array.map (fun r ->
+          LogRiteLogging._logger.LogDebug("<<< Exiting findLoadsFromResolutions(resolutions={Resolutions})", resolutions)
+          r.InitializeSourcePath)
         |> Array.distinct
 
     let findReferencesFromResolutions (resolutions: Resolution array) =
+        LogRiteLogging._logger.LogDebug(">>> Entering findReferencesFromResolutions(resolutions={Resolutions})", resolutions)
         let equals (s1: string) (s2: string) =
+            LogRiteLogging._logger.LogDebug(">>> Entering equals(s1={S1})", s1)
             String.Compare(s1, s2, StringComparison.InvariantCultureIgnoreCase) = 0
 
         resolutions
@@ -68,14 +76,18 @@ module internal Utilities =
         |> Array.distinct
 
     let findIncludesFromResolutions (resolutions: Resolution[]) =
+        LogRiteLogging._logger.LogDebug(">>> Entering findIncludesFromResolutions(resolutions={Resolutions})", resolutions)
         let managedRoots =
+            LogRiteLogging._logger.LogDebug(">>> Entering managedRoots()")
             resolutions
             |> Array.filter (fun r ->
                 not (String.IsNullOrEmpty(r.NugetPackageId) || String.IsNullOrEmpty(r.PackageRoot))
+                LogRiteLogging._logger.LogDebug("<<< Exiting managedRoots()")
                 && Directory.Exists(r.PackageRoot))
             |> Array.map (fun r -> r.PackageRoot)
 
         let nativeRoots =
+            LogRiteLogging._logger.LogDebug(">>> Entering nativeRoots()")
             resolutions
             |> Array.filter (fun r -> not (String.IsNullOrEmpty(r.NugetPackageId) || String.IsNullOrEmpty(r.NativePath)))
             |> Array.map (fun r ->
@@ -85,17 +97,23 @@ module internal Utilities =
                     Some(Path.GetDirectoryName(r.NativePath).Replace('\\', '/'))
                 else
                     None)
-            |> Array.filter (fun r -> r.IsSome)
+            |> Array.filter (fun r ->
+              LogRiteLogging._logger.LogDebug("<<< Exiting nativeRoots()")
+              r.IsSome)
             |> Array.map (fun r -> r.Value)
 
         Array.concat [| managedRoots; nativeRoots |] |> Array.distinct
 
     let getResolutionsFromFile resolutionsFile =
+        LogRiteLogging._logger.LogDebug(">>> Entering getResolutionsFromFile(resolutionsFile={ResolutionsFile})", resolutionsFile)
         let lines =
             try
                 File.ReadAllText(resolutionsFile).Split([| '\r'; '\n' |], StringSplitOptions.None)
                 |> Array.filter (String.IsNullOrEmpty >> not)
             with _ ->
+                LogRiteLogging._logger.LogDebug(">>> Entering lines()")
+                LogRiteLogging._logger.LogError("Exception in lines(): {Arg0}", _.Message)
+                LogRiteLogging._logger.LogDebug("<<< Exiting lines()")
                 [||]
 
         [|
@@ -124,21 +142,31 @@ module internal Utilities =
     let inline private isNotQuotedQuotation (text: string) n = n > 0 && text[n - 1] <> '\\'
 
     let getOptions text =
+        LogRiteLogging._logger.LogDebug(">>> Entering getOptions(text={Text})", text)
         let split (option: string) =
+            LogRiteLogging._logger.LogDebug(">>> Entering split(option={Option})", option)
             let pos = option.IndexOf('=')
+            LogRiteLogging._logger.LogDebug("<<< Exiting split(option={Option})", option)
+            LogRiteLogging._logger.LogDebug("split(option={Option}): pos → {Pos}", option, pos)
 
             let stringAsOpt text =
+                LogRiteLogging._logger.LogDebug(">>> Entering stringAsOpt(text={Text})", text)
                 if String.IsNullOrEmpty(text) then None else Some text
 
             let nameOpt =
+                LogRiteLogging._logger.LogDebug(">>> Entering nameOpt()")
                 if pos <= 0 then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting nameOpt()")
                     None
                 else
                     stringAsOpt (option.Substring(0, pos).Trim(trimChars).ToLowerInvariant())
 
             let valueOpt =
+                LogRiteLogging._logger.LogDebug(">>> Entering valueOpt()")
                 let valueText =
+                    LogRiteLogging._logger.LogDebug(">>> Entering valueText()")
                     if pos < 0 then option
+                    LogRiteLogging._logger.LogDebug("<<< Exiting valueText()")
                     else if pos < option.Length then option.Substring(pos + 1)
                     else ""
 
@@ -176,11 +204,15 @@ module internal Utilities =
             let mutable outputlock = obj
 
             let outputDataReceived (message: string) =
+                LogRiteLogging._logger.LogDebug(">>> Entering outputDataReceived(message={Message})", message)
                 if not (isNull message) then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting outputDataReceived(message={Message})", message)
                     lock outputlock (fun () -> outputList.Add(message))
 
             let errorDataReceived (message: string) =
+                LogRiteLogging._logger.LogDebug(">>> Entering errorDataReceived(message={Message})", message)
                 if not (isNull message) then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting errorDataReceived(message={Message})", message)
                     lock errorslock (fun () -> errorsList.Add(message))
 
             let psi = ProcessStartInfo()
@@ -213,16 +245,22 @@ module internal Utilities =
                 else
                     p.WaitForExit()
 
+            LogRiteLogging._logger.LogDebug("<<< Exiting executeTool(pathToExe={PathToExe},arguments={Arguments},workingDir={WorkingDir},environment={Environment},timeout={Timeout})", pathToExe, arguments, workingDir, environment, timeout)
             p.ExitCode = 0, outputList.ToArray(), errorsList.ToArray()
 
         | None -> false, Array.empty, Array.empty
 
     let buildProject dotnetHostPath projectPath binLogPath timeout =
+        LogRiteLogging._logger.LogDebug(">>> Entering buildProject(dotnetHostPath={DotnetHostPath},projectPath={ProjectPath},binLogPath={BinLogPath},timeout={Timeout})", dotnetHostPath, projectPath, binLogPath, timeout)
         let binLoggingArguments =
+            LogRiteLogging._logger.LogDebug(">>> Entering binLoggingArguments()")
             match binLogPath with
+                LogRiteLogging._logger.LogDebug("<<< Exiting binLoggingArguments()")
             | Some(path) ->
                 let path =
+                    LogRiteLogging._logger.LogDebug(">>> Entering path()")
                     match path with
+                        LogRiteLogging._logger.LogDebug("<<< Exiting path()")
                     | Some path -> path // specific file
                     | None -> Path.Combine(Path.GetDirectoryName(projectPath), "msbuild.binlog") // auto-generated file
 
@@ -230,11 +268,14 @@ module internal Utilities =
             | None -> ""
 
         let timeout =
+            LogRiteLogging._logger.LogDebug(">>> Entering timeout()")
             match timeout with
+                LogRiteLogging._logger.LogDebug("<<< Exiting timeout()")
             | Some(timeout) -> timeout
             | None -> -1
 
         let arguments prefix =
+            LogRiteLogging._logger.LogDebug(">>> Entering arguments(prefix={Prefix})", prefix)
             sprintf "%s -restore %s %c%s%c /nologo /t:InteractivePackageManagement" prefix binLoggingArguments '\"' projectPath '\"'
 
         let workingDir = Path.GetDirectoryName projectPath
@@ -246,6 +287,8 @@ module internal Utilities =
             [|
                 $"workingDir:       {workingDir}"
                 $"dotnetHostPath:   {dotnetHostPath}"
+                LogRiteLogging._logger.LogDebug(">>> Entering diagnostics()")
+                LogRiteLogging._logger.LogDebug("<<< Exiting diagnostics()")
                 $"arguments:        {args}"
             |]
 
@@ -257,12 +300,16 @@ module internal Utilities =
         let outputFile = projectPath + ".resolvedReferences.paths"
 
         let resolutionsFile, resolutions, references, loads, includes =
+            LogRiteLogging._logger.LogDebug(">>> Entering resolutionsFile(includes={Includes})", includes)
             if success && File.Exists(outputFile) then
+                LogRiteLogging._logger.LogDebug("<<< Exiting resolutionsFile(includes={Includes})", includes)
                 let resolutions = getResolutionsFromFile outputFile
 
                 let references =
+                    LogRiteLogging._logger.LogDebug(">>> Entering references()")
                     (findReferencesFromResolutions resolutions)
                     |> Array.filter (File.Exists)
+                    LogRiteLogging._logger.LogDebug("<<< Exiting references()")
                     |> Array.toList
 
                 let loads = (findLoadsFromResolutions resolutions) |> Array.toList
@@ -284,9 +331,13 @@ module internal Utilities =
         }
 
     let generateSourcesFromNugetConfigs dotnetHostPath scriptDirectory workingDir timeout =
+        LogRiteLogging._logger.LogDebug(">>> Entering generateSourcesFromNugetConfigs(dotnetHostPath={DotnetHostPath},scriptDirectory={ScriptDirectory},workingDir={WorkingDir},timeout={Timeout})", dotnetHostPath, scriptDirectory, workingDir, timeout)
         let args = "nuget list source --format detailed"
+        LogRiteLogging._logger.LogDebug("<<< Exiting generateSourcesFromNugetConfigs(dotnetHostPath={DotnetHostPath},scriptDirectory={ScriptDirectory},workingDir={WorkingDir},timeout={Timeout})", dotnetHostPath, scriptDirectory, workingDir, timeout)
+        LogRiteLogging._logger.LogDebug("generateSourcesFromNugetConfigs(dotnetHostPath={DotnetHostPath},scriptDirectory={ScriptDirectory},workingDir={WorkingDir},timeout={Timeout}): args → {Args}", dotnetHostPath, scriptDirectory, workingDir, timeout, args)
 
         let success, stdOut, stdErr =
+            LogRiteLogging._logger.LogDebug(">>> Entering success(stdErr={StdErr})", stdErr)
             executeTool dotnetHostPath args scriptDirectory [ "DOTNET_CLI_UI_LANGUAGE", "en-us" ] timeout
 #if DEBUG
         let diagnostics =
@@ -314,6 +365,7 @@ module internal Utilities =
             //      https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet5/nuget/v3/index.json
             // Use enabled feeds only (see NuGet.Commands.ListSourceRunner.Run) and strip off the flags.
             let pattern =
+                LogRiteLogging._logger.LogDebug(">>> Entering pattern()")
                 @"(\s*\d+\.+\s*)(?'name'\S*)(\s*)\[(?'enabled'Enabled|Disabled)\](\s*)(?'uri'[^\0\r\n]*)"
 
             let regex = new Regex(pattern, RegexOptions.ExplicitCapture)

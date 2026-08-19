@@ -8,6 +8,7 @@ open System.Reflection
 open Internal.Utilities.FSharpEnvironment
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Signature for ResolutionProbe callback
 /// host implements this, it's job is to return a list of assembly paths to probe.
 type AssemblyResolutionProbe = delegate of Unit -> seq<string>
@@ -15,23 +16,29 @@ type AssemblyResolutionProbe = delegate of Unit -> seq<string>
 /// Type that encapsulates AssemblyResolveHandler for managed packages
 type AssemblyResolveHandlerCoreclr(assemblyProbingPaths: AssemblyResolutionProbe option) as this =
     let loadContextType =
+        capturingLogger.LogDebug(">>> Entering loadContextType()")
         !!Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader", false)
 
     let loadFromAssemblyPathMethod =
+        capturingLogger.LogDebug(">>> Entering loadFromAssemblyPathMethod()")
         !!loadContextType.GetMethod("LoadFromAssemblyPath", [| typeof<string> |])
 
     let eventInfo = !!loadContextType.GetEvent("Resolving")
 
     let handler, defaultAssemblyLoadContext =
+        capturingLogger.LogDebug(">>> Entering handler(defaultAssemblyLoadContext={DefaultAssemblyLoadContext})", defaultAssemblyLoadContext)
         let ti = typeof<AssemblyResolveHandlerCoreclr>
+        capturingLogger.LogDebug("<<< Exiting handler(defaultAssemblyLoadContext={DefaultAssemblyLoadContext})", defaultAssemblyLoadContext)
 
         let gmi =
+            capturingLogger.LogDebug(">>> Entering gmi()")
             !!ti.GetMethod("ResolveAssemblyNetStandard", BindingFlags.Instance ||| BindingFlags.NonPublic)
 
         let mi = gmi.MakeGenericMethod(loadContextType)
         let del = Delegate.CreateDelegate(!!eventInfo.EventHandlerType, this, mi)
 
         let prop =
+            capturingLogger.LogDebug(">>> Entering prop()")
             (!!loadContextType.GetProperty("Default", BindingFlags.Static ||| BindingFlags.Public)).GetValue(null, null)
 
         del, prop

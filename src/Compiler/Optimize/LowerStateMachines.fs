@@ -13,6 +13,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type StateMachineConversionFirstPhaseResult =
    {
      /// Represents the expanded expression prior to decisions about labels
@@ -42,7 +43,9 @@ let sm_verbose = false
 #endif
 
 let rec (|OptionalResumeAtExpr|) g expr =
+    capturingLogger.LogDebug(">>> Entering rec()")
     match stripDebugPoints expr with
+       capturingLogger.LogDebug("<<< Exiting rec()")
     | IfUseResumableStateMachinesExpr g (OptionalResumeAtExpr g res, _) -> res
     | Expr.Sequential(DebugPoints(ResumeAtExpr g pcExpr, _), codeExpr, NormalSeq, _m) -> (Some pcExpr, codeExpr)
     | _ -> (None, expr)
@@ -53,7 +56,11 @@ let RepresentBindingAsTopLevelOrLocal (bind: Binding) (res2: StateMachineConvers
         printfn "LowerStateMachine: found local variable %s" bind.Var.DisplayName
 
     { res2 with
+        capturingLogger.LogDebug(">>> Entering RepresentBindingAsTopLevelOrLocal(bind={Bind})", bind)
+        capturingLogger.LogDebug("RepresentBindingAsTopLevelOrLocal(bind={Bind}): phase2 → {Phase2}", bind, phase2)
         phase1 = mkLetBind m bind res2.phase1 
+        capturingLogger.LogDebug("<<< Exiting RepresentBindingAsTopLevelOrLocal(bind={Bind})", bind)
+        capturingLogger.LogDebug("RepresentBindingAsTopLevelOrLocal(bind={Bind}): phase1 → {Phase1}", bind, phase1)
         phase2 = (fun ctxt -> mkLetBind m bind (res2.phase2 ctxt)) }
 
 /// Implement a decision to represent a 'let' binding as the 'this' pointer of the state machine,
@@ -63,9 +70,14 @@ let RepresentBindingAsThis (bind: Binding) (res2: StateMachineConversionFirstPha
         printfn "LowerStateMachine: found local variable %s" bind.Var.DisplayName
 
     { res2 with
+        capturingLogger.LogDebug(">>> Entering RepresentBindingAsThis(bind={Bind})", bind)
+        capturingLogger.LogDebug("RepresentBindingAsThis(bind={Bind}): phase2 → {Phase2}", bind, phase2)
         thisVars = mkLocalValRef bind.Var :: res2.thisVars
+        capturingLogger.LogDebug("<<< Exiting RepresentBindingAsThis(bind={Bind})", bind)
+        capturingLogger.LogDebug("RepresentBindingAsThis(bind={Bind}): thisVars → {ThisVars}", bind, thisVars)
         // Drop the let binding on the floor as it is only rebinding the 'this' variable
         phase1 = res2.phase1 
+        capturingLogger.LogDebug("RepresentBindingAsThis(bind={Bind}): phase1 → {Phase1}", bind, phase1)
         phase2 = res2.phase2 }
 
 /// Implement a decision to represent a 'let' binding as a state machine variable
@@ -76,7 +88,10 @@ let RepresentBindingAsStateVar g (bind: Binding) (resBody: StateMachineConversio
     let (TBind(v, e, sp)) = bind
     let addDebugPoint innerExpr =
         match sp with
-        | DebugPointAtBinding.Yes m -> Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), innerExpr)
+        | DebugPointAtBinding.Yes m ->
+          capturingLogger.LogDebug(">>> Entering addDebugPoint(innerExpr={InnerExpr})", innerExpr)
+          capturingLogger.LogDebug("<<< Exiting addDebugPoint(innerExpr={InnerExpr})", innerExpr)
+          Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), innerExpr)
         | _ -> innerExpr
     let vref = mkLocalValRef v
     { resBody with
@@ -96,10 +111,12 @@ let RepresentBindingAsStateVar g (bind: Binding) (resBody: StateMachineConversio
                             (mkFalse g m)
                      else
                         generateBody)
+            capturingLogger.LogDebug("<<< Exiting RepresentBindingAsStateVar(g={G},bind={Bind},resBody={ResBody})", g, bind, resBody)
             generate )
         stateVars = vref :: resBody.stateVars }
 
 let isExpandVar g (v: Val) = 
+    capturingLogger.LogDebug(">>> Entering isExpandVar(g={G},v={V})", g, v)
     isReturnsResumableCodeTy g v.TauType
 
 // We allow a prefix of bindings prior to the state machine, e.g. 
@@ -108,8 +125,10 @@ let isExpandVar g (v: Val) =
 //     let builder@ = task
 //     ....
 let isStateMachineBindingVar g (v: Val) = 
+    capturingLogger.LogDebug(">>> Entering isStateMachineBindingVar(g={G},v={V})", g, v)
     isExpandVar g v  ||
     (let nm = v.LogicalName
+    capturingLogger.LogDebug("<<< Exiting isStateMachineBindingVar(g={G},v={V})", g, v)
      (nm.StartsWithOrdinal("builder@") || v.IsMemberThisVal))
 
 type env = 
@@ -126,6 +145,7 @@ type env =
 /// Detect prefix of expanded, optimized state machine expressions 
 /// This is run on every expression during codegen 
 let rec IsStateMachineExpr g overallExpr = 
+    capturingLogger.LogDebug(">>> Entering IsStateMachineExpr(g={G},overallExpr={OverallExpr})", g, overallExpr)
     match overallExpr with
     // 'let' binding of initial code
     | Expr.Let (defn, bodyExpr, m, _) when isStateMachineBindingVar g defn.Var -> 
@@ -134,7 +154,9 @@ let rec IsStateMachineExpr g overallExpr =
         | Some altExpr as r ->
             match altExpr with 
             | None -> r
-            | Some e -> Some (Some (mkLetBind m defn e))
+            | Some e ->
+              capturingLogger.LogDebug("<<< Exiting IsStateMachineExpr(g={G},overallExpr={OverallExpr})", g, overallExpr)
+              Some (Some (mkLetBind m defn e))
     // Recognise 'if __useResumableCode ...'
     | IfUseResumableStateMachinesExpr g (thenExpr, elseExpr) -> 
         match IsStateMachineExpr g thenExpr with
@@ -171,13 +193,17 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
 
     let mutable pcCount = 0
     let genPC() =
+        capturingLogger.LogDebug(">>> Entering genPC()")
         pcCount <- pcCount + 1
+        capturingLogger.LogDebug("<<< Exiting genPC()")
         pcCount
 
     // Record definitions for any resumable code
     let rec BindResumableCodeDefinitions (env: env) finalizing expr = 
+        capturingLogger.LogDebug(">>> Entering BindResumableCodeDefinitions(env={Env})", env)
 
         match expr with
+           capturingLogger.LogDebug("<<< Exiting BindResumableCodeDefinitions(env={Env})", env)
         // Bind 'let __expand_ABC = bindExpr in bodyExpr'
         | Expr.Let (defn, bodyExpr, m, _) when isStateMachineBindingVar g defn.Var -> 
             if sm_verbose then printfn "binding %A --> %A..." defn.Var defn.Expr
@@ -204,7 +230,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             (env, expr)
 
     let rec TryReduceApp (env: env) expr (args: Expr list) = 
+        capturingLogger.LogDebug(">>> Entering TryReduceApp(env={Env})", env)
         if isNil args then  None else
+           capturingLogger.LogDebug("<<< Exiting TryReduceApp(env={Env})", env)
         match expr with 
         | Expr.TyLambda _ 
         | Expr.Lambda _ -> 
@@ -216,12 +244,14 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             else
                 let macroParams = List.concat macroParamsCurried
                 let macroVal2 = mkLambdas g m macroTypars macroParams (macroBody, tyOfExpr g macroBody)
+                capturingLogger.LogDebug("TryReduceApp(env={Env}): macroVal2 → {MacroVal2}", env, macroVal2)
                 if args.Length < macroParams.Length then 
                     //warning(Error(FSComp.SR.stateMachineMacroUnderapplied(), m))
                     None
                 else
                     let nowArgs, laterArgs = List.splitAt macroParams.Length args
                     let expandedExpr = MakeApplicationAndBetaReduce g (macroVal2, (tyOfExpr g macroVal2), [], nowArgs, m)
+                    capturingLogger.LogDebug("TryReduceApp(env={Env}): expandedExpr → {ExpandedExpr}", env, expandedExpr)
                     if sm_verbose then printfn "reduced application f = %A nowArgs= %A --> %A" macroVal2 nowArgs expandedExpr
                     if isNil laterArgs then 
                         Some expandedExpr 
@@ -276,6 +306,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
         | Expr.Match (spBind, mExpr, dtree, targets, m, ty) ->
             let mutable newTyOpt = None
             let targets2 = 
+                capturingLogger.LogDebug(">>> Entering targets2()")
                 targets |> Array.choose (fun (TTarget(vs, targetExpr, flags)) -> 
                     // Incomplete exception matching expressions give rise to targets with I_throw. 
                     // and System.Runtime.ExceptionServices.ExceptionDispatchInfo::Throw(...)
@@ -341,6 +372,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
 
     // Apply a single expansion of resumable code at the outermost position in an arbitrary expression
     let rec TryReduceExpr (env: env) expr args remake = 
+        capturingLogger.LogDebug(">>> Entering TryReduceExpr(env={Env})", env)
         if sm_verbose then printfn "expanding defns and reducing %A..." expr
         //if sm_verbose then printfn "checking %A for possible resumable code application..." expr
         match expr with
@@ -366,6 +398,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
         // defn.Invoke x --> let arg = x in [defn][arg/x]
         | ResumableCodeInvoke g (_, f, args2, _, rebuild) ->
             if sm_verbose then printfn "found delegate invoke in possible reduction, f = %A, args now %A..."  f (args2 @ args)
+            capturingLogger.LogDebug("<<< Exiting TryReduceExpr(env={Env})", env)
             TryReduceExpr env f (args2 @ args) (fun f2 -> remake (rebuild (f2, args2)))
 
         // defn x --> let arg = x in [defn][arg/x] 
@@ -384,6 +417,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
 
     // Repeated top-down rewrite
     let makeRewriteEnv (env: env) = 
+        capturingLogger.LogDebug(">>> Entering makeRewriteEnv(env={Env})", env)
         { PreIntercept = Some (fun cont e ->
             match TryReduceExpr env e [] id with
             | Some e2 -> Some (cont e2)
@@ -391,20 +425,31 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
           PostTransform = (fun _ -> None)
           PreInterceptBinding = None
           RewriteQuotations=true 
+          capturingLogger.LogDebug("makeRewriteEnv(env={Env}): PostTransform → {PostTransform}", env, PostTransform)
+          capturingLogger.LogDebug("makeRewriteEnv(env={Env}): PreInterceptBinding → {PreInterceptBinding}", env, PreInterceptBinding)
+          capturingLogger.LogDebug("makeRewriteEnv(env={Env}): RewriteQuotations → {RewriteQuotations}", env, RewriteQuotations)
+          capturingLogger.LogDebug("makeRewriteEnv(env={Env}): StackGuard → {StackGuard}", env, StackGuard)
+          capturingLogger.LogDebug("<<< Exiting makeRewriteEnv(env={Env})", env)
           StackGuard = StackGuard("LowerStateMachineStackGuard") }
 
     let ConvertStateMachineLeafExpression (env: env) expr = 
         if sm_verbose then printfn "ConvertStateMachineLeafExpression for %A..." expr
+        capturingLogger.LogDebug(">>> Entering ConvertStateMachineLeafExpression(env={Env})", env)
+        capturingLogger.LogDebug("<<< Exiting ConvertStateMachineLeafExpression(env={Env})", env)
         expr |> RewriteExpr (makeRewriteEnv env)
 
     let ConvertStateMachineLeafDecisionTree (env: env) expr = 
         if sm_verbose then printfn "ConvertStateMachineLeafDecisionTree for %A..." expr
+        capturingLogger.LogDebug(">>> Entering ConvertStateMachineLeafDecisionTree(env={Env})", env)
+        capturingLogger.LogDebug("<<< Exiting ConvertStateMachineLeafDecisionTree(env={Env})", env)
         expr |> RewriteDecisionTree (makeRewriteEnv env)
 
     /// Repeatedly find outermost expansion definitions and apply outermost expansions 
     let rec RepeatBindAndApplyOuterDefinitions (env: env) expr = 
+        capturingLogger.LogDebug(">>> Entering RepeatBindAndApplyOuterDefinitions(env={Env})", env)
         if sm_verbose then printfn "RepeatBindAndApplyOuterDefinitions for %A..." expr
         let env2, expr2 = BindResumableCodeDefinitions env true expr
+        capturingLogger.LogDebug("<<< Exiting RepeatBindAndApplyOuterDefinitions(env={Env})", env)
         match TryReduceExpr env2 expr2 [] id with 
         | Some res -> RepeatBindAndApplyOuterDefinitions env2 res
         | None -> env2, expr2
@@ -429,12 +474,14 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             let setStateMachineBodyR = ConvertStateMachineLeafExpression env setStateMachineBody
             let afterCodeBodyR = ConvertStateMachineLeafExpression env afterCodeBody
             let remake2 (moveNextExprR, stateVars, thisVars) = 
+                capturingLogger.LogDebug(">>> Entering remake2(moveNextExprR={MoveNextExprR},stateVars={StateVars},thisVars={ThisVars})", moveNextExprR, stateVars, thisVars)
                 if sm_verbose then 
                     printfn "----------- AFTER REWRITE moveNextExprWithJumpTable ----------------------"
                     printfn "%s" (DebugPrint.showExpr moveNextExprR)
                     printfn "----------- AFTER REWRITE setStateMachineBodyR ----------------------"
                     printfn "%s" (DebugPrint.showExpr setStateMachineBodyR)
                     printfn "----------- AFTER REWRITE afterCodeBodyR ----------------------"
+                    capturingLogger.LogDebug("<<< Exiting remake2(moveNextExprR={MoveNextExprR},stateVars={StateVars},thisVars={ThisVars})", moveNextExprR, stateVars, thisVars)
                     printfn "%s" (DebugPrint.showExpr afterCodeBodyR)
                 LoweredStateMachine 
                     (templateStructTy, dataTy, stateVars, thisVars, 
@@ -454,6 +501,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m )
             let mkGotoLabelTarget lab = mbuilder.AddResultTarget(Expr.Op (TOp.Goto lab, [], [], m))
             let dtree =
+                capturingLogger.LogDebug(">>> Entering dtree()")
                 TDSwitch(
                     pcExpr,
                     [   // Yield one target for each PC, where the action of the target is to goto the appropriate label
@@ -461,9 +509,11 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
                             yield mkCase(DecisionTreeTest.Const(Const.Int32 pc), mkGotoLabelTarget pc2lab[pc]) ],
                     // The default is to go to pcInit
                     Some(mkGotoLabelTarget initLabel),
+                    capturingLogger.LogDebug("<<< Exiting dtree()")
                     m)
 
             let table = mbuilder.Close(dtree, m, g.int_ty)
+            capturingLogger.LogDebug("<<< Exiting addPcJumpTable(m={M},pcs={Pcs},pc2lab={Pc2lab})", m, pcs, pc2lab)
             mkCompGenSequential m table (mkLabelled m initLabel expr)
 
     /// Detect constructs allowed in state machines
@@ -481,6 +531,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
 
         // Detect the different permitted constructs in the expanded state machine
         let res = 
+            capturingLogger.LogDebug(">>> Entering res()")
             match expr with 
             | ResumableCodeInvoke g (_, _, _, m, _) ->
                 Result.Error (FSComp.SR.reprResumableCodeInvokeNotReduced(!!m.ToString()))
@@ -543,6 +594,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
                 Result.Error (FSComp.SR.reprResumableCodeContainsLetRec())
 
             | Expr.DebugPoint(dp, innerExpr) ->
+                capturingLogger.LogDebug("<<< Exiting res()")
                 ConvertResumableDebugPoint env pcValInfo (dp, innerExpr)
 
             // Arbitrary expression
@@ -550,9 +602,13 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
                 let exprR = ConvertStateMachineLeafExpression env expr
                 { phase1 = exprR
                   phase2 = (fun _ctxt -> exprR)
+                capturingLogger.LogDebug("res(): phase2 → {Phase2}", phase2)
                   entryPoints = []
+                  capturingLogger.LogDebug("res(): entryPoints → {EntryPoints}", entryPoints)
                   stateVars = []
+                  capturingLogger.LogDebug("res(): stateVars → {StateVars}", stateVars)
                   thisVars = []
+                  capturingLogger.LogDebug("res(): thisVars → {ThisVars}", thisVars)
                   resumableVars = emptyFreeVars }
                 |> Result.Ok
 
@@ -567,6 +623,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
                 printfn "-------------------"
             | Result.Error msg-> 
                 printfn "Phase 1 failed: %s" msg
+                capturingLogger.LogDebug("<<< Exiting ConvertResumableCode(env={Env},pcValInfo={PcValInfo},Expr={Expr},option={Option})", env, pcValInfo, Expr, option)
                 printfn "Phase 1 failed for %s" (DebugPrint.showExpr expr)
         res
 
@@ -584,10 +641,14 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             let m = someBranchExpr.Range
             let recreate reenterLabOpt e1 e2 = 
                 let lab = (match reenterLabOpt with Some l -> l | _ -> generateCodeLabel())
+                capturingLogger.LogDebug(">>> Entering recreate(reenterLabOpt={ReenterLabOpt},e1={E1},e2={E2})", reenterLabOpt, e1, e2)
+                capturingLogger.LogDebug("<<< Exiting recreate(reenterLabOpt={ReenterLabOpt},e1={E1},e2={E2})", reenterLabOpt, e1, e2)
                 mkCond DebugPointAtBinding.NoneAtSticky m (tyOfExpr g noneBranchExpr) (mkFalse g m) (mkLabelled m lab e1) e2
             { phase1 = recreate None resNone.phase1 resSome.phase1
+            capturingLogger.LogDebug(">>> Entering recreate(reenterLabOpt={ReenterLabOpt},e1={E1},e2={E2})", reenterLabOpt, e1, e2)
               phase2 = (fun ctxt ->
                 let generate2 = resSome.phase2 ctxt
+                 capturingLogger.LogDebug("<<< Exiting recreate(reenterLabOpt={ReenterLabOpt},e1={E1},e2={E2})", reenterLabOpt, e1, e2)
                 let generate1 = resNone.phase2 ctxt
                 let generate = recreate (Some ctxt[reenterPC]) generate1 generate2
                 generate)
@@ -627,7 +688,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
         match res1, res2 with 
         | Result.Ok res1, Result.Ok res2 ->
             let resumableVars =
+                capturingLogger.LogDebug(">>> Entering resumableVars()")
                 if res1.entryPoints.IsEmpty then
+                    capturingLogger.LogDebug("<<< Exiting resumableVars()")
                     // res1 is synchronous
                     res2.resumableVars
                 else
@@ -801,7 +864,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
         // lower all the targets. 
         let dtreeR = ConvertStateMachineLeafDecisionTree env dtree 
         let tglArray = 
+            capturingLogger.LogDebug(">>> Entering tglArray()")
             targets |> Array.map (fun (TTarget(_vs, targetExpr, _)) -> 
+               capturingLogger.LogDebug("<<< Exiting tglArray()")
                 ConvertResumableCode env pcValInfo targetExpr)
 
         match (tglArray |> Array.forall (function Result.Ok _ -> true | Result.Error _ -> false)) with
@@ -816,6 +881,8 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             let stateVars = 
                 (targets, tglArray) ||> Array.zip |> Array.toList |> List.collect (fun (TTarget(vs, _, _), res) -> 
                     let stateVars = vs |> List.filter (fun v -> res.resumableVars.FreeLocals.Contains(v)) |> List.map mkLocalValRef 
+                    capturingLogger.LogDebug(">>> Entering stateVars()")
+                    capturingLogger.LogDebug("<<< Exiting stateVars()")
                     stateVars @ res.stateVars)
             let thisVars = tglArray |> Array.toList |> List.collect (fun res -> res.thisVars) 
             { phase1 = 
@@ -884,7 +951,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
     member _.Apply(overallExpr, altExprOpt) =
 
         let fallback msg =
+            capturingLogger.LogDebug(">>> Entering fallback(msg={Msg})", msg)
             match altExprOpt with 
+               capturingLogger.LogDebug("<<< Exiting fallback(msg={Msg})", msg)
             | None -> 
                 LoweredStateMachineResult.NoAlternative msg
             | Some altExpr -> 
@@ -905,7 +974,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             else
                 let pcExprROpt = pcExprOpt |> Option.map (ConvertStateMachineLeafExpression env)
                 let pcValInfo = 
+                    capturingLogger.LogDebug(">>> Entering pcValInfo()")
                     match pcExprROpt with 
+                       capturingLogger.LogDebug("<<< Exiting pcValInfo()")
                     | None -> None
                     | Some e -> Some (mkMutableCompGenLocal e.Range "pcVal" g.int32_ty, e)
         
@@ -939,7 +1010,9 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
 
                 // Add the jump table
                 let moveNextExprWithJumpTable = 
+                    capturingLogger.LogDebug(">>> Entering moveNextExprWithJumpTable()")
                     match pcValInfo with 
+                       capturingLogger.LogDebug("<<< Exiting moveNextExprWithJumpTable()")
                     | None -> moveNextExprR
                     | Some ((v,pcValExprR),pcExprR) -> mkCompGenLet m v pcExprR (addPcJumpTable m pcs pc2lab pcValExprR moveNextExprR)
         
@@ -954,6 +1027,7 @@ type LowerStateMachine(g: TcGlobals, outerResumableCodeDefns: ValMap<Expr>) =
             fallback msg
 
 let LowerStateMachineExpr g (outerResumableCodeDefns: ValMap<Expr>) (overallExpr: Expr) : LoweredStateMachineResult =
+    capturingLogger.LogDebug(">>> Entering LowerStateMachineExpr(g={G},outerResumableCodeDefns={OuterResumableCodeDefns},overallExpr={OverallExpr})", g, outerResumableCodeDefns, overallExpr)
     // Detect a state machine and convert it
     let stateMachine = IsStateMachineExpr g overallExpr
 
@@ -961,4 +1035,5 @@ let LowerStateMachineExpr g (outerResumableCodeDefns: ValMap<Expr>) (overallExpr
     | None -> LoweredStateMachineResult.NotAStateMachine
     | Some altExprOpt ->
 
+       capturingLogger.LogDebug("<<< Exiting LowerStateMachineExpr(g={G},outerResumableCodeDefns={OuterResumableCodeDefns},overallExpr={OverallExpr})", g, outerResumableCodeDefns, overallExpr)
     LowerStateMachine(g, outerResumableCodeDefns).Apply(overallExpr, altExprOpt)

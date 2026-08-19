@@ -13,6 +13,7 @@ module internal FSharp.Compiler.AbstractIL.DeltaTableLayout
 open FSharp.Compiler.AbstractIL.BinaryConstants
 open FSharp.Compiler.AbstractIL.ILDeltaHandles
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type TableBitMasks =
     {
         ValidLow: int
@@ -29,6 +30,7 @@ type TableBitMasks =
 
 /// ECMA-335 metadata tables that are sorted by primary key
 let private sortedTypeSystemTables =
+    capturingLogger.LogDebug(">>> Entering sortedTypeSystemTables()")
     [
         TableNames.InterfaceImpl.Index // Sorted by Class column
         TableNames.Constant.Index // Sorted by Parent column
@@ -43,18 +45,22 @@ let private sortedTypeSystemTables =
         TableNames.FieldRVA.Index // Sorted by Field column
         TableNames.Nested.Index // Sorted by NestedClass column
         TableNames.GenericParam.Index // Sorted by Owner column
+        capturingLogger.LogDebug("<<< Exiting sortedTypeSystemTables()")
         TableNames.GenericParamConstraint.Index
     ] // Sorted by Owner column
 
 /// Portable PDB tables that are sorted (not in TableNames, use DeltaTokens)
 let private sortedDebugTables =
+    capturingLogger.LogDebug(">>> Entering sortedDebugTables()")
     [
         DeltaTokens.tableLocalScope // 0x32: Sorted by Method column
         DeltaTokens.tableStateMachineMethod // 0x36: Sorted by MoveNextMethod column
+        capturingLogger.LogDebug("<<< Exiting sortedDebugTables()")
         DeltaTokens.tableCustomDebugInformation
     ] // 0x37: Sorted by Parent column
 
 let private maskForTables (tables: int list) =
+    capturingLogger.LogDebug(">>> Entering maskForTables(tables={Tables})", tables)
     tables |> List.fold (fun acc tableIndex -> acc ||| (1UL <<< tableIndex)) 0UL
 
 let private sortedTypeSystemMask = maskForTables sortedTypeSystemTables
@@ -68,15 +74,21 @@ let private toHigh (mask: uint64) = int ((mask >>> 32) &&& 0xFFFFFFFFUL)
 /// For EnC deltas, CustomAttribute is excluded from the sorted mask
 /// to match Roslyn's behavior (it's not pre-sorted in deltas).
 let computeBitMasks (tableRowCounts: int[]) (isEncDelta: bool) : TableBitMasks =
+    capturingLogger.LogDebug(">>> Entering computeBitMasks(tableRowCounts={TableRowCounts})", tableRowCounts)
     // Valid mask: bit set for each table with rows
     let presentMask =
+        capturingLogger.LogDebug(">>> Entering presentMask()")
         tableRowCounts
-        |> Array.mapi (fun index count -> if count <> 0 then 1UL <<< index else 0UL)
+        |> Array.mapi (fun index count ->
+          capturingLogger.LogDebug("<<< Exiting presentMask()")
+          if count <> 0 then 1UL <<< index else 0UL)
         |> Array.fold (|||) 0UL
 
     // Sorted mask: which present tables are sorted
     let typeSystemMask =
+        capturingLogger.LogDebug(">>> Entering typeSystemMask()")
         if isEncDelta then
+            capturingLogger.LogDebug("<<< Exiting typeSystemMask()")
             // Roslyn clears CustomAttribute for EnC deltas to mirror MetadataSizes.
             // CustomAttribute table in deltas is appended, not globally sorted.
             sortedTypeSystemMask &&& ~~~(1UL <<< TableNames.CustomAttribute.Index)

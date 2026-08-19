@@ -17,6 +17,7 @@ open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.SyntaxTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// This case is used for computation expressions which are sequence expressions. Technically the code path is different because it
 /// typechecks rather than doing a shallow syntactic translation, and generates calls into the Seq.* library
 /// and helpers rather than to the builder methods (there is actually no builder for 'seq' in the library).
@@ -24,6 +25,7 @@ open FSharp.Compiler.SyntaxTreeOps
 ///
 /// Also "ienumerable extraction" is performed on arguments to "for".
 let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallTy) m =
+    capturingLogger.LogDebug(">>> Entering TcSequenceExpression(cenv={Cenv})", cenv)
 
     let g = cenv.g
     let genEnumElemTy = NewInferenceType g
@@ -31,48 +33,66 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
 
     // Allow subsumption at 'yield' if the element type is nominal prior to the analysis of the body of the sequence expression
     let flex = not (isTyparTy cenv.g genEnumElemTy)
+    capturingLogger.LogDebug("TcSequenceExpression(cenv={Cenv}): flex → {Flex}", cenv, flex)
 
     // If there are no 'yield' in the computation expression then allow the type-directed rule
     // interpreting non-unit-typed expressions in statement positions as 'yield'.  'yield!' may be
     // present in the computation expression.
+    capturingLogger.LogDebug("<<< Exiting TcSequenceExpression(cenv={Cenv})", cenv)
     let enableImplicitYield = YieldFree cenv comp
 
     let mkSeqDelayedExpr m (coreExpr: Expr) =
+        capturingLogger.LogDebug(">>> Entering mkSeqDelayedExpr(m={M},coreExpr={CoreExpr})", m, coreExpr)
         let overallTy = tyOfExpr cenv.g coreExpr
+        capturingLogger.LogDebug("<<< Exiting mkSeqDelayedExpr(m={M},coreExpr={CoreExpr})", m, coreExpr)
         mkSeqDelay cenv env m overallTy coreExpr
 
     let rec tryTcSequenceExprBody env genOuterTy tpenv comp =
+        capturingLogger.LogDebug(">>> Entering tryTcSequenceExprBody(env={Env},genOuterTy={GenOuterTy},tpenv={Tpenv},comp={Comp})", env, genOuterTy, tpenv, comp)
         match comp with
+            capturingLogger.LogDebug("<<< Exiting tryTcSequenceExprBody(env={Env},genOuterTy={GenOuterTy},tpenv={Tpenv},comp={Comp})", env, genOuterTy, tpenv, comp)
         | SynExpr.ForEach(spFor, spIn, SeqExprOnly _seqExprOnly, _isFromSource, pat, pseudoEnumExpr, innerComp, _m) ->
             let pseudoEnumExpr =
+                capturingLogger.LogDebug(">>> Entering pseudoEnumExpr()")
                 match RewriteRangeExpr pseudoEnumExpr with
-                | Some e -> e
+                | Some e ->
+                  capturingLogger.LogDebug(">>> Entering pseudoEnumExpr(tpenv={Tpenv})", tpenv)
+                  capturingLogger.LogDebug("<<< Exiting pseudoEnumExpr()")
+                  e
                 | None -> pseudoEnumExpr
             // This expression is not checked with the knowledge it is an IEnumerable, since we permit other enumerable types with GetEnumerator/MoveNext methods, as does C#
             let pseudoEnumExpr, arbitraryTy, tpenv =
                 TcExprOfUnknownType cenv env tpenv pseudoEnumExpr
 
             let enumExpr, enumElemTy =
+                capturingLogger.LogDebug(">>> Entering enumExpr(enumElemTy={EnumElemTy})", enumElemTy)
+                capturingLogger.LogDebug(">>> Entering enumExpr()")
                 ConvertArbitraryExprToEnumerable cenv arbitraryTy env pseudoEnumExpr
 
             let patR, _, vspecs, envinner, tpenv =
                 TcMatchPattern cenv enumElemTy env tpenv pat None TcTrueMatchClause.No
 
             let innerExpr, tpenv =
+                capturingLogger.LogDebug(">>> Entering innerExpr(tpenv={Tpenv})", tpenv)
                 let envinner = { envinner with eIsControlFlow = true }
+                capturingLogger.LogDebug("<<< Exiting innerExpr(tpenv={Tpenv})", tpenv)
                 tcSequenceExprBody envinner genOuterTy tpenv innerComp
 
             let enumExprRange = enumExpr.Range
 
             // We attach the debug point to the lambda expression so we can fetch it out again in LowerComputedListOrArraySeqExpr
             let mFor =
+                capturingLogger.LogDebug(">>> Entering mFor()")
                 match spFor with
+                    capturingLogger.LogDebug("<<< Exiting mFor()")
                 | DebugPointAtFor.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.For)
                 | _ -> enumExprRange
 
             // We attach the debug point to the lambda expression so we can fetch it out again in LowerComputedListOrArraySeqExpr
             let mIn =
+                capturingLogger.LogDebug(">>> Entering mIn()")
                 match spIn with
+                    capturingLogger.LogDebug("<<< Exiting mIn()")
                 | DebugPointAtInOrTo.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.InOrTo)
                 | _ -> pat.Range
 
@@ -120,7 +140,9 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
 
         | SynExpr.While(spWhile, guardExpr, innerComp, _m) ->
             let guardExpr, tpenv =
+                capturingLogger.LogDebug(">>> Entering guardExpr(tpenv={Tpenv})", tpenv)
                 let env = { env with eIsControlFlow = false }
+                capturingLogger.LogDebug("<<< Exiting guardExpr(tpenv={Tpenv})", tpenv)
                 TcExpr cenv (MustEqual cenv.g.bool_ty) env tpenv guardExpr
 
             let innerExpr, tpenv =
@@ -132,7 +154,9 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
 
             // We attach the debug point to the lambda expression so we can fetch it out again in LowerComputedListOrArraySeqExpr
             let mWhile =
+                capturingLogger.LogDebug(">>> Entering mWhile()")
                 match spWhile with
+                    capturingLogger.LogDebug("<<< Exiting mWhile()")
                 | DebugPointAtWhile.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.While)
                 | _ -> guardExprMark
 
@@ -146,12 +170,16 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
 
             // We attach the debug points to the lambda expressions so we can fetch it out again in LowerComputedListOrArraySeqExpr
             let mTry =
+                capturingLogger.LogDebug(">>> Entering mTry()")
                 match spTry with
+                    capturingLogger.LogDebug("<<< Exiting mTry()")
                 | DebugPointAtTry.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.Try)
                 | _ -> trivia.TryKeyword
 
             let mFinally =
+                capturingLogger.LogDebug(">>> Entering mFinally()")
                 match spFinally with
+                    capturingLogger.LogDebug("<<< Exiting mFinally()")
                 | DebugPointAtFinally.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.Finally)
                 | _ -> trivia.FinallyKeyword
 
@@ -166,24 +194,31 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
 
         | SynExpr.Sequential(sp, true, innerComp1, innerComp2, m, _) ->
             let env1 =
+                capturingLogger.LogDebug(">>> Entering env1()")
                 { env with
                     eIsControlFlow =
                         (match sp with
                          | DebugPointAtSequential.SuppressNeither
                          | DebugPointAtSequential.SuppressExpr -> true
-                         | _ -> false)
+                         | _ ->
+                           capturingLogger.LogDebug("<<< Exiting env1()")
+                           false)
                 }
 
             let res, tpenv =
+                capturingLogger.LogDebug(">>> Entering res(tpenv={Tpenv})", tpenv)
                 tcSequenceExprBodyAsSequenceOrStatement env1 genOuterTy tpenv innerComp1
 
             let env2 =
+                capturingLogger.LogDebug(">>> Entering env2()")
                 { env with
                     eIsControlFlow =
                         (match sp with
                          | DebugPointAtSequential.SuppressNeither
                          | DebugPointAtSequential.SuppressStmt -> true
-                         | _ -> false)
+                         | _ ->
+                           capturingLogger.LogDebug("<<< Exiting env2()")
+                           false)
                 }
 
             // "expr; cexpr" is treated as sequential execution
@@ -203,8 +238,11 @@ let TcSequenceExpression (cenv: TcFileState) env tpenv comp (overallTy: OverallT
             let thenExpr, tpenv = tcSequenceExprBody env genOuterTy tpenv thenComp
 
             let elseComp =
+                capturingLogger.LogDebug(">>> Entering elseComp()")
                 (match elseCompOpt with
-                 | Some c -> c
+                 | Some c ->
+                   capturingLogger.LogDebug("<<< Exiting elseComp()")
+                   c
                  | None -> SynExpr.ImplicitZero trivia.IfToThenRange)
 
             let elseExpr, tpenv = tcSequenceExprBody env genOuterTy tpenv elseComp

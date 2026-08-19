@@ -12,6 +12,7 @@ Imports System.Runtime.InteropServices
 Imports System.Collections
 Imports Microsoft.VisualStudio.Shell.Interop
 Imports System.ComponentModel
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -21,6 +22,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     ''' <remarks></remarks>
     <DebuggerDisplay("{PropertyName}, InitialValue={InitialValue}, IsDirty={IsDirty}")> _
     Public Class PropertyControlData
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Shared ReadOnly m_IndeterminateValue As Object = New Object
         Private Shared ReadOnly m_MissingValue As Object = New Object
@@ -143,7 +145,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="flags">Additional flags.</param>
         ''' <remarks></remarks>
         Public Sub New(ByVal id As Integer, ByVal name As String, ByVal FormControl As Control, ByVal flags As ControlDataFlags)
+			_logger.LogDebug(">>> Entering New(id={Id},name={Name},FormControl={FormControl},flags={Flags})", id, name, FormControl, flags)
             Call Me.New(id, name, FormControl, Nothing, Nothing, flags)
+			_logger.LogDebug("<<< Exiting New(id={Id},name={Name},FormControl={FormControl},flags={Flags})", id, name, FormControl, flags)
         End Sub
 
         ''' <summary>
@@ -169,6 +173,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <remarks></remarks>
         Public Sub New(ByVal id As Integer, ByVal name As String, ByVal FormControl As Control, ByVal setter As SetDelegate, ByVal getter As GetDelegate, ByVal flags As ControlDataFlags)
             Call Me.New(id, name, FormControl, setter, getter, flags, Nothing)
+			_logger.LogDebug(">>> Entering New(id={Id},name={Name},FormControl={FormControl},AssocControls={AssocControls})", id, name, FormControl, AssocControls)
+			_logger.LogDebug("<<< Exiting New(id={Id},name={Name},FormControl={FormControl},AssocControls={AssocControls})", id, name, FormControl, AssocControls)
         End Sub
 
         ''' <summary>
@@ -233,6 +239,20 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <remarks></remarks>
         Public Sub New(ByVal id As Integer, ByVal name As String, ByVal FormControl As Control, ByVal setter As SetDelegate, ByVal getter As GetDelegate, ByVal flags As ControlDataFlags, ByVal AssocControls As System.Windows.Forms.Control())
             Me.New(id, name, FormControl, setter, getter, Nothing, Nothing, flags, AssocControls)
+			_logger.LogDebug(">>> Entering New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls})", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.m_DispId → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.m_DispId)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.m_PropertyName → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.m_PropertyName)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.m_FormControl → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.m_FormControl)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.Flags → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.Flags)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.IsCommonProperty → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.IsCommonProperty)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.IsDirty → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.IsDirty)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.SetCallback → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.SetCallback)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.GetCallback → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.GetCallback)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.MultiValueSetCallback → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.MultiValueSetCallback)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.MultiValueGetCallback → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.MultiValueGetCallback)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.AssociatedControls → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.AssociatedControls)
+			_logger.LogDebug("New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls}): Me.DisplayPropertyName → {Arg9}", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls, Me.DisplayPropertyName)
+			_logger.LogDebug("<<< Exiting New(id={Id},name={Name},FormControl={FormControl},setter={Setter},getter={Getter},multiValueSetter={MultiValueSetter},multiValueGetter={MultiValueGetter},flags={Flags},AssociatedControls={AssociatedControls})", id, name, FormControl, setter, getter, multiValueSetter, multiValueGetter, flags, AssociatedControls)
         End Sub
 
         ''' <summary>
@@ -601,6 +621,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function IsSpecialValue() As Boolean
+			_logger.LogDebug(">>> Entering IsSpecialValue()")
+			_logger.LogDebug("<<< Exiting IsSpecialValue()")
+			_logger.LogDebug("<<< Exiting IsSpecialValue(Value={Value})", Value)
             Return IsSpecialValue(InitialValue)
         End Function
 
@@ -697,6 +720,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Public Sub SetInitialValues(ByVal InitialValue As Object)
             m_InitialValue = InitialValue
             m_AllInitialValues = Nothing
+			_logger.LogDebug(">>> Entering SetInitialValues(InitialValue={InitialValue},AllInitialValues={AllInitialValues})", InitialValue, AllInitialValues)
+			_logger.LogDebug("SetInitialValues(InitialValue={InitialValue},AllInitialValues={AllInitialValues}): m_InitialValue → {M_InitialValue}", InitialValue, AllInitialValues, m_InitialValue)
+			_logger.LogDebug("SetInitialValues(InitialValue={InitialValue},AllInitialValues={AllInitialValues}): m_AllInitialValues → {M_AllInitialValues}", InitialValue, AllInitialValues, m_AllInitialValues)
+			_logger.LogDebug("<<< Exiting SetInitialValues(InitialValue={InitialValue},AllInitialValues={AllInitialValues})", InitialValue, AllInitialValues)
         End Sub
 
 
@@ -718,6 +745,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             m_InitialValue = InitialValue
             m_AllInitialValues = AllInitialValues
+			_logger.LogDebug(">>> Entering SetInitialValues(AllInitialValues={AllInitialValues})", AllInitialValues)
+			_logger.LogDebug("SetInitialValues(AllInitialValues={AllInitialValues}): m_InitialValue → {M_InitialValue}", AllInitialValues, m_InitialValue)
+			_logger.LogDebug("SetInitialValues(AllInitialValues={AllInitialValues}): m_AllInitialValues → {M_AllInitialValues}", AllInitialValues, m_AllInitialValues)
         End Sub
 
 
@@ -737,6 +767,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             m_InitialValue = GetValueOrIndeterminateFromArray(AllInitialValues)
             m_AllInitialValues = AllInitialValues
+			_logger.LogDebug("<<< Exiting SetInitialValues(AllInitialValues={AllInitialValues})", AllInitialValues)
         End Sub
 
 
@@ -745,11 +776,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Public Overridable Sub Initialize(ByVal PropertyPage As PropPageUserControlBase)
+			_logger.LogDebug(">>> Entering Initialize(PropertyPage={PropertyPage})", PropertyPage)
             Debug.Assert(PropertyPage IsNot Nothing)
             m_Initializing = True
+			_logger.LogDebug("Initialize(PropertyPage={PropertyPage}): m_Initializing → {M_Initializing}", PropertyPage, m_Initializing)
             Common.Switches.TracePDPerfBegin("Property Initialize: " & Me.PropertyName)
             Try
                 m_PropPage = PropertyPage
+				_logger.LogDebug("Initialize(PropertyPage={PropertyPage}): m_PropPage → {M_PropPage}", PropertyPage, m_PropPage)
                 If Me.IsUserPersisted Then
                     Common.Switches.TracePDProperties(TraceLevel.Info, "PropertyControlData.Initialize(" & Me.PropertyName & "): User-persisted")
                     Me.PropDesc = GetUserDefinedPropertyDescriptor()
@@ -769,6 +803,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         Common.Switches.TracePDProperties(TraceLevel.Info, "PropertyControlData.Initialize(" & Me.PropertyName & "): Property found")
                     End If
 
+					_logger.LogDebug("<<< Exiting Initialize(PropertyPage={PropertyPage})", PropertyPage)
                     'Only if we didn't find it there, look directly on the project for the property (only for configuration-specific
                     '  pages).  Such properties are called "common" properties, and are used on some config-specific pages
                     '  for special purposes.
@@ -1521,12 +1556,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Overridable Function GetPropertyValueNative(ByVal Extender As Object) As Object
+			_logger.LogDebug(">>> Entering GetPropertyValueNative(Extender={Extender})", Extender)
             Debug.Assert(PropDesc IsNot Nothing, "Calling GetPropertyValueNative() on a property that could not be found [PropDesc Is Nothing]")
 
             If Me.IsCommonProperty Then
                 Return GetCommonPropertyValueNative()
             End If
 
+			_logger.LogDebug("<<< Exiting GetPropertyValueNative(Extender={Extender})", Extender)
             Return GetNonCommonPropertyValueNative(PropDesc, Extender)
         End Function
 
@@ -1557,6 +1594,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="Value"></param>
         ''' <remarks></remarks>
         Public Overridable Sub SetPropertyValue(ByVal Value As Object)
+			_logger.LogDebug(">>> Entering SetPropertyValue(Value={Value})", Value)
             m_PropPage.SuspendPropertyChangeListening(Me.DispId)
             Try
 
@@ -1573,6 +1611,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
                     If Me.PropDesc IsNot Nothing Then
                         _TypeConverter = Me.PropDesc.Converter
+						_logger.LogDebug("SetPropertyValue(Value={Value}): _TypeConverter → {_TypeConverter}", Value, _TypeConverter)
                     End If
 
                     If (_TypeConverter IsNot Nothing) AndAlso _TypeConverter.GetStandardValuesSupported Then
@@ -1593,6 +1632,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
 
             End Try
+			_logger.LogDebug("<<< Exiting SetPropertyValue(Value={Value})", Value)
         End Sub
 
 
@@ -1653,6 +1693,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="Values">The values to set into the property for each of the objects (configurations)</param>
         ''' <remarks></remarks>
         Public Overridable Sub SetPropertyValueNativeMultipleValues(ByVal Objects As Object(), ByVal Values As Object())
+			_logger.LogDebug(">>> Entering SetPropertyValueNativeMultipleValues(Objects={Objects})", Objects)
             If Me.IsUserPersisted Then
                 'No need to handle this case, it is not currently supported
                 Debug.Fail("NYI: User-persisted multiple-value undo/redo")
@@ -1677,9 +1718,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     m_PropPage.RefreshPropertyValues()
                 End If
             End Try
+			_logger.LogDebug("<<< Exiting SetPropertyValueNativeMultipleValues(Objects={Objects})", Objects)
         End Sub
 
         Protected Overridable Sub SetNonCommonPropertyValueMultipleValuesCore(ByVal Objects As Object(), ByVal Values As Object())
+			_logger.LogDebug(">>> Entering SetNonCommonPropertyValueMultipleValuesCore(Objects={Objects})", Objects)
             For i As Integer = 0 To Objects.Length - 1
                 'Note: we pass in the raw object instead of the extended object to SetValue because a) for extended property descriptors 
                 '  (see AutomationExtenderManager), this argument is not used anyway, and b) for non-extended property descriptors, we must 
@@ -1687,6 +1730,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 '  (For property get we must pass in the extended object).
                 PropertyDescriptorSetValue(Me.PropDesc, Objects(i), Values(i))
             Next
+			_logger.LogDebug("<<< Exiting SetNonCommonPropertyValueMultipleValuesCore(Objects={Objects})", Objects)
         End Sub
 
 
@@ -1703,8 +1747,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="Value">The new value to set the given property to</param>
         ''' <remarks></remarks>
         Protected Shared Sub PropertyDescriptorSetValue(ByVal Descriptor As PropertyDescriptor, ByVal Component As Object, ByVal Value As Object)
+			_logger.LogDebug(">>> Entering PropertyDescriptorSetValue(Descriptor={Descriptor},Component={Component},Value={Value})", Descriptor, Component, Value)
             Dim Helper As New PropertyDescriptorSetValueHelper
             Helper.SetValue(Descriptor, Component, Value)
+			_logger.LogDebug("<<< Exiting PropertyDescriptorSetValue(Descriptor={Descriptor},Component={Component},Value={Value})", Descriptor, Component, Value)
         End Sub
 
 
@@ -1761,8 +1807,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             ''' </summary>
             ''' <remarks></remarks>
             Private Sub ValueChanged(ByVal sender As Object, ByVal e As EventArgs)
+				_logger.LogDebug(">>> Entering ValueChanged(sender={Sender},e={E})", sender, e)
                 Debug.Assert(Not m_ValueChangedWasFired, "OnValueChanged() fired multiple times?")
                 m_ValueChangedWasFired = True
+				_logger.LogDebug("ValueChanged(sender={Sender},e={E}): m_ValueChangedWasFired → {M_ValueChangedWasFired}", sender, e, m_ValueChangedWasFired)
+				_logger.LogDebug("<<< Exiting ValueChanged(sender={Sender},e={E})", sender, e)
             End Sub
 
         End Class
@@ -1777,6 +1826,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Overridable Function SupportsMultipleValueUndo() As Boolean
+			_logger.LogDebug(">>> Entering SupportsMultipleValueUndo()")
             If Me.IsUserPersisted Then
                 'Not currently supported: User-persisted properties that have per-config values
                 Return False
@@ -1790,6 +1840,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             Debug.Assert(PropPage.IsConfigurationSpecificPage)
 
             'Otherwise, yes, we support them.
+			_logger.LogDebug("<<< Exiting SupportsMultipleValueUndo()")
             Return True
         End Function
 
@@ -1825,6 +1876,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' See comments "About 'common' properties"
         ''' </remarks>
         Private Function GetCommonPropertyDescriptor(ByVal PropertyName As String) As PropertyDescriptor
+			_logger.LogDebug(">>> Entering GetCommonPropertyDescriptor(PropertyName={PropertyName})", PropertyName)
+			_logger.LogDebug("<<< Exiting GetCommonPropertyDescriptor(PropertyName={PropertyName})", PropertyName)
             Return m_PropPage.GetCommonPropertyDescriptor(PropertyName)
         End Function
 
@@ -1842,8 +1895,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' See comments "About 'common' properties"
         ''' </remarks>
         Public Shared Function GetCommonPropertyValueNative(ByVal Descriptor As PropertyDescriptor, ByVal ProjectCommonPropertiesObject As Object) As Object
+			_logger.LogDebug(">>> Entering GetCommonPropertyValueNative(Descriptor={Descriptor},ProjectCommonPropertiesObject={ProjectCommonPropertiesObject})", Descriptor, ProjectCommonPropertiesObject)
             Debug.Assert(Descriptor IsNot Nothing, "Calling GetCommonPropertyValue() on a property that could not be found [Descriptor Is Nothing]")
             Debug.Assert(ProjectCommonPropertiesObject IsNot Nothing)
+			_logger.LogDebug("<<< Exiting GetCommonPropertyValueNative(Descriptor={Descriptor},ProjectCommonPropertiesObject={ProjectCommonPropertiesObject})", Descriptor, ProjectCommonPropertiesObject)
+			_logger.LogDebug("<<< Exiting GetCommonPropertyValueNative()")
             Return Descriptor.GetValue(ProjectCommonPropertiesObject)
         End Function
 
@@ -1891,6 +1947,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     value = _TypeConverter.ConvertToString(value)
                 End If
             End If
+			_logger.LogDebug("<<< Exiting GetCommonPropertyValue()")
             Return value
         End Function
 
@@ -1932,6 +1989,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             Finally
                 m_PropPage.ResumePropertyChangeListening(DispId)
             End Try
+			_logger.LogDebug(">>> Entering SetCommonPropertyValueNative(Descriptor={Descriptor},Value={Value},ProjectCommonPropertiesObject={ProjectCommonPropertiesObject})", Descriptor, Value, ProjectCommonPropertiesObject)
+			_logger.LogDebug("<<< Exiting SetCommonPropertyValueNative(Descriptor={Descriptor},Value={Value},ProjectCommonPropertiesObject={ProjectCommonPropertiesObject})", Descriptor, Value, ProjectCommonPropertiesObject)
         End Sub
 
 
@@ -1971,12 +2030,15 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Public Overridable Sub RestoreInitialValue()
+			_logger.LogDebug(">>> Entering RestoreInitialValue()")
             If Not Me.IsDirty Then
                 Return
             End If
 
             InitPropertyUI()
             Me.IsDirty = False
+			_logger.LogDebug("RestoreInitialValue(): Me.IsDirty → {Arg0}", Me.IsDirty)
+			_logger.LogDebug("<<< Exiting RestoreInitialValue()")
         End Sub
 
 
@@ -2020,9 +2082,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub Control_TextChanged(ByVal sender As Object, ByVal e As System.EventArgs)
+			_logger.LogDebug(">>> Entering Control_TextChanged(sender={Sender},e={E})", sender, e)
             'We don't want to apply change while the user might still be typing in the textbox, therefore
             '  we use ReadyToApply:=False
             SetDirty(False)
+			_logger.LogDebug("<<< Exiting Control_TextChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2046,12 +2110,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub Control_LostFocus(ByVal sender As Object, ByVal e As System.EventArgs)
+			_logger.LogDebug(">>> Entering Control_LostFocus(sender={Sender},e={E})", sender, e)
             'If the user leaves the property page to, say, a tool window, we will receive the 
             '  notification here.  If the page is dirty (s/he has typed something into the 
             '  textbox previously), then go ahead and commit the changes (if in immediate apply).
             If Me.IsDirty() Then
                 SetDirty(True)
             End If
+			_logger.LogDebug("<<< Exiting Control_LostFocus(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2061,9 +2127,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub Control_Validated(ByVal sender As Object, ByVal e As System.EventArgs)
+			_logger.LogDebug(">>> Entering Control_Validated(sender={Sender},e={E})", sender, e)
             If Me.IsDirty Then
                 SetDirty(True)
             End If
+			_logger.LogDebug("<<< Exiting Control_Validated(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2073,7 +2141,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Protected Overridable Sub ComboBox_SelectionChangeCommitted(ByVal sender As Object, ByVal e As System.EventArgs)
+			_logger.LogDebug(">>> Entering ComboBox_SelectionChangeCommitted(sender={Sender},e={E})", sender, e)
             SetDirty(True)
+			_logger.LogDebug("<<< Exiting ComboBox_SelectionChangeCommitted(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2083,8 +2153,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub ComboBox_DropDown(ByVal sender As Object, ByVal e As EventArgs)
+			_logger.LogDebug(">>> Entering ComboBox_DropDown(sender={Sender},e={E})", sender, e)
             'We need to make sure the drop-down list is wide enough for its contents
             Common.SetComboBoxDropdownWidth(DirectCast(sender, ComboBox))
+			_logger.LogDebug("<<< Exiting ComboBox_DropDown(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2094,7 +2166,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub CheckBox_CheckStateChanged(ByVal sender As Object, ByVal e As System.EventArgs)
+			_logger.LogDebug(">>> Entering CheckBox_CheckStateChanged(sender={Sender},e={E})", sender, e)
             SetDirty(True)
+			_logger.LogDebug("<<< Exiting CheckBox_CheckStateChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -2102,6 +2176,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Public Overridable Sub AddChangeHandlers()
+		_logger.LogDebug(">>> Entering AddChangeHandlers()")
 
             If (Me.FormControl IsNot Nothing) AndAlso Not Me.IsUserHandledEvents Then
                 If TypeOf Me.FormControl Is TextBox Then
@@ -2109,6 +2184,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     AddHandler Me.FormControl.LostFocus, AddressOf Control_LostFocus
                 ElseIf TypeOf Me.FormControl Is ComboBox Then
                     With CType(Me.FormControl, ComboBox)
+						_logger.LogError("Exception in AddChangeHandlers(): {Arg0}", ex.Message)
                         AddHandler .SelectionChangeCommitted, AddressOf ComboBox_SelectionChangeCommitted
                         If .DropDownStyle <> ComboBoxStyle.DropDownList Then
                             AddHandler .TextUpdate, AddressOf Control_TextUpdated
@@ -2123,6 +2199,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
                 'Monitor all Validate events - used for immediate Apply
                 AddHandler CType(Me.FormControl, Control).Validated, AddressOf Control_Validated
+				_logger.LogDebug("<<< Exiting AddChangeHandlers()")
             End If
 
         End Sub
@@ -2135,6 +2212,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks>Properties are only flushed if they are marked as dirty.</remarks>
         Public Overridable Sub ApplyChanges()
+			_logger.LogDebug(">>> Entering ApplyChanges()")
             Dim value As Object = Nothing
             Dim values() As Object = Nothing 'Set to non-Nothing if a multiple-value get was accomplished
             Dim handled As Boolean
@@ -2146,6 +2224,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     'Get the current value from the UI
                     If Me.MultiValueGetCallback IsNot Nothing Then
                         handled = Me.MultiValueGetCallback(Me.FormControl, Me.PropDesc, values)
+						_logger.LogDebug("ApplyChanges(): handled → {Handled}", handled)
                         If handled Then
                             Debug.Assert(values IsNot Nothing, "MultiValueGetCallback must return a valid array")
                             Debug.Assert(values.Length = RawPropertiesObjects.Length, "MultiValueGetCallback must return an array of the same length as RawPropertiesObjects")
@@ -2157,10 +2236,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                             handled = Me.GetCallback(Me.FormControl, Me.PropDesc, value)
                         Else
                             value = Me.GetControlValueNative()
+							_logger.LogDebug("ApplyChanges(): value → {Value}", value)
                             handled = True
                         End If
                     End If
 
+			_logger.LogDebug("<<< Exiting ApplyChanges()")
                     If handled Then
 #If DEBUG Then
                         If values IsNot Nothing Then
@@ -2201,6 +2282,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         Debug.Fail(Me.PropertyName & " not handled")
                     End If
                     Me.IsDirty = False
+					_logger.LogDebug("ApplyChanges(): Me.IsDirty → {Arg0}", Me.IsDirty)
 
                 ElseIf Me.PropDesc Is Nothing AndAlso Me.GetCallback IsNot Nothing Then
                     handled = Me.GetCallback(Me.FormControl, Nothing, value)
@@ -2239,7 +2321,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="NewValue">The property's new value.</param>
         ''' <remarks></remarks>
         Protected Overridable Sub OnPropertyChanged(ByVal OldValue As Object, ByVal NewValue As Object)
+			_logger.LogDebug(">>> Entering OnPropertyChanged(OldValue={OldValue},NewValue={NewValue})", OldValue, NewValue)
             m_PropPage.OnPropertyChanged(Me.PropertyName, Me.PropDesc, OldValue, NewValue)
+			_logger.LogDebug("<<< Exiting OnPropertyChanged(OldValue={OldValue},NewValue={NewValue})", OldValue, NewValue)
         End Sub
 
 
@@ -2250,6 +2334,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Overridable Function FilesToCheckOut() As String()
+			_logger.LogDebug(">>> Entering FilesToCheckOut()")
+			_logger.LogDebug("FilesToCheckOut(): PERUSER_EXTENSION → {PERUSER_EXTENSION}", PERUSER_EXTENSION)
             Const PERUSER_EXTENSION As String = ".user" 'Project .user file extension
 
             'Most properties are stored in the project file, so that's what we return by default.
@@ -2270,21 +2356,25 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                             Return MyAppProperties.FilesToCheckOut(True)
                         End If
                     Catch ex As Exception When Not Common.IsUnrecoverable(ex)
+						_logger.LogError("Exception in FilesToCheckOut(): {Arg0}", ex.getMessage())
                         Debug.Fail("Unable to retrieve MyApplicationProperties to figure out set of files to check out")
                     End Try
                 ElseIf (Me.Flags And ControlDataFlags.PersistedInAppManifestFile) <> 0 Then
                     Dim AppManifest As String = GetSpecialFile(__PSFFILEID2.PSFFILEID_AppManifest, True)
+					_logger.LogDebug("FilesToCheckOut(): AppManifest → {AppManifest}", AppManifest)
                     If AppManifest <> "" Then
                         Return New String() {AppManifest}
                     End If
                 ElseIf (Me.Flags And ControlDataFlags.PersistedInAssemblyInfoFile) <> 0 Then
                     Dim AssemblyInfo As String = GetSpecialFile(__PSFFILEID2.PSFFILEID_AssemblyInfo, True)
+					_logger.LogDebug("FilesToCheckOut(): AssemblyInfo → {AssemblyInfo}", AssemblyInfo)
                     If AssemblyInfo <> "" Then
                         Return New String() {AssemblyInfo}
                     End If
                 ElseIf (Me.Flags And ControlDataFlags.PersistedInApplicationDefinitionFile) <> 0 Then
                     Const PSFFILEID_AppXaml As Integer = -1008
                     Dim applicationDefinition As String = GetSpecialFile(PSFFILEID_AppXaml, True)
+					_logger.LogDebug("FilesToCheckOut(): applicationDefinition → {ApplicationDefinition}", applicationDefinition)
                     If applicationDefinition <> "" Then
                         Return New String() {applicationDefinition}
                     End If
@@ -2296,6 +2386,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
             End If
 
+			_logger.LogDebug("<<< Exiting FilesToCheckOut()")
             Return New String() {}
         End Function
 
@@ -2345,6 +2436,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Shared Function ObjectsAreEqual(ByVal Object1 As Object, ByVal Object2 As Object) As Boolean
+			_logger.LogDebug(">>> Entering ObjectsAreEqual(Object1={Object1},Object2={Object2})", Object1, Object2)
             If Object1 Is Nothing AndAlso TypeOf Object2 Is String Then
                 Object1 = String.Empty
             ElseIf Object2 Is Nothing AndAlso TypeOf Object1 Is String Then
@@ -2362,9 +2454,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             Else
                 Return False
             End If
+			_logger.LogDebug("<<< Exiting ObjectsAreEqual(Object1={Object1},Object2={Object2})", Object1, Object2)
         End Function
 
         Public Function GetFlags() As ControlDataFlags
+			_logger.LogDebug(">>> Entering GetFlags()")
+			_logger.LogDebug("<<< Exiting GetFlags()")
             Return Me.Flags
         End Function
 

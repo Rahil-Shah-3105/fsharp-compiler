@@ -32,9 +32,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true), CLSCompliant(false)]
     public class AutomationBrowsableAttribute : System.Attribute
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal AutomationBrowsableAttribute(bool browsable)
         {
+			Scope.LogDebug(">>> Entering AutomationBrowsableAttribute(browsable={Browsable})", browsable);
             this.browsable = browsable;
+			Scope.LogDebug("AutomationBrowsableAttribute(browsable={Browsable}): this.browsable → {Arg1}", browsable, this.browsable);
+			Scope.LogDebug("<<< Exiting AutomationBrowsableAttribute(browsable={Browsable})", browsable);
         }
 
         public bool Browsable
@@ -72,7 +76,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal BuildAction(string actionName)
         {
+			Scope.LogDebug(">>> Entering BuildAction(actionName={ActionName})", actionName);
             this.actionName = actionName;
+			Scope.LogDebug("BuildAction(actionName={ActionName}): this.actionName → {Arg1}", actionName, this.actionName);
+			Scope.LogDebug("<<< Exiting BuildAction(actionName={ActionName})", actionName);
         }
 
 
@@ -80,17 +87,23 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override bool Equals(object other)
         {
+			Scope.LogDebug(">>> Entering Equals(other={Other})", other);
             BuildAction action = other as BuildAction;
+			Scope.LogDebug("<<< Exiting Equals(other={Other})", other);
             return action != null && this.actionName == action.actionName;
         }
 
         public override int GetHashCode()
         {
+			Scope.LogDebug(">>> Entering GetHashCode()");
+			Scope.LogDebug("<<< Exiting GetHashCode()");
             return this.actionName.GetHashCode();
         }
 
         public override string ToString()
         {
+			Scope.LogDebug(">>> Entering ToString()");
+			Scope.LogDebug("<<< Exiting ToString()");
             return string.Format("BuildAction={0}", this.actionName);
         }
 
@@ -139,30 +152,39 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal NodeProperties(HierarchyNode node)
         {
+			Scope.LogDebug(">>> Entering NodeProperties(node={Node})", node);
             if (node == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from NodeProperties(node={Node})", node);
                 throw new ArgumentNullException("node");
             }
             this.node = node;
+			Scope.LogDebug("NodeProperties(node={Node}): this.node → {Arg1}", node, this.node);
+			Scope.LogDebug("NodeProperties(node={Node}): node → {Node1}", node, node);
+			Scope.LogDebug("<<< Exiting NodeProperties(node={Node})", node);
         }
 
         public virtual void GetPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetPages(pages={Pages})", pages);
             // We do not check whether the supportsProjectDesigner is set to false on the ProjectNode.
             // We rely that the caller knows what to call on us.
             if (pages == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetPages(pages={Pages})", pages);
                 throw new ArgumentNullException("pages");
             }
 
             if (pages.Length == 0)
             {
+				Scope.LogWarning("Throwing ArgumentException from GetPages(pages={Pages})", pages);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "pages");
             }
 
             // behave similar to C#\VB - return empty array
             pages[0] = new CAUUID();
             pages[0].cElems = 0;
+			Scope.LogDebug("<<< Exiting GetPages(pages={Pages})", pages);
         }
 
         /// <summary>
@@ -171,8 +193,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public int GetBuildMacroValue(string buildMacroName, out string buildMacroValue)
         {
+			Scope.LogDebug(">>> Entering GetBuildMacroValue(buildMacroName={BuildMacroName})", buildMacroName);
             buildMacroValue = string.Empty;
 
+			Scope.LogDebug("GetBuildMacroValue(buildMacroName={BuildMacroName}): buildMacroValue → {BuildMacroValue}", buildMacroName, buildMacroValue);
             if (string.IsNullOrEmpty(buildMacroName) == true)
                 return NativeMethods.S_OK;
 
@@ -212,6 +236,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             buildMacroValue = this.Node.ProjectMgr.GetBuildMacroValue(buildMacroName);
+			Scope.LogDebug("<<< Exiting GetBuildMacroValue(buildMacroName={BuildMacroName})", buildMacroName);
             return NativeMethods.S_OK;
         }
 
@@ -222,13 +247,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual int GetProjectDesignerPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetProjectDesignerPages(pages={Pages})", pages);
             this.GetCommonPropertyPages(pages);
+			Scope.LogDebug("<<< Exiting GetProjectDesignerPages(pages={Pages})", pages);
             return VSConstants.S_OK;
         }
 
         public virtual int GetCfgProvider(out IVsCfgProvider p)
         {
             p = null;
+			Scope.LogDebug("<<< Exiting GetCfgProvider()");
             return VSConstants.E_NOTIMPL;
         }
 
@@ -240,12 +268,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int GetProjectItem(out IVsHierarchy hier, out uint itemid)
         {
+			Scope.LogDebug(">>> Entering GetProjectItem()");
             if (this.node == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from GetProjectItem()");
                 throw new InvalidOperationException();
             }
             hier = Node.ProjectMgr.InteropSafeIVsHierarchy;
+			Scope.LogDebug("GetProjectItem(): hier → {Hier}", hier);
             itemid = this.node.ID;
+			Scope.LogDebug("GetProjectItem(): itemid → {Itemid}", itemid);
+			Scope.LogDebug("<<< Exiting GetProjectItem()");
             return VSConstants.S_OK;
         }
 
@@ -255,6 +288,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Caption of Hierarchy node instance</returns>
         public override string GetComponentName()
         {
+			Scope.LogDebug(">>> Entering GetComponentName()");
             string caption = this.Node.Caption;
             if (string.IsNullOrEmpty(caption))
             {
@@ -262,19 +296,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogDebug("<<< Exiting GetComponentName()");
                 return caption;
             }
         }
 
         public string GetProperty(string name, string def)
         {
+			Scope.LogDebug(">>> Entering GetProperty(name={Name},def={Def})", name, def);
             string a = this.Node.ItemNode.GetMetadata(name);
+			Scope.LogDebug("<<< Exiting GetProperty(name={Name},def={Def})", name, def);
             return (a == null) ? def : a;
         }
 
         public void SetProperty(string name, string value)
         {
+			Scope.LogDebug(">>> Entering SetProperty(name={Name},value={Value})", name, value);
             this.Node.ItemNode.SetMetadata(name, value);
+			Scope.LogDebug("<<< Exiting SetProperty(name={Name},value={Value})", name, value);
         }
 
         /// <summary>
@@ -284,15 +323,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="pages">The pages to return.</param>
         private void GetCommonPropertyPages(CAUUID[] pages)
         {
+			Scope.LogDebug(">>> Entering GetCommonPropertyPages(pages={Pages})", pages);
             // We do not check whether the supportsProjectDesigner is set to false on the ProjectNode.
             // We rely that the caller knows what to call on us.
             if (pages == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetCommonPropertyPages(pages={Pages})", pages);
                 throw new ArgumentNullException("pages");
             }
 
             if (pages.Length == 0)
             {
+				Scope.LogWarning("Throwing ArgumentException from GetCommonPropertyPages(pages={Pages})", pages);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "pages");
             }
 
@@ -302,6 +344,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // Retrieve the list of guids from hierarchy properties.
                 // Because a flavor could modify that list we must make sure we are calling the outer most implementation of IVsHierarchy
                 string guidsList = String.Empty;
+				Scope.LogDebug("GetCommonPropertyPages(pages={Pages}): guidsList → {GuidsList}", pages, guidsList);
                 IVsHierarchy hierarchy = Node.ProjectMgr.InteropSafeIVsHierarchy;
                 object variant = null;
                 ErrorHandler.ThrowOnFailure(hierarchy.GetProperty(VSConstants.VSITEMID_ROOT, (int)__VSHPROPID2.VSHPROPID_PropertyPagesCLSIDList, out variant));
@@ -323,6 +366,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 pages[0] = new CAUUID();
                 pages[0].cElems = 0;
             }
+			Scope.LogDebug("<<< Exiting GetCommonPropertyPages(pages={Pages})", pages);
         }
 
         bool EnvDTE80.IInternalExtenderProvider.CanExtend(string extenderCATID, string extenderName, object extendeeObject)
@@ -342,6 +386,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 return ((EnvDTE80.IInternalExtenderProvider)outerHierarchy).GetExtender(extenderCATID, extenderName, extendeeObject, extenderSite, cookie);
             }
+			Scope.LogDebug(">>> Entering Extender(extenderName={ExtenderName})", extenderName);
+			Scope.LogDebug("<<< Exiting Extender(extenderName={ExtenderName})", extenderName);
             return null;
         }
 
@@ -352,6 +398,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 return ((EnvDTE80.IInternalExtenderProvider)outerHierarchy).GetExtenderNames(extenderCATID, extendeeObject);
             }
+			Scope.LogDebug(">>> Entering ExtenderNames()");
+			Scope.LogDebug("<<< Exiting ExtenderNames()");
             return null;
         }
 
@@ -416,7 +464,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal BuildActionPropertyDescriptor(PropertyDescriptor prop, BuildActionConverter converter)
             : base(prop)
         {
+			Scope.LogDebug(">>> Entering BuildActionPropertyDescriptor(prop={Prop},converter={Converter})", prop, converter);
             this.converter = converter;
+			Scope.LogDebug("BuildActionPropertyDescriptor(prop={Prop},converter={Converter}): this.converter → {Arg2}", prop, converter, this.converter);
+			Scope.LogDebug("BuildActionPropertyDescriptor(prop={Prop},converter={Converter}): converter → {Converter1}", prop, converter, converter);
+			Scope.LogDebug("<<< Exiting BuildActionPropertyDescriptor(prop={Prop},converter={Converter})", prop, converter);
         }
     }
 
@@ -472,8 +524,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override PropertyDescriptor CreateDesignPropertyDescriptor(PropertyDescriptor propertyDescriptor)
         {
+			Scope.LogDebug(">>> Entering CreateDesignPropertyDescriptor(propertyDescriptor={PropertyDescriptor})", propertyDescriptor);
             if (propertyDescriptor.PropertyType.Equals(typeof(BuildAction)))
             {
+			Scope.LogDebug("<<< Exiting CreateDesignPropertyDescriptor(propertyDescriptor={PropertyDescriptor})", propertyDescriptor);
                 return new BuildActionPropertyDescriptor(propertyDescriptor, this.Node.ProjectMgr.BuildActionConverter);
             }
             return base.CreateDesignPropertyDescriptor(propertyDescriptor);
@@ -489,20 +543,32 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public BuildActionTypeConverter()
         {
+		Scope.LogDebug(">>> Entering BuildActionTypeConverter()");
+		Scope.LogDebug("<<< Exiting BuildActionTypeConverter()");
         }
 
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
         {
+			Scope.LogDebug(">>> Entering GetStandardValuesSupported(context={Context})", context);
+			Scope.LogDebug("<<< Exiting GetStandardValuesSupported(context={Context})", context);
             return true;
         }
 
         public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
         {
+			Scope.LogDebug(">>> Entering CanConvertFrom(context={Context},sourceType={SourceType})", context, sourceType);
+			Scope.LogDebug(">>> Entering ConvertFrom(context={Context},culture={Culture},value={Value})", context, culture, value);
+			Scope.LogDebug("<<< Exiting ConvertFrom(context={Context},culture={Culture},value={Value})", context, culture, value);
+			Scope.LogDebug("<<< Exiting CanConvertFrom(context={Context},sourceType={SourceType})", context, sourceType);
             return (sourceType == typeof(string)) ? true : base.CanConvertFrom(context, sourceType);
         }
 
         public override bool CanConvertTo(ITypeDescriptorContext context, Type destinationType)
         {
+			Scope.LogDebug(">>> Entering CanConvertTo(context={Context},destinationType={DestinationType})", context, destinationType);
+			Scope.LogDebug(">>> Entering ConvertTo(context={Context},culture={Culture},value={Value},destinationType={DestinationType})", context, culture, value, destinationType);
+			Scope.LogDebug("<<< Exiting ConvertTo(context={Context},culture={Culture},value={Value},destinationType={DestinationType})", context, culture, value, destinationType);
+			Scope.LogDebug("<<< Exiting CanConvertTo(context={Context},destinationType={DestinationType})", context, destinationType);
             return (destinationType == typeof(string)) ? true : base.CanConvertTo(context, destinationType);
         }
 
@@ -518,6 +584,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public string ConvertToString(BuildActionConverter buildActionConverter, object value)
         {
+			Scope.LogDebug(">>> Entering ConvertToString(buildActionConverter={BuildActionConverter},value={Value})", buildActionConverter, value);
             switch ((VSLangProj.prjBuildAction)value)
             {
             case VSLangProj.prjBuildAction.prjBuildActionCompile:
@@ -540,6 +607,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         return actions[index].Name;
                     }
                 }
+				Scope.LogDebug("<<< Exiting ConvertToString(buildActionConverter={BuildActionConverter},value={Value})", buildActionConverter, value);
                 return "None";
             }
         }
@@ -556,6 +624,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public object ConvertFromString(BuildActionConverter buildActionConverter, string value)
         {
+			Scope.LogDebug(">>> Entering ConvertFromString(buildActionConverter={BuildActionConverter},value={Value})", buildActionConverter, value);
             if (value.Equals("Compile", StringComparison.OrdinalIgnoreCase))
             {
                 return VSLangProj.prjBuildAction.prjBuildActionCompile;
@@ -580,18 +649,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     // Convert it to the index in the StandardValues from the BuildActionConverter.
                     var actions = buildActionConverter.RegisteredBuildActions;
                     var reply = actions.ToList().FindIndex(i => value.Equals(i.Name, StringComparison.OrdinalIgnoreCase));
+					Scope.LogDebug("ConvertFromString(buildActionConverter={BuildActionConverter},value={Value}): reply → {Reply}", buildActionConverter, value, reply);
                     if (reply != -1) return (VSLangProj.prjBuildAction)reply;
                 }
             }
+			Scope.LogDebug("<<< Exiting ConvertFromString(buildActionConverter={BuildActionConverter},value={Value})", buildActionConverter, value);
             return VSLangProj.prjBuildAction.prjBuildActionNone;
         }
 
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
         {
+			Scope.LogDebug(">>> Entering GetStandardValues(context={Context})", context);
             var buildActionConverter = GetBuildActionConverter(context);
             if(buildActionConverter != null)
             {
                 var results = new List<VSLangProj.prjBuildAction>();
+				Scope.LogDebug("GetStandardValues(context={Context}): results → {Results}", context, results);
                 foreach (var a in buildActionConverter.RegisteredBuildActions)
                 {
                     results.Add((VSLangProj.prjBuildAction)this.ConvertFrom(context, CultureInfo.CurrentUICulture, a.Name));
@@ -600,12 +673,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogDebug("<<< Exiting GetStandardValues(context={Context})", context);
                 return new StandardValuesCollection(new[] { VSLangProj.prjBuildAction.prjBuildActionNone, VSLangProj.prjBuildAction.prjBuildActionCompile, VSLangProj.prjBuildAction.prjBuildActionContent, VSLangProj.prjBuildAction.prjBuildActionEmbeddedResource });
             }
         }
 
         private static BuildActionConverter GetBuildActionConverter(ITypeDescriptorContext context)
         {
+			Scope.LogDebug(">>> Entering GetBuildActionConverter(context={Context})", context);
             if (context != null)
             {
                 BuildableNodeProperties nodeProperties = context.Instance as BuildableNodeProperties;
@@ -614,6 +689,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     return nodeProperties.Node.ProjectMgr.BuildActionConverter;
                 }
             }
+			Scope.LogDebug("<<< Exiting GetBuildActionConverter(context={Context})", context);
             return null;
         }
     }
@@ -682,10 +758,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal FileNodeProperties(HierarchyNode node)
             : base(node)
         {
+		Scope.LogDebug(">>> Entering FileNodeProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting FileNodeProperties(node={Node})", node);
         }
 
         public override string GetClassName()
         {
+			Scope.LogDebug("<<< Exiting GetClassName()");
             return SR.GetString(SR.FileProperties, CultureInfo.CurrentUICulture);
         }
     }
@@ -718,6 +797,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal DependentFileNodeProperties(HierarchyNode node)
             : base(node)
         {
+		Scope.LogDebug(">>> Entering DependentFileNodeProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting DependentFileNodeProperties(node={Node})", node);
         }
 
         public override string GetClassName()
@@ -804,6 +885,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ProjectNodeProperties(ProjectNode node)
             : base(node)
         {
+		Scope.LogDebug(">>> Entering ProjectNodeProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting ProjectNodeProperties(node={Node})", node);
         }
 
         public override string GetClassName()
@@ -821,12 +904,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Editor</returns>
         public override object GetEditor(Type editorBaseType)
         {
+			Scope.LogDebug(">>> Entering GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
             // Override the scenario where we are asked for a ComponentEditor
             // as this is how the Properties Browser calls us
             if (editorBaseType == typeof(ComponentEditor))
             {
                 IOleServiceProvider sp;
                 ErrorHandler.ThrowOnFailure(this.Node.GetSite(out sp));
+			Scope.LogDebug("<<< Exiting GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
                 return new PropertiesEditorLauncher(new ServiceProvider(sp));
             }
 
@@ -950,6 +1035,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private string GetProp(string name)
         {
+			Scope.LogDebug(">>> Entering GetProp(name={Name})", name);
             return UIThread.DoOnUIThread(() =>
             {
                 return this.Node.ProjectMgr.GetProjectProperty(name);
@@ -957,10 +1043,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         }
         private void SetProp(string name, string value)
         {
+			Scope.LogDebug(">>> Entering SetProp(name={Name},value={Value})", name, value);
             UIThread.DoOnUIThread(() =>
             {
                 this.Node.ProjectMgr.SetProjectProperty(name, value);
             });
+			Scope.LogDebug("<<< Exiting SetProp(name={Name},value={Value})", name, value);
         }
 
         string VSLangProj.ProjectProperties.AssemblyKeyContainerName
@@ -1245,6 +1333,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal FolderNodeProperties(HierarchyNode node)
             : base(node)
         {
+		Scope.LogDebug(">>> Entering FolderNodeProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting FolderNodeProperties(node={Node})", node);
         }
 
         public override string GetClassName()
@@ -1303,6 +1393,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ReferenceNodeProperties(HierarchyNode node)
             : this(node, false)
         {
+		Scope.LogDebug(">>> Entering ReferenceNodeProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting ReferenceNodeProperties(node={Node})", node);
         }
 
         internal ReferenceNodeProperties(HierarchyNode node, bool copyLocalDefault)
@@ -1321,6 +1413,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     {
         public override bool GetStandardValuesExclusive(ITypeDescriptorContext context)
         {
+			Scope.LogDebug(">>> Entering GetStandardValuesExclusive(context={Context})", context);
+			Scope.LogDebug("<<< Exiting GetStandardValuesExclusive(context={Context})", context);
             return true;
         }
 
@@ -1345,6 +1439,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal FSharpCoreAssemblyReferenceProperties(AssemblyReferenceNode node, bool copyLocalDefault)
             : base(node, copyLocalDefault)
         {
+		Scope.LogDebug(">>> Entering FSharpCoreAssemblyReferenceProperties(node={Node},copyLocalDefault={CopyLocalDefault})", node, copyLocalDefault);
+		Scope.LogDebug("<<< Exiting FSharpCoreAssemblyReferenceProperties(node={Node},copyLocalDefault={CopyLocalDefault})", node, copyLocalDefault);
         }
 
         [SRCategoryAttribute(SR.Misc)]
@@ -1377,6 +1473,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal AssemblyReferenceProperties(AssemblyReferenceNode node, bool copyLocalDefault)
             : base(node, copyLocalDefault)
         {
+		Scope.LogDebug(">>> Entering AssemblyReferenceProperties(node={Node},copyLocalDefault={CopyLocalDefault})", node, copyLocalDefault);
+		Scope.LogDebug("<<< Exiting AssemblyReferenceProperties(node={Node},copyLocalDefault={CopyLocalDefault})", node, copyLocalDefault);
         }
 
         [SRCategoryAttribute(SR.Misc)]
@@ -1434,6 +1532,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ProjectReferencesProperties(ProjectReferenceNode node)
             : base(node, true)
         {
+		Scope.LogDebug(">>> Entering ProjectReferencesProperties(node={Node})", node);
+		Scope.LogDebug("<<< Exiting ProjectReferencesProperties(node={Node})", node);
         }
 
         public override string FullPath

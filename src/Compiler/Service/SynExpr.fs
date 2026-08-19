@@ -4,6 +4,7 @@ open System
 open FSharp.Compiler.SyntaxTrivia
 open FSharp.Compiler.Text
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SynExpr =
@@ -12,7 +13,9 @@ module SynExpr =
     /// Matches if the two values refer to the same object.
     [<return: Struct>]
     let inline (|Is|_|) (inner1: 'a) (inner2: 'a) =
+        capturingLogger.LogDebug(">>> Entering inline()")
         if obj.ReferenceEquals(inner1, inner2) then
+            capturingLogger.LogDebug("<<< Exiting inline()")
             ValueSome Is
         else
             ValueNone
@@ -152,7 +155,9 @@ module SynExpr =
 
     module Assoc =
         let ofPrecedence precedence =
+            capturingLogger.LogDebug(">>> Entering ofPrecedence(precedence={Precedence})", precedence)
             match precedence with
+                capturingLogger.LogDebug("<<< Exiting ofPrecedence(precedence={Precedence})", precedence)
             | Low -> Non
             | Set -> Non
             | ColonEquals -> Right
@@ -210,9 +215,14 @@ module SynExpr =
             match funcExpr with
             | SynExpr.LongIdent(longDotId = SynLongIdent(trivia = trivia)) ->
                 let rec tryPick =
+                    capturingLogger.LogDebug(">>> Entering tryPick()")
                     function
+                        capturingLogger.LogDebug("<<< Exiting tryPick()")
                     | [] -> ValueNone
-                    | Some(IdentTrivia.OriginalNotation op) :: _ -> ValueSome op
+                    | Some(IdentTrivia.OriginalNotation op) :: _ ->
+                      capturingLogger.LogDebug(">>> Entering rec()")
+                      capturingLogger.LogDebug("<<< Exiting rec()")
+                      ValueSome op
                     | _ :: rest -> tryPick rest
 
                 tryPick trivia
@@ -290,7 +300,9 @@ module SynExpr =
     /// x<y,y>z
     [<return: Struct>]
     let rec (|ConfusableWithTypeApp|_|) synExpr =
+        capturingLogger.LogDebug(">>> Entering rec()")
         match synExpr with
+            capturingLogger.LogDebug("<<< Exiting rec()")
         | SynExpr.Paren(expr = ConfusableWithTypeApp)
         | SynExpr.App(funcExpr = ConfusableWithTypeApp)
         | SynExpr.App(isInfix = true; funcExpr = FuncExpr.SymbolicOperator(Contains '>'); argExpr = ConfusableWithTypeApp) ->
@@ -301,7 +313,9 @@ module SynExpr =
             ValueSome ConfusableWithTypeApp
         | SynExpr.Tuple(exprs = exprs) ->
             let rec anyButLast =
+                capturingLogger.LogDebug(">>> Entering anyButLast()")
                 function
+                    capturingLogger.LogDebug("<<< Exiting anyButLast()")
                 | _ :: []
                 | [] -> ValueNone
                 | ConfusableWithTypeApp :: _ -> ValueSome ConfusableWithTypeApp
@@ -368,7 +382,10 @@ module SynExpr =
             function
             | SynExpr.DotGet(expr = expr)
             | SynExpr.DotIndexedGet(objectExpr = expr) -> loop expr
-            | SynExpr.App _ -> ValueSome NestedApp
+            | SynExpr.App _ ->
+              capturingLogger.LogDebug(">>> Entering loop(expr={Expr})", expr)
+              capturingLogger.LogDebug("<<< Exiting loop(expr={Expr})", expr)
+              ValueSome NestedApp
             | _ -> ValueNone
 
         loop expr
@@ -403,10 +420,14 @@ module SynExpr =
     module Dangling =
         /// Returns the first matching nested right-hand target expression, if any.
         let private dangling (target: SynExpr -> SynExpr option) =
+            capturingLogger.LogDebug(">>> Entering dangling(target={Target})", target)
             let (|Target|_|) = target
+            capturingLogger.LogDebug("<<< Exiting dangling(target={Target})", target)
 
             let rec loop expr =
+                capturingLogger.LogDebug(">>> Entering loop(expr={Expr})", expr)
                 match expr with
+                    capturingLogger.LogDebug("<<< Exiting loop(expr={Expr})", expr)
                 | Target expr -> ValueSome expr
                 | SynExpr.Tuple(isStruct = false; exprs = Last expr)
                 | SynExpr.App(argExpr = expr)
@@ -428,7 +449,10 @@ module SynExpr =
                 | SynExpr.TryWith(withCases = Last(SynMatchClause(resultExpr = expr)))
                 | SynExpr.TryFinally(finallyExpr = expr)
                 | SynExpr.Do(expr = expr)
-                | SynExpr.DoBang(expr = expr) -> loop expr
+                | SynExpr.DoBang(expr = expr) ->
+                  capturingLogger.LogDebug(">>> Entering loop(offsides={Offsides},lineNo={LineNo},startCol={StartCol})", offsides, lineNo, startCol)
+                  capturingLogger.LogDebug("<<< Exiting loop(offsides={Offsides},lineNo={LineNo},startCol={StartCol})", offsides, lineNo, startCol)
+                  loop expr
                 | _ -> ValueNone
 
             loop
@@ -507,21 +531,27 @@ module SynExpr =
                 | SynExpr.DotIndexedSet _
                 | SynExpr.DotNamedIndexedPropertySet _
                 | SynExpr.DotSet _
-                | SynExpr.NamedIndexedPropertySet _ as expr -> Some expr
+                | SynExpr.NamedIndexedPropertySet _ as expr ->
+                  capturingLogger.LogDebug(">>> Entering dangling(expr={Expr})", expr)
+                  capturingLogger.LogDebug("<<< Exiting dangling(expr={Expr})", expr)
+                  Some expr
                 | _ -> None)
 
     /// Indicates whether the expression with the given range
     /// includes indentation that would be invalid
     /// in context if it were not wrapped in parentheses.
     let containsSensitiveIndentation (getSourceLineStr: int -> string) outerOffsidesColumn (range: range) =
+        capturingLogger.LogDebug(">>> Entering containsSensitiveIndentation(getSourceLineStr={GetSourceLineStr})", getSourceLineStr)
         let startLine = range.StartLine
         let endLine = range.EndLine
 
+        capturingLogger.LogDebug("<<< Exiting containsSensitiveIndentation(getSourceLineStr={GetSourceLineStr})", getSourceLineStr)
         if startLine = endLine then
             range.StartColumn <= outerOffsidesColumn
         else
             let rec loop offsides lineNo (startCol: int) =
                 if lineNo <= endLine then
+                    capturingLogger.LogDebug("<<< Exiting loop(offsides={Offsides},lineNo={LineNo},startCol={StartCol})", offsides, lineNo, startCol)
                     let line = getSourceLineStr lineNo
 
                     match offsides with
@@ -541,9 +571,11 @@ module SynExpr =
 
                         if i >= 0 && i < offsidesCol then
                             let slice = line.AsSpan(i, min (offsidesCol - i) (line.Length - i))
+                            capturingLogger.LogDebug("loop(offsides={Offsides},lineNo={LineNo},startCol={StartCol}): slice → {Slice}", offsides, lineNo, startCol, slice)
                             let j = slice.IndexOfAnyExcept("*/%-+:^@><=!|$.?".AsSpan())
 
                             let lo = i + (if j >= 0 && slice[j] = ' ' then j else 0)
+                            capturingLogger.LogDebug("loop(offsides={Offsides},lineNo={LineNo},startCol={StartCol}): lo → {Lo}", offsides, lineNo, startCol, lo)
 
                             lo < offsidesCol - 1
                             || lo <= outerOffsidesColumn
@@ -551,6 +583,8 @@ module SynExpr =
                         else
                             loop offsides (lineNo + 1) 0
                 else
+                    capturingLogger.LogDebug(">>> Entering loop()")
+                    capturingLogger.LogDebug("<<< Exiting loop()")
                     false
 
             loop ValueNone startLine range.StartColumn
@@ -571,6 +605,7 @@ module SynExpr =
         | _ -> ValueNone
 
     let rec shouldBeParenthesizedInContext (getSourceLineStr: int -> string) path expr : bool =
+        capturingLogger.LogDebug(">>> Entering shouldBeParenthesizedInContext(getSourceLineStr={GetSourceLineStr})", getSourceLineStr)
         let shouldBeParenthesizedInContext = shouldBeParenthesizedInContext getSourceLineStr
         let containsSensitiveIndentation = containsSensitiveIndentation getSourceLineStr
 
@@ -610,6 +645,7 @@ module SynExpr =
             let (|TextContainsLetter|_|) (m: range) =
                 let line = getSourceLineStr m.StartLine
                 let span = line.AsSpan(m.StartColumn, m.EndColumn - m.StartColumn)
+                capturingLogger.LogDebug("shouldBeParenthesizedInContext(getSourceLineStr={GetSourceLineStr}): span → {Span}", getSourceLineStr, span)
 
                 if span.LastIndexOfAnyInRange('A', 'z') >= 0 then
                     Some TextContainsLetter
@@ -663,6 +699,7 @@ module SynExpr =
           SyntaxNode.SynExpr(SynExpr.Paren _) :: SyntaxNode.SynExpr(SynExpr.App(
               funcExpr = SynExpr.LongIdent _ | SynExpr.DotGet _ | SynExpr.Ident _)) :: _
         | InfixApp(Relational(OriginalNotation "="), _),
+        capturingLogger.LogDebug("shouldBeParenthesizedInContext(getSourceLineStr={GetSourceLineStr}): funcExpr → {FuncExpr}", getSourceLineStr, funcExpr)
           SyntaxNode.SynExpr(SynExpr.Tuple(isStruct = false)) :: SyntaxNode.SynExpr(SynExpr.Paren _) :: SyntaxNode.SynExpr(SynExpr.App(
               funcExpr = SynExpr.LongIdent _ | SynExpr.DotGet _ | SynExpr.Ident _)) :: _
         | SynExpr.Paren(expr = SynExpr.Tuple(isStruct = false)),
@@ -785,6 +822,7 @@ module SynExpr =
           SyntaxNode.SynExpr(SynExpr.Sequential(expr1 = SynExpr.Paren(expr = Is expr))) :: SyntaxNode.SynExpr(SynExpr.Sequential(
               expr1 = SynExpr.Paren(expr = other) | other)) :: _
         | UndentationSensitive,
+        capturingLogger.LogDebug("shouldBeParenthesizedInContext(getSourceLineStr={GetSourceLineStr}): expr1 → {Expr1}", getSourceLineStr, expr1)
           SyntaxNode.SynExpr(SynExpr.Sequential(expr1 = SynExpr.Paren(expr = Is expr); expr2 = other)) :: SyntaxNode.SynExpr(SynExpr.Sequential _) :: _
         | UndentationSensitive,
           SyntaxNode.SynExpr(SynExpr.Sequential(expr1 = SynExpr.Paren(expr = Is expr); expr2 = other)) :: SyntaxNode.SynExpr(SynExpr.ArrayOrListComputed _) :: _
@@ -869,13 +907,16 @@ module SynExpr =
         //     (f x)[z]
         //     (f(x))[z]
         //     x.M(y)[z]
+        capturingLogger.LogDebug("<<< Exiting shouldBeParenthesizedInContext(getSourceLineStr={GetSourceLineStr})", getSourceLineStr)
         //     M(x).N <- y
         | SynExpr.App _, SyntaxNode.SynExpr(SynExpr.App(argExpr = SynExpr.ArrayOrListComputed(isArray = false))) :: _ -> true
 
         | _, SyntaxNode.SynExpr(SynExpr.App _) :: path
         | _, SyntaxNode.SynExpr(OuterBinaryExpr expr (Dot, _)) :: SyntaxNode.SynExpr(SynExpr.App _) :: path when
             let rec appChainDependsOnDotOrPseudoDotPrecedence path =
+                capturingLogger.LogDebug(">>> Entering appChainDependsOnDotOrPseudoDotPrecedence(path={Path})", path)
                 match path with
+                    capturingLogger.LogDebug("<<< Exiting appChainDependsOnDotOrPseudoDotPrecedence(path={Path})", path)
                 | SyntaxNode.SynExpr(SynExpr.DotGet _) :: _
                 | SyntaxNode.SynExpr(SynExpr.DotLambda _) :: _
                 | SyntaxNode.SynExpr(SynExpr.DotIndexedGet _) :: _
@@ -936,6 +977,7 @@ module SynExpr =
         | inner, SyntaxNode.SynExpr outer :: outerPath ->
             let dangling expr =
                 match expr with
+                    capturingLogger.LogDebug("<<< Exiting dangling(expr={Expr})", expr)
                 | Dangling.Problematic subExpr ->
                     match outer with
                     | SynExpr.Tuple(exprs = exprs) -> not (obj.ReferenceEquals(subExpr, List.last exprs))
@@ -945,27 +987,38 @@ module SynExpr =
                 | _ -> false
 
             let problematic (exprRange: range) (delimiterRange: range) =
+                capturingLogger.LogDebug(">>> Entering problematic(exprRange={ExprRange})", exprRange)
                 exprRange.EndLine = delimiterRange.EndLine
+                capturingLogger.LogDebug("problematic(exprRange={ExprRange}): exprRange.EndLine → {Arg1}", exprRange, exprRange.EndLine)
+                capturingLogger.LogDebug("<<< Exiting problematic(exprRange={ExprRange})", exprRange)
                 && exprRange.EndColumn < delimiterRange.StartColumn
 
             let anyProblematic matchOrTryRange clauses =
+                capturingLogger.LogDebug(">>> Entering anyProblematic(matchOrTryRange={MatchOrTryRange},clauses={Clauses})", matchOrTryRange, clauses)
                 let rec loop =
                     function
+                        capturingLogger.LogDebug("<<< Exiting loop()")
                     | [] -> false
                     | SynMatchClause(whenExpr = Some(SynExpr.Paren(expr = Dangling.ArrowSensitive _ & Is inner))) :: _ -> true
                     | SynMatchClause(trivia = trivia) :: clauses ->
                         trivia.BarRange |> Option.exists (problematic matchOrTryRange)
                         || trivia.ArrowRange |> Option.exists (problematic matchOrTryRange)
+                        capturingLogger.LogDebug(">>> Entering loop(recordFields={RecordFields})", recordFields)
+                        capturingLogger.LogDebug("loop(recordFields={RecordFields}): fieldName → {FieldName}", recordFields, fieldName)
                         || loop clauses
 
                 loop clauses
 
             let innerBindingsWouldShadowOuter expr1 (expr2: SynExpr) =
+                capturingLogger.LogDebug(">>> Entering innerBindingsWouldShadowOuter(expr1={Expr1},expr2={Expr2})", expr1, expr2)
                 let identsBoundInInner =
+                    capturingLogger.LogDebug(">>> Entering identsBoundInInner()")
                     (Set.empty, [ SyntaxNode.SynExpr expr1 ])
                     ||> SyntaxNodes.fold (fun idents _path node ->
                         match node with
-                        | SyntaxNode.SynPat(SynPat.Named(ident = SynIdent(ident = ident))) -> idents.Add ident.idText
+                        | SyntaxNode.SynPat(SynPat.Named(ident = SynIdent(ident = ident))) ->
+                          capturingLogger.LogDebug("<<< Exiting identsBoundInInner()")
+                          idents.Add ident.idText
                         | _ -> idents)
 
                 if identsBoundInInner.IsEmpty then
@@ -1025,7 +1078,9 @@ module SynExpr =
             //     | _ -> ()
             | _, Dangling.ArrowSensitive dangling when
                 let rec ancestralTrailingArrow path =
+                    capturingLogger.LogDebug(">>> Entering ancestralTrailingArrow(path={Path})", path)
                     match path with
+                        capturingLogger.LogDebug("<<< Exiting ancestralTrailingArrow(path={Path})", path)
                     | SyntaxNode.SynMatchClause _ :: _ -> shouldBeParenthesizedInContext path dangling
 
                     | SyntaxNode.SynExpr(SynExpr.Tuple _) :: path
@@ -1117,6 +1172,7 @@ module SynExpr =
 
             | SynExpr.Record(recordFields = recordFields), Dangling.Problematic _ ->
                 let rec loop recordFields =
+                    capturingLogger.LogDebug(">>> Entering loop(recordFields={RecordFields})", recordFields)
                     match recordFields with
                     | [] -> false
                     | SynExprRecordFieldOrSpread.Field(
@@ -1155,7 +1211,9 @@ module SynExpr =
 
             | OuterBinaryExpr inner (outerPrecedence, side), InnerBinaryExpr innerPrecedence ->
                 let ambiguous =
+                    capturingLogger.LogDebug(">>> Entering ambiguous()")
                     match compare outerPrecedence innerPrecedence with
+                        capturingLogger.LogDebug("<<< Exiting ambiguous()")
                     | 0 ->
                         match side, Assoc.ofPrecedence innerPrecedence with
                         | Non, _

@@ -14,20 +14,25 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let mkIComparableCompareToSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkIComparableCompareToSlotSig(g={G})", g)
     TSlotSig("CompareTo", g.mk_IComparable_ty, [], [], [ [ TSlotParam(Some("obj"), g.obj_ty_withNulls, false, false, false, []) ] ], Some g.int_ty)
 
 let mkGenericIComparableCompareToSlotSig (g: TcGlobals) ty =
+    capturingLogger.LogDebug(">>> Entering mkGenericIComparableCompareToSlotSig(g={G})", g)
     TSlotSig(
         "CompareTo",
         (mkWoNullAppTy g.system_GenericIComparable_tcref [ ty ]),
         [],
         [],
         [ [ TSlotParam(Some("obj"), ty, false, false, false, []) ] ],
+        capturingLogger.LogDebug("<<< Exiting mkGenericIComparableCompareToSlotSig(g={G})", g)
         Some g.int_ty
     )
 
 let mkIStructuralComparableCompareToSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkIStructuralComparableCompareToSlotSig(g={G})", g)
     TSlotSig(
         "CompareTo",
         g.mk_IStructuralComparable_ty,
@@ -38,20 +43,24 @@ let mkIStructuralComparableCompareToSlotSig (g: TcGlobals) =
                 TSlotParam(None, (mkRefTupledTy g [ g.obj_ty_withNulls; g.IComparer_ty ]), false, false, false, [])
             ]
         ],
+        capturingLogger.LogDebug("<<< Exiting mkIStructuralComparableCompareToSlotSig(g={G})", g)
         Some g.int_ty
     )
 
 let mkGenericIEquatableEqualsSlotSig (g: TcGlobals) ty =
+    capturingLogger.LogDebug(">>> Entering mkGenericIEquatableEqualsSlotSig(g={G})", g)
     TSlotSig(
         "Equals",
         (mkWoNullAppTy g.system_GenericIEquatable_tcref [ ty ]),
         [],
         [],
         [ [ TSlotParam(Some("obj"), ty, false, false, false, []) ] ],
+        capturingLogger.LogDebug("<<< Exiting mkGenericIEquatableEqualsSlotSig(g={G})", g)
         Some g.bool_ty
     )
 
 let mkIStructuralEquatableEqualsSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkIStructuralEquatableEqualsSlotSig(g={G})", g)
     TSlotSig(
         "Equals",
         g.mk_IStructuralEquatable_ty,
@@ -62,26 +71,32 @@ let mkIStructuralEquatableEqualsSlotSig (g: TcGlobals) =
                 TSlotParam(None, (mkRefTupledTy g [ g.obj_ty_withNulls; g.IEqualityComparer_ty ]), false, false, false, [])
             ]
         ],
+        capturingLogger.LogDebug("<<< Exiting mkIStructuralEquatableEqualsSlotSig(g={G})", g)
         Some g.bool_ty
     )
 
 let mkIStructuralEquatableGetHashCodeSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkIStructuralEquatableGetHashCodeSlotSig(g={G})", g)
     TSlotSig(
         "GetHashCode",
         g.mk_IStructuralEquatable_ty,
         [],
         [],
         [ [ TSlotParam(None, g.IEqualityComparer_ty, false, false, false, []) ] ],
+        capturingLogger.LogDebug("<<< Exiting mkIStructuralEquatableGetHashCodeSlotSig(g={G})", g)
         Some g.int_ty
     )
 
 let mkGetHashCodeSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkGetHashCodeSlotSig(g={G})", g)
     TSlotSig("GetHashCode", g.obj_ty_noNulls, [], [], [ [] ], Some g.int_ty)
 
 let mkEqualsSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkEqualsSlotSig(g={G})", g)
     TSlotSig("Equals", g.obj_ty_noNulls, [], [], [ [ TSlotParam(Some("obj"), g.obj_ty_withNulls, false, false, false, []) ] ], Some g.bool_ty)
 
 let mkToStringSlotSig (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkToStringSlotSig(g={G})", g)
     TSlotSig("ToString", g.obj_ty_noNulls, [], [], [ [] ], Some g.string_ty)
 
 //-------------------------------------------------------------------------
@@ -89,39 +104,51 @@ let mkToStringSlotSig (g: TcGlobals) =
 //-------------------------------------------------------------------------
 
 let mkThisTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkThisTy(g={G},ty={Ty})", g, ty)
     if isStructTy g ty then mkByrefTy g ty else ty
 
 let mkCompareObjTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkCompareObjTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.obj_ty_withNulls g.int_ty)
 
 let mkCompareTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkCompareTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g ty g.int_ty)
 
 let mkCompareWithComparerTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkCompareWithComparerTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g (mkRefTupledTy g [ g.obj_ty_withNulls; g.IComparer_ty ]) g.int_ty)
 
 let mkEqualsObjTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkEqualsObjTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.obj_ty_withNulls g.bool_ty)
 
 let mkEqualsTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkEqualsTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g ty g.bool_ty)
 
 let mkEqualsWithComparerTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkEqualsWithComparerTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g (mkRefTupledTy g [ g.obj_ty_withNulls; g.IEqualityComparer_ty ]) g.bool_ty)
 
 let mkEqualsWithComparerTyExact g ty =
+    capturingLogger.LogDebug(">>> Entering mkEqualsWithComparerTyExact(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g (mkRefTupledTy g [ ty; g.IEqualityComparer_ty ]) g.bool_ty)
 
 let mkHashTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkHashTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.unit_ty g.int_ty)
 
 let mkToStringTy (g: TcGlobals, ty: TType) =
+    capturingLogger.LogDebug(">>> Entering mkToStringTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.unit_ty g.string_ty)
 
 let mkHashWithComparerTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkHashWithComparerTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.IEqualityComparer_ty g.int_ty)
 
 let mkIsCaseTy g ty =
+    capturingLogger.LogDebug(">>> Entering mkIsCaseTy(g={G},ty={Ty})", g, ty)
     mkFunTy g (mkThisTy g ty) (mkFunTy g g.unit_ty g.bool_ty)
 
 //-------------------------------------------------------------------------
@@ -129,6 +156,7 @@ let mkIsCaseTy g ty =
 //-------------------------------------------------------------------------
 
 let mkRelBinOp (g: TcGlobals) op m e1 e2 =
+    capturingLogger.LogDebug(">>> Entering mkRelBinOp(g={G})", g)
     mkAsmExpr ([ op ], [], [ e1; e2 ], [ g.bool_ty ], m)
 
 let mkClt g m e1 e2 = mkRelBinOp g AI_clt m e1 e2
@@ -143,10 +171,13 @@ let mkCgt g m e1 e2 = mkRelBinOp g AI_cgt m e1 e2
 // IStructuralComparable objects (Eg, Calling CompareTo(obj o, IComparer comp))
 
 let mkILLangPrimTy (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkILLangPrimTy(g={G})", g)
     mkILNonGenericBoxedTy g.tcref_LanguagePrimitives.CompiledRepresentationForNamedType
 
 let mkILCallGetComparer (g: TcGlobals) m =
+    capturingLogger.LogDebug(">>> Entering mkILCallGetComparer(g={G})", g)
     let ty =
+        capturingLogger.LogDebug(">>> Entering ty()")
         mkILNonGenericBoxedTy g.tcref_System_Collections_IComparer.CompiledRepresentationForNamedType
 
     let mspec =
@@ -155,10 +186,12 @@ let mkILCallGetComparer (g: TcGlobals) m =
     mkAsmExpr ([ mkNormalCall mspec ], [], [], [ g.IComparer_ty ], m)
 
 let mkILCallGetEqualityComparer (g: TcGlobals) m =
+    capturingLogger.LogDebug(">>> Entering mkILCallGetEqualityComparer(g={G})", g)
     let ty =
         mkILNonGenericBoxedTy g.tcref_System_Collections_IEqualityComparer.CompiledRepresentationForNamedType
 
     let mspec =
+        capturingLogger.LogDebug(">>> Entering mspec()")
         mkILNonGenericStaticMethSpecInTy (mkILLangPrimTy g, "get_GenericEqualityComparer", [], ty)
 
     mkAsmExpr ([ mkNormalCall mspec ], [], [], [ g.IEqualityComparer_ty ], m)
@@ -166,19 +199,25 @@ let mkILCallGetEqualityComparer (g: TcGlobals) m =
 let mkThisVar g m ty = mkCompGenLocal m "this" (mkThisTy g ty)
 
 let mkShl g m acce n =
+    capturingLogger.LogDebug(">>> Entering mkShl(g={G},m={M},acce={Acce},n={N})", g, m, acce, n)
     mkAsmExpr ([ AI_shl ], [], [ acce; mkInt g m n ], [ g.int_ty ], m)
 
 let mkShr g m acce n =
+    capturingLogger.LogDebug(">>> Entering mkShr(g={G},m={M},acce={Acce},n={N})", g, m, acce, n)
     mkAsmExpr ([ AI_shr ], [], [ acce; mkInt g m n ], [ g.int_ty ], m)
 
 let mkAdd (g: TcGlobals) m e1 e2 =
+    capturingLogger.LogDebug(">>> Entering mkAdd(g={G})", g)
     mkAsmExpr ([ AI_add ], [], [ e1; e2 ], [ g.int_ty ], m)
 
 let mkAddToHashAcc g m e accv acce =
+    capturingLogger.LogDebug(">>> Entering mkAddToHashAcc(g={G},m={M},e={E},accv={Accv},acce={Acce})", g, m, e, accv, acce)
     mkValSet m accv (mkAdd g m (mkInt g m 0x9e3779b9) (mkAdd g m e (mkAdd g m (mkShl g m acce 6) (mkShr g m acce 2))))
 
 let mkCombineHashGenerators g m exprs accv acce =
+    capturingLogger.LogDebug(">>> Entering mkCombineHashGenerators(g={G},m={M},exprs={Exprs},accv={Accv},acce={Acce})", g, m, exprs, accv, acce)
     (acce, exprs)
+    capturingLogger.LogDebug("<<< Exiting mkCombineHashGenerators(g={G},m={M},exprs={Exprs},accv={Accv},acce={Acce})", g, m, exprs, accv, acce)
     ||> List.fold (fun tm e -> mkCompGenSequential m (mkAddToHashAcc g m e accv acce) tm)
 
 //-------------------------------------------------------------------------
@@ -188,19 +227,25 @@ let mkCombineHashGenerators g m exprs accv acce =
 let mkThatAddrLocal g m ty = mkCompGenLocal m "obj" (mkThisTy g ty)
 
 let mkThatAddrLocalIfNeeded g m tcve ty =
+    capturingLogger.LogDebug(">>> Entering mkThatAddrLocalIfNeeded(g={G},m={M},tcve={Tcve},ty={Ty})", g, m, tcve, ty)
     if isStructTy g ty then
+        capturingLogger.LogDebug("<<< Exiting mkThatAddrLocalIfNeeded(g={G},m={M},tcve={Tcve},ty={Ty})", g, m, tcve, ty)
         let thataddrv, thataddre = mkCompGenLocal m "obj" (mkThisTy g ty)
         Some thataddrv, thataddre
     else
         None, tcve
 
 let mkThisVarThatVar g m ty =
+    capturingLogger.LogDebug(">>> Entering mkThisVarThatVar(g={G},m={M},ty={Ty})", g, m, ty)
     let thisv, thise = mkThisVar g m ty
     let thataddrv, thataddre = mkThatAddrLocal g m ty
+    capturingLogger.LogDebug("<<< Exiting mkThisVarThatVar(g={G},m={M},ty={Ty})", g, m, ty)
     thisv, thataddrv, thise, thataddre
 
 let mkThatVarBind g m ty thataddrv expr =
+    capturingLogger.LogDebug(">>> Entering mkThatVarBind(g={G},m={M},ty={Ty},thataddrv={Thataddrv},expr={Expr})", g, m, ty, thataddrv, expr)
     if isStructTy g ty then
+        capturingLogger.LogDebug("<<< Exiting mkThatVarBind(g={G},m={M},ty={Ty},thataddrv={Thataddrv},expr={Expr})", g, m, ty, thataddrv, expr)
         let thatv2, _ = mkMutableCompGenLocal m "obj" ty
         thatv2, mkCompGenLet m thataddrv (mkValAddr m false (mkLocalValRef thatv2)) expr
     else
@@ -212,17 +257,22 @@ let mkBindThatAddr g m ty thataddrv thatv thate expr =
         mkCompGenLet m thataddrv (mkValAddr m false (mkLocalValRef thatv)) expr
     else
         // let thataddrv = that
+        capturingLogger.LogDebug("<<< Exiting mkBindThatAddr(g={G},m={M},ty={Ty},thataddrv={Thataddrv},thatv={Thatv},thate={Thate},expr={Expr})", g, m, ty, thataddrv, thatv, thate, expr)
         mkCompGenLet m thataddrv thate expr
 
 let mkBindThatAddrIfNeeded m thataddrvOpt thatv expr =
+    capturingLogger.LogDebug(">>> Entering mkBindThatAddrIfNeeded(m={M},thataddrvOpt={ThataddrvOpt},thatv={Thatv},expr={Expr})", m, thataddrvOpt, thatv, expr)
     match thataddrvOpt with
+        capturingLogger.LogDebug("<<< Exiting mkBindThatAddrIfNeeded(m={M},thataddrvOpt={ThataddrvOpt},thatv={Thatv},expr={Expr})", m, thataddrvOpt, thatv, expr)
     | None -> expr
     | Some thataddrv ->
         // let thataddrv = &thatv
         mkCompGenLet m thataddrv (mkValAddr m false (mkLocalValRef thatv)) expr
 
 let mkCompareTestConjuncts g m exprs =
+    capturingLogger.LogDebug(">>> Entering mkCompareTestConjuncts(g={G},m={M},exprs={Exprs})", g, m, exprs)
     match List.tryFrontAndBack exprs with
+        capturingLogger.LogDebug("<<< Exiting mkCompareTestConjuncts(g={G},m={M},exprs={Exprs})", g, m, exprs)
     | None -> mkZero g m
     | Some(a, b) ->
         (a, b)
@@ -242,38 +292,52 @@ let mkCompareTestConjuncts g m exprs =
                     (mkCond DebugPointAtBinding.NoneAtSticky m g.int_ty (mkCgt g m ne (mkZero g m)) ne acc)))
 
 let mkEqualsTestConjuncts g m exprs =
+    capturingLogger.LogDebug(">>> Entering mkEqualsTestConjuncts(g={G},m={M},exprs={Exprs})", g, m, exprs)
     match List.tryFrontAndBack exprs with
+        capturingLogger.LogDebug("<<< Exiting mkEqualsTestConjuncts(g={G},m={M},exprs={Exprs})", g, m, exprs)
     | None -> mkOne g m
     | Some(a, b) -> List.foldBack (fun e acc -> mkCond DebugPointAtBinding.NoneAtSticky m g.bool_ty e acc (mkFalse g m)) a b
 
 let mkMinimalTy (g: TcGlobals) (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering mkMinimalTy(g={G})", g)
     if tcref.Deref.IsFSharpException then
+        capturingLogger.LogDebug("<<< Exiting mkMinimalTy(g={G})", g)
         [], g.exn_ty
     else
         generalizeTyconRef g tcref
 
 // check for nulls
 let mkBindNullComparison g m thise thate expr =
+    capturingLogger.LogDebug(">>> Entering mkBindNullComparison(g={G},m={M},thise={Thise},thate={Thate},expr={Expr})", g, m, thise, thate, expr)
+    capturingLogger.LogDebug("mkBindNullComparison(g={G},m={M},thise={Thise},thate={Thate},expr={Expr}): expr → {Expr1}", g, m, thise, thate, expr, expr)
     let expr = mkNonNullCond g m g.int_ty thate expr (mkOne g m)
+    capturingLogger.LogDebug("<<< Exiting mkBindNullComparison(g={G},m={M},thise={Thise},thate={Thate},expr={Expr})", g, m, thise, thate, expr)
 
     let expr =
+        capturingLogger.LogDebug("<<< Exiting expr()")
         mkNonNullCond g m g.int_ty thise expr (mkNonNullCond g m g.int_ty thate (mkMinusOne g m) (mkZero g m))
 
     expr
 
 let mkBindThisNullEquals g m thise thate expr =
+    capturingLogger.LogDebug(">>> Entering mkBindThisNullEquals(g={G},m={M},thise={Thise},thate={Thate},expr={Expr})", g, m, thise, thate, expr)
     let expr =
         mkNonNullCond g m g.bool_ty thise expr (mkNonNullCond g m g.int_ty thate (mkFalse g m) (mkTrue g m))
 
     expr
 
 let mkBindThatNullEquals g m thise thate expr =
+    capturingLogger.LogDebug(">>> Entering mkBindThatNullEquals(g={G},m={M},thise={Thise},thate={Thate},expr={Expr})", g, m, thise, thate, expr)
     let expr = mkNonNullCond g m g.bool_ty thate expr (mkFalse g m)
     let expr = mkBindThisNullEquals g m thise thate expr
+    capturingLogger.LogDebug("<<< Exiting mkBindThatNullEquals(g={G},m={M},thise={Thise},thate={Thate},expr={Expr})", g, m, thise, thate, expr)
     expr
 
 let mkBindNullHash g m thise expr =
+    capturingLogger.LogDebug(">>> Entering mkBindNullHash(g={G},m={M},thise={Thise},expr={Expr})", g, m, thise, expr)
+    capturingLogger.LogDebug("mkBindNullHash(g={G},m={M},thise={Thise},expr={Expr}): expr → {Expr1}", g, m, thise, expr, expr)
     let expr = mkNonNullCond g m g.int_ty thise expr (mkZero g m)
+    capturingLogger.LogDebug("<<< Exiting mkBindNullHash(g={G},m={M},thise={Thise},expr={Expr})", g, m, thise, expr)
     expr
 
 /// Build the comparison implementation for a record type
@@ -285,9 +349,11 @@ let mkRecdCompare g tcref (tycon: Tycon) =
     let compe = mkILCallGetComparer g m
 
     let mkTest (fspec: RecdField) =
+        capturingLogger.LogDebug(">>> Entering mkTest(fspec={Fspec})", fspec)
         let fref = tcref.MakeNestedRecdFieldRef fspec
         let m = fref.Range
 
+        capturingLogger.LogDebug("<<< Exiting mkTest(fspec={Fspec})", fspec)
         mkCallGenericComparisonWithComparerOuter
             g
             m
@@ -305,14 +371,17 @@ let mkRecdCompare g tcref (tycon: Tycon) =
             mkBindNullComparison g m thise thataddre expr
 
     let thatv, expr = mkThatVarBind g m ty thataddrv expr
+    capturingLogger.LogDebug("<<< Exiting mkRecdCompare(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     thisv, thatv, expr
 
 /// Build the comparison implementation for a record type when parameterized by a comparer
 let mkRecdCompareWithComparer g tcref (tycon: Tycon) (_thisv, thise) (_, thate) compe =
+    capturingLogger.LogDebug(">>> Entering mkRecdCompareWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let fields = tycon.AllInstanceFieldsAsList
     let tinst, ty = mkMinimalTy g tcref
     let tcv, tce = mkCompGenLocal m "objTemp" ty // let tcv = thate
+    capturingLogger.LogDebug("<<< Exiting mkRecdCompareWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let thataddrv, thataddre = mkThatAddrLocal g m ty // let thataddrv = &tcv, if a struct
 
     let mkTest (fspec: RecdField) =
@@ -342,9 +411,11 @@ let mkRecdCompareWithComparer g tcref (tycon: Tycon) (_thisv, thise) (_, thate) 
 
 /// Build the .Equals(that) equality implementation wrapper for a record type
 let mkRecdEquality g tcref (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering mkRecdEquality(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let fields = tycon.AllInstanceFieldsAsList
     let tinst, ty = mkMinimalTy g tcref
+    capturingLogger.LogDebug("<<< Exiting mkRecdEquality(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let thisv, thataddrv, thise, thataddre = mkThisVarThatVar g m ty
 
     let mkTest (fspec: RecdField) =
@@ -371,9 +442,11 @@ let mkRecdEquality g tcref (tycon: Tycon) =
 
 /// Build the equality implementation for a record type when parameterized by a comparer
 let mkRecdEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, thate) compe isexact =
+    capturingLogger.LogDebug(">>> Entering mkRecdEqualityWithComparer(g={G},tcref={Tcref},tycon={Tycon},thise={Thise},thatobje={Thatobje})", g, tcref, tycon, thise, thatobje)
     let m = tycon.Range
     let fields = tycon.AllInstanceFieldsAsList
     let tinst, ty = mkMinimalTy g tcref
+    capturingLogger.LogDebug("<<< Exiting mkRecdEqualityWithComparer(g={G},tcref={Tcref},tycon={Tycon},thise={Thise},thatobje={Thatobje})", g, tcref, tycon, thise, thatobje)
     let thataddrv, thataddre = mkThatAddrLocal g m ty
 
     let mkTest (fspec: RecdField) =
@@ -396,9 +469,12 @@ let mkRecdEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, tha
         if isexact then 
             expr
         else
+            capturingLogger.LogDebug(">>> Entering expr()")
+            capturingLogger.LogDebug("<<< Exiting expr()")
             mkIsInstConditional g m ty thatobje thatv expr (mkFalse g m)
 
     let expr =
+        capturingLogger.LogDebug(">>> Entering expr()")
         if tycon.IsStructOrEnumTycon then
             expr
         else
@@ -411,8 +487,10 @@ let mkRecdEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, tha
 
 /// Build the equality implementation for an exception definition
 let mkExnEquality (g: TcGlobals) exnref (exnc: Tycon) =
+    capturingLogger.LogDebug(">>> Entering mkExnEquality(g={G})", g)
     let m = exnc.Range
     let thatv, thate = mkCompGenLocal m "obj" g.exn_ty
+    capturingLogger.LogDebug("<<< Exiting mkExnEquality(g={G})", g)
     let thisv, thise = mkThisVar g m g.exn_ty
 
     let mkTest i (rfield: RecdField) =
@@ -421,6 +499,8 @@ let mkExnEquality (g: TcGlobals) exnref (exnc: Tycon) =
             m
             rfield.FormalType
             (mkExnCaseFieldGet (thise, exnref, i, m))
+            capturingLogger.LogDebug(">>> Entering mkTest(i={I},rfield={Rfield})", i, rfield)
+            capturingLogger.LogDebug("<<< Exiting mkTest(i={I},rfield={Rfield})", i, rfield)
             (mkExnCaseFieldGet (thate, exnref, i, m))
 
     let expr = mkEqualsTestConjuncts g m (List.mapi mkTest exnc.AllInstanceFieldsAsList)
@@ -431,6 +511,7 @@ let mkExnEquality (g: TcGlobals) exnref (exnc: Tycon) =
         let cases =
             [
                 mkCase (DecisionTreeTest.IsInst(g.exn_ty, mkWoNullAppTy exnref []), mbuilder.AddResultTarget(expr))
+            capturingLogger.LogDebug("<<< Exiting cases()")
             ]
 
         let dflt = Some(mbuilder.AddResultTarget(mkFalse g m))
@@ -442,16 +523,22 @@ let mkExnEquality (g: TcGlobals) exnref (exnc: Tycon) =
 
 /// Build the equality implementation for an exception definition when parameterized by a comparer
 let mkExnEqualityWithComparer g exnref (exnc: Tycon) thise thatobje (thatv, thate) compe isexact =
+    capturingLogger.LogDebug(">>> Entering mkExnEqualityWithComparer(g={G},exnref={Exnref},exnc={Exnc},thise={Thise},thatobje={Thatobje})", g, exnref, exnc, thise, thatobje)
     let m = exnc.Range
+    capturingLogger.LogDebug("<<< Exiting mkExnEqualityWithComparer(g={G},exnref={Exnref},exnc={Exnc},thise={Thise},thatobje={Thatobje})", g, exnref, exnc, thise, thatobje)
     let thataddrv, thataddre = mkThatAddrLocal g m g.exn_ty
 
     let mkTest i (rfield: RecdField) =
+        capturingLogger.LogDebug(">>> Entering mkTest(i={I},rfield={Rfield})", i, rfield)
         mkCallGenericEqualityWithComparerOuter
+        capturingLogger.LogDebug("<<< Exiting mkTest(i={I},rfield={Rfield})", i, rfield)
             g
             m
             rfield.FormalType
             compe
             (mkExnCaseFieldGet (thise, exnref, i, m))
+            capturingLogger.LogDebug(">>> Entering mkTest(thise={Thise},thataddre={Thataddre},j={J},fld={Fld})", thise, thataddre, j, fld)
+            capturingLogger.LogDebug("<<< Exiting mkTest(thise={Thise},thataddre={Thataddre},j={J},fld={Fld})", thise, thataddre, j, fld)
             (mkExnCaseFieldGet (thataddre, exnref, i, m))
 
     let expr = mkEqualsTestConjuncts g m (List.mapi mkTest exnc.AllInstanceFieldsAsList)
@@ -489,12 +576,14 @@ let mkExnEqualityWithComparer g exnref (exnc: Tycon) thise thatobje (thatv, that
 
 /// Build the comparison implementation for a union type
 let mkUnionCompare g tcref (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering mkUnionCompare(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let ucases = tycon.UnionCasesAsList
     let tinst, ty = mkMinimalTy g tcref
     let thisv, thataddrv, thise, thataddre = mkThisVarThatVar g m ty
     let thistagv, thistage = mkCompGenLocal m "thisTag" g.int_ty
     let thattagv, thattage = mkCompGenLocal m "thatTag" g.int_ty
+    capturingLogger.LogDebug("<<< Exiting mkUnionCompare(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let compe = mkILCallGetComparer g m
 
     let expr =
@@ -509,7 +598,9 @@ let mkUnionCompare g tcref (tycon: Tycon) =
                 None
             else
                 let mkTest thise thataddre j (fld: RecdField) =
+                    capturingLogger.LogDebug(">>> Entering mkTest(thise={Thise},thataddre={Thataddre},j={J},fld={Fld})", thise, thataddre, j, fld)
                     mkCallGenericComparisonWithComparerOuter
+                    capturingLogger.LogDebug("<<< Exiting mkTest(thise={Thise},thataddre={Thataddre},j={J},fld={Fld})", thise, thataddre, j, fld)
                         g
                         m
                         fld.FormalType
@@ -518,7 +609,9 @@ let mkUnionCompare g tcref (tycon: Tycon) =
                         (mkUnionCaseFieldGetProvenViaExprAddr (thataddre, cref, tinst, j, m))
 
                 let test =
+                    capturingLogger.LogDebug(">>> Entering test()")
                     if cref.Tycon.IsStructOrEnumTycon then
+                        capturingLogger.LogDebug("<<< Exiting test()")
                         mkCompareTestConjuncts g m (List.mapi (mkTest thise thataddre) rfields)
                     else
                         let thisucv, thisucve = mkCompGenLocal m "thisCast" (mkProvenUnionCaseTy cref tinst)
@@ -532,6 +625,7 @@ let mkUnionCompare g tcref (tycon: Tycon) =
                                 m
                                 thatucv
                                 (mkUnionCaseProof (thataddre, cref, tinst, m))
+                                capturingLogger.LogDebug("<<< Exiting mkCase(ucase={Ucase})", ucase)
                                 (mkCompareTestConjuncts g m (List.mapi (mkTest thisucve thatucve) rfields)))
 
                 Some(mkCase (DecisionTreeTest.UnionCase(cref, tinst), mbuilder.AddResultTarget(test)))
@@ -551,6 +645,7 @@ let mkUnionCompare g tcref (tycon: Tycon) =
                 if isNil nullary then
                     None
                 else
+                    capturingLogger.LogDebug("<<< Exiting dflt()")
                     Some(mbuilder.AddResultTarget(mkZero g m))
 
             let dtree = TDSwitch(thise, cases, dflt, m)
@@ -562,7 +657,9 @@ let mkUnionCompare g tcref (tycon: Tycon) =
         else
 
             let tagsEqTested =
+                capturingLogger.LogDebug(">>> Entering tagsEqTested()")
                 mkCond
+                capturingLogger.LogDebug("<<< Exiting tagsEqTested()")
                     DebugPointAtBinding.NoneAtSticky
                     m
                     g.int_ty
@@ -587,12 +684,14 @@ let mkUnionCompare g tcref (tycon: Tycon) =
 
 /// Build the comparison implementation for a union type when parameterized by a comparer
 let mkUnionCompareWithComparer g tcref (tycon: Tycon) (_thisv, thise) (_thatobjv, thatcaste) compe =
+    capturingLogger.LogDebug(">>> Entering mkUnionCompareWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let ucases = tycon.UnionCasesAsList
     let tinst, ty = mkMinimalTy g tcref
     let tcv, tce = mkCompGenLocal m "objTemp" ty // let tcv = (thatobj :?> ty)
     let thataddrvOpt, thataddre = mkThatAddrLocalIfNeeded g m tce ty // let thataddrv = &tcv if struct, otherwise thataddre is just tce
     let thistagv, thistage = mkCompGenLocal m "thisTag" g.int_ty
+    capturingLogger.LogDebug("<<< Exiting mkUnionCompareWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let thattagv, thattage = mkCompGenLocal m "thatTag" g.int_ty
 
     let expr =
@@ -621,9 +720,11 @@ let mkUnionCompareWithComparer g tcref (tycon: Tycon) (_thisv, thise) (_thatobjv
                         mkCompareTestConjuncts g m (List.mapi (mkTest thise thataddre) rfields)
                     else
                         let thisucv, thisucve =
+                            capturingLogger.LogDebug(">>> Entering thisucv(thisucve={Thisucve})", thisucve)
                             mkCompGenLocal m "thisCastu" (mkProvenUnionCaseTy cref tinst)
 
                         let thatucv, thatucve =
+                            capturingLogger.LogDebug(">>> Entering thatucv(thatucve={Thatucve})", thatucve)
                             mkCompGenLocal m "thatCastu" (mkProvenUnionCaseTy cref tinst)
 
                         mkCompGenLet
@@ -690,11 +791,13 @@ let mkUnionCompareWithComparer g tcref (tycon: Tycon) (_thisv, thise) (_thatobjv
 
 /// Build the equality implementation for a union type
 let mkUnionEquality g tcref (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering mkUnionEquality(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let ucases = tycon.UnionCasesAsList
     let tinst, ty = mkMinimalTy g tcref
     let thisv, thataddrv, thise, thataddre = mkThisVarThatVar g m ty
     let thistagv, thistage = mkCompGenLocal m "thisTag" g.int_ty
+    capturingLogger.LogDebug("<<< Exiting mkUnionEquality(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let thattagv, thattage = mkCompGenLocal m "thatTag" g.int_ty
 
     let expr =
@@ -732,6 +835,7 @@ let mkUnionEquality g tcref (tycon: Tycon) =
                                 m
                                 thatucv
                                 (mkUnionCaseProof (thataddre, cref, tinst, m))
+                                capturingLogger.LogDebug(">>> Entering mkCase(ucase={Ucase})", ucase)
                                 (mkEqualsTestConjuncts g m (List.mapi (mkTest thisucve thatucve) rfields)))
 
                 Some(mkCase (DecisionTreeTest.UnionCase(cref, tinst), mbuilder.AddResultTarget(test)))
@@ -783,22 +887,26 @@ let mkUnionEquality g tcref (tycon: Tycon) =
 
 /// Build the equality implementation for a union type when parameterized by a comparer
 let mkUnionEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, thate) compe isexact =
+    capturingLogger.LogDebug(">>> Entering mkUnionEqualityWithComparer(g={G},tcref={Tcref},tycon={Tycon},thise={Thise},thatobje={Thatobje})", g, tcref, tycon, thise, thatobje)
     let m = tycon.Range
     let ucases = tycon.UnionCasesAsList
     let tinst, ty = mkMinimalTy g tcref
     let thistagv, thistage = mkCompGenLocal m "thisTag" g.int_ty
     let thattagv, thattage = mkCompGenLocal m "thatTag" g.int_ty
+    capturingLogger.LogDebug("<<< Exiting mkUnionEqualityWithComparer(g={G},tcref={Tcref},tycon={Tycon},thise={Thise},thatobje={Thatobje})", g, tcref, tycon, thise, thatobje)
     let thataddrv, thataddre = mkThatAddrLocal g m ty
 
     let expr =
         let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m)
 
         let mkCase ucase =
+            capturingLogger.LogDebug(">>> Entering mkCase(ucase={Ucase})", ucase)
             let cref = tcref.MakeNestedUnionCaseRef ucase
             let m = cref.Range
 
             let rfields = ucase.RecdFields
 
+            capturingLogger.LogDebug("<<< Exiting mkCase(ucase={Ucase})", ucase)
             if isNil rfields then
                 None
             else
@@ -830,6 +938,8 @@ let mkUnionEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, th
                                 m
                                 thatucv
                                 (mkUnionCaseProof (thataddre, cref, tinst, m))
+                                capturingLogger.LogDebug(">>> Entering mkCase(i={I},ucase1={Ucase1})", i, ucase1)
+                                capturingLogger.LogDebug("<<< Exiting mkCase(i={I},ucase1={Ucase1})", i, ucase1)
                                 (mkEqualsTestConjuncts g m (List.mapi (mkTest thisucve thatucve) rfields)))
 
                 Some(mkCase (DecisionTreeTest.UnionCase(cref, tinst), mbuilder.AddResultTarget(test)))
@@ -850,6 +960,7 @@ let mkUnionEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, th
                 if isNil nullary then
                     None
                 else
+                    capturingLogger.LogDebug(">>> Entering dflt()")
                     Some(mbuilder.AddResultTarget(mkTrue g m))
 
             let dtree = TDSwitch(thise, cases, dflt, m)
@@ -895,21 +1006,27 @@ let mkUnionEqualityWithComparer g tcref (tycon: Tycon) thise thatobje (thatv, th
 
 /// Structural hash implementation for record types when parameterized by a comparer
 let mkRecdHashWithComparer g tcref (tycon: Tycon) compe =
+    capturingLogger.LogDebug(">>> Entering mkRecdHashWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let fields = tycon.AllInstanceFieldsAsList
     let tinst, ty = mkMinimalTy g tcref
+    capturingLogger.LogDebug("<<< Exiting mkRecdHashWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let thisv, thise = mkThisVar g m ty
 
     let mkFieldHash (fspec: RecdField) =
+        capturingLogger.LogDebug(">>> Entering mkFieldHash(fspec={Fspec})", fspec)
         let fref = tcref.MakeNestedRecdFieldRef fspec
         let m = fref.Range
         let e = mkRecdFieldGetViaExprAddr (thise, fref, tinst, m)
+        capturingLogger.LogDebug("mkFieldHash(fspec={Fspec}): e → {E}", fspec, e)
 
+        capturingLogger.LogDebug("<<< Exiting mkFieldHash(fspec={Fspec})", fspec)
         mkCallGenericHashWithComparerOuter g m fspec.FormalType compe e
 
     let accv, acce = mkMutableCompGenLocal m "i" g.int_ty
 
     let stmt =
+        capturingLogger.LogDebug(">>> Entering stmt()")
         mkCombineHashGenerators g m (List.map mkFieldHash fields) (mkLocalValRef accv) acce
 
     let expr = mkCompGenLet m accv (mkZero g m) stmt
@@ -924,12 +1041,19 @@ let mkRecdHashWithComparer g tcref (tycon: Tycon) compe =
 
 /// Structural hash implementation for exception types when parameterized by a comparer
 let mkExnHashWithComparer g exnref (exnc: Tycon) compe =
+    capturingLogger.LogDebug(">>> Entering mkExnHashWithComparer(g={G},exnref={Exnref},exnc={Exnc})", g, exnref, exnc)
     let m = exnc.Range
+    capturingLogger.LogDebug("<<< Exiting mkExnHashWithComparer(g={G},exnref={Exnref},exnc={Exnc})", g, exnref, exnc)
     let thisv, thise = mkThisVar g m g.exn_ty
 
     let mkHash i (rfield: RecdField) =
+        capturingLogger.LogDebug(">>> Entering mkHash(i={I},rfield={Rfield})", i, rfield)
         let e = mkExnCaseFieldGet (thise, exnref, i, m)
 
+        capturingLogger.LogDebug("<<< Exiting mkHash(i={I},rfield={Rfield})", i, rfield)
+        capturingLogger.LogDebug("mkHash(i={I},rfield={Rfield}): e → {E}", i, rfield, e)
+        capturingLogger.LogDebug(">>> Entering mkHash(thise={Thise},j={J},rfield={Rfield})", thise, j, rfield)
+        capturingLogger.LogDebug("<<< Exiting mkHash(thise={Thise},j={J},rfield={Rfield})", thise, j, rfield)
         mkCallGenericHashWithComparerOuter g m rfield.FormalType compe e
 
     let accv, acce = mkMutableCompGenLocal m "i" g.int_ty
@@ -943,21 +1067,27 @@ let mkExnHashWithComparer g exnref (exnc: Tycon) compe =
 
 /// Structural hash implementation for union types when parameterized by a comparer
 let mkUnionHashWithComparer g tcref (tycon: Tycon) compe =
+    capturingLogger.LogDebug(">>> Entering mkUnionHashWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let ucases = tycon.UnionCasesAsList
     let tinst, ty = mkMinimalTy g tcref
     let thisv, thise = mkThisVar g m ty
     let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m)
+    capturingLogger.LogDebug("<<< Exiting mkUnionHashWithComparer(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
+    capturingLogger.LogDebug("mkUnionHashWithComparer(g={G},tcref={Tcref},tycon={Tycon}): mbuilder → {Mbuilder}", g, tcref, tycon, mbuilder)
     let accv, acce = mkMutableCompGenLocal m "i" g.int_ty
 
     let mkCase i ucase1 =
+        capturingLogger.LogDebug(">>> Entering mkCase(i={I},ucase1={Ucase1})", i, ucase1)
         let c1ref = tcref.MakeNestedUnionCaseRef ucase1
         let m = c1ref.Range
 
+        capturingLogger.LogDebug("<<< Exiting mkCase(i={I},ucase1={Ucase1})", i, ucase1)
         if ucase1.IsNullary then
             None
         else
             let mkHash thise j (rfield: RecdField) =
+                capturingLogger.LogDebug("mkHash(thise={Thise},j={J},rfield={Rfield}): e → {E}", thise, j, rfield, e)
                 let e = mkUnionCaseFieldGetProvenViaExprAddr (thise, c1ref, tinst, j, m)
                 mkCallGenericHashWithComparerOuter g m rfield.FormalType compe e
 
@@ -982,19 +1112,25 @@ let mkUnionHashWithComparer g tcref (tycon: Tycon) compe =
             Some(mkCase (DecisionTreeTest.UnionCase(c1ref, tinst), mbuilder.AddResultTarget(test)))
 
     let nullary, nonNullary =
+        capturingLogger.LogDebug(">>> Entering nullary(nonNullary={NonNullary})", nonNullary)
         ucases |> List.mapi mkCase |> List.partition (fun i -> i.IsNone)
 
     let cases =
         nonNullary
         |> List.map (function
-            | Some c -> c
+            | Some c ->
+              capturingLogger.LogDebug(">>> Entering cases()")
+              c
             | None -> failwith "mkUnionHash")
 
     let dflt =
+        capturingLogger.LogDebug(">>> Entering dflt()")
         if isNil nullary then
+            capturingLogger.LogDebug("<<< Exiting dflt()")
             None
         else
             let tag = mkUnionCaseTagGetViaExprAddr (thise, tcref, tinst, m)
+            capturingLogger.LogDebug("dflt(): tag → {Tag}", tag)
             Some(mbuilder.AddResultTarget(tag))
 
     let dtree = TDSwitch(thise, cases, dflt, m)
@@ -1017,32 +1153,40 @@ let mkUnionHashWithComparer g tcref (tycon: Tycon) compe =
 //-------------------------------------------------------------------------
 
 let isNominalExnc (exnc: Tycon) =
+    capturingLogger.LogDebug(">>> Entering isNominalExnc(exnc={Exnc})", exnc)
     match exnc.ExceptionInfo with
+        capturingLogger.LogDebug("<<< Exiting isNominalExnc(exnc={Exnc})", exnc)
     | TExnAbbrevRepr _
     | TExnNone
     | TExnAsmRepr _ -> false
     | TExnFresh _ -> true
 
 let isTrueFSharpStructTycon _g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering isTrueFSharpStructTycon(_g={_g},tycon={Tycon})", _g, tycon)
     (tycon.IsFSharpStructOrEnumTycon && not tycon.IsFSharpEnumTycon)
 
 let canBeAugmentedWithEquals g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering canBeAugmentedWithEquals(g={G},tycon={Tycon})", g, tycon)
     tycon.IsUnionTycon
     || tycon.IsRecordTycon
     || (tycon.IsFSharpException && isNominalExnc tycon)
+    capturingLogger.LogDebug("<<< Exiting canBeAugmentedWithEquals(g={G},tycon={Tycon})", g, tycon)
     || isTrueFSharpStructTycon g tycon
 
 let canBeAugmentedWithCompare g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering canBeAugmentedWithCompare(g={G},tycon={Tycon})", g, tycon)
     tycon.IsUnionTycon || tycon.IsRecordTycon || isTrueFSharpStructTycon g tycon
 
 /// Bitmask of the 7 equality/comparison augmentation attributes.
 let augmentationAttrMask =
+    capturingLogger.LogDebug(">>> Entering augmentationAttrMask()")
     WellKnownEntityAttributes.NoEqualityAttribute
     ||| WellKnownEntityAttributes.CustomEqualityAttribute
     ||| WellKnownEntityAttributes.ReferenceEqualityAttribute
     ||| WellKnownEntityAttributes.StructuralEqualityAttribute
     ||| WellKnownEntityAttributes.NoComparisonAttribute
     ||| WellKnownEntityAttributes.CustomComparisonAttribute
+    capturingLogger.LogDebug("<<< Exiting augmentationAttrMask()")
     ||| WellKnownEntityAttributes.StructuralComparisonAttribute
 
 /// Match when the augmentation flags are exactly the expected combination (ignoring unrelated attributes).
@@ -1081,8 +1225,10 @@ let ``NoComparison or CustomComparison`` = ``[<NoComparison>]`` ||| ``[<CustomCo
 let ``NoEquality or CustomEquality or ReferenceEquality`` = ``[<NoEquality>]`` ||| ``[<CustomEquality>]`` ||| ``[<ReferenceEquality>]``
 
 let getAugmentationAttribs g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering getAugmentationAttribs(g={G},tycon={Tycon})", g, tycon)
     canBeAugmentedWithEquals g tycon,
     canBeAugmentedWithCompare g tycon,
+    capturingLogger.LogDebug("<<< Exiting getAugmentationAttribs(g={G},tycon={Tycon})", g, tycon)
     GetEntityWellKnownFlags g tycon
 
 [<NoEquality; NoComparison; StructuredFormatDisplay("{DebugText}")>]
@@ -1095,6 +1241,7 @@ type EqualityWithComparerAugmentation =
     }
 
 let CheckAugmentationAttribs isImplementation g amap (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering CheckAugmentationAttribs(isImplementation={IsImplementation},g={G},amap={Amap},tycon={Tycon})", isImplementation, g, amap, tycon)
     let m = tycon.Range
     let attribs = getAugmentationAttribs g tycon
 
@@ -1119,6 +1266,7 @@ let CheckAugmentationAttribs isImplementation g amap (tycon: Tycon) =
     | _, _, AugAttribs ``[<NoComparison>]``
     | _, _, AugAttribs ``[<NoEquality; NoComparison>]`` -> ()
 
+    capturingLogger.LogDebug("<<< Exiting CheckAugmentationAttribs(isImplementation={IsImplementation},g={G},amap={Amap},tycon={Tycon})", isImplementation, g, amap, tycon)
     // ERROR CASES
 
     | _, _, HasAugAttrib ``[<NoEquality>]`` & NoAugAttrib ``[<NoComparison>]`` ->
@@ -1144,18 +1292,26 @@ let CheckAugmentationAttribs isImplementation g amap (tycon: Tycon) =
     | _ -> errorR (Error(FSComp.SR.augInvalidAttrs (), m))
 
     let hasNominalInterface tcref =
+        capturingLogger.LogDebug(">>> Entering hasNominalInterface(tcref={Tcref})", tcref)
         let ty = generalizedTyconRef g (mkLocalTyconRef tycon)
+        capturingLogger.LogDebug("<<< Exiting hasNominalInterface(tcref={Tcref})", tcref)
+        capturingLogger.LogDebug("hasNominalInterface(tcref={Tcref}): ty → {Ty}", tcref, ty)
         ExistsHeadTypeInEntireHierarchy g amap tycon.Range ty tcref
 
     let hasExplicitICompare =
+        capturingLogger.LogDebug(">>> Entering hasExplicitICompare()")
         hasNominalInterface g.tcref_System_IStructuralComparable
+        capturingLogger.LogDebug("<<< Exiting hasExplicitICompare()")
         || hasNominalInterface g.tcref_System_IComparable
 
     let hasExplicitIGenericCompare =
+        capturingLogger.LogDebug(">>> Entering hasExplicitIGenericCompare()")
         hasNominalInterface g.system_GenericIComparable_tcref
 
     let hasExplicitEquals =
+        capturingLogger.LogDebug(">>> Entering hasExplicitEquals()")
         tycon.HasOverride g "Equals" [ g.obj_ty_ambivalent ]
+        capturingLogger.LogDebug("<<< Exiting hasExplicitEquals()")
         || hasNominalInterface g.tcref_System_IStructuralEquatable
 
     let hasExplicitGenericEquals = hasNominalInterface g.system_GenericIEquatable_tcref
@@ -1177,30 +1333,37 @@ let CheckAugmentationAttribs isImplementation g amap (tycon: Tycon) =
     | _ -> ()
 
 let TyconIsCandidateForAugmentationWithCompare (g: TcGlobals) (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering TyconIsCandidateForAugmentationWithCompare(g={G})", g)
     // This type gets defined in prim-types, before we can add attributes to F# type definitions
     let isUnit = g.compilingFSharpCore && tycon.DisplayName = "Unit"
+    capturingLogger.LogDebug("TyconIsCandidateForAugmentationWithCompare(g={G}): isUnit → {IsUnit}", g, isUnit)
 
     not isUnit
     && not (isByrefLikeTyconRef g tycon.Range (mkLocalTyconRef tycon))
     && match getAugmentationAttribs g tycon with
+       capturingLogger.LogDebug("<<< Exiting TyconIsCandidateForAugmentationWithCompare(g={G})", g)
        | true, true, AugAttribs WellKnownEntityAttributes.None
        | true, true, AugAttribs ``[<StructuralEquality; StructuralComparison>]``
        | true, true, AugAttribs ``[<StructuralComparison>]`` -> true
        | _ -> false
 
 let TyconIsCandidateForAugmentationWithEquals (g: TcGlobals) (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering TyconIsCandidateForAugmentationWithEquals(g={G})", g)
     // This type gets defined in prim-types, before we can add attributes to F# type definitions
     let isUnit = g.compilingFSharpCore && tycon.DisplayName = "Unit"
+    capturingLogger.LogDebug("TyconIsCandidateForAugmentationWithEquals(g={G}): isUnit → {IsUnit}", g, isUnit)
 
     not isUnit
     && not (isByrefLikeTyconRef g tycon.Range (mkLocalTyconRef tycon))
     &&
 
     match getAugmentationAttribs g tycon with
+        capturingLogger.LogDebug("<<< Exiting TyconIsCandidateForAugmentationWithEquals(g={G})", g)
     | true, _, NoAugAttrib ``NoEquality or CustomEquality or ReferenceEquality`` -> true
     | _ -> false
 
 let TyconIsCandidateForAugmentationWithHash g tycon =
+    capturingLogger.LogDebug(">>> Entering TyconIsCandidateForAugmentationWithHash(g={G},tycon={Tycon})", g, tycon)
     TyconIsCandidateForAugmentationWithEquals g tycon
 
 //-------------------------------------------------------------------------
@@ -1209,6 +1372,7 @@ let TyconIsCandidateForAugmentationWithHash g tycon =
 //-------------------------------------------------------------------------
 
 let slotImplMethod (final, c, slotsig) : ValMemberInfo =
+    capturingLogger.LogDebug(">>> Entering slotImplMethod(final={Final},c={C},slotsig={Slotsig})", final, c, slotsig)
     {
         ImplementedSlotSigs = [ slotsig ]
         MemberFlags =
@@ -1221,6 +1385,16 @@ let slotImplMethod (final, c, slotsig) : ValMemberInfo =
                 MemberKind = SynMemberKind.Member
             }
         IsImplemented = false
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): IsOverrideOrExplicitImpl → {IsOverrideOrExplicitImpl}", final, c, slotsig, IsOverrideOrExplicitImpl)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): IsDispatchSlot → {IsDispatchSlot}", final, c, slotsig, IsDispatchSlot)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): IsImplemented → {IsImplemented}", final, c, slotsig, IsImplemented)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): GetterOrSetterIsCompilerGenerated → {GetterOrSetterIsCompilerGenerated}", final, c, slotsig, GetterOrSetterIsCompilerGenerated)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): IsInstance → {IsInstance}", final, c, slotsig, IsInstance)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): MemberKind → {MemberKind}", final, c, slotsig, MemberKind)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): IsFinal → {IsFinal}", final, c, slotsig, IsFinal)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): ApparentEnclosingEntity → {ApparentEnclosingEntity}", final, c, slotsig, ApparentEnclosingEntity)
+        capturingLogger.LogDebug("slotImplMethod(final={Final},c={C},slotsig={Slotsig}): ImplementedSlotSigs → {ImplementedSlotSigs}", final, c, slotsig, ImplementedSlotSigs)
+        capturingLogger.LogDebug("<<< Exiting slotImplMethod(final={Final},c={C},slotsig={Slotsig})", final, c, slotsig)
         ApparentEnclosingEntity = c
     }
 
@@ -1237,6 +1411,7 @@ let nonVirtualMethod mk c : ValMemberInfo =
                 MemberKind = mk
             }
         IsImplemented = false
+        capturingLogger.LogDebug("<<< Exiting nonVirtualMethod(mk={Mk},c={C},ValMemberInfo={ValMemberInfo})", mk, c, ValMemberInfo)
         ApparentEnclosingEntity = c
     }
 
@@ -1249,11 +1424,17 @@ let tupArg = [ [ ValReprInfo.unnamedTopArg1; ValReprInfo.unnamedTopArg1 ] ]
 let mkValSpecAux g m (tcref: TyconRef) ty vis slotsig methn valTy argData isGetter isCompGen =
     let tps = tcref.Typars
 
+    capturingLogger.LogDebug(">>> Entering mkValSpecAux(g={G},m={M},tcref={Tcref})", g, m, tcref)
     let membInfo =
+        capturingLogger.LogDebug("<<< Exiting mkValSpecAux(g={G},m={M},tcref={Tcref})", g, m, tcref)
         match slotsig with
+            capturingLogger.LogDebug(">>> Entering membInfo()")
         | None ->
+            capturingLogger.LogDebug("<<< Exiting membInfo()")
             let mk =
+                capturingLogger.LogDebug(">>> Entering mk()")
                 if isGetter then
+                    capturingLogger.LogDebug("<<< Exiting mk()")
                     SynMemberKind.PropertyGet
                 else
                     SynMemberKind.Member
@@ -1267,6 +1448,7 @@ let mkValSpecAux g m (tcref: TyconRef) ty vis slotsig methn valTy argData isGett
     let args = ValReprInfo.unnamedTopArg :: argData
 
     let valReprInfo =
+        capturingLogger.LogDebug(">>> Entering valReprInfo()")
         Some(ValReprInfo(ValReprInfo.InferTyparInfo tps, args, ValReprInfo.unnamedRetVal))
 
     Construct.NewVal(
@@ -1295,27 +1477,33 @@ let mkValSpecAux g m (tcref: TyconRef) ty vis slotsig methn valTy argData isGett
     )
 
 let mkValSpec g (tcref: TyconRef) ty vis slotsig methn valTy argData isGetter =
+    capturingLogger.LogDebug(">>> Entering mkValSpec(g={G},tcref={Tcref})", g, tcref)
     mkValSpecAux g tcref.Range tcref ty vis slotsig methn valTy argData isGetter true
 
 // Unlike other generated items, the 'IsABC' properties are visible, not considered compiler-generated
 let mkImpliedValSpec g m tcref ty vis slotsig methn valTy argData isGetter =
     let v = mkValSpecAux g m tcref ty vis slotsig methn valTy argData isGetter false
     v.SetIsImplied()
+    capturingLogger.LogDebug("<<< Exiting mkImpliedValSpec(g={G},m={M},tcref={Tcref},ty={Ty},vis={Vis},slotsig={Slotsig},methn={Methn},valTy={ValTy},argData={ArgData},isGetter={IsGetter})", g, m, tcref, ty, vis, slotsig, methn, valTy, argData, isGetter)
     v
 
 let MakeValsForCompareAugmentation g (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForCompareAugmentation(g={G},tcref={Tcref})", g, tcref)
     let _, ty = mkMinimalTy g tcref
     let tps = tcref.Typars
     let vis = tcref.TypeReprAccessibility
 
     mkValSpec g tcref ty vis (Some(mkIComparableCompareToSlotSig g)) "CompareTo" (tps +-> (mkCompareObjTy g ty)) unaryArg false,
+    capturingLogger.LogDebug("<<< Exiting MakeValsForCompareAugmentation(g={G},tcref={Tcref})", g, tcref)
     mkValSpec g tcref ty vis (Some(mkGenericIComparableCompareToSlotSig g ty)) "CompareTo" (tps +-> (mkCompareTy g ty)) unaryArg false
 
 let MakeValsForCompareWithComparerAugmentation g (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForCompareWithComparerAugmentation(g={G},tcref={Tcref})", g, tcref)
     let _, ty = mkMinimalTy g tcref
     let tps = tcref.Typars
     let vis = tcref.TypeReprAccessibility
 
+    capturingLogger.LogDebug("<<< Exiting MakeValsForCompareWithComparerAugmentation(g={G},tcref={Tcref})", g, tcref)
     mkValSpec
         g
         tcref
@@ -1328,15 +1516,20 @@ let MakeValsForCompareWithComparerAugmentation g (tcref: TyconRef) =
         false
 
 let MakeValsForEqualsAugmentation g (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForEqualsAugmentation(g={G},tcref={Tcref})", g, tcref)
     let _, ty = mkMinimalTy g tcref
     let vis = tcref.Accessibility
+    capturingLogger.LogDebug("<<< Exiting MakeValsForEqualsAugmentation(g={G},tcref={Tcref})", g, tcref)
     let tps = tcref.Typars
 
     let objEqualsVal =
+        capturingLogger.LogDebug(">>> Entering objEqualsVal()")
         mkValSpec g tcref ty vis (Some(mkEqualsSlotSig g)) "Equals" (tps +-> (mkEqualsObjTy g ty)) unaryArg false
 
     let nocEqualsVal =
+        capturingLogger.LogDebug(">>> Entering nocEqualsVal()")
         mkValSpec
+        capturingLogger.LogDebug("<<< Exiting nocEqualsVal()")
             g
             tcref
             ty
@@ -1353,15 +1546,20 @@ let MakeValsForEqualsAugmentation g (tcref: TyconRef) =
     objEqualsVal, nocEqualsVal
 
 let MakeValsForEqualityWithComparerAugmentation g (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForEqualityWithComparerAugmentation(g={G},tcref={Tcref})", g, tcref)
     let _, ty = mkMinimalTy g tcref
     let vis = tcref.Accessibility
+    capturingLogger.LogDebug("<<< Exiting MakeValsForEqualityWithComparerAugmentation(g={G},tcref={Tcref})", g, tcref)
     let tps = tcref.Typars
 
     let objGetHashCodeVal =
+        capturingLogger.LogDebug(">>> Entering objGetHashCodeVal()")
         mkValSpec g tcref ty vis (Some(mkGetHashCodeSlotSig g)) "GetHashCode" (tps +-> (mkHashTy g ty)) unitArg false
 
     let withGetHashCodeVal =
+        capturingLogger.LogDebug(">>> Entering withGetHashCodeVal()")
         mkValSpec
+        capturingLogger.LogDebug("<<< Exiting withGetHashCodeVal()")
             g
             tcref
             ty
@@ -1373,10 +1571,14 @@ let MakeValsForEqualityWithComparerAugmentation g (tcref: TyconRef) =
             false
 
     let withEqualsVal =
+        capturingLogger.LogDebug(">>> Entering withEqualsVal()")
         mkValSpec g tcref ty vis (Some(mkIStructuralEquatableEqualsSlotSig g)) "Equals" (tps +-> (mkEqualsWithComparerTy g ty)) tupArg false
 
     let withEqualsExactWithComparer =
+        capturingLogger.LogDebug(">>> Entering withEqualsExactWithComparer()")
         let vis = TAccess (updateSyntaxAccessForCompPath vis.CompilationPaths SyntaxAccess.Public)
+        capturingLogger.LogDebug("<<< Exiting withEqualsExactWithComparer()")
+        capturingLogger.LogDebug("withEqualsExactWithComparer(): vis → {Vis}", vis)
         mkValSpec
             g 
             tcref 
@@ -1396,8 +1598,10 @@ let MakeValsForEqualityWithComparerAugmentation g (tcref: TyconRef) =
     }    
 
 let MakeBindingsForCompareAugmentation g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForCompareAugmentation(g={G},tycon={Tycon})", g, tycon)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForCompareAugmentation(g={G},tycon={Tycon})", g, tycon)
     let tps = tycon.Typars
 
     let mkCompare comparef =
@@ -1408,27 +1612,36 @@ let MakeBindingsForCompareAugmentation g (tycon: Tycon) =
             let vspec2 = vref2.Deref
             (* this is the body of the override *)
             let rhs1 =
+                capturingLogger.LogDebug(">>> Entering rhs1()")
                 let tinst, ty = mkMinimalTy g tcref
 
                 let thisv, thise = mkThisVar g m ty
+                capturingLogger.LogDebug("<<< Exiting rhs1()")
                 let thatobjv, thatobje = mkCompGenLocal m "obj" g.obj_ty_ambivalent
 
                 let comparee =
+                    capturingLogger.LogDebug(">>> Entering comparee()")
                     if isUnitTy g ty then
+                        capturingLogger.LogDebug("<<< Exiting comparee()")
                         mkZero g m
                     else
                         let thate = mkCoerceExpr (thatobje, ty, m, g.obj_ty_ambivalent)
+                        capturingLogger.LogDebug("comparee(): thate → {Thate}", thate)
 
                         mkApps g ((exprForValRef m vref2, vref2.Type), (if isNil tinst then [] else [ tinst ]), [ thise; thate ], m)
 
                 mkLambdas g m tps [ thisv; thatobjv ] (comparee, g.int_ty)
 
             let rhs2 =
+                capturingLogger.LogDebug(">>> Entering rhs2()")
                 let thisv, thatv, comparee = comparef g tcref tycon
+                capturingLogger.LogDebug("<<< Exiting rhs2()")
                 mkLambdas g m tps [ thisv; thatv ] (comparee, g.int_ty)
 
             [ // This one must come first because it may be inlined into the second
                 mkCompGenBind vspec2 rhs2
+            capturingLogger.LogDebug(">>> Entering mkCompare(comparef={Comparef})", comparef)
+            capturingLogger.LogDebug("<<< Exiting mkCompare(comparef={Comparef})", comparef)
                 mkCompGenBind vspec1 rhs1
             ]
 
@@ -1440,11 +1653,14 @@ let MakeBindingsForCompareAugmentation g (tycon: Tycon) =
         []
 
 let MakeBindingsForCompareWithComparerAugmentation g (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForCompareWithComparerAugmentation(g={G},tycon={Tycon})", g, tycon)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForCompareWithComparerAugmentation(g={G},tycon={Tycon})", g, tycon)
     let tps = tycon.Typars
 
     let mkCompare comparef =
+        capturingLogger.LogDebug(">>> Entering mkCompare(comparef={Comparef})", comparef)
         match tycon.GeneratedCompareToWithComparerValues with
         | None -> []
         | Some vref ->
@@ -1456,10 +1672,13 @@ let MakeBindingsForCompareWithComparerAugmentation g (tycon: Tycon) =
             let thisv, thise = mkThisVar g m ty
             let thatobjv, thatobje = mkCompGenLocal m "obj" g.obj_ty_ambivalent
             let thate = mkCoerceExpr (thatobje, ty, m, g.obj_ty_ambivalent)
+            capturingLogger.LogDebug("mkCompare(comparef={Comparef}): thate → {Thate}", comparef, thate)
 
             let rhs =
+                capturingLogger.LogDebug(">>> Entering rhs()")
                 let comparee = comparef g tcref tycon (thisv, thise) (thatobjv, thate) compe
                 let comparee = if isUnitTy g ty then mkZero g m else comparee
+                capturingLogger.LogDebug("<<< Exiting rhs()")
                 mkMultiLambdas g m tps [ [ thisv ]; [ thatobjv; compv ] ] (comparee, g.int_ty)
 
             [ mkCompGenBind vspec rhs ]
@@ -1472,26 +1691,35 @@ let MakeBindingsForCompareWithComparerAugmentation g (tycon: Tycon) =
         []
 
 let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForEqualityWithComparerAugmentation(g={G})", g)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForEqualityWithComparerAugmentation(g={G})", g)
     let tps = tycon.Typars
 
     let mkStructuralEquatable hashf equalsf =
+        capturingLogger.LogDebug(">>> Entering mkStructuralEquatable(hashf=<redacted>,equalsf={Equalsf})", equalsf)
         match tycon.GeneratedHashAndEqualsWithComparerValues with
+            capturingLogger.LogDebug("<<< Exiting mkStructuralEquatable(hashf=<redacted>,equalsf={Equalsf})", equalsf)
         | None -> []
         | Some(objGetHashCodeVal, withcGetHashCodeVal, withcEqualsVal, withcEqualsExactValOption) ->
 
             // build the hash rhs
             let withcGetHashCodeExpr =
+                capturingLogger.LogDebug(">>> Entering withcGetHashCodeExpr()")
                 let compv, compe = mkCompGenLocal m "comp" g.IEqualityComparer_ty
 
+                capturingLogger.LogDebug("<<< Exiting withcGetHashCodeExpr()")
                 // Special case List<T> type to avoid StackOverflow exception , call custom hash code instead
                 let thisv, hashe =
+                    capturingLogger.LogDebug(">>> Entering thisv(hashe=<redacted>)")
                     if
+                    capturingLogger.LogDebug("<<< Exiting thisv(hashe=<redacted>)")
                         tyconRefEq g tcref g.list_tcr_canon
                         && tycon.HasMember g "CustomHashCode" [ g.IEqualityComparer_ty ]
                     then
                         let customCodeVal =
+                            capturingLogger.LogDebug(">>> Entering customCodeVal()")
                             (tycon.TryGetMember g "CustomHashCode" [ g.IEqualityComparer_ty ]).Value
 
                         let tinst, ty = mkMinimalTy g tcref
@@ -1505,12 +1733,15 @@ let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon
                              [ thise; compe ],
                              m)
                     else
+                        capturingLogger.LogDebug(">>> Entering thisv(body={Body})", body)
+                        capturingLogger.LogDebug("<<< Exiting thisv(body={Body})", body)
                         hashf g tcref tycon compe
 
                 mkLambdas g m tps [ thisv; compv ] (hashe, g.int_ty)
 
             // build the equals rhs
             let withcEqualsExpr =
+                capturingLogger.LogDebug(">>> Entering withcEqualsExpr()")
                 let tinst, ty = mkMinimalTy g tcref
                 let thisv, thise = mkThisVar g m ty
                 let thatobjv, thatobje = mkCompGenLocal m "obj" g.obj_ty_ambivalent
@@ -1518,9 +1749,12 @@ let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon
                 let compv, compe = mkCompGenLocal m "comp" g.IEqualityComparer_ty
 
                 // if the new overload is available, use it
+                capturingLogger.LogDebug("<<< Exiting withcEqualsExpr()")
                 // otherwise, generate the whole equals thing
                 let equalse =
+                    capturingLogger.LogDebug(">>> Entering equalse()")
                     match withcEqualsExactValOption with
+                        capturingLogger.LogDebug("<<< Exiting equalse()")
                     | Some withcEqualsExactVal ->
                          mkIsInstConditional
                              g
@@ -1541,13 +1775,17 @@ let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon
                 mkMultiLambdas g m tps [ [ thisv ]; [ thatobjv; compv ] ] (equalse, g.bool_ty)
 
             let objGetHashCodeExpr =
+                capturingLogger.LogDebug(">>> Entering objGetHashCodeExpr()")
                 let tinst, ty = mkMinimalTy g tcref
 
                 let thisv, thise = mkThisVar g m ty
+                capturingLogger.LogDebug("<<< Exiting objGetHashCodeExpr()")
                 let unitv, _ = mkCompGenLocal m "unitArg" g.unit_ty
 
                 let hashe =
+                    capturingLogger.LogDebug(">>> Entering hashe()")
                     if isUnitTy g ty then
+                        capturingLogger.LogDebug("<<< Exiting hashe()")
                         mkZero g m
                     else
 
@@ -1563,13 +1801,16 @@ let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon
                 mkLambdas g m tps [ thisv; unitv ] (hashe, g.int_ty)
 
             let withcEqualsExactExpr =
+                capturingLogger.LogDebug(">>> Entering withcEqualsExactExpr()")
                 let _tinst, ty = mkMinimalTy g tcref
                 let thisv, thise = mkThisVar g m ty
                 let thatv, thate = mkCompGenLocal m "obj" ty
                 let compv, compe = mkCompGenLocal m "comp" g.IEqualityComparer_ty
 
                 let equalse = equalsf g tcref tycon thise thate (thatv, thate) compe true
+                capturingLogger.LogDebug("withcEqualsExactExpr(): equalse → {Equalse}", equalse)
 
+                capturingLogger.LogDebug("<<< Exiting withcEqualsExactExpr()")
                 mkMultiLambdas g m tps [ [ thisv ]; [ thatv; compv ] ] (equalse, g.bool_ty)
 
             [
@@ -1591,24 +1832,32 @@ let MakeBindingsForEqualityWithComparerAugmentation (g: TcGlobals) (tycon: Tycon
         []
 
 let MakeBindingsForEqualsAugmentation (g: TcGlobals) (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForEqualsAugmentation(g={G})", g)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForEqualsAugmentation(g={G})", g)
     let tps = tycon.Typars
 
     let mkEquals equalsf =
+        capturingLogger.LogDebug(">>> Entering mkEquals(equalsf={Equalsf})", equalsf)
         match tycon.GeneratedHashAndEqualsValues with
+            capturingLogger.LogDebug("<<< Exiting mkEquals(equalsf={Equalsf})", equalsf)
         | None -> []
         | Some(objEqualsVal, nocEqualsVal) ->
             // this is the body of the real strongly typed implementation
             let nocEqualsExpr =
+                capturingLogger.LogDebug(">>> Entering nocEqualsExpr()")
                 let thisv, thatv, equalse = equalsf g tcref tycon
+                capturingLogger.LogDebug("<<< Exiting nocEqualsExpr()")
                 mkLambdas g m tps [ thisv; thatv ] (equalse, g.bool_ty)
 
             // this is the body of the override
             let objEqualsExpr =
+                capturingLogger.LogDebug(">>> Entering objEqualsExpr()")
                 let tinst, ty = mkMinimalTy g tcref
 
                 let thisv, thise = mkThisVar g m ty
+                capturingLogger.LogDebug("<<< Exiting objEqualsExpr()")
                 let thatobjv, thatobje = mkCompGenLocal m "obj" g.obj_ty_ambivalent
 
                 let equalse =
@@ -1649,8 +1898,10 @@ let MakeBindingsForEqualsAugmentation (g: TcGlobals) (tycon: Tycon) =
         []
 
 let rec TypeDefinitelyHasEquality g ty =
+    capturingLogger.LogDebug(">>> Entering TypeDefinitelyHasEquality(g={G},ty={Ty})", g, ty)
     let appTy = tryAppTy g ty
 
+    capturingLogger.LogDebug("<<< Exiting TypeDefinitelyHasEquality(g={G},ty={Ty})", g, ty)
     match appTy with
     | ValueSome(tcref, _) when EntityHasWellKnownAttribute g WellKnownEntityAttributes.NoEqualityAttribute tcref.Deref -> false
     | _ ->
@@ -1676,11 +1927,13 @@ let rec TypeDefinitelyHasEquality g ty =
                 | _ -> false
 
 let MakeValsForUnionAugmentation g (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForUnionAugmentation(g={G},tcref={Tcref})", g, tcref)
     let m = tcref.Range
     let _, tmty = mkMinimalTy g tcref
     let vis = tcref.TypeReprAccessibility
     let tps = tcref.Typars
 
+    capturingLogger.LogDebug("<<< Exiting MakeValsForUnionAugmentation(g={G},tcref={Tcref})", g, tcref)
     tcref.UnionCasesAsList
     |> List.map (fun uc ->
         // Unlike other generated items, the 'IsABC' properties are visible, not considered compiler-generated
@@ -1691,6 +1944,7 @@ let MakeValsForUnionAugmentation g (tcref: TyconRef) =
         v)
 
 let MakeBindingsForUnionAugmentation g (tycon: Tycon) (vals: ValRef list) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForUnionAugmentation(g={G},tycon={Tycon},vals={Vals})", g, tycon, vals)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
     let tps = tycon.Typars
@@ -1698,10 +1952,13 @@ let MakeBindingsForUnionAugmentation g (tycon: Tycon) (vals: ValRef list) =
     let thisv, thise = mkThisVar g m ty
     let unitv, _ = mkCompGenLocal m "unitArg" g.unit_ty
 
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForUnionAugmentation(g={G},tycon={Tycon},vals={Vals})", g, tycon, vals)
     (tcref.UnionCasesAsRefList, vals)
     ||> List.map2 (fun ucr v ->
         let isdata = mkUnionCaseTest g (thise, ucr, tinst, m)
         let expr = mkLambdas g m tps [ thisv; unitv ] (isdata, g.bool_ty)
+        capturingLogger.LogDebug("MakeBindingsForUnionAugmentation(g={G},tycon={Tycon},vals={Vals}): expr → {Expr}", g, tycon, vals, expr)
+        capturingLogger.LogDebug("MakeBindingsForUnionAugmentation(g={G},tycon={Tycon},vals={Vals}): isdata → {Isdata}", g, tycon, vals, isdata)
         mkCompGenBind v.Deref expr)
 
 //-------------------------------------------------------------------------
@@ -1715,7 +1972,9 @@ let MakeBindingsForUnionAugmentation g (tycon: Tycon) (vals: ValRef list) =
 // Guard deep recursion with a catchable exception, as C# records' PrintMembers do, when the runtime provides
 // it. A type whose fields are all primitive cannot nest, so it skips the guard.
 let mkToStringRecursionGuard (g: TcGlobals, m: Text.range, fieldTys: TType list, body: Expr) =
+    capturingLogger.LogDebug(">>> Entering mkToStringRecursionGuard(g={G},m={M},fieldTys={FieldTys},body={Body})", g, m, fieldTys, body)
     let isPrimitive (ty: TType) =
+        capturingLogger.LogDebug(">>> Entering isPrimitive(ty={Ty})", ty)
         isIntegerTy g ty
         || isFpTy g ty
         || isDecimalTy g ty
@@ -1723,6 +1982,7 @@ let mkToStringRecursionGuard (g: TcGlobals, m: Text.range, fieldTys: TType list,
         || typeEquiv g g.char_ty ty
         || isBoolTy g ty
         || isUnitTy g ty
+        capturingLogger.LogDebug("<<< Exiting isPrimitive(ty={Ty})", ty)
         || isEnumTy g ty
 
     if fieldTys |> List.forall isPrimitive then
@@ -1731,6 +1991,7 @@ let mkToStringRecursionGuard (g: TcGlobals, m: Text.range, fieldTys: TType list,
         match g.TryFindSysILTypeRef "System.Runtime.CompilerServices.RuntimeHelpers" with
         | Some tref ->
             let mspec =
+                capturingLogger.LogDebug(">>> Entering mspec()")
                 mkILNonGenericStaticMethSpecInTy (mkILNonGenericBoxedTy tref, "EnsureSufficientExecutionStack", [], ILType.Void)
 
             mkSequential m (mkAsmExpr ([ mkNormalCall mspec ], [], [], [], m)) body
@@ -1740,8 +2001,10 @@ let mkToStringRecursionGuard (g: TcGlobals, m: Text.range, fieldTys: TType list,
 // a null reference renders as "null", everything else via the 'string' operator. A value-type field can
 // never be null, so it skips the box+null-guard and renders directly.
 let mkFieldToString (g: TcGlobals, m: Text.range, fe: Expr) =
+    capturingLogger.LogDebug(">>> Entering mkFieldToString(g={G},m={M},fe={Fe})", g, m, fe)
     let fieldTy = tyOfExpr g fe
 
+    capturingLogger.LogDebug("<<< Exiting mkFieldToString(g={G},m={M},fe={Fe})", g, m, fe)
     if isStructTy g fieldTy then
         mkCallStringOperator g m fieldTy fe
     else
@@ -1751,22 +2014,30 @@ let mkFieldToString (g: TcGlobals, m: Text.range, fe: Expr) =
 // A record's ToString as a single line "{ F1 = v1; F2 = v2 }" (no line breaks, unlike "%+A").
 // openBrace/closeBrace are "{ "/" }" for records and "{| "/" |}" for anonymous records.
 let mkRecdToString (g: TcGlobals, tcref: TyconRef, tycon: Tycon, openBrace: string, closeBrace: string) =
+    capturingLogger.LogDebug(">>> Entering mkRecdToString(g={G},tcref={Tcref},tycon={Tycon},openBrace={OpenBrace},closeBrace={CloseBrace})", g, tcref, tycon, openBrace, closeBrace)
     let m = tycon.Range
     let tinst, ty = mkMinimalTy g tcref
+    capturingLogger.LogDebug("<<< Exiting mkRecdToString(g={G},tcref={Tcref},tycon={Tycon},openBrace={OpenBrace},closeBrace={CloseBrace})", g, tcref, tycon, openBrace, closeBrace)
     let thisv, thise = mkThisVar g m ty
 
     let fieldParts =
+        capturingLogger.LogDebug(">>> Entering fieldParts()")
         tcref.AllInstanceFieldsAsList
         |> List.mapi (fun i fspec ->
             let fref = tcref.MakeNestedRecdFieldRef fspec
             let value = mkFieldToString (g, m, mkRecdFieldGetViaExprAddr (thise, fref, tinst, m))
             let nameEq = mkString g m (fspec.DisplayNameCore + " = ")
+            capturingLogger.LogDebug("fieldParts(): nameEq → {NameEq}", nameEq)
+            capturingLogger.LogDebug("fieldParts(): value → {Value}", value)
+            capturingLogger.LogDebug("<<< Exiting fieldParts()")
             if i = 0 then [ nameEq; value ] else [ mkString g m "; "; nameEq; value ])
         |> List.concat
 
     let close =
         if List.isEmpty fieldParts then
+            capturingLogger.LogDebug(">>> Entering close()")
             // Avoid a double space in an empty record.
+            capturingLogger.LogDebug("<<< Exiting close()")
             closeBrace.TrimStart()
         else closeBrace
     let parts = mkString g m openBrace :: fieldParts @ [ mkString g m close ]
@@ -1776,28 +2047,37 @@ let mkRecdToString (g: TcGlobals, tcref: TyconRef, tycon: Tycon, openBrace: stri
 // A union's ToString as a match over the cases building "CaseName(f0, f1, ...)" (or just "CaseName" for a
 // nullary case).
 let mkUnionToString (g: TcGlobals, tcref: TyconRef, tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering mkUnionToString(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let m = tycon.Range
     let tinst, ty = mkMinimalTy g tcref
     let thisv, thise = mkThisVar g m ty
+    capturingLogger.LogDebug("<<< Exiting mkUnionToString(g={G},tcref={Tcref},tycon={Tycon})", g, tcref, tycon)
     let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m)
+    capturingLogger.LogDebug("mkUnionToString(g={G},tcref={Tcref},tycon={Tycon}): mbuilder → {Mbuilder}", g, tcref, tycon, mbuilder)
 
     let mkResult (ucase: UnionCase) =
+        capturingLogger.LogDebug(">>> Entering mkResult(ucase={Ucase})", ucase)
         let cref = tcref.MakeNestedUnionCaseRef ucase
         let rfields = ucase.RecdFields
 
+        capturingLogger.LogDebug("<<< Exiting mkResult(ucase={Ucase})", ucase)
         if isNil rfields then
             mkString g m ucase.DisplayNameCore
         else
             // provene is an expression proven to be of this case (the value itself for struct unions,
             // otherwise a 'UnionCaseProof'), from which fields can be read.
             let mkBody (provene: Expr) =
+                capturingLogger.LogDebug(">>> Entering mkBody(provene={Provene})", provene)
                 let fieldStrs =
+                    capturingLogger.LogDebug(">>> Entering fieldStrs()")
                     rfields
+                    capturingLogger.LogDebug("<<< Exiting fieldStrs()")
                     |> List.mapi (fun j _ -> mkFieldToString (g, m, mkUnionCaseFieldGetProvenViaExprAddr (provene, cref, tinst, j, m)))
 
                 let sep = mkString g m ", "
 
                 let fieldsWithSeps =
+                    capturingLogger.LogDebug(">>> Entering fieldsWithSeps()")
                     fieldStrs |> List.mapi (fun i fe -> if i = 0 then [ fe ] else [ sep; fe ]) |> List.concat
 
                 let parts = mkString g m (ucase.DisplayNameCore + "(") :: fieldsWithSeps @ [ mkString g m ")" ]
@@ -1810,6 +2090,7 @@ let mkUnionToString (g: TcGlobals, tcref: TyconRef, tycon: Tycon) =
                 mkCompGenLet m ucv (mkUnionCaseProof (thise, cref, tinst, m)) (mkBody ucve)
 
     let cases =
+        capturingLogger.LogDebug(">>> Entering cases()")
         tcref.UnionCasesAsList
         |> List.map (fun ucase ->
             let cref = tcref.MakeNestedUnionCaseRef ucase
@@ -1818,22 +2099,28 @@ let mkUnionToString (g: TcGlobals, tcref: TyconRef, tycon: Tycon) =
     let dtree = TDSwitch(thise, cases, None, m)
 
     let fieldTys =
+        capturingLogger.LogDebug(">>> Entering fieldTys()")
         tcref.UnionCasesAsList |> List.collect (fun uc -> uc.RecdFields) |> List.map (fun rf -> rf.FormalType)
 
     thisv, mkToStringRecursionGuard (g, m, fieldTys, mbuilder.Close(dtree, m, g.string_ty))
 
 let TyconIsCandidateForAugmentationWithToString (g: TcGlobals, tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering TyconIsCandidateForAugmentationWithToString(g={G},tycon={Tycon})", g, tycon)
     g.useReflectionFreeCodeGen && (tycon.IsUnionTycon || tycon.IsRecordTycon)
 
 let MakeValsForToStringAugmentation (g: TcGlobals, tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeValsForToStringAugmentation(g={G},tcref={Tcref})", g, tcref)
     let _, ty = mkMinimalTy g tcref
     let vis = tcref.Accessibility
     let tps = tcref.Typars
+    capturingLogger.LogDebug("<<< Exiting MakeValsForToStringAugmentation(g={G},tcref={Tcref})", g, tcref)
     mkValSpec g tcref ty vis (Some(mkToStringSlotSig g)) "ToString" (tps +-> (mkToStringTy (g, ty))) unitArg false
 
 let MakeBindingsForToStringAugmentation (g: TcGlobals, tycon: Tycon, toStringVal: Val) =
+    capturingLogger.LogDebug(">>> Entering MakeBindingsForToStringAugmentation(g={G},tycon={Tycon},toStringVal={ToStringVal})", g, tycon, toStringVal)
     let tcref = mkLocalTyconRef tycon
     let m = tycon.Range
+    capturingLogger.LogDebug("<<< Exiting MakeBindingsForToStringAugmentation(g={G},tycon={Tycon},toStringVal={ToStringVal})", g, tycon, toStringVal)
     let tps = tycon.Typars
 
     let thisv, body =

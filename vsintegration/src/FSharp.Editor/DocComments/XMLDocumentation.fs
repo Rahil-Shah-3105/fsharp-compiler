@@ -17,6 +17,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.TaggedText
 open System.Collections.Generic
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal ITaggedTextCollector =
     abstract Add: text: TaggedText -> unit
     abstract EndsWithLineBreak: bool
@@ -30,7 +31,9 @@ type internal TextSanitizingCollector(collector, ?lineLimit: int) =
     let mutable startXmlDoc = false
 
     let addTaggedTextEntry (text: TaggedText) =
+        _logBlock.LogDebug(">>> Entering addTaggedTextEntry(text={Text})", text)
         match lineLimit with
+            _logBlock.LogDebug("<<< Exiting addTaggedTextEntry(text={Text})", text)
         | Some lineLimit when lineLimit = count ->
             // add ... when line limit is reached
             collector (tagText "...")
@@ -51,9 +54,12 @@ type internal TextSanitizingCollector(collector, ?lineLimit: int) =
         Regex(@"\s+", RegexOptions.Compiled ||| RegexOptions.ExplicitCapture)
 
     let reportTextLines (s: string) =
+        _logBlock.LogDebug(">>> Entering reportTextLines(s={S})", s)
         // treat _double_ newlines as line breaks and remove all \n after that
         let paragraphs =
+            _logBlock.LogDebug(">>> Entering paragraphs()")
             splitTextRegex.Split(s.Replace("\r", ""))
+            _logBlock.LogDebug("<<< Exiting paragraphs()")
             |> Array.filter (not << String.IsNullOrWhiteSpace)
 
         paragraphs
@@ -79,7 +85,9 @@ type internal TextSanitizingCollector(collector, ?lineLimit: int) =
 
     interface ITaggedTextCollector with
         member _.Add taggedText =
+            _logBlock.LogDebug(">>> Entering Add(taggedText={TaggedText})", taggedText)
             match lineLimit with
+                _logBlock.LogDebug("<<< Exiting Add(taggedText={TaggedText})", taggedText)
             | Some lineLimit when lineLimit < count -> ()
             | _ ->
                 match taggedText.Tag with
@@ -124,10 +132,13 @@ module internal XmlDocumentation =
     /// If the XML comment starts with '<' not counting whitespace then treat it as a literal XML comment.
     /// Otherwise, escape it and surround it with <summary></summary>
     let ProcessXml (xml: string) =
+        _logBlock.LogDebug(">>> Entering ProcessXml(xml={Xml})", xml)
         if String.IsNullOrEmpty(xml) then
+            _logBlock.LogDebug("<<< Exiting ProcessXml(xml={Xml})", xml)
             xml
         else
             let trimmedXml = xml.TrimStart([| ' '; '\r'; '\n' |])
+            _logBlock.LogDebug("ProcessXml(xml={Xml}): trimmedXml → {TrimmedXml}", xml, trimmedXml)
 
             if trimmedXml.Length > 0 then
                 if trimmedXml.[0] <> '<' then
@@ -137,16 +148,21 @@ module internal XmlDocumentation =
                 else
                     "<root>" + xml + "</root>"
             else
+                _logBlock.LogDebug("ProcessXml(xml={Xml}): escapedXml → {EscapedXml}", xml, escapedXml)
                 xml
 
     let AppendHardLine (collector: ITaggedTextCollector) = collector.Add TaggedText.lineBreak
 
     let EnsureHardLine (collector: ITaggedTextCollector) =
+        _logBlock.LogDebug(">>> Entering EnsureHardLine(collector={Collector})", collector)
         if not collector.EndsWithLineBreak then
+            _logBlock.LogDebug("<<< Exiting EnsureHardLine(collector={Collector})", collector)
             AppendHardLine collector
 
     let AppendOnNewLine (collector: ITaggedTextCollector) (line: string) =
+        _logBlock.LogDebug(">>> Entering AppendOnNewLine(collector={Collector})", collector)
         if line.Length > 0 then
+            _logBlock.LogDebug("<<< Exiting AppendOnNewLine(collector={Collector})", collector)
             EnsureHardLine collector
             collector.Add(TaggedText.tagText line)
 
@@ -154,7 +170,9 @@ module internal XmlDocumentation =
     open System.Xml.Linq
 
     let rec private WriteElement (collector: ITaggedTextCollector) (n: XNode) =
+        _logBlock.LogDebug(">>> Entering WriteElement(collector={Collector})", collector)
         match n.NodeType with
+            _logBlock.LogDebug("<<< Exiting WriteElement(collector={Collector})", collector)
         | XmlNodeType.Text -> WriteText collector (n :?> XText)
         | XmlNodeType.Element ->
             let el = n :?> XElement
@@ -186,7 +204,9 @@ module internal XmlDocumentation =
 
     and WriteTypeName (collector: ITaggedTextCollector) (typeName: string) =
         let typeName =
+            _logBlock.LogDebug(">>> Entering typeName()")
             if typeName.StartsWith("T:") then
+                _logBlock.LogDebug("<<< Exiting typeName()")
                 typeName.Substring(2)
             else
                 typeName
@@ -202,10 +222,13 @@ module internal XmlDocumentation =
     type XmlDocReader private (doc: XElement) =
 
         let tryFindParameter name =
+            _logBlock.LogDebug(">>> Entering tryFindParameter(name={Name})", name)
             doc.Descendants(XName.op_Implicit "param")
             |> Seq.tryFind (fun el ->
                 match el.Attribute(XName.op_Implicit "name") with
-                | null -> false
+                | null ->
+                  _logBlock.LogDebug("<<< Exiting tryFindParameter(name={Name})", name)
+                  false
                 | attr -> attr.Value = name)
 
         static member TryCreate(xml: string) =
@@ -215,6 +238,7 @@ module internal XmlDocumentation =
                 None
 
         member _.CollectSummary(collector: ITaggedTextCollector, showRemarks) =
+            _logBlock.LogDebug(">>> Entering CollectSummary(collector={Collector},showRemarks={ShowRemarks})", collector, showRemarks)
             match Seq.tryHead (doc.Descendants(XName.op_Implicit "summary")) with
             | None -> ()
             | Some el ->
@@ -229,6 +253,7 @@ module internal XmlDocumentation =
                 AppendOnNewLine collector (SR.ReturnsHeader())
                 AppendHardLine collector
                 collector.Add(tagSpace "    ")
+                _logBlock.LogDebug("<<< Exiting CollectSummary(collector={Collector},showRemarks={ShowRemarks})", collector, showRemarks)
                 WriteElement collector el
 
             if showRemarks then
@@ -243,14 +268,18 @@ module internal XmlDocumentation =
                     WriteElement collector el
 
         member this.CollectParameter(collector: ITaggedTextCollector, paramName: string) =
+            _logBlock.LogDebug(">>> Entering CollectParameter(collector={Collector},paramName={ParamName})", collector, paramName)
             match tryFindParameter paramName with
+                _logBlock.LogDebug("<<< Exiting CollectParameter(collector={Collector},paramName={ParamName})", collector, paramName)
             | None -> ()
             | Some el ->
                 EnsureHardLine collector
                 WriteNodes collector (el.Nodes())
 
         member this.CollectParameters(collector: ITaggedTextCollector) =
+            _logBlock.LogDebug(">>> Entering CollectParameters(collector={Collector})", collector)
             for p in doc.Descendants(XName.op_Implicit "param") do
+                _logBlock.LogDebug("<<< Exiting CollectParameters(collector={Collector})", collector)
                 match p.Attribute(XName.op_Implicit "name") with
                 | null -> ()
                 | name ->
@@ -261,8 +290,10 @@ module internal XmlDocumentation =
                     WriteNodes collector (p.Nodes())
 
         member this.CollectExceptions(collector: ITaggedTextCollector) =
+            _logBlock.LogDebug(">>> Entering CollectExceptions(collector={Collector})", collector)
             let mutable started = false
 
+            _logBlock.LogDebug("<<< Exiting CollectExceptions(collector={Collector})", collector)
             for p in doc.Descendants(XName.op_Implicit "exception") do
                 match p.Attribute(XName.op_Implicit "cref") with
                 | null -> ()
@@ -295,7 +326,9 @@ module internal XmlDocumentation =
 
         /// Retrieve the preexisting xml index or None
         let GetMemberIndexOfAssembly (assemblyName) =
+            _logBlock.LogDebug(">>> Entering GetMemberIndexOfAssembly(assemblyName={AssemblyName})", assemblyName)
             let memberIndex =
+                _logBlock.LogDebug(">>> Entering memberIndex()")
                 cache.GetOrAdd(
                     assemblyName,
                     fun name ->
@@ -305,6 +338,8 @@ module internal XmlDocumentation =
                             let ok = memberIndex.BuildMemberIndex()
                             if Com.Succeeded(ok) then memberIndex else null
                         else
+                            _logBlock.LogDebug("memberIndex(): ok → {Ok}", ok)
+                            _logBlock.LogDebug("<<< Exiting memberIndex()")
                             null
                 )
 
@@ -420,7 +455,9 @@ module internal XmlDocumentation =
     let separatorText = "-------------"
 
     let private AddSeparator (collector: ITaggedTextCollector) =
+        _logBlock.LogDebug(">>> Entering AddSeparator(collector={Collector})", collector)
         if not collector.IsEmpty then
+            _logBlock.LogDebug("<<< Exiting AddSeparator(collector={Collector})", collector)
             EnsureHardLine collector
             collector.Add(tagText separatorText)
             AppendHardLine collector
@@ -433,9 +470,14 @@ module internal XmlDocumentation =
         }
 
     let DefaultLineLimits =
+        _logBlock.LogDebug(">>> Entering DefaultLineLimits()")
         {
             LineLimit = 45
             TypeParameterLimit = 6
+            _logBlock.LogDebug("DefaultLineLimits(): TypeParameterLimit → {TypeParameterLimit}", TypeParameterLimit)
+            _logBlock.LogDebug("DefaultLineLimits(): OverLoadsLimit → {OverLoadsLimit}", OverLoadsLimit)
+            _logBlock.LogDebug("DefaultLineLimits(): LineLimit → {LineLimit}", LineLimit)
+            _logBlock.LogDebug("<<< Exiting DefaultLineLimits()")
             OverLoadsLimit = 5
         }
 
@@ -451,25 +493,33 @@ module internal XmlDocumentation =
             limits
 
         let mainDescription, documentation, typeParameterMap, exceptions, usage =
+            _logBlock.LogDebug(">>> Entering mainDescription(usage={Usage})", usage)
             ResizeArray(), ResizeArray(), ResizeArray(), ResizeArray(), ResizeArray()
 
         let textCollector: ITaggedTextCollector =
+            _logBlock.LogDebug(">>> Entering textCollector(ITaggedTextCollector={ITaggedTextCollector})", ITaggedTextCollector)
             TextSanitizingCollector(mainDescription.Add, lineLimit = lineLimit)
 
         let xmlCollector: ITaggedTextCollector =
+            _logBlock.LogDebug(">>> Entering xmlCollector(ITaggedTextCollector={ITaggedTextCollector})", ITaggedTextCollector)
             TextSanitizingCollector(documentation.Add, lineLimit = lineLimit)
 
         let typeParameterMapCollector: ITaggedTextCollector =
+            _logBlock.LogDebug(">>> Entering typeParameterMapCollector(ITaggedTextCollector={ITaggedTextCollector})", ITaggedTextCollector)
             TextSanitizingCollector(typeParameterMap.Add, lineLimit = typeParameterLineLimit)
 
         let exnCollector: ITaggedTextCollector =
+            _logBlock.LogDebug(">>> Entering exnCollector(ITaggedTextCollector={ITaggedTextCollector})", ITaggedTextCollector)
             TextSanitizingCollector(exceptions.Add, lineLimit = lineLimit)
 
         let usageCollector: ITaggedTextCollector =
+            _logBlock.LogDebug(">>> Entering usageCollector(ITaggedTextCollector={ITaggedTextCollector})", ITaggedTextCollector)
             TextSanitizingCollector(usage.Add, lineLimit = lineLimit)
 
         let ProcessGenericParameters (tps: RichText list) =
+            _logBlock.LogDebug(">>> Entering ProcessGenericParameters(tps={Tps})", tps)
             if not tps.IsEmpty then
+                _logBlock.LogDebug("<<< Exiting ProcessGenericParameters(tps={Tps})", tps)
                 AppendHardLine typeParameterMapCollector
                 AppendOnNewLine typeParameterMapCollector (SR.GenericParametersHeader())
 
@@ -479,11 +529,13 @@ module internal XmlDocumentation =
                     tp.Parts |> Array.iter typeParameterMapCollector.Add
 
         let collectDocumentation () =
+            _logBlock.LogDebug(">>> Entering collectDocumentation()")
             [ documentation; typeParameterMap; exceptions; usage ]
             |> List.filter (Seq.isEmpty >> not)
             |> List.map List.ofSeq
             |> List.intersperse [ lineBreak ]
             |> Seq.concat
+            _logBlock.LogDebug("<<< Exiting collectDocumentation()")
             |> List.ofSeq
 
         match dataTipElement with
@@ -548,7 +600,9 @@ module internal XmlDocumentation =
             TextSanitizingCollector(usageCollector, lineLimit = 45) :> _
 
         let addSeparatorIfNecessary add =
+            _logBlock.LogDebug(">>> Entering addSeparatorIfNecessary(add={Add})", add)
             if add then
+                _logBlock.LogDebug("<<< Exiting addSeparatorIfNecessary(add={Add})", add)
                 AddSeparator textCollector
                 AddSeparator xmlCollector
 
@@ -563,7 +617,9 @@ module internal XmlDocumentation =
                     tp.Parts |> Array.iter typeParameterMapCollector.Add
 
         let Process add (dataTipElement: ToolTipElement) =
+            _logBlock.LogDebug(">>> Entering Process(add={Add},dataTipElement={DataTipElement})", add, dataTipElement)
 
+            _logBlock.LogDebug("<<< Exiting Process(add={Add},dataTipElement={DataTipElement})", add, dataTipElement)
             match dataTipElement with
             | ToolTipElement.None -> false
 
@@ -576,7 +632,9 @@ module internal XmlDocumentation =
 
                     if showText then
                         let AppendOverload (item: ToolTipElementData) =
+                            _logBlock.LogDebug(">>> Entering AppendOverload(item={Item})", item)
                             if item.MainDescription.Text <> "" then
+                                _logBlock.LogDebug("<<< Exiting AppendOverload(item={Item})", item)
                                 if not textCollector.IsEmpty then
                                     AppendHardLine textCollector
 
@@ -658,6 +716,7 @@ module internal XmlDocumentation =
         )
 
     let BuildMethodOverloadTipText (documentationProvider, textCollector, xmlCollector, ToolTipText(dataTipText), showParams, showRemarks) =
+        _logBlock.LogDebug(">>> Entering BuildMethodOverloadTipText(documentationProvider={DocumentationProvider},textCollector={TextCollector},xmlCollector={XmlCollector},showParams={ShowParams},showRemarks={ShowRemarks})", documentationProvider, textCollector, xmlCollector, showParams, showRemarks)
         BuildTipText(
             documentationProvider,
             dataTipText,
@@ -669,10 +728,12 @@ module internal XmlDocumentation =
             false,
             false,
             showParams,
+            _logBlock.LogDebug("<<< Exiting BuildMethodOverloadTipText(documentationProvider={DocumentationProvider},textCollector={TextCollector},xmlCollector={XmlCollector},showParams={ShowParams},showRemarks={ShowRemarks})", documentationProvider, textCollector, xmlCollector, showParams, showRemarks)
             showRemarks
         )
 
     let BuildMethodParamText (documentationProvider, xmlCollector, xml, paramName, showRemarks) =
+        _logBlock.LogDebug(">>> Entering BuildMethodParamText(documentationProvider={DocumentationProvider},xmlCollector={XmlCollector},xml={Xml},paramName={ParamName},showRemarks={ShowRemarks})", documentationProvider, xmlCollector, xml, paramName, showRemarks)
         AppendXmlComment(
             documentationProvider,
             TextSanitizingCollector(xmlCollector),
@@ -681,11 +742,14 @@ module internal XmlDocumentation =
             false,
             true,
             showRemarks,
+            _logBlock.LogDebug("<<< Exiting BuildMethodParamText(documentationProvider={DocumentationProvider},xmlCollector={XmlCollector},xml={Xml},paramName={ParamName},showRemarks={ShowRemarks})", documentationProvider, xmlCollector, xml, paramName, showRemarks)
             Some paramName
         )
 
     let documentationBuilderCache =
+        _logBlock.LogDebug(">>> Entering documentationBuilderCache()")
         ConditionalWeakTable<IVsXMLMemberIndexService, IDocumentationBuilder>()
 
     let CreateDocumentationBuilder (xmlIndexService: IVsXMLMemberIndexService) =
+        _logBlock.LogDebug(">>> Entering CreateDocumentationBuilder(xmlIndexService={XmlIndexService})", xmlIndexService)
         documentationBuilderCache.GetValue(xmlIndexService, (fun _ -> Provider(xmlIndexService) :> IDocumentationBuilder))

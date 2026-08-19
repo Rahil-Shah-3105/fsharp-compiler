@@ -49,6 +49,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         // for good debugger experience
         public override string ToString()
         {
+			Scope.LogDebug(">>> Entering ToString()");
+			Scope.LogDebug("<<< Exiting ToString()");
             return string.Format("\"{0}\" ({1})", this.Caption, this.GetType());
         }
 
@@ -57,6 +59,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public enum DropEffect
         {
+			[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
             None,
             Copy = 1,
             Move = 2,
@@ -457,12 +460,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal HierarchyNode()
         {
+			Scope.LogDebug(">>> Entering HierarchyNode()");
             this.IsExpanded = true;
+			Scope.LogDebug("HierarchyNode(): this.IsExpanded → {Arg0}", this.IsExpanded);
+			Scope.LogDebug("<<< Exiting HierarchyNode()");
         }
 
         internal HierarchyNode(ProjectNode root, ProjectElement element, uint? hierarchyId = null)
         {
+			Scope.LogDebug(">>> Entering HierarchyNode(root={Root},element={Element},hierarchyId={HierarchyId})", root, element, hierarchyId);
+			Scope.LogDebug("HierarchyNode(root={Root},element={Element},hierarchyId={HierarchyId}): itemNode → {ItemNode}", root, element, hierarchyId, itemNode);
             this.projectMgr = root;
+			Scope.LogDebug("HierarchyNode(root={Root},element={Element},hierarchyId={HierarchyId}): this.projectMgr → {Arg3}", root, element, hierarchyId, this.projectMgr);
             this.itemNode = element;
 
             if (hierarchyId == null)
@@ -476,7 +485,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 projectMgr.ItemIdMap.SetAt(hierarchyId.Value, this);
                 this.hierarchyId = hierarchyId.Value;
             }
+			Scope.LogDebug("HierarchyNode(root={Root},element={Element},hierarchyId={HierarchyId}): this.hierarchyId → {Arg3}", root, element, hierarchyId, this.hierarchyId);
             this.oleServiceProvider.AddService(typeof(IVsHierarchy), root, false);
+			Scope.LogDebug("<<< Exiting HierarchyNode(root={Root},element={Element},hierarchyId={HierarchyId})", root, element, hierarchyId);
         }
  
         /// <summary>
@@ -495,6 +506,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return null;
         }
 
@@ -505,6 +518,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual object GetIconHandle(bool open)
         {
+			Scope.LogDebug(">>> Entering GetIconHandle(open={Open})", open);
+			Scope.LogDebug("<<< Exiting GetIconHandle(open={Open})", open);
             return null;
         }
 
@@ -514,8 +529,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="node">The node to add.</param>
         public virtual void AddChild(HierarchyNode node)
         {
+			Scope.LogDebug(">>> Entering AddChild(node={Node})", node);
             if (node == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from AddChild(node={Node})", node);
                 throw new ArgumentNullException("node");
             }
 
@@ -530,11 +547,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 else
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from AddChild(node={Node})", node);
                     throw new InvalidOperationException();
                 }
             }
 
             HierarchyNode previous = null;
+			Scope.LogDebug("AddChild(node={Node}): previous → {Previous}", node, previous);
             for (HierarchyNode n = this.firstChild; n != null; n = n.nextSibling)
             {
                 if (this.ProjectMgr.CompareNodes(node, n) > 0) break;
@@ -544,10 +563,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (previous != null)
             {
                 node.nextSibling = previous.nextSibling;
+				Scope.LogDebug("AddChild(node={Node}): node.nextSibling → {Arg1}", node, node.nextSibling);
+				Scope.LogDebug("AddChild(node={Node}): previous.nextSibling → {Arg1}", node, previous.nextSibling);
                 previous.nextSibling = node;
                 if (previous == this.lastChild)
                 {
                     this.lastChild = node;
+					Scope.LogDebug("AddChild(node={Node}): lastChild → {LastChild}", node, lastChild);
+					Scope.LogDebug("AddChild(node={Node}): this.lastChild → {Arg1}", node, this.lastChild);
                 }
             }
             else
@@ -558,9 +581,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 node.nextSibling = this.firstChild;
                 this.firstChild = node;
+				Scope.LogDebug("AddChild(node={Node}): firstChild → {FirstChild}", node, firstChild);
+				Scope.LogDebug("AddChild(node={Node}): this.firstChild → {Arg1}", node, this.firstChild);
+				Scope.LogDebug("AddChild(node={Node}): node.parentNode → {Arg1}", node, node.parentNode);
             }
             node.parentNode = this;
             this.OnItemAdded(this, node);
+			Scope.LogDebug("<<< Exiting AddChild(node={Node})", node);
         }
 
         /// <summary>
@@ -569,14 +596,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="node">The node to remove.</param>
         public virtual void RemoveChild(HierarchyNode node)
         {
+			Scope.LogDebug(">>> Entering RemoveChild(node={Node})", node);
             if (node == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from RemoveChild(node={Node})", node);
                 throw new ArgumentNullException("node");
             }
 
             this.projectMgr.ItemIdMap.Remove(node);
 
             HierarchyNode last = null;
+			Scope.LogDebug("RemoveChild(node={Node}): last → {Last}", node, last);
             for (HierarchyNode n = this.firstChild; n != null; n = n.nextSibling)
             {
                 if (n == node)
@@ -584,12 +614,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (last != null)
                     {
                         last.nextSibling = n.nextSibling;
+						Scope.LogDebug("RemoveChild(node={Node}): last.nextSibling → {Arg1}", node, last.nextSibling);
                     }
                     if (n == this.lastChild)
                     {
                         if (last == this.lastChild)
                         {
                             this.lastChild = null;
+							Scope.LogDebug("RemoveChild(node={Node}): lastChild → {LastChild}", node, lastChild);
+							Scope.LogDebug("RemoveChild(node={Node}): this.lastChild → {Arg1}", node, this.lastChild);
                         }
                         else
                         {
@@ -599,12 +632,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (n == this.firstChild)
                     {
                         this.firstChild = n.nextSibling;
+						Scope.LogDebug("RemoveChild(node={Node}): firstChild → {FirstChild}", node, firstChild);
+						Scope.LogDebug("RemoveChild(node={Node}): this.firstChild → {Arg1}", node, this.firstChild);
+						Scope.LogDebug("RemoveChild(node={Node}): node.Parent → {Arg1}", node, node.Parent);
                     }
                     node.Parent = null;
                     return;
                 }
                 last = n;
             }
+			Scope.LogWarning("Throwing InvalidOperationException from RemoveChild(node={Node})", node);
+			Scope.LogDebug("<<< Exiting RemoveChild(node={Node})", node);
             throw new InvalidOperationException("Node not found");
         }
 
@@ -614,6 +652,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>The automation object</returns>
         public virtual object GetAutomationObject()
         {
+			Scope.LogDebug(">>> Entering GetAutomationObject()");
+			Scope.LogDebug("<<< Exiting GetAutomationObject()");
             return new Automation.OAProjectItem<HierarchyNode>(this.projectMgr.GetAutomationObject() as Automation.OAProject, this);
         }
 
@@ -624,6 +664,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>the property object requested</returns>
         public virtual object GetProperty(int propId)
         {
+			Scope.LogDebug(">>> Entering GetProperty(propId={PropId})", propId);
             object result = null;
             switch ((__VSHPROPID)propId)
             {
@@ -753,6 +794,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         object browseObject = this.GetProperty((int)__VSHPROPID.VSHPROPID_BrowseObject);
                         if (browseObject != null)
                         {
+							Scope.LogDebug("GetProperty(propId={PropId}): browseObject → {BrowseObject}", propId, browseObject);
                             if (browseObject is DispatchWrapper)
                                 browseObject = ((DispatchWrapper)browseObject).WrappedObject;
                             result = this.ProjectMgr.GetCATIDForType(browseObject.GetType()).ToString("B");
@@ -767,6 +809,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         object extObject = this.GetProperty((int)__VSHPROPID.VSHPROPID_ExtObject);
                         if (extObject != null)
                         {
+							Scope.LogDebug("GetProperty(propId={PropId}): extObject → {ExtObject}", propId, extObject);
                             if (extObject is DispatchWrapper)
                                 extObject = ((DispatchWrapper)extObject).WrappedObject;
                             result = this.ProjectMgr.GetCATIDForType(extObject.GetType()).ToString("B");
@@ -801,6 +844,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 // Indicates that the node support previewing
                 result = ProvisionalViewingStatus;
+			Scope.LogDebug("<<< Exiting GetProperty(propId={PropId})", propId);
+			Scope.LogDebug("<<< Exiting GetProperty(itemId={ItemId},propId={PropId})", itemId, propId);
             }
 
 #if DEBUG
@@ -823,6 +868,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "propid")]
         public virtual int SetProperty(int propid, object value)
         {
+			Scope.LogDebug(">>> Entering SetProperty(propid={Propid},value={Value})", propid, value);
             __VSHPROPID id = (__VSHPROPID)propid;
 
             CCITracing.TraceCall(this.hierarchyId + "," + id.ToString());
@@ -834,10 +880,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 case __VSHPROPID.VSHPROPID_ParentHierarchy:
                     parentHierarchy = (IVsHierarchy)value;
+					Scope.LogDebug("SetProperty(propid={Propid},value={Value}): parentHierarchy → {ParentHierarchy}", propid, value, parentHierarchy);
                     break;
 
                 case __VSHPROPID.VSHPROPID_ParentHierarchyItemid:
                     parentHierarchyItemId = (int)value;
+					Scope.LogDebug("SetProperty(propid={Propid},value={Value}): parentHierarchyItemId → {ParentHierarchyItemId}", propid, value, parentHierarchyItemId);
                     break;
 
                 case __VSHPROPID.VSHPROPID_EditLabel:
@@ -854,9 +902,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else if ((__VSHPROPID3)propid == __VSHPROPID3.VSHPROPID_TargetFrameworkVersion)
             {
+			Scope.LogDebug("<<< Exiting SetProperty(propid={Propid},value={Value})", propid, value);
                 return SetTargetFrameworkMoniker((string)value);
             }
 
+			Scope.LogDebug("<<< Exiting SetProperty(itemId={ItemId},propid={Propid},value={Value})", itemId, propid, value);
             return VSConstants.S_OK;
         }
 
@@ -869,6 +919,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "propid")]
         public virtual int GetGuidProperty(int propid, out Guid guid)
         {
+			Scope.LogDebug(">>> Entering GetGuidProperty(propid={Propid})", propid);
             guid = Guid.Empty;
             if (propid == (int)__VSHPROPID.VSHPROPID_TypeGuid)
             {
@@ -877,9 +928,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (guid.CompareTo(Guid.Empty) == 0)
             {
+			Scope.LogDebug("<<< Exiting GetGuidProperty(propid={Propid})", propid);
                 return VSConstants.DISP_E_MEMBERNOTFOUND;
             }
 
+			Scope.LogDebug("<<< Exiting GetGuidProperty(itemId={ItemId},propid={Propid})", itemId, propid);
             return VSConstants.S_OK;
         }
 
@@ -892,6 +945,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "propid")]
         public virtual int SetGuidProperty(int propid, ref Guid guid)
         {
+			Scope.LogDebug(">>> Entering SetGuidProperty(propid={Propid},guid={Guid})", propid, guid);
+			Scope.LogDebug("<<< Exiting SetGuidProperty(propid={Propid},guid={Guid})", propid, guid);
+			Scope.LogDebug("<<< Exiting SetGuidProperty(itemId={ItemId},propid={Propid},guid={Guid})", itemId, propid, guid);
             return VSConstants.E_NOTIMPL;
         }
 
@@ -902,6 +958,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>E_NOTIMPL</returns>
         public virtual int SetEditLabel(string label)
         {
+			Scope.LogDebug(">>> Entering SetEditLabel(label={Label})", label);
+			Scope.LogDebug("<<< Exiting SetEditLabel(label={Label})", label);
             return VSConstants.E_NOTIMPL;
         }
 
@@ -911,6 +969,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>the node cation</returns>
         public virtual string GetEditLabel()
         {
+			Scope.LogDebug(">>> Entering GetEditLabel()");
+			Scope.LogDebug("<<< Exiting GetEditLabel()");
             return this.Caption;
         }
 
@@ -921,6 +981,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1709:IdentifiersShouldBeCasedCorrectly", MessageId = "Mk")]
         public virtual string GetMkDocument()
         {
+			Scope.LogDebug(">>> Entering GetMkDocument()");
+			Scope.LogDebug("<<< Exiting GetMkDocument()");
             return String.Empty;
         }
 
@@ -930,6 +992,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="removeFromStorage"></param>
         public virtual void Remove(bool removeFromStorage, bool promptSave = true)
         {
+			Scope.LogDebug(">>> Entering Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave})", removeFromStorage, promptSave);
             string documentToRemove = this.GetMkDocument();
 
             // Ask Document tracker listeners if we can remove the item.
@@ -942,6 +1005,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Close the document if it has a manager.
             DocumentManager manager = this.GetDocumentManager();
+			Scope.LogDebug("Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave}): manager → {Manager}", removeFromStorage, promptSave, manager);
             if (manager != null)
             {
                 if (manager.Close(promptSave ? __FRAMECLOSE.FRAMECLOSE_PromptSave : __FRAMECLOSE.FRAMECLOSE_NoSave) == VSConstants.E_ABORT)
@@ -954,6 +1018,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Check out the project file.
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave})", removeFromStorage, promptSave);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
@@ -996,6 +1061,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (null != thisParentNode.onChildRemoved)
             {
                 HierarchyNodeEventArgs args = new HierarchyNodeEventArgs(this);
+				Scope.LogDebug("Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave}): args → {Args}", removeFromStorage, promptSave, args);
                 thisParentNode.onChildRemoved(thisParentNode, args);
             }
 
@@ -1011,8 +1077,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual string GetRelationalName()
         {
+			Scope.LogDebug(">>> Entering GetRelationalName()");
             //Get the first part of the caption
             string[] partsOfParent = this.Caption.Split(new string[] { this.NameRelationSeparator }, StringSplitOptions.None);
+			Scope.LogDebug("<<< Exiting GetRelationalName()");
             return partsOfParent[0];
         }
 
@@ -1023,6 +1091,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>The extension</returns>
         public virtual string GetRelationNameExtension()
         {
+			Scope.LogDebug(">>> Entering GetRelationNameExtension()");
+			Scope.LogDebug("<<< Exiting GetRelationNameExtension()");
             return this.Caption.Substring(this.Caption.IndexOf(this.NameRelationSeparator, StringComparison.Ordinal));
         }
 
@@ -1031,12 +1101,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary> 
         public void CloseDocumentWindow(HierarchyNode node)
         {
+			Scope.LogDebug(">>> Entering CloseDocumentWindow(node={Node})", node);
             // We walk the RDT looking for all running documents attached to this hierarchy and itemid. There
             // are cases where there may be two different editors (not views) open on the same document.
             IEnumRunningDocuments pEnumRdt;
             IVsRunningDocumentTable pRdt = this.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+			Scope.LogDebug("CloseDocumentWindow(node={Node}): pRdt → {PRdt}", node, pRdt);
             if (pRdt == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from CloseDocumentWindow(node={Node})", node);
                 throw new InvalidOperationException();
             }
             if (ErrorHandler.Succeeded(pRdt.GetRunningDocumentsEnum(out pEnumRdt)))
@@ -1072,6 +1145,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         if (Utilities.IsSameComObject(srpOurHier, srpHier) && itemid == node.ID)
                         {
                             IVsSolution soln = GetService(typeof(SVsSolution)) as IVsSolution;
+							Scope.LogDebug("CloseDocumentWindow(node={Node}): soln → {Soln}", node, soln);
                             ErrorHandler.ThrowOnFailure(soln.CloseSolutionElement(saveOptions, srpOurHier, cookie[0]));
                         }
                     }
@@ -1083,6 +1157,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 }
             }
+			Scope.LogDebug("<<< Exiting CloseDocumentWindow(node={Node})", node);
         }
 
         /// <summary>
@@ -1091,10 +1166,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Scc")]
         public virtual void UpdateSccStateIcons()
         {
+			Scope.LogDebug(">>> Entering UpdateSccStateIcons()");
             if (!this.ExcludeNodeFromScc)
             {
                 this.ReDraw(UIHierarchyElement.SccState);
             }
+			Scope.LogDebug("<<< Exiting UpdateSccStateIcons()");
         }
 
         /// <summary>
@@ -1107,6 +1184,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>HierarchyNode that accept the drop handling</returns>
         public virtual HierarchyNode GetDragTargetHandlerNode()
         {
+			Scope.LogDebug(">>> Entering GetDragTargetHandlerNode()");
+			Scope.LogDebug("<<< Exiting GetDragTargetHandlerNode()");
             return this;
         }
 
@@ -1116,9 +1195,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>S_OK if succeeded, otherwise an error</returns>
         public virtual int AddNewFolder(Action<HierarchyNode> moveNode=null)
         {
+			Scope.LogDebug(">>> Entering AddNewFolder(moveNode={MoveNode})", moveNode);
             // Check out the project file.
             if (!this.ProjectMgr.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from AddNewFolder(moveNode={MoveNode})", moveNode);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
@@ -1130,6 +1211,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 // create the project part of it, the project file
                 HierarchyNode node = this.ProjectMgr.CreateFolderNodes(Path.Combine(this.virtualNodeName, newFolderName));
+				Scope.LogDebug("AddNewFolder(moveNode={MoveNode}): node → {Node}", moveNode, node);
 
                 if (node is FolderNode)
                 {
@@ -1145,12 +1227,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (!Utilities.IsInAutomationFunction(this.projectMgr.Site))
                 {
                     IVsUIHierarchyWindow uiWindow = UIHierarchyUtilities.GetUIHierarchyWindow(this.projectMgr.Site, SolutionExplorer);
+					Scope.LogDebug("AddNewFolder(moveNode={MoveNode}): uiWindow → {UiWindow}", moveNode, uiWindow);
                     // we need to get into label edit mode now...
                     // so first select the new guy...
                     ErrorHandler.ThrowOnFailure(uiWindow.ExpandItem(this.projectMgr.InteropSafeIVsUIHierarchy, node.hierarchyId, EXPANDFLAGS.EXPF_SelectItem));
                     // them post the rename command to the shell. Folder verification and creation will
                     // happen in the setlabel code...
                     IVsUIShell shell = this.projectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+					Scope.LogDebug("AddNewFolder(moveNode={MoveNode}): shell → {Shell}", moveNode, shell);
 
                     Debug.Assert(shell != null, "Could not get the ui shell from the project");
                     if (shell == null)
@@ -1166,6 +1250,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             catch (COMException e)
             {
                 Trace.WriteLine("Exception : " + e.Message);
+			Scope.LogDebug("<<< Exiting AddNewFolder(moveNode={MoveNode})", moveNode);
                 return e.ErrorCode;
             }
 
@@ -1174,6 +1259,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal virtual int AddItemToHierarchy(HierarchyAddType addType)
         {
+			Scope.LogDebug(">>> Entering AddItemToHierarchy(addType={AddType})", addType);
             CCITracing.TraceCall();
             IVsAddProjectItemDlg addItemDialog;
 
@@ -1181,6 +1267,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             int iDontShowAgain;
             uint uiFlags;
             IVsProject3 project = (IVsProject3)this.projectMgr;
+			Scope.LogDebug("AddItemToHierarchy(addType={AddType}): project → {Project}", addType, project);
 
             string strBrowseLocations = Path.GetDirectoryName(this.projectMgr.BaseURI.Uri.LocalPath);
 
@@ -1188,12 +1275,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             addItemDialog = this.GetService(typeof(IVsAddProjectItemDlg)) as IVsAddProjectItemDlg;
 
+			Scope.LogDebug("AddItemToHierarchy(addType={AddType}): addItemDialog → {AddItemDialog}", addType, addItemDialog);
             if (addType == HierarchyAddType.AddNewItem)
                 uiFlags = (uint)(__VSADDITEMFLAGS.VSADDITEM_AddNewItems | __VSADDITEMFLAGS.VSADDITEM_SuggestTemplateName | __VSADDITEMFLAGS.VSADDITEM_AllowHiddenTreeView);
             else
                 uiFlags = (uint)(__VSADDITEMFLAGS.VSADDITEM_AddExistingItems | __VSADDITEMFLAGS.VSADDITEM_AllowMultiSelect | __VSADDITEMFLAGS.VSADDITEM_AllowStickyFilter | __VSADDITEMFLAGS.VSADDITEM_ProjectHandlesLinks);
 
             var res = addItemDialog.AddProjectItemDlg(this.hierarchyId, ref projectGuid, project, uiFlags, null, null, ref strBrowseLocations, ref strFilter, out iDontShowAgain);
+			Scope.LogDebug("AddItemToHierarchy(addType={AddType}): res → {Res}", addType, res);
 
             if (res != VSConstants.OLE_E_PROMPTSAVECANCELLED &&
                 res != VSConstants.S_OK)
@@ -1201,6 +1290,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 ErrorHandler.ThrowOnFailure(res);
             }
 
+			Scope.LogDebug("<<< Exiting AddItemToHierarchy(addType={AddType})", addType);
             return VSConstants.S_OK;
         }
 
@@ -1209,7 +1299,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual void DoDefaultAction()
         {
+			Scope.LogDebug(">>> Entering DoDefaultAction()");
             CCITracing.TraceCall();
+			Scope.LogDebug("<<< Exiting DoDefaultAction()");
         }
 
         /// <summary>
@@ -1218,8 +1310,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual int ExcludeFromProject()
         {
+			Scope.LogDebug(">>> Entering ExcludeFromProject()");
             Debug.Assert(this.ProjectMgr != null, "The project item " + this.ToString() + " has not been initialised correctly. It has a null ProjectMgr");
             this.Remove(removeFromStorage: false);
+			Scope.LogDebug("<<< Exiting ExcludeFromProject()");
             return VSConstants.S_OK;
         }
 
@@ -1229,6 +1323,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual int ShowInDesigner(IList<HierarchyNode> selectedNodes)
         {
+			Scope.LogDebug(">>> Entering ShowInDesigner(selectedNodes={SelectedNodes})", selectedNodes);
+			Scope.LogDebug("<<< Exiting ShowInDesigner(selectedNodes={SelectedNodes})", selectedNodes);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -1241,9 +1337,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "ClipBoard")]
         public virtual StringBuilder PrepareSelectedNodesForClipBoard()
         {
+			Scope.LogDebug(">>> Entering PrepareSelectedNodesForClipBoard()");
             Debug.Assert(this.ProjectMgr != null, " No project manager available for this node " + ToString());
             Debug.Assert(this.ProjectMgr.ItemsDraggedOrCutOrCopied != null, " The itemsdragged list should have been initialized prior calling this method");
             StringBuilder sb = new StringBuilder();
+			Scope.LogDebug("PrepareSelectedNodesForClipBoard(): sb → {Sb}", sb);
 
             if (this.hierarchyId == VSConstants.VSITEMID_ROOT)
             {
@@ -1261,6 +1359,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             string projref = String.Empty;
             IVsSolution solution = this.GetService(typeof(IVsSolution)) as IVsSolution;
+			Scope.LogDebug("PrepareSelectedNodesForClipBoard(): solution → {Solution}", solution);
             if (solution != null)
             {
                 ErrorHandler.ThrowOnFailure(solution.GetProjrefOfItem(ProjectMgr.InteropSafeIVsHierarchy, this.hierarchyId, out projref));
@@ -1278,6 +1377,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             sb.Append(projref);
             sb.Append('\0');
 
+			Scope.LogDebug("<<< Exiting PrepareSelectedNodesForClipBoard()");
             return sb;
         }
 
@@ -1287,6 +1387,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Canonical Name</returns>
         public virtual string GetCanonicalName()
         {
+			Scope.LogDebug(">>> Entering GetCanonicalName()");
+			Scope.LogDebug("<<< Exiting GetCanonicalName()");
+			Scope.LogDebug("<<< Exiting GetCanonicalName(itemId={ItemId})", itemId);
             return this.GetMkDocument();
         }
 
@@ -1297,6 +1400,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>Must be overridden by derived node classes if a document manager is needed</remarks>
         internal virtual DocumentManager GetDocumentManager()
         {
+			Scope.LogDebug(">>> Entering GetDocumentManager()");
+			Scope.LogDebug("<<< Exiting GetDocumentManager()");
             return null;
         }
 
@@ -1308,12 +1413,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1720:IdentifiersShouldNotContainTypeNames", MessageId = "pointer")]
         public virtual int DisplayContextMenu(IList<HierarchyNode> selectedNodes, IntPtr pointerToVariant)
         {
+			Scope.LogDebug(">>> Entering DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant})", selectedNodes, pointerToVariant);
             if (selectedNodes == null || selectedNodes.Count == 0 || pointerToVariant == IntPtr.Zero)
             {
                 return NativeMethods.OLECMDERR_E_NOTSUPPORTED;
             }
 
             int idmxStoredMenu = 0;
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): idmxStoredMenu → {IdmxStoredMenu}", selectedNodes, pointerToVariant, idmxStoredMenu);
 
             foreach (HierarchyNode node in selectedNodes)
             {
@@ -1340,14 +1447,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             object variant = Marshal.GetObjectForNativeVariant(pointerToVariant);
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): variant → {Variant}", selectedNodes, pointerToVariant, variant);
             UInt32 pointsAsUint = (UInt32)variant;
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): pointsAsUint → {PointsAsUint}", selectedNodes, pointerToVariant, pointsAsUint);
             short x = (short)(pointsAsUint & 0x0000ffff);
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): x → {X}", selectedNodes, pointerToVariant, x);
             short y = (short)((pointsAsUint & 0xffff0000) / 0x10000);
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): y → {Y}", selectedNodes, pointerToVariant, y);
 
 
             POINTS points = new POINTS();
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): points → {Points}", selectedNodes, pointerToVariant, points);
             points.x = x;
             points.y = y;
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): points.y → {Arg2}", selectedNodes, pointerToVariant, points.y);
+			Scope.LogDebug("DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant}): points.x → {Arg2}", selectedNodes, pointerToVariant, points.x);
+			Scope.LogDebug("<<< Exiting DisplayContextMenu(selectedNodes={SelectedNodes},pointerToVariant={PointerToVariant})", selectedNodes, pointerToVariant);
             return ShowContextMenu(idmxStoredMenu, VsMenus.guidSHLMainMenu, points);
         }
 
@@ -1359,8 +1474,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="points">The location at which to show the menu.</param>
         public virtual int ShowContextMenu(int menuId, Guid menuGroup, POINTS points)
         {
+			Scope.LogDebug(">>> Entering ShowContextMenu(menuId={MenuId},menuGroup={MenuGroup},points={Points})", menuId, menuGroup, points);
             IVsUIShell shell = this.projectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
 
+			Scope.LogDebug("ShowContextMenu(menuId={MenuId},menuGroup={MenuGroup},points={Points}): shell → {Shell}", menuId, menuGroup, points, shell);
             Debug.Assert(shell != null, "Could not get the ui shell from the project");
             if (shell == null)
             {
@@ -1369,6 +1486,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             POINTS[] pnts = new POINTS[1];
             pnts[0].x = points.x;
             pnts[0].y = points.y;
+			Scope.LogDebug("<<< Exiting ShowContextMenu(menuId={MenuId},menuGroup={MenuGroup},points={Points})", menuId, menuGroup, points);
             return shell.ShowContextMenu(0, ref menuGroup, menuId, pnts, (Microsoft.VisualStudio.OLE.Interop.IOleCommandTarget)this);
         }
 
@@ -1386,6 +1504,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "pva")]
         public virtual int ExecCommandOnNode(Guid cmdGroup, uint cmd, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut)
         {
+			Scope.LogDebug(">>> Entering ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             if (this.projectMgr == null || this.projectMgr.IsClosed)
             {
                 return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
@@ -1409,7 +1528,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             else if (cmdGroup == VsMenus.guidStandardCommandSet97)
             {
                 int result = -1;
+				Scope.LogDebug("ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): result → {Result}", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut, result);
                 HierarchyNode nodeToAddTo = this.GetDragTargetHandlerNode();
+				Scope.LogDebug("ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): nodeToAddTo → {NodeToAddTo}", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut, nodeToAddTo);
                 switch ((VsCommands)cmd)
                 {
                     case VsCommands.AddNewItem:
@@ -1439,6 +1560,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -1457,6 +1579,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "vaIn")]
         internal virtual int ExecCommandThatDependsOnSelectedNodes(Guid cmdGroup, uint cmdId, uint cmdExecOpt, IntPtr vaIn, IntPtr vaOut, CommandOrigin commandOrigin, IList<HierarchyNode> selectedNodes, out bool handled)
         {
+			Scope.LogDebug(">>> Entering ExecCommandThatDependsOnSelectedNodes(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin},selectedNodes={SelectedNodes})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, selectedNodes);
             handled = false;
             if (cmdGroup == VsMenus.guidVsUIHierarchyWindowCmds)
             {
@@ -1490,6 +1613,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ExecCommandThatDependsOnSelectedNodes(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin},selectedNodes={SelectedNodes})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, selectedNodes);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -1507,8 +1631,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "vaIn")]
         internal virtual int ExecCommandIndependentOfSelection(Guid cmdGroup, uint cmdId, uint cmdExecOpt, IntPtr vaIn, IntPtr vaOut, CommandOrigin commandOrigin, out bool handled)
         {
+			Scope.LogDebug(">>> Entering ExecCommandIndependentOfSelection(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin);
             handled = false;
 
+			Scope.LogDebug("ExecCommandIndependentOfSelection(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin}): handled → {Handled}", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, handled);
             if (this.projectMgr == null || this.projectMgr.IsClosed)
             {
                 return VSConstants.E_FAIL;
@@ -1566,6 +1692,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ExecCommandIndependentOfSelection(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -1582,6 +1709,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "vaIn")]
         internal virtual int InternalExecCommand(Guid cmdGroup, uint cmdId, uint cmdExecOpt, IntPtr vaIn, IntPtr vaOut, CommandOrigin commandOrigin)
         {
+			Scope.LogDebug(">>> Entering InternalExecCommand(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin);
             CCITracing.TraceCall(cmdGroup.ToString() + "," + cmdId.ToString());
             if (this.projectMgr == null || this.projectMgr.IsClosed)
             {
@@ -1594,6 +1722,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             IList<HierarchyNode> selectedNodes = this.projectMgr.GetSelectedNodes();
+			Scope.LogDebug("InternalExecCommand(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin}): selectedNodes → {SelectedNodes}", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, selectedNodes);
 
             // Check if all nodes can execute a command. If there is at least one that cannot return not handled.
             foreach (HierarchyNode node in selectedNodes)
@@ -1607,6 +1736,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Handle commands that are independent of a selection.
             bool handled = false;
             int returnValue = this.ExecCommandIndependentOfSelection(cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, out handled);
+			Scope.LogDebug("InternalExecCommand(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin}): returnValue → {ReturnValue}", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin, returnValue);
             if (handled)
             {
                 return returnValue;
@@ -1645,6 +1775,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 returnValue = VSConstants.S_OK;
             }
 
+			Scope.LogDebug(">>> Entering ExecCommand(itemId={ItemId},guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdExecOpt={NCmdExecOpt},pvain={Pvain},p={P})", itemId, guidCmdGroup, nCmdId, nCmdExecOpt, pvain, p);
+			Scope.LogDebug("<<< Exiting ExecCommand(itemId={ItemId},guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdExecOpt={NCmdExecOpt},pvain={Pvain},p={P})", itemId, guidCmdGroup, nCmdId, nCmdExecOpt, pvain, p);
+			Scope.LogDebug("<<< Exiting InternalExecCommand(cmdGroup={CmdGroup},cmdId={CmdId},cmdExecOpt={CmdExecOpt},vaIn={VaIn},vaOut={VaOut},commandOrigin={CommandOrigin})", cmdGroup, cmdId, cmdExecOpt, vaIn, vaOut, commandOrigin);
             return returnValue;
         }
 
@@ -1657,8 +1790,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A QueryStatusResult describing the status of the menu.</returns>
         internal virtual QueryStatusResult QueryStatusCommandFromOleCommandTarget(Guid cmdGroup, uint cmd, out bool handled)
         {
+			Scope.LogDebug(">>> Entering QueryStatusCommandFromOleCommandTarget(cmdGroup={CmdGroup},cmd={Cmd})", cmdGroup, cmd);
             handled = false;
             // NOTE: We only want to support Cut/Copy/Paste/Delete/Rename commands
+			Scope.LogDebug("QueryStatusCommandFromOleCommandTarget(cmdGroup={CmdGroup},cmd={Cmd}): handled → {Handled}", cmdGroup, cmd, handled);
             // if focus is in the project window. This means that we should only
             // support these commands if they are dispatched via IVsUIHierarchy
             // interface and not if they are dispatch through IOleCommandTarget
@@ -1686,6 +1821,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         return QueryStatusResult.SUPPORTED | QueryStatusResult.ENABLED;
                 }
             }
+			Scope.LogDebug("<<< Exiting QueryStatusCommandFromOleCommandTarget(cmdGroup={CmdGroup},cmd={Cmd})", cmdGroup, cmd);
             return QueryStatusResult.NOTSUPPORTED;
         }
 
@@ -1700,8 +1836,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Multi")]
         internal virtual QueryStatusResult DisableCommandOnNodesThatDoNotSupportMultiSelection(Guid cmdGroup, uint cmd, IList<HierarchyNode> selectedNodes, out bool handled)
         {
+			Scope.LogDebug(">>> Entering DisableCommandOnNodesThatDoNotSupportMultiSelection(cmdGroup={CmdGroup},cmd={Cmd},selectedNodes={SelectedNodes})", cmdGroup, cmd, selectedNodes);
             handled = false;
             QueryStatusResult queryResult = QueryStatusResult.NOTSUPPORTED;
+			Scope.LogDebug("DisableCommandOnNodesThatDoNotSupportMultiSelection(cmdGroup={CmdGroup},cmd={Cmd},selectedNodes={SelectedNodes}): queryResult → {QueryResult}", cmdGroup, cmd, selectedNodes, queryResult);
+			Scope.LogDebug("DisableCommandOnNodesThatDoNotSupportMultiSelection(cmdGroup={CmdGroup},cmd={Cmd},selectedNodes={SelectedNodes}): handled → {Handled}", cmdGroup, cmd, selectedNodes, handled);
             if (selectedNodes == null || selectedNodes.Count == 1)
             {
                 return queryResult;
@@ -1741,6 +1880,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting DisableCommandOnNodesThatDoNotSupportMultiSelection(cmdGroup={CmdGroup},cmd={Cmd},selectedNodes={SelectedNodes})", cmdGroup, cmd, selectedNodes);
             return queryResult;
         }
 
@@ -1755,6 +1895,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "p")]
         internal virtual int QueryStatusOnNode(Guid cmdGroup, uint cmd, IntPtr pCmdText, ref QueryStatusResult result)
         {
+			Scope.LogDebug(">>> Entering QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
             if (cmdGroup == VsMenus.guidStandardCommandSet2K)
             {
                 if ((VsCommands2K)cmd == VsCommands2K.SHOWALLFILES)
@@ -1764,6 +1905,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
@@ -1776,6 +1918,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "InCurrent")]
         public virtual bool DisableCmdInCurrentMode(Guid commandGroup, uint command)
         {
+			Scope.LogDebug(">>> Entering DisableCmdInCurrentMode(commandGroup={CommandGroup},command={Command})", commandGroup, command);
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
                 return false;
@@ -1831,6 +1974,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting DisableCmdInCurrentMode(commandGroup={CommandGroup},command={Command})", commandGroup, command);
             return false;
         }
 
@@ -1850,6 +1994,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "prg")]
         internal virtual int QueryStatusSelection(Guid cmdGroup, uint cCmds, OLECMD[] prgCmds, IntPtr pCmdText, CommandOrigin commandOrigin)
         {
+			Scope.LogDebug(">>> Entering QueryStatusSelection(cmdGroup={CmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText},commandOrigin={CommandOrigin})", cmdGroup, cCmds, prgCmds, pCmdText, commandOrigin);
             if (this.projectMgr.IsClosed)
             {
                 return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
@@ -1862,6 +2007,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             uint cmd = prgCmds[0].cmdID;
             QueryStatusResult queryResult = QueryStatusResult.NOTSUPPORTED;
+			Scope.LogDebug("QueryStatusSelection(cmdGroup={CmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText},commandOrigin={CommandOrigin}): queryResult → {QueryResult}", cmdGroup, cCmds, prgCmds, pCmdText, commandOrigin, queryResult);
 
             // For now ask this node (that is the project node) to disable or enable a node.
             // This is an optimization. Why should we ask each node for its current state? They all are in the same state.
@@ -1886,6 +2032,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (!handled)
                 {
                     IList<HierarchyNode> selectedNodes = this.projectMgr.GetSelectedNodes();
+					Scope.LogDebug("QueryStatusSelection(cmdGroup={CmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText},commandOrigin={CommandOrigin}): selectedNodes → {SelectedNodes}", cmdGroup, cCmds, prgCmds, pCmdText, commandOrigin, selectedNodes);
 
                     // Want to disable in multiselect case.
                     if (selectedNodes != null && selectedNodes.Count > 1)
@@ -1923,6 +2070,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     prgCmds[0].cmdf |= (uint)OLECMDF.OLECMDF_LATCHED;
                 }
 
+			Scope.LogDebug("<<< Exiting QueryStatusSelection(cmdGroup={CmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText},commandOrigin={CommandOrigin})", cmdGroup, cCmds, prgCmds, pCmdText, commandOrigin);
                 return VSConstants.S_OK;
             }
 
@@ -1944,12 +2092,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "p")]
         internal virtual QueryStatusResult QueryStatusSelectionOnNodes(IList<HierarchyNode> selectedNodes, Guid cmdGroup, uint cmd, IntPtr pCmdText)
         {
+			Scope.LogDebug(">>> Entering QueryStatusSelectionOnNodes(selectedNodes={SelectedNodes},cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText})", selectedNodes, cmdGroup, cmd, pCmdText);
             if (selectedNodes == null || selectedNodes.Count == 0)
             {
                 return QueryStatusResult.NOTSUPPORTED;
             }
 
             int result = 0;
+			Scope.LogDebug("QueryStatusSelectionOnNodes(selectedNodes={SelectedNodes},cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText}): result → {Result}", selectedNodes, cmdGroup, cmd, pCmdText, result);
             bool supported = false;
             bool enabled = true;
             bool invisible = false;
@@ -1975,6 +2125,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             QueryStatusResult queryResult = QueryStatusResult.NOTSUPPORTED;
+			Scope.LogDebug("QueryStatusSelectionOnNodes(selectedNodes={SelectedNodes},cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText}): queryResult → {QueryResult}", selectedNodes, cmdGroup, cmd, pCmdText, queryResult);
 
             if (result >= 0 && supported)
             {
@@ -1996,11 +2147,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting QueryStatusSelectionOnNodes(selectedNodes={SelectedNodes},cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText})", selectedNodes, cmdGroup, cmd, pCmdText);
             return queryResult;
         }
 
         public virtual bool CanDeleteItem(__VSDELETEITEMOPERATION deleteOperation)
         {
+			Scope.LogDebug(">>> Entering CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
+			Scope.LogDebug(">>> Entering DeleteItem(delItemOp={DelItemOp},itemId={ItemId})", delItemOp, itemId);
+			Scope.LogDebug("<<< Exiting DeleteItem(delItemOp={DelItemOp},itemId={ItemId})", delItemOp, itemId);
+			Scope.LogDebug("<<< Exiting CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
             return this.ProjectMgr.CanProjectDeleteItems;
         }
 
@@ -2010,6 +2166,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual bool CanShowDefaultIcon()
         {
+			Scope.LogDebug(">>> Entering CanShowDefaultIcon()");
+			Scope.LogDebug("<<< Exiting CanShowDefaultIcon()");
             return false;
         }
 
@@ -2021,6 +2179,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual int AfterSaveItemAs(IntPtr docData, string newName)
         {
+			Scope.LogDebug(">>> Entering AfterSaveItemAs(docData={DocData},newName={NewName})", docData, newName);
+			Scope.LogWarning("Throwing NotImplementedException from AfterSaveItemAs(docData={DocData},newName={NewName})", docData, newName);
+			Scope.LogDebug("<<< Exiting AfterSaveItemAs(docData={DocData},newName={NewName})", docData, newName);
             throw new NotImplementedException();
         }
 
@@ -2030,6 +2191,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="disposing">Is the Dispose called by some public member, or it is called by from GC.</param>
         protected virtual void Dispose(bool disposing)
         {
+			Scope.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
             if (this.isDisposed)
             {
                 return;
@@ -2046,6 +2208,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             this.isDisposed = true;
+			Scope.LogDebug("Dispose(disposing={Disposing}): this.isDisposed → {Arg1}", disposing, this.isDisposed);
+			Scope.LogDebug(">>> Entering Dispose()");
+			Scope.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
         }
 
         /// <summary>
@@ -2055,6 +2220,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual VSADDFILEFLAGS[] GetAddFileFlags(string[] files)
         {
+			Scope.LogDebug(">>> Entering GetAddFileFlags(files={Files})", files);
             if (files == null || files.Length == 0)
             {
                 return new VSADDFILEFLAGS[1] { VSADDFILEFLAGS.VSADDFILEFLAGS_NoFlags };
@@ -2067,6 +2233,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 addFileFlags[i] = VSADDFILEFLAGS.VSADDFILEFLAGS_NoFlags;
             }
 
+			Scope.LogDebug("<<< Exiting GetAddFileFlags(files={Files})", files);
             return addFileFlags;
         }
 
@@ -2077,6 +2244,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual VSQUERYADDFILEFLAGS[] GetQueryAddFileFlags(string[] files)
         {
+			Scope.LogDebug(">>> Entering GetQueryAddFileFlags(files={Files})", files);
             if (files == null || files.Length == 0)
             {
                 return new VSQUERYADDFILEFLAGS[1] { VSQUERYADDFILEFLAGS.VSQUERYADDFILEFLAGS_NoFlags };
@@ -2089,6 +2257,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 queryAddFileFlags[i] = VSQUERYADDFILEFLAGS.VSQUERYADDFILEFLAGS_NoFlags;
             }
 
+			Scope.LogDebug("<<< Exiting GetQueryAddFileFlags(files={Files})", files);
             return queryAddFileFlags;
         }
 
@@ -2099,6 +2268,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual VSREMOVEFILEFLAGS[] GetRemoveFileFlags(string[] files)
         {
+			Scope.LogDebug(">>> Entering GetRemoveFileFlags(files={Files})", files);
             if (files == null || files.Length == 0)
             {
                 return new VSREMOVEFILEFLAGS[1] { VSREMOVEFILEFLAGS.VSREMOVEFILEFLAGS_NoFlags };
@@ -2111,6 +2281,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 removeFileFlags[i] = VSREMOVEFILEFLAGS.VSREMOVEFILEFLAGS_NoFlags;
             }
 
+			Scope.LogDebug("<<< Exiting GetRemoveFileFlags(files={Files})", files);
             return removeFileFlags;
         }
 
@@ -2121,6 +2292,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual VSQUERYREMOVEFILEFLAGS[] GetQueryRemoveFileFlags(string[] files)
         {
+			Scope.LogDebug(">>> Entering GetQueryRemoveFileFlags(files={Files})", files);
             if (files == null || files.Length == 0)
             {
                 return new VSQUERYREMOVEFILEFLAGS[1] { VSQUERYREMOVEFILEFLAGS.VSQUERYREMOVEFILEFLAGS_NoFlags };
@@ -2133,6 +2305,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 queryRemoveFileFlags[i] = VSQUERYREMOVEFILEFLAGS.VSQUERYREMOVEFILEFLAGS_NoFlags;
             }
 
+			Scope.LogDebug("<<< Exiting GetQueryRemoveFileFlags(files={Files})", files);
             return queryRemoveFileFlags;
         }
 
@@ -2144,6 +2317,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Scc")]
         public virtual void GetSccFiles(IList<string> files, IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering GetSccFiles(files={Files},flags={Flags})", files, flags);
             if (this.ExcludeNodeFromScc)
             {
                 return;
@@ -2151,6 +2325,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (files == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetSccFiles(files={Files},flags={Flags})", files, flags);
                 throw new ArgumentNullException("files");
             }
 
@@ -2164,6 +2339,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             tagVsSccFilesFlags flagsToAdd = tagVsSccFilesFlags.SFF_NoFlags;
 
             flags.Add(flagsToAdd);
+			Scope.LogDebug("<<< Exiting GetSccFiles(files={Files},flags={Flags})", files, flags);
         }
 
         /// <summary>
@@ -2176,6 +2352,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "scc")]
         public virtual void GetSccSpecialFiles(string sccFile, IList<string> files, IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
             if (this.ExcludeNodeFromScc)
             {
                 return;
@@ -2183,11 +2360,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (files == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
                 throw new ArgumentNullException("files");
             }
 
             if (flags == null)
             {
+			Scope.LogDebug("<<< Exiting GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
                 throw new ArgumentNullException("flags");
             }
         }
@@ -2198,6 +2377,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="path">Url of the item to delete</param>
         public virtual void DeleteFromStorage(string path)
         {
+		Scope.LogDebug(">>> Entering DeleteFromStorage(path={Path})", path);
+		Scope.LogDebug("<<< Exiting DeleteFromStorage(path={Path})", path);
         }
 
         /// <summary>
@@ -2206,6 +2387,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual int CopyToClipboard()
         {
+			Scope.LogDebug(">>> Entering CopyToClipboard()");
+			Scope.LogDebug("<<< Exiting CopyToClipboard()");
             return VSConstants.E_NOTIMPL;
         }
 
@@ -2215,6 +2398,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual int CutToClipboard()
         {
+			Scope.LogDebug(">>> Entering CutToClipboard()");
+			Scope.LogDebug("<<< Exiting CutToClipboard()");
             return VSConstants.E_NOTIMPL;
         }
 
@@ -2224,6 +2409,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual int PasteFromClipboard(HierarchyNode targetNode)
         {
+			Scope.LogDebug(">>> Entering PasteFromClipboard(targetNode={TargetNode})", targetNode);
+			Scope.LogDebug("<<< Exiting PasteFromClipboard(targetNode={TargetNode})", targetNode);
             return VSConstants.E_NOTIMPL;
         }
 
@@ -2233,6 +2420,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual bool AllowPasteCommand()
         {
+			Scope.LogDebug(">>> Entering AllowPasteCommand()");
+			Scope.LogDebug("<<< Exiting AllowPasteCommand()");
             return false;
         }
 
@@ -2243,13 +2432,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="value">true for register, false for unregister</param>
         public virtual void RegisterClipboardNotifications(bool value)
         {
+			Scope.LogDebug(">>> Entering RegisterClipboardNotifications(value={Value})", value);
+			Scope.LogDebug("<<< Exiting RegisterClipboardNotifications(value={Value})", value);
             return;
         }
 
         public void OnItemAdded(HierarchyNode parent, HierarchyNode child)
         {
+			Scope.LogDebug(">>> Entering OnItemAdded(parent={Parent},child={Child})", parent, child);
             if (parent == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from OnItemAdded(parent={Parent},child={Child})", parent, child);
                 throw new ArgumentNullException("parent");
             }
 
@@ -2261,6 +2454,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (parent.onChildAdded != null)
             {
                 HierarchyNodeEventArgs args = new HierarchyNodeEventArgs(child);
+				Scope.LogDebug("OnItemAdded(parent={Parent},child={Child}): args → {Args}", parent, child, args);
                 parent.onChildAdded(parent, args);
             }
 
@@ -2282,17 +2476,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             foreach (IVsHierarchyEvents sink in root.hierarchyEventSinks)
             {
                 int result = sink.OnItemAdded(parent.hierarchyId, prevId, child.hierarchyId);
+				Scope.LogDebug("OnItemAdded(parent={Parent},child={Child}): result → {Result}", parent, child, result);
                 if (ErrorHandler.Failed(result) && result != VSConstants.E_NOTIMPL)
                 {
                     ErrorHandler.ThrowOnFailure(result);
                 }
             }
+			Scope.LogDebug("<<< Exiting OnItemAdded(parent={Parent},child={Child})", parent, child);
         }
 
 
 
         public void OnItemDeleted()
         {
+			Scope.LogDebug(">>> Entering OnItemDeleted()");
             var root = this.projectMgr ?? this;
 
             if (root == this.projectMgr && (this.projectMgr.EventTriggeringFlag & ProjectNode.EventTriggering.DoNotTriggerHierarchyEvents) != 0)
@@ -2311,6 +2508,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // may be removed while we are iterating over it. To get around this problem we
                 // take a snapshot of the advise list and walk that.
                 List<IVsHierarchyEvents> clonedSink = new List<IVsHierarchyEvents>();
+				Scope.LogDebug("OnItemDeleted(): clonedSink → {ClonedSink}", clonedSink);
 
                 foreach (IVsHierarchyEvents anEvent in root.hierarchyEventSinks)
                 {
@@ -2320,18 +2518,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 foreach (IVsHierarchyEvents clonedEvent in clonedSink)
                 {
                     int result = clonedEvent.OnItemDeleted(this.hierarchyId);
+					Scope.LogDebug("OnItemDeleted(): result → {Result}", result);
                     if (ErrorHandler.Failed(result) && result != VSConstants.E_NOTIMPL)
                     {
                         ErrorHandler.ThrowOnFailure(result);
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting OnItemDeleted()");
         }
 
         public void OnItemsAppended(HierarchyNode parent)
         {
+			Scope.LogDebug(">>> Entering OnItemsAppended(parent={Parent})", parent);
             if (parent == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from OnItemsAppended(parent={Parent})", parent);
                 throw new ArgumentNullException("parent");
             }
 
@@ -2345,20 +2547,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             foreach (IVsHierarchyEvents sink in root.hierarchyEventSinks)
             {
                 int result = sink.OnItemsAppended(parent.hierarchyId);
+				Scope.LogDebug("OnItemsAppended(parent={Parent}): result → {Result}", parent, result);
 
                 if (ErrorHandler.Failed(result) && result != VSConstants.E_NOTIMPL)
                 {
                     ErrorHandler.ThrowOnFailure(result);
                 }
             }
+			Scope.LogDebug("<<< Exiting OnItemsAppended(parent={Parent})", parent);
         }
 
 
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "propid")]
         public void OnPropertyChanged(HierarchyNode node, int propid, uint flags)
         {
+			Scope.LogDebug(">>> Entering OnPropertyChanged(node={Node},propid={Propid},flags={Flags})", node, propid, flags);
             if (node == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from OnPropertyChanged(node={Node},propid={Propid},flags={Flags})", node, propid, flags);
                 throw new ArgumentNullException("node");
             }
 
@@ -2372,19 +2578,23 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             foreach (IVsHierarchyEvents sink in root.hierarchyEventSinks)
             {
                 int result = sink.OnPropertyChanged(node.hierarchyId, propid, flags);
+				Scope.LogDebug("OnPropertyChanged(node={Node},propid={Propid},flags={Flags}): result → {Result}", node, propid, flags, result);
 
                 if (ErrorHandler.Failed(result) && result != VSConstants.E_NOTIMPL)
                 {
                     ErrorHandler.ThrowOnFailure(result);
                 }
             }
+			Scope.LogDebug("<<< Exiting OnPropertyChanged(node={Node},propid={Propid},flags={Flags})", node, propid, flags);
         }
 
 
         public void OnInvalidateItems(HierarchyNode parent)
         {
+			Scope.LogDebug(">>> Entering OnInvalidateItems(parent={Parent})", parent);
             if (parent == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from OnInvalidateItems(parent={Parent})", parent);
                 throw new ArgumentNullException("parent");
             }
 
@@ -2398,12 +2608,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             foreach (IVsHierarchyEvents sink in root.hierarchyEventSinks)
             {
                 int result = sink.OnInvalidateItems(parent.hierarchyId);
+				Scope.LogDebug("OnInvalidateItems(parent={Parent}): result → {Result}", parent, result);
 
                 if (ErrorHandler.Failed(result) && result != VSConstants.E_NOTIMPL)
                 {
                     ErrorHandler.ThrowOnFailure(result);
                 }
             }
+			Scope.LogDebug("<<< Exiting OnInvalidateItems(parent={Parent})", parent);
         }
 
         /// <summary>
@@ -2414,6 +2626,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1702:CompoundWordsShouldBeCasedCorrectly", MessageId = "ReDraw")]
         internal virtual void ReDraw(UIHierarchyElement element)
         {
+		Scope.LogDebug(">>> Entering ReDraw(element={Element})", element);
 
             foreach (IVsHierarchyEvents sink in this.projectMgr.hierarchyEventSinks)
             {
@@ -2421,6 +2634,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if ((element & UIHierarchyElement.Icon) != 0)
                 {
                     result = sink.OnPropertyChanged(this.ID, (int)__VSHPROPID.VSHPROPID_IconIndex, 0);
+					Scope.LogDebug("ReDraw(element={Element}): result → {Result}", element, result);
                     Debug.Assert(ErrorHandler.Succeeded(result), "Redraw failed for node " + this.GetMkDocument());
                 }
 
@@ -2437,6 +2651,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+		Scope.LogDebug("<<< Exiting ReDraw(element={Element})", element);
         }
 
         /// <summary>
@@ -2446,8 +2661,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>The node found</returns>
         internal HierarchyNode FindChildByProjectElement(ProjectElement node)
         {
+			Scope.LogDebug(">>> Entering FindChildByProjectElement(node={Node})", node);
             if (node == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from FindChildByProjectElement(node={Node})", node);
                 throw new ArgumentNullException("node");
             }
 
@@ -2458,17 +2675,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     return child;
                 }
             }
+			Scope.LogDebug("<<< Exiting FindChildByProjectElement(node={Node})", node);
             return null;
         }
 
         public object GetService(Type type)
         {
+			Scope.LogDebug(">>> Entering GetService(type={Type})", type);
             if (type == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetService(type={Type})", type);
                 throw new ArgumentNullException("type");
             }
 
             if (this.projectMgr.Site == null) return null;
+			Scope.LogDebug("<<< Exiting GetService(type={Type})", type);
             return this.projectMgr.Site.GetService(type);
         }
 
@@ -2483,15 +2704,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int AdviseHierarchyEvents(IVsHierarchyEvents sink, out uint cookie)
         {
+			Scope.LogDebug(">>> Entering AdviseHierarchyEvents(sink={Sink})", sink);
             cookie = this.hierarchyEventSinks.Add(sink) + 1;
+			Scope.LogDebug("AdviseHierarchyEvents(sink={Sink}): cookie → {Cookie}", sink, cookie);
+			Scope.LogDebug("<<< Exiting AdviseHierarchyEvents(sink={Sink})", sink);
             return VSConstants.S_OK;
         }
 
 
         public virtual int Close()
         {
+			Scope.LogDebug(">>> Entering Close()");
             DocumentManager manager = this.GetDocumentManager();
             try
+			Scope.LogDebug("Close(): manager → {Manager}", manager);
             {
                 if (manager != null)
                 {
@@ -2500,11 +2726,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             }
             catch { }
+			Scope.LogError("Exception in Close(): {Arg0}", e.Message);
             finally
             {
                 this.Dispose(true);
             }
 
+			Scope.LogDebug("<<< Exiting Close()");
             return VSConstants.S_OK;
         }
 
@@ -2560,16 +2788,23 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int GetNestedHierarchy(uint itemId, ref Guid iidHierarchyNested, out IntPtr ppHierarchyNested, out uint pItemId)
         {
+			Scope.LogDebug(">>> Entering GetNestedHierarchy(itemId={ItemId},iidHierarchyNested={IidHierarchyNested})", itemId, iidHierarchyNested);
             ppHierarchyNested = IntPtr.Zero;
             pItemId = 0;
+			Scope.LogDebug("GetNestedHierarchy(itemId={ItemId},iidHierarchyNested={IidHierarchyNested}): pItemId → {PItemId}", itemId, iidHierarchyNested, pItemId);
+			Scope.LogDebug("GetNestedHierarchy(itemId={ItemId},iidHierarchyNested={IidHierarchyNested}): ppHierarchyNested → {PpHierarchyNested}", itemId, iidHierarchyNested, ppHierarchyNested);
             // If itemid is not a nested hierarchy we must return E_FAIL.
+			Scope.LogDebug("<<< Exiting GetNestedHierarchy(itemId={ItemId},iidHierarchyNested={IidHierarchyNested})", itemId, iidHierarchyNested);
             return VSConstants.E_FAIL;
         }
 
 
         public virtual int GetSite(out Microsoft.VisualStudio.OLE.Interop.IServiceProvider site)
         {
+			Scope.LogDebug(">>> Entering GetSite()");
             site = this.projectMgr.Site.GetService(typeof(Microsoft.VisualStudio.OLE.Interop.IServiceProvider)) as Microsoft.VisualStudio.OLE.Interop.IServiceProvider;
+			Scope.LogDebug("GetSite(): site → {Site}", site);
+			Scope.LogDebug("<<< Exiting GetSite()");
             return VSConstants.S_OK;
         }
 
@@ -2584,11 +2819,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="itemId"></param>
         public virtual int ParseCanonicalName(string name, out uint itemId)
         {
+			Scope.LogDebug(">>> Entering ParseCanonicalName(name={Name})", name);
             // we always start at the current node and go it's children down, so 
             //  if you want to scan the whole tree, better call 
             // the root
             itemId = 0;
 
+			Scope.LogDebug("ParseCanonicalName(name={Name}): itemId → {ItemId}", name, itemId);
             // The default implementation will check for case-insensitive comparison.
             if (String.Compare(name, this.Url, StringComparison.OrdinalIgnoreCase) == 0)
             {
@@ -2598,6 +2835,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (itemId == 0 && this.firstChild != null)
             {
                 var hr = this.firstChild.ParseCanonicalName(name, out itemId);
+				Scope.LogDebug("ParseCanonicalName(name={Name}): hr → {Hr}", name, hr);
                 if (ErrorHandler.Succeeded(hr))
                 {
                     return hr;
@@ -2611,13 +2849,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     return hr;
                 }
             }
+			Scope.LogDebug("<<< Exiting ParseCanonicalName(name={Name})", name);
             return VSConstants.E_FAIL;
         }
 
 
         public virtual int QueryClose(out int fCanClose)
         {
+			Scope.LogDebug(">>> Entering QueryClose()");
             fCanClose = 1;
+			Scope.LogDebug("QueryClose(): fCanClose → {FCanClose}", fCanClose);
+			Scope.LogDebug("<<< Exiting QueryClose()");
             return VSConstants.S_OK;
         }
 
@@ -2650,43 +2892,57 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int SetSite(Microsoft.VisualStudio.OLE.Interop.IServiceProvider site)
         {
+			Scope.LogDebug(">>> Entering SetSite(site={Site})", site);
+			Scope.LogDebug("<<< Exiting SetSite(site={Site})", site);
             return VSConstants.E_NOTIMPL;
         }
 
 
         public virtual int UnadviseHierarchyEvents(uint cookie)
         {
+			Scope.LogDebug(">>> Entering UnadviseHierarchyEvents(cookie=<redacted>)");
             this.hierarchyEventSinks.RemoveAt(cookie - 1);
+			Scope.LogDebug("<<< Exiting UnadviseHierarchyEvents(cookie=<redacted>)");
             return VSConstants.S_OK;
         }
 
 
         public int Unused0()
         {
+			Scope.LogDebug(">>> Entering Unused0()");
+			Scope.LogDebug("<<< Exiting Unused0()");
             return VSConstants.E_NOTIMPL;
         }
 
 
         public int Unused1()
         {
+			Scope.LogDebug(">>> Entering Unused1()");
+			Scope.LogDebug("<<< Exiting Unused1()");
             return VSConstants.E_NOTIMPL;
         }
 
 
         public int Unused2()
         {
+			Scope.LogDebug(">>> Entering Unused2()");
+			Scope.LogDebug("<<< Exiting Unused2()");
             return VSConstants.E_NOTIMPL;
         }
 
 
         public int Unused3()
         {
+			Scope.LogDebug(">>> Entering Unused3()");
+			Scope.LogDebug("<<< Exiting Unused3()");
             return VSConstants.E_NOTIMPL;
         }
 
 
         public int Unused4()
         {
+			Scope.LogDebug(">>> Entering Unused4()");
+			Scope.LogDebug("<<< Exiting Unused4()");
             return VSConstants.E_NOTIMPL;
         }
 
@@ -2697,6 +2953,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int QueryStatusCommand(uint itemId, ref Guid guidCmdGroup, uint cCmds, OLECMD[] cmds, IntPtr pCmdText)
         {
+			Scope.LogDebug(">>> Entering QueryStatusCommand(itemId={ItemId},guidCmdGroup={GuidCmdGroup},cCmds={CCmds},cmds={Cmds},pCmdText={PCmdText})", itemId, guidCmdGroup, cCmds, cmds, pCmdText);
+			Scope.LogDebug("<<< Exiting QueryStatusCommand(itemId={ItemId},guidCmdGroup={GuidCmdGroup},cCmds={CCmds},cmds={Cmds},pCmdText={PCmdText})", itemId, guidCmdGroup, cCmds, cmds, pCmdText);
             return this.QueryStatusSelection(guidCmdGroup, cCmds, cmds, pCmdText, CommandOrigin.UiHierarchy);
         }
 
@@ -2709,7 +2967,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code. </returns>
         public virtual int IsItemDirty(uint itemId, IntPtr docData, out int isDirty)
         {
+			Scope.LogDebug(">>> Entering IsItemDirty(itemId={ItemId},docData={DocData})", itemId, docData);
             IVsPersistDocData pd = (IVsPersistDocData)Marshal.GetObjectForIUnknown(docData);
+			Scope.LogDebug("IsItemDirty(itemId={ItemId},docData={DocData}): pd → {Pd}", itemId, docData, pd);
+			Scope.LogDebug("<<< Exiting IsItemDirty(itemId={ItemId},docData={DocData})", itemId, docData);
             return ErrorHandler.ThrowOnFailure(pd.IsDocDataDirty(out isDirty));
         }
 
@@ -2724,8 +2985,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>[out] true if the save action was canceled.</returns>
         public virtual int SaveItem(VSSAVEFLAGS saveFlag, string silentSaveAsName, uint itemid, IntPtr docData, out int cancelled)
         {
+			Scope.LogDebug(">>> Entering SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData})", saveFlag, silentSaveAsName, itemid, docData);
             cancelled = 0;
 
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): cancelled → {Cancelled}", saveFlag, silentSaveAsName, itemid, docData, cancelled);
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
                 return VSConstants.E_FAIL;
@@ -2738,6 +3001,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             HierarchyNode node = this.ProjectMgr.NodeFromItemId(itemid);
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): node → {Node}", saveFlag, silentSaveAsName, itemid, docData, node);
             if (node == null)
             {
                 return VSConstants.E_FAIL;
@@ -2749,14 +3013,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (docData == IntPtr.Zero)
             {
                 string errorMessage = string.Format(CultureInfo.CurrentCulture, SR.GetString(SR.CannotSaveFileNotOpenInEditor, CultureInfo.CurrentUICulture), node.Url);
+				Scope.LogWarning("Throwing InvalidOperationException from SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData})", saveFlag, silentSaveAsName, itemid, docData);
                 throw new InvalidOperationException(errorMessage);
             }
 
             string docNew = String.Empty;
             int returnCode = VSConstants.S_OK;
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): returnCode → {ReturnCode}", saveFlag, silentSaveAsName, itemid, docData, returnCode);
             IPersistFileFormat ff = null;
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): ff → {Ff}", saveFlag, silentSaveAsName, itemid, docData, ff);
             IVsPersistDocData dd = null;
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): dd → {Dd}", saveFlag, silentSaveAsName, itemid, docData, dd);
             IVsUIShell shell = this.projectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+			Scope.LogDebug("SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData}): shell → {Shell}", saveFlag, silentSaveAsName, itemid, docData, shell);
 
             if (shell == null)
             {
@@ -2856,6 +3125,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting SaveItem(saveFlag={SaveFlag},silentSaveAsName={SilentSaveAsName},itemid={Itemid},docData={DocData})", saveFlag, silentSaveAsName, itemid, docData);
             return returnCode;
         }
 
@@ -2864,6 +3134,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual int Exec(ref Guid guidCmdGroup, uint nCmdId, uint nCmdExecOpt, IntPtr pvaIn, IntPtr pvaOut)
         {
+			Scope.LogDebug(">>> Entering Exec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdExecOpt={NCmdExecOpt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdExecOpt, pvaIn, pvaOut);
+			Scope.LogDebug("<<< Exiting Exec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdExecOpt={NCmdExecOpt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdExecOpt, pvaIn, pvaOut);
             return this.InternalExecCommand(guidCmdGroup, nCmdId, nCmdExecOpt, pvaIn, pvaOut, CommandOrigin.OleCommandTarget);
         }
 
@@ -2873,6 +3145,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>we only support one command at a time, i.e. the first member in the OLECMD array</remarks>
         public virtual int QueryStatus(ref Guid guidCmdGroup, uint cCmds, OLECMD[] prgCmds, IntPtr pCmdText)
         {
+			Scope.LogDebug(">>> Entering QueryStatus(guidCmdGroup={GuidCmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText})", guidCmdGroup, cCmds, prgCmds, pCmdText);
+			Scope.LogDebug("<<< Exiting QueryStatus(guidCmdGroup={GuidCmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText})", guidCmdGroup, cCmds, prgCmds, pCmdText);
             return this.QueryStatusSelection(guidCmdGroup, cCmds, prgCmds, pCmdText, CommandOrigin.OleCommandTarget);
         }
 
@@ -2897,6 +3171,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int QueryDeleteItem(uint delItemOp, uint itemId, out int candelete)
         {
+			Scope.LogDebug(">>> Entering QueryDeleteItem(delItemOp={DelItemOp},itemId={ItemId})", delItemOp, itemId);
             candelete = 0;
             if (itemId == VSConstants.VSITEMID_SELECTION)
             {
@@ -2915,6 +3190,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             HierarchyNode node = this.projectMgr.NodeFromItemId(itemId);
+			Scope.LogDebug("QueryDeleteItem(delItemOp={DelItemOp},itemId={ItemId}): node → {Node}", delItemOp, itemId, node);
 
             if (node == null)
             {
@@ -2928,51 +3204,71 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 candelete = 1;
             }
 
+			Scope.LogDebug("<<< Exiting QueryDeleteItem(delItemOp={DelItemOp},itemId={ItemId})", delItemOp, itemId);
             return VSConstants.S_OK;
         }
 
         public virtual int GetDropInfo(out uint pdwOKEffects, out Microsoft.VisualStudio.OLE.Interop.IDataObject ppDataObject, out IDropSource ppDropSource)
         {
+			Scope.LogDebug(">>> Entering GetDropInfo()");
             pdwOKEffects = (uint)DropEffect.None;
             ppDataObject = null;
+			Scope.LogDebug("GetDropInfo(): pdwOKEffects → {PdwOKEffects}", pdwOKEffects);
+			Scope.LogDebug("GetDropInfo(): ppDataObject → {PpDataObject}", ppDataObject);
             ppDropSource = null;
+			Scope.LogDebug("GetDropInfo(): ppDropSource → {PpDropSource}", ppDropSource);
+			Scope.LogDebug("<<< Exiting GetDropInfo()");
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int OnDropNotify(int fDropped, uint dwEffects)
         {
+			Scope.LogDebug(">>> Entering OnDropNotify(fDropped={FDropped},dwEffects={DwEffects})", fDropped, dwEffects);
+			Scope.LogDebug("<<< Exiting OnDropNotify(fDropped={FDropped},dwEffects={DwEffects})", fDropped, dwEffects);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int OnBeforeDropNotify(Microsoft.VisualStudio.OLE.Interop.IDataObject pDataObject, uint dwEffect, out int fCancelDrop)
         {
+			Scope.LogDebug(">>> Entering OnBeforeDropNotify(pDataObject={PDataObject},dwEffect={DwEffect})", pDataObject, dwEffect);
             pDataObject = null;
             fCancelDrop = 0;
+			Scope.LogDebug("OnBeforeDropNotify(pDataObject={PDataObject},dwEffect={DwEffect}): fCancelDrop → {FCancelDrop}", pDataObject, dwEffect, fCancelDrop);
+			Scope.LogDebug("<<< Exiting OnBeforeDropNotify(pDataObject={PDataObject},dwEffect={DwEffect})", pDataObject, dwEffect);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int DragEnter(Microsoft.VisualStudio.OLE.Interop.IDataObject pDataObject, uint grfKeyState, uint itemid, ref uint pdwEffect)
         {
+			Scope.LogDebug(">>> Entering DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
+			Scope.LogDebug("<<< Exiting DragEnter(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int DragLeave()
         {
+			Scope.LogDebug(">>> Entering DragLeave()");
+			Scope.LogDebug("<<< Exiting DragLeave()");
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int DragOver(uint grfKeyState, uint itemid, ref uint pdwEffect)
         {
+			Scope.LogDebug(">>> Entering DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", grfKeyState, itemid, pdwEffect);
+			Scope.LogDebug("<<< Exiting DragOver(grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", grfKeyState, itemid, pdwEffect);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int Drop(Microsoft.VisualStudio.OLE.Interop.IDataObject pDataObject, uint grfKeyState, uint itemid, ref uint pdwEffect)
         {
+			Scope.LogDebug(">>> Entering Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
+			Scope.LogDebug("<<< Exiting Drop(pDataObject={PDataObject},grfKeyState={GrfKeyState},itemid={Itemid},pdwEffect={PdwEffect})", pDataObject, grfKeyState, itemid, pdwEffect);
             return VSConstants.E_NOTIMPL;
         }
 
         public HierarchyNode FindChild(string name)
         {
+			Scope.LogDebug(">>> Entering FindChild(name={Name})", name);
             if (String.IsNullOrEmpty(name))
             {
                 return null;
@@ -2993,11 +3289,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
 
                 result = child.FindChild(name);
+				Scope.LogDebug("FindChild(name={Name}): result → {Result}", name, result);
                 if (result != null)
                 {
                     return result;
                 }
             }
+			Scope.LogDebug("<<< Exiting FindChild(name={Name})", name);
             return null;
         }
 
@@ -3009,21 +3307,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public void FindNodesOfType<T>(List<T> nodes)
             where T : HierarchyNode
         {
+			Scope.LogDebug(">>> Entering FindNodesOfType(nodes={Nodes})", nodes);
             for (HierarchyNode n = this.FirstChild; n != null; n = n.NextSibling)
             {
                 if (n is T)
                 {
                     T nodeAsT = (T)n;
+					Scope.LogDebug("FindNodesOfType(nodes={Nodes}): nodeAsT → {NodeAsT}", nodes, nodeAsT);
                     nodes.Add(nodeAsT);
                 }
 
                 n.FindNodesOfType<T>(nodes);
             }
+			Scope.LogDebug("<<< Exiting FindNodesOfType(nodes={Nodes})", nodes);
         }
 
         public void InstantiateItemsDraggedOrCutOrCopiedList()
         {
+			Scope.LogDebug(">>> Entering InstantiateItemsDraggedOrCutOrCopiedList()");
             this.itemsDraggedOrCutOrCopied = new List<HierarchyNode>();
+			Scope.LogDebug("InstantiateItemsDraggedOrCutOrCopiedList(): itemsDraggedOrCutOrCopied → {ItemsDraggedOrCutOrCopied}", itemsDraggedOrCutOrCopied);
+			Scope.LogDebug("<<< Exiting InstantiateItemsDraggedOrCutOrCopiedList()");
         }
 
         // Support for multitargeting.
@@ -3032,42 +3336,55 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private int EnsureTrackProjectRetargetingServiceAvailable()
         {
+			Scope.LogDebug(">>> Entering EnsureTrackProjectRetargetingServiceAvailable()");
             int hresult = VSConstants.S_OK;
             if (m_TrackProjectRetargetingService == null)
             {
                 m_TrackProjectRetargetingService = this.projectMgr.Site.GetService(typeof(SVsTrackProjectRetargeting)) as IVsTrackProjectRetargeting;
 
+				Scope.LogDebug("EnsureTrackProjectRetargetingServiceAvailable(): m_TrackProjectRetargetingService → {M_TrackProjectRetargetingService}", m_TrackProjectRetargetingService);
                 if (m_TrackProjectRetargetingService == null)
                 {
                     hresult = VSConstants.E_NOINTERFACE;
                 }
             }
+			Scope.LogDebug("<<< Exiting EnsureTrackProjectRetargetingServiceAvailable()");
             return hresult;
         }
 
         internal string GetTargetFrameworkMoniker()
         {
+			Scope.LogDebug(">>> Entering GetTargetFrameworkMoniker()");
             string moniker = projectMgr.GetProjectProperty(ProjectFileConstants.TargetFrameworkMoniker) as string;
             Debug.Assert(!String.IsNullOrEmpty(moniker), "No target framework moniker?");
+			Scope.LogDebug("<<< Exiting GetTargetFrameworkMoniker()");
             return moniker;
         }
 
         internal string GetProjectGuid()
         {
+			Scope.LogDebug(">>> Entering GetProjectGuid()");
             string guid = projectMgr.GetProjectProperty(ProjectFileConstants.ProjectGuid) as string;
+			Scope.LogDebug("GetProjectGuid(): guid → {Guid}", guid);
+			Scope.LogDebug("<<< Exiting GetProjectGuid()");
             return guid;
         }
 
         internal uint GetTargetFrameworkVersion()
         {
+			Scope.LogDebug(">>> Entering GetTargetFrameworkVersion()");
             var version = new System.Runtime.Versioning.FrameworkName(GetTargetFrameworkMoniker()).Version;
+			Scope.LogDebug("GetTargetFrameworkVersion(): version → {Version}", version);
+			Scope.LogDebug("<<< Exiting GetTargetFrameworkVersion()");
             return ((uint)version.Major) << 16 | (uint)version.Minor;
         }
 
         public int SetTargetFrameworkMoniker(string moniker)
         {
+			Scope.LogDebug(">>> Entering SetTargetFrameworkMoniker(moniker={Moniker})", moniker);
             int hresult = VSConstants.S_OK;
 
+			Scope.LogDebug("SetTargetFrameworkMoniker(moniker={Moniker}): hresult → {Hresult}", moniker, hresult);
             // Don't do anything if it's the same moniker as before
 
             if (String.CompareOrdinal(moniker, GetTargetFrameworkMoniker()) == 0)
@@ -3083,6 +3400,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in SetTargetFrameworkMoniker(moniker={Moniker}): {Arg1}", moniker, ArgumentException.getMessage());
                 return VSConstants.E_INVALIDARG;
             }
 
@@ -3092,6 +3410,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 m_TrackProjectRetargetingService.OnSetTargetFramework(projectMgr.InteropSafeIVsHierarchy, GetTargetFrameworkMoniker(), moniker, this, true);
             }
 
+			Scope.LogDebug("<<< Exiting SetTargetFrameworkMoniker(moniker={Moniker})", moniker);
             return hresult;
         }
 
@@ -3100,12 +3419,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         internal static string GetFrameworkVersionString(System.Runtime.Versioning.FrameworkName frameworkName)
         {
+			Scope.LogDebug(">>> Entering GetFrameworkVersionString(frameworkName={FrameworkName})", frameworkName);
             if (frameworkName.Version.Build >= 1 && frameworkName.Version.Build <= 255)
             {
                 return "v" + frameworkName.Version.ToString(3);
             }
             else
             {
+				Scope.LogDebug("<<< Exiting GetFrameworkVersionString(frameworkName={FrameworkName})", frameworkName);
                 return "v" + frameworkName.Version.ToString(2);
             }
         }
@@ -3118,8 +3439,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             string newTargetFrameworkMoniker
             )
         {
+			Scope.LogDebug(">>> Entering UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker})", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker);
             System.Runtime.Versioning.FrameworkName oldFrameworkName;
             System.Runtime.Versioning.FrameworkName frameworkName = null;
+			Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): frameworkName → {FrameworkName}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, frameworkName);
 
             try
             {
@@ -3128,6 +3451,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): {Arg3}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, ArgumentException.getMessage());
                 return VSConstants.E_INVALIDARG;
             }
 
@@ -3137,6 +3461,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             projectMgr.BuildProject.SetProperty(ProjectFileConstants.TargetFrameworkProfile, frameworkName.Profile);
 
             string targetFSharpCoreVersion = projectMgr.BuildProject.GetPropertyValue(ProjectFileConstants.TargetFSharpCoreVersion);
+			Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): targetFSharpCoreVersion → {TargetFSharpCoreVersion}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, targetFSharpCoreVersion);
             bool autoGenerateBindingRedirects;
             bool.TryParse(projectMgr.BuildProject.GetPropertyValue("AutoGenerateBindingRedirects"), out autoGenerateBindingRedirects);
 
@@ -3147,6 +3472,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             var lower = oldFrameworkName.Version < frameworkName.Version ? oldFrameworkName.Version : frameworkName.Version;
             var upper = oldFrameworkName.Version < frameworkName.Version ? frameworkName.Version : oldFrameworkName.Version;
             var hasIncompatibleFsCore = (lower.Major != upper.Major) || (lower.Major == 4 && (lower.Minor < 5 && upper.Minor >= 5));
+				Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): hasIncompatibleFsCore → {HasIncompatibleFsCore}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, hasIncompatibleFsCore);
                 
             if (hasIncompatibleFsCore)
             {
@@ -3164,8 +3490,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 {
                     // project doesn't use TargetFSharpCoreVersion - fix the reference explicitly
                     var fsCoreName = new System.Reflection.AssemblyName(string.Format("FSharp.Core, Culture=neutral, PublicKeyToken={0}", Utilities.FsCorePublicKeyToken));
+					Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): fsCoreName → {FsCoreName}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, fsCoreName);
 
                     var vsProj = (VSLangProj.VSProject)projectMgr.Object;
+					Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): vsProj → {VsProj}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, vsProj);
 
                     var references = vsProj.References;
 
@@ -3185,9 +3513,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                             var copyLocal = existingFsCore.CopyLocal;
                             existingFsCore.Remove();
                             fsCoreName.Version = newVersion;
+							Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): fsCoreName.Version → {Arg3}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, fsCoreName.Version);
 
                             // stores assembly FQN
                             var newRef = references.Add(fsCoreName.FullName);
+							Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): newRef → {NewRef}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, newRef);
+							Scope.LogDebug("UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): newRef.CopyLocal → {Arg3}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, newRef.CopyLocal);
                             newRef.CopyLocal = copyLocal;
                         });
                     }
@@ -3200,23 +3531,31 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch(Exception e)
             {
+				Scope.LogError("Exception in UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker}): {Arg3}", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker, e.Message);
                 Debug.Assert(false, "Failed with e " + e.ToString());
                 return VSConstants.E_FAIL;
             }
 
+			Scope.LogDebug("<<< Exiting UpdateTargetFramework(hier={Hier},currentTargetFrameworkMoniker={CurrentTargetFrameworkMoniker},newTargetFrameworkMoniker={NewTargetFrameworkMoniker})", hier, currentTargetFrameworkMoniker, newTargetFrameworkMoniker);
             return VSConstants.S_OK;
         }
 
         private int CreateResourceDocDataHelper(FileNode f, uint itemidResource, out IVsPersistDocData persistDocData, out IVsTextLines textLines)
         {
+			Scope.LogDebug(">>> Entering CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource})", f, itemidResource);
             Type textLinesType = typeof(IVsTextLines);
             Guid riid = textLinesType.GUID;
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): textLinesType → {TextLinesType}", f, itemidResource, textLinesType);
             Guid clsid = typeof(VsTextBufferClass).GUID;
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): clsid → {Clsid}", f, itemidResource, clsid);
 
             persistDocData = null;
             textLines = null;
 
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): persistDocData → {PersistDocData}", f, itemidResource, persistDocData);
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): textLines → {TextLines}", f, itemidResource, textLines);
             var buffer = (IVsTextLines)this.projectMgr.Package.CreateInstance(ref clsid, ref riid, textLinesType);
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): buffer → {Buffer}", f, itemidResource, buffer);
 
             if (buffer == null)
             {
@@ -3224,6 +3563,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var docData = Marshal.GetIUnknownForObject(buffer);
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): docData → {DocData}", f, itemidResource, docData);
 
             persistDocData = buffer as IVsPersistDocData;
 
@@ -3234,6 +3574,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             var siteObject = persistDocData as IObjectWithSite;
             var site = GetService(typeof(IOleServiceProvider)) as IOleServiceProvider;
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): site → {Site}", f, itemidResource, site);
             if (siteObject != null && site != null)
             {
                 siteObject.SetSite(site);
@@ -3246,6 +3587,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var rdt = this.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+			Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): rdt → {Rdt}", f, itemidResource, rdt);
             if (rdt == null)
             {
                 Debug.Assert(false, "Cannot get RDT?");
@@ -3262,6 +3604,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 itemidResource,
                 docData,
                 out cookie);
+				Scope.LogDebug("CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource}): hr → {Hr}", f, itemidResource, hr);
 
             if (!ErrorHandler.Succeeded(hr))
             {
@@ -3277,17 +3620,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             textLines = buffer;
 
+			Scope.LogDebug("<<< Exiting CreateResourceDocDataHelper(f={F},itemidResource={ItemidResource})", f, itemidResource);
             return hr;
         }
 
         public int CreateResourceDocData(uint itemidResource, out IntPtr punkDocData)
         {
+			Scope.LogDebug(">>> Entering CreateResourceDocData(itemidResource={ItemidResource})", itemidResource);
             int hr = VSConstants.E_FAIL;
             punkDocData = IntPtr.Zero;
 
+			Scope.LogDebug("CreateResourceDocData(itemidResource={ItemidResource}): punkDocData → {PunkDocData}", itemidResource, punkDocData);
+			Scope.LogDebug("CreateResourceDocData(itemidResource={ItemidResource}): hr → {Hr}", itemidResource, hr);
             if (this is FileNode)
             {
                 FileNode f = (FileNode)this;
+				Scope.LogDebug("CreateResourceDocData(itemidResource={ItemidResource}): f → {F}", itemidResource, f);
                 IVsPersistDocData docData;
                 IVsTextLines textBuffer;
                 hr = CreateResourceDocDataHelper(f, itemidResource, out docData, out textBuffer);
@@ -3296,11 +3644,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     punkDocData = Marshal.GetIUnknownForObject(docData);
                 }
             }
+			Scope.LogDebug("<<< Exiting CreateResourceDocData(itemidResource={ItemidResource})", itemidResource);
             return hr;
         }
 
         public int GetResourceItem(uint itemidDocument, string pszCulture, uint grfPRF, out uint pitemidResource)
         {
+			Scope.LogDebug(">>> Entering GetResourceItem(itemidDocument={ItemidDocument},pszCulture={PszCulture},grfPRF={GrfPRF})", itemidDocument, pszCulture, grfPRF);
+			Scope.LogWarning("Throwing NotImplementedException from GetResourceItem(itemidDocument={ItemidDocument},pszCulture={PszCulture},grfPRF={GrfPRF})", itemidDocument, pszCulture, grfPRF);
+			Scope.LogDebug("<<< Exiting GetResourceItem(itemidDocument={ItemidDocument},pszCulture={PszCulture},grfPRF={GrfPRF})", itemidDocument, pszCulture, grfPRF);
             throw new NotImplementedException();
         }
 

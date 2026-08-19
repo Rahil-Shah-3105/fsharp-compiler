@@ -9,7 +9,9 @@ open System.Text
 open System.Diagnostics
 open System.Runtime.InteropServices
 open System.Threading
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "52" //  The value has been copied to ensure the original is not mutated by this operation
 
 // Cannot be DEBUG only since it is used by tests  
@@ -27,12 +29,15 @@ type internal EventWrapper() =
     let mutable disposed = false
     
     member _.Set() =
+        LogRiteLogging._logger.LogDebug(">>> Entering Set()")
         lock guard (fun () -> if not disposed then waitHandle.Set() |> ignore)
     
     member _.Dispose() =
+        LogRiteLogging._logger.LogDebug(">>> Entering Dispose()")
         lock guard (fun () -> disposed <- true; (waitHandle :> IDisposable).Dispose())
     
     member _.WaitOne(timeout : int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering WaitOne(timeout={Timeout})", timeout)
         waitHandle.WaitOne(timeout, true)
         
     interface IDisposable with
@@ -223,13 +228,17 @@ let readOutputAsync (reader: StreamReader) trigger =
 
     let rec read pos = 
         async {
+        LogRiteLogging._logger.LogDebug(">>> Entering read(pos={Pos})", pos)
             let! bytesRead = 
+                LogRiteLogging._logger.LogDebug("<<< Exiting read(pos={Pos})", pos)
                 try 
                     reader.BaseStream.AsyncRead(byteBuffer, 0, byteBuffer.Length)
                 with
                     | :? IOException -> async0
             if bytesRead <> 0 then
+                LogRiteLogging._logger.LogError("Exception in read(pos={Pos}): {Arg1}", pos, None.Message)
                 let charsRead = decoder.GetChars(byteBuffer, 0, bytesRead, charBuffer, 0)
+                LogRiteLogging._logger.LogDebug("read(pos={Pos}): charsRead → {CharsRead}", pos, charsRead)
                 buffer.Append(charBuffer, 0, charsRead) |> ignore
                 let newPos = findLinesInBuffer pos
                 return! read newPos
@@ -339,11 +348,14 @@ type FsiSession(sourceFile) =
         let inputWriter = new StreamWriter(cmdProcess.StandardInput.BaseStream, new UTF8Encoding(encoderShouldEmitUTF8Identifier=false), AutoFlush = false)
         MailboxProcessor<string>.Start(fun inbox -> 
             async { 
+                LogRiteLogging._logger.LogDebug(">>> Entering inputQueue()")
                 try 
                   while not cmdProcess.HasExited do 
+                    LogRiteLogging._logger.LogDebug("<<< Exiting inputQueue()")
                     let! textToWrite = inbox.Receive() 
                     inputWriter.WriteLine(textToWrite) 
                     inputWriter.Flush()
+                LogRiteLogging._logger.LogError("Exception in inputQueue(): {Arg0}", _.Message)
                 with _ -> () // if writing or flushing fails then just give up on this F# Interactive session
             })
 

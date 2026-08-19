@@ -19,6 +19,7 @@ open Microsoft.VisualStudio.LanguageServices.Implementation.ProjectSystem
 open Microsoft.VisualStudio.LanguageServices.ProjectSystem
 open Microsoft.VisualStudio.Shell.Interop
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Sealed>]
 type internal LegacyProjectWorkspaceMap
     (solution: IVsSolution, projectInfoManager: FSharpProjectOptionsManager, projectContextFactory: FSharpWorkspaceProjectContextFactory) as this
@@ -27,14 +28,19 @@ type internal LegacyProjectWorkspaceMap
     let invalidPathChars = set (Path.GetInvalidPathChars())
 
     let optionsAssociation =
+        _logBlock.LogDebug(">>> Entering optionsAssociation()")
         ConditionalWeakTable<IFSharpWorkspaceProjectContext, string[]>()
 
     let isPathWellFormed (path: string) =
+        _logBlock.LogDebug(">>> Entering isPathWellFormed(path={Path})", path)
         not (String.IsNullOrWhiteSpace path)
+        _logBlock.LogDebug("<<< Exiting isPathWellFormed(path={Path})", path)
         && path |> Seq.forall (fun c -> not (Set.contains c invalidPathChars))
 
     let projectDisplayNameOf projectFileName =
+        _logBlock.LogDebug(">>> Entering projectDisplayNameOf(projectFileName={ProjectFileName})", projectFileName)
         if String.IsNullOrWhiteSpace projectFileName then
+            _logBlock.LogDebug("<<< Exiting projectDisplayNameOf(projectFileName={ProjectFileName})", projectFileName)
             projectFileName
         else
             Path.GetFileNameWithoutExtension projectFileName
@@ -48,7 +54,9 @@ type internal LegacyProjectWorkspaceMap
     /// Sync the Roslyn information for the project held in 'projectContext' to match the information given by 'site'.
     /// Also sync the info in ProjectInfoManager if necessary.
     member this.SyncLegacyProject(projectContext: FSharpWorkspaceProjectContext, site: IProjectSite) =
+        _logBlock.LogDebug(">>> Entering SyncLegacyProject(projectContext={ProjectContext},site={Site})", projectContext, site)
         let wellFormedFilePathSetIgnoreCase (paths: seq<string>) =
+            _logBlock.LogDebug(">>> Entering wellFormedFilePathSetIgnoreCase(paths={Paths})", paths)
             HashSet(
                 paths
                 |> Seq.filter isPathWellFormed
@@ -57,6 +65,8 @@ type internal LegacyProjectWorkspaceMap
                         Path.GetFullPath(s)
                     with _ ->
                         s),
+                _logBlock.LogError("Exception in wellFormedFilePathSetIgnoreCase(paths={Paths}): {Arg1}", paths, _.Message)
+                _logBlock.LogDebug("<<< Exiting wellFormedFilePathSetIgnoreCase(paths={Paths})", paths)
                 StringComparer.OrdinalIgnoreCase
             )
 
@@ -69,7 +79,9 @@ type internal LegacyProjectWorkspaceMap
         let updatedFiles = site.CompilationSourceFiles |> wellFormedFilePathSetIgnoreCase
 
         let originalFiles =
+            _logBlock.LogDebug(">>> Entering originalFiles()")
             match legacyProjectLookup.TryGetValue(projectId) with
+                _logBlock.LogDebug("<<< Exiting originalFiles()")
             | true, (originalFiles, _) -> originalFiles
             | _ -> HashSet()
 
@@ -84,7 +96,9 @@ type internal LegacyProjectWorkspaceMap
         let updatedRefs = site.CompilationReferences |> wellFormedFilePathSetIgnoreCase
 
         let originalRefs =
+            _logBlock.LogDebug(">>> Entering originalRefs()")
             match legacyProjectLookup.TryGetValue(projectId) with
+                _logBlock.LogDebug("<<< Exiting originalRefs()")
             | true, (_, originalRefs) -> originalRefs
             | _ -> HashSet()
 
@@ -123,12 +137,17 @@ type internal LegacyProjectWorkspaceMap
         legacyProjectLookup.AddOrUpdate(projectId, info, (fun _ _ -> info)) |> ignore
 
     member this.SetupLegacyProjectFile(siteProvider: IProvideProjectSite) =
+        _logBlock.LogDebug(">>> Entering SetupLegacyProjectFile(siteProvider={SiteProvider})", siteProvider)
         let rec setup (site: IProjectSite) =
+            _logBlock.LogDebug(">>> Entering setup(site={Site})", site)
             let projectGuid = Guid(site.ProjectGuid)
             let projectFileName = site.ProjectFileName
+            _logBlock.LogDebug("<<< Exiting setup(site={Site})", site)
+            _logBlock.LogDebug("setup(site={Site}): projectGuid → {ProjectGuid}", site, projectGuid)
             let projectDisplayName = projectDisplayNameOf projectFileName
 
             let hierarchy =
+                _logBlock.LogDebug(">>> Entering hierarchy()")
                 site.ProjectProvider |> Option.map (fun p -> p :?> IVsHierarchy) |> Option.toObj
 
             // Roslyn is expecting site to be an IVsHierarchy.
@@ -137,11 +156,13 @@ type internal LegacyProjectWorkspaceMap
             Debug.Assert(not (isNull hierarchy), "About to CreateProjectContext with a non-hierarchy site")
 
             let projectContext =
+                _logBlock.LogDebug(">>> Entering projectContext()")
                 projectContextFactory.CreateProjectContext(
                     projectDisplayName,
                     projectFileName,
                     projectGuid,
                     hierarchy,
+                    _logBlock.LogDebug("<<< Exiting projectContext()")
                     Option.toObj site.CompilationBinOutputPath
                 )
 
@@ -171,10 +192,12 @@ type internal LegacyProjectWorkspaceMap
     interface IVsSolutionEvents with
 
         member _.OnAfterCloseSolution(_) =
+            _logBlock.LogDebug(">>> Entering OnAfterCloseSolution()")
             // Clear
             let mutable setup = Unchecked.defaultof<_>
 
             while setupQueue.TryDequeue(&setup) do
+                _logBlock.LogDebug("<<< Exiting OnAfterCloseSolution()")
                 ()
 
             VSConstants.S_OK
@@ -182,36 +205,48 @@ type internal LegacyProjectWorkspaceMap
         member _.OnAfterLoadProject(_, _) = VSConstants.S_OK
 
         member _.OnAfterOpenProject(hier, _) =
+            _logBlock.LogDebug(">>> Entering OnAfterOpenProject(hier={Hier})", hier)
             match hier with
             | :? IProvideProjectSite as siteProvider ->
+                _logBlock.LogError("Exception in OnAfterOpenProject(hier={Hier}): {Arg1}", hier, siteProvider.getMessage())
                 let setup = fun () -> this.SetupLegacyProjectFile(siteProvider)
+                _logBlock.LogDebug("OnAfterOpenProject(hier={Hier}): setup → {Setup}", hier, setup)
                 let _, o = solution.GetProperty(int __VSPROPID.VSPROPID_IsSolutionOpen)
 
                 if
                     (match o with
                      | :? bool as isOpen -> isOpen
-                     | _ -> false)
+                     | _ ->
+                       _logBlock.LogError("Exception in OnAfterOpenProject(hier={Hier}): {Arg1}", hier, isOpen.getMessage())
+                       false)
                 then
                     setup ()
                 else
                     setupQueue.Enqueue(setup)
             | _ -> ()
 
+            _logBlock.LogDebug("<<< Exiting OnAfterOpenProject(hier={Hier})", hier)
             VSConstants.S_OK
 
         member _.OnAfterOpenSolution(_, _) =
+            _logBlock.LogDebug(">>> Entering OnAfterOpenSolution()")
             let mutable setup = Unchecked.defaultof<_>
 
             while setupQueue.TryDequeue(&setup) do
+                _logBlock.LogDebug("<<< Exiting OnAfterOpenSolution()")
                 setup ()
 
             VSConstants.S_OK
 
         member _.OnBeforeCloseProject(hier, _) =
+            _logBlock.LogDebug(">>> Entering OnBeforeCloseProject(hier={Hier})", hier)
             match hier with
             | :? IProvideProjectSite as siteProvider ->
+                _logBlock.LogError("Exception in OnBeforeCloseProject(hier={Hier}): {Arg1}", hier, siteProvider.getMessage())
                 let site = siteProvider.GetProjectSite()
+                _logBlock.LogDebug("OnBeforeCloseProject(hier={Hier}): site → {Site}", hier, site)
                 let projectGuid = Guid(site.ProjectGuid)
+                _logBlock.LogDebug("OnBeforeCloseProject(hier={Hier}): projectGuid → {ProjectGuid}", hier, projectGuid)
 
                 match legacyProjectIdLookup.TryGetValue(projectGuid) with
                 | true, projectId ->
@@ -220,6 +255,7 @@ type internal LegacyProjectWorkspaceMap
                 | _ -> ()
             | _ -> ()
 
+            _logBlock.LogDebug("<<< Exiting OnBeforeCloseProject(hier={Hier})", hier)
             VSConstants.S_OK
 
         member _.OnBeforeCloseSolution(_) = VSConstants.S_OK

@@ -6,7 +6,9 @@ open System
 open Microsoft.VisualStudio.TextManager.Interop
 open Microsoft.VisualStudio.Text
 open Microsoft.VisualStudio.Utilities
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // This type wraps the IVsTextLines which contains the FSI session (output and input).
 // It provides the API for writing directly to the read-only part of the buffer.
 // It extends the read-only marker on the buffer (making the written text read-only).
@@ -21,18 +23,24 @@ type internal TextBufferStream(textLines:ITextBuffer, contentTypeRegistry: ICont
     let mutable readonlyRegion  = null : IReadOnlyRegion
 
     let extendReadOnlyRegion position =
+            LogRiteLogging._logger.LogDebug(">>> Entering extendReadOnlyRegion(position={Position})", position)
             use readonlyEdit = textLines.CreateReadOnlyRegionEdit()
             match readonlyRegion with
+                LogRiteLogging._logger.LogDebug("extendReadOnlyRegion(position={Position}): readonlyEdit → {ReadonlyEdit}", position, readonlyEdit)
             |   null -> ()
             |   _ -> readonlyEdit.RemoveReadOnlyRegion(readonlyRegion)
             readonlyRegion <- readonlyEdit.CreateReadOnlyRegion(Span(0, position))
+            LogRiteLogging._logger.LogDebug("<<< Exiting extendReadOnlyRegion(position={Position})", position)
             readonlyEdit.Apply() |> ignore
         
             
     let appendReadOnlyText (text:string) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering appendReadOnlyText(text={Text})", text)
         let snapshot = textLines.CurrentSnapshot
         let insertionPosition =
+            LogRiteLogging._logger.LogDebug(">>> Entering insertionPosition()")
             match readonlyRegion with
+                LogRiteLogging._logger.LogDebug("<<< Exiting insertionPosition()")
             |   null -> 0
             |   _ -> readonlyRegion.Span.GetEndPoint(snapshot).Position
 
@@ -54,13 +62,17 @@ type internal TextBufferStream(textLines:ITextBuffer, contentTypeRegistry: ICont
                     TextSpan(iStartLine = 0, iStartIndex = 0, iEndLine = line.LineNumber, iEndIndex = line.Start.Difference(endpoint))
         
     member this.ExtendReadOnlyMarker() = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ExtendReadOnlyMarker()")
         extendReadOnlyRegion textLines.CurrentSnapshot.Length
 
     member this.ResetReadOnlyMarker() = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ResetReadOnlyMarker()")
         match readonlyRegion with
+            LogRiteLogging._logger.LogDebug("<<< Exiting ResetReadOnlyMarker()")
         |   null -> ()
         |   _ ->
                 use edit = textLines.CreateReadOnlyRegionEdit()
+                LogRiteLogging._logger.LogDebug("ResetReadOnlyMarker(): edit → {Edit}", edit)
                 edit.RemoveReadOnlyRegion(readonlyRegion)
                 readonlyRegion <- null
                 edit.Apply() |> ignore

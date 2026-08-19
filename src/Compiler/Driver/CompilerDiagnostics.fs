@@ -40,6 +40,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #if DEBUG
 let showAssertForUnexpectedException = ref true
 #endif
@@ -67,7 +68,9 @@ exception InternalCommandLineOption of string * range
 type Exception with
 
     member exn.DiagnosticRange =
+        capturingLogger.LogDebug(">>> Entering DiagnosticRange()")
         match exn with
+            capturingLogger.LogDebug("<<< Exiting DiagnosticRange()")
         | DefinitionsInSigAndImplNotCompatibleAbbreviationsDiffer(range = m) -> Some m
         | ArgumentsInSigAndImplMismatch(_, implArg) -> Some implArg.idRange
         | ErrorFromAddingConstraint(_, exn2, _) -> exn2.DiagnosticRange
@@ -210,6 +213,7 @@ type Exception with
         | _ -> None
 
     member exn.DiagnosticNumber =
+        capturingLogger.LogDebug(">>> Entering DiagnosticNumber()")
         match exn with
         // DO NOT CHANGE THESE NUMBERS
         | ErrorFromAddingTypeEquation _ -> 1
@@ -322,6 +326,7 @@ type Exception with
         | HashLoadedScriptConsideredSource _ -> 92
         | UnresolvedConversionOperator _ -> 93
 
+        capturingLogger.LogDebug("<<< Exiting DiagnosticNumber()")
         // avoid 94-100 for safety
         | ObsoleteDiagnostic(isError = true) -> 101
 #if !NO_TYPEPROVIDERS
@@ -361,6 +366,7 @@ type PhasedDiagnostic with
     member x.Number = x.Exception.DiagnosticNumber
 
     member x.WarningLevel =
+        capturingLogger.LogDebug(">>> Entering WarningLevel()")
         match x.Exception with
         // Level 5 warnings
         | RecursiveUseCheckedAtRuntime _
@@ -374,11 +380,13 @@ type PhasedDiagnostic with
             // 1178, tcNoComparisonNeeded2, "The struct, record or union type '%s' is not structurally comparable because the type '%s' does not satisfy the 'comparison' constraint...."
             // 1178, tcNoEqualityNeeded1, "The struct, record or union type '%s' does not support structural equality because the type parameter %s does not satisfy the 'equality' constraint..."
             // 1178, tcNoEqualityNeeded2, "The struct, record or union type '%s' does not support structural equality because the type '%s' does not satisfy the 'equality' constraint...."
+            capturingLogger.LogDebug("<<< Exiting WarningLevel()")
             if (n = 1178) then 5 else 2
         // Level 2
         | _ -> 2
 
     member private x.IsEnabled(severity, options) =
+        capturingLogger.LogDebug(">>> Entering private(options={Options})", options)
         let level = options.WarnLevel
         let specificWarnOn = options.WarnOn
         let n = x.Number
@@ -387,6 +395,7 @@ type PhasedDiagnostic with
         ||
         // Some specific warnings/informational are never on by default, i.e. unused variable warnings
         match n with
+            capturingLogger.LogDebug("<<< Exiting private(options={Options})", options)
         | 1182 -> false // chkUnusedValue - off by default
         | 3180 -> false // abImplicitHeapAllocation - off by default
         | 3186 -> false // pickleMissingDefinition - off by default
@@ -415,14 +424,17 @@ type PhasedDiagnostic with
                 || (severity = FSharpDiagnosticSeverity.Warning && level >= x.WarningLevel)
 
     member x.AdjustSeverity(options) =
+        capturingLogger.LogDebug(">>> Entering AdjustSeverity(options={Options})", options)
         let severity = x.Severity
         let n = x.Number
 
         let localWarnon () = WarnScopes.IsWarnon options n x.Range
 
+        capturingLogger.LogDebug("<<< Exiting AdjustSeverity(options={Options})", options)
         let localNowarn () = WarnScopes.IsNowarn options n x.Range
 
         let warnOff () =
+            capturingLogger.LogDebug(">>> Entering warnOff()")
             List.contains n options.WarnOff && not (localWarnon ()) || localNowarn ()
 
         match severity with
@@ -456,6 +468,7 @@ module OldStyleMessages =
     let ConstraintSolverNullnessWarningOnDotAccessE () = Message("ConstraintSolverNullnessWarningOnDotAccess", "%s%s")
 
     let ConstraintSolverNullnessWarningOnDotAccessWithBindingE () =
+        capturingLogger.LogDebug(">>> Entering ConstraintSolverNullnessWarningOnDotAccessWithBindingE()")
         Message("ConstraintSolverNullnessWarningOnDotAccessWithBinding", "%s%s%s")
 
     let ConstraintSolverNullnessWarningE () = Message("ConstraintSolverNullnessWarning", "%s")
@@ -625,6 +638,7 @@ module OldStyleMessages =
     let ArgumentsInSigAndImplMismatchE () = Message("ArgumentsInSigAndImplMismatch", "%s%s")
 
     let DefinitionsInSigAndImplNotCompatibleAbbreviationsDifferE () =
+        capturingLogger.LogDebug(">>> Entering DefinitionsInSigAndImplNotCompatibleAbbreviationsDifferE()")
         Message("DefinitionsInSigAndImplNotCompatibleAbbreviationsDiffer", "%s%s%s%s")
 
     let InvalidAttributeTargetForLanguageElement1E () = Message("InvalidAttributeTargetForLanguageElement1", "%s%s")
@@ -645,15 +659,19 @@ let (|InvalidArgument|_|) (exn: exn) =
 /// Classifies a name that failed to resolve. It stands for nothing, so it is not an entity of unknown
 /// kind but a name of its own kind.
 let richTextOfUnresolvedName name =
+    capturingLogger.LogDebug(">>> Entering richTextOfUnresolvedName(name={Name})", name)
     RichText.mkUnresolvedName (ConvertValLogicalNameToDisplayNameCore name)
 
 /// Classifies a name that does resolve but whose kind is not known here, e.g. one offered as a
 /// suggestion in place of a name that did not resolve
 let richTextOfNameOfUnknownKind name =
+    capturingLogger.LogDebug(">>> Entering richTextOfNameOfUnknownKind(name={Name})", name)
     RichText.mkUnknownEntity (ConvertValLogicalNameToDisplayNameCore name)
 
 let OutputNameSuggestions (os: RichTextBuilder) suggestNames suggestionsF idText =
+    capturingLogger.LogDebug(">>> Entering OutputNameSuggestions(os={Os})", os)
     if suggestNames then
+        capturingLogger.LogDebug("<<< Exiting OutputNameSuggestions(os={Os})", os)
         let buffer = DiagnosticResolutionHints.SuggestionBuffer idText
 
         if not buffer.Disabled then
@@ -680,16 +698,20 @@ let OutputTypesNotInEqualityRelationContextInfo contextInfo (ty1: RichText) (ty2
     | ContextInfo.ElseBranchResult range when equals range m -> os.Append(FSComp.SR.elseBranchHasWrongType (ty1, ty2))
     | ContextInfo.FollowingPatternMatchClause range when equals range m ->
         os.Append(FSComp.SR.followingPatternMatchClauseHasWrongType (ty1, ty2))
-    | ContextInfo.PatternMatchGuard range when equals range m -> os.Append(FSComp.SR.patternMatchGuardIsNotBool (ty2))
+    | ContextInfo.PatternMatchGuard range when equals range m ->
+      capturingLogger.LogDebug("<<< Exiting OutputTypesNotInEqualityRelationContextInfo(contextInfo={ContextInfo},ty1={Ty1},ty2={Ty2},m={M},os={Os})", contextInfo, ty1, ty2, m, os)
+      os.Append(FSComp.SR.patternMatchGuardIsNotBool (ty2))
     | contextInfo -> fallback contextInfo
 
 type Exception with
 
     member exn.Output(os: RichTextBuilder, suggestNames) =
+        capturingLogger.LogDebug(">>> Entering Output(os={Os},suggestNames={SuggestNames})", os, suggestNames)
 
         let typeEquationMessage g ty2 normalE tupleE = if isAnyTupleTy g ty2 then tupleE else normalE
 
         match exn with
+            capturingLogger.LogDebug("<<< Exiting Output(os={Os},suggestNames={SuggestNames})", os, suggestNames)
         // TODO: this is now unused...?
         | ConstraintSolverTupleDiffLengths(_, _, tl1, tl2, m, m2) ->
             os.Append(ConstraintSolverTupleDiffLengthsE().Format tl1.Length tl2.Length)
@@ -745,6 +767,8 @@ type Exception with
             // Turn on nullness annotations for messages about nullness
             let denv =
                 { denv with
+                    capturingLogger.LogDebug(">>> Entering denv()")
+                    capturingLogger.LogDebug("<<< Exiting denv()")
                     showNullnessAnnotations = Some true
                 }
 
@@ -814,6 +838,7 @@ type Exception with
             typeEquiv g ty1 ty1b && typeEquiv g ty2 ty2b
             ->
             let typeEquation1E =
+                capturingLogger.LogDebug(">>> Entering typeEquation1E()")
                 typeEquationMessage g ty2 ErrorFromAddingTypeEquation1E ErrorFromAddingTypeEquation1TupleE
 
             let ty1, ty2, tpcs = NicePrint.minimalRichTextsOfTwoTypes denv ty1 ty2
@@ -869,10 +894,13 @@ type Exception with
 
         | ErrorFromAddingTypeEquation(g, denv, ty1, ty2, e, _) ->
             let typeEquation2E =
+                capturingLogger.LogDebug(">>> Entering typeEquation2E()")
                 typeEquationMessage g ty2 ErrorFromAddingTypeEquation2E ErrorFromAddingTypeEquation2TupleE
 
             let e =
+                capturingLogger.LogDebug(">>> Entering e()")
                 if not (typeEquiv g ty1 ty2) then
+                    capturingLogger.LogDebug("<<< Exiting e()")
                     let ty1, ty2, tpcs = NicePrint.minimalRichTextsOfTwoTypes denv ty1 ty2
 
                     if ty1.Text <> ty2.Text + tpcs.Text then
@@ -941,29 +969,42 @@ type Exception with
             // extract eventual information (return type and type parameters)
             // from ConstraintTraitInfo
             let knownReturnType, genericParameterTypes =
+                capturingLogger.LogDebug(">>> Entering knownReturnType(genericParameterTypes={GenericParameterTypes})", genericParameterTypes)
                 match failure with
+                    capturingLogger.LogDebug("<<< Exiting knownReturnType(genericParameterTypes={GenericParameterTypes})", genericParameterTypes)
                 | NoOverloadsFound(cx = Some cx)
-                | PossibleCandidates(cx = Some cx) -> Some(cx.GetReturnType(g)), cx.GetCompiledArgumentTypes()
+                | PossibleCandidates(cx = Some cx) ->
+                  capturingLogger.LogDebug(">>> Entering knownReturnType()")
+                  capturingLogger.LogDebug("<<< Exiting knownReturnType()")
+                  Some(cx.GetReturnType(g)), cx.GetCompiledArgumentTypes()
                 | _ -> None, []
 
             // prepare message parts (known arguments, known return type, known generic parameters)
             let argsMessage, returnType, genericParametersMessage =
+                capturingLogger.LogDebug(">>> Entering argsMessage(genericParametersMessage={GenericParametersMessage})", genericParametersMessage)
 
                 let retTy =
+                    capturingLogger.LogDebug(">>> Entering retTy()")
                     knownReturnType
+                    capturingLogger.LogDebug("<<< Exiting retTy()")
                     |> Option.defaultValue (TType.TType_var(Typar.NewUnlinked(), KnownAmbivalentToNull))
 
                 let argRepr =
+                    capturingLogger.LogDebug(">>> Entering argRepr()")
                     callerArgs.ArgumentNamesAndTypes
                     |> List.map (fun (name, tTy) ->
                         tTy,
                         {
                             ArgReprInfo.Name = name |> Option.map (fun name -> Ident(name, range0))
                             ArgReprInfo.Attribs = WellKnownValAttribs.Empty
+                            capturingLogger.LogDebug("argRepr(): ArgReprInfo.Attribs → {Arg0}", ArgReprInfo.Attribs)
+                            capturingLogger.LogDebug("argRepr(): ArgReprInfo.OtherRange → {Arg0}", ArgReprInfo.OtherRange)
+                            capturingLogger.LogDebug("<<< Exiting argRepr()")
                             ArgReprInfo.OtherRange = None
                         })
 
                 let argsL, retTyL, genParamTysL =
+                    capturingLogger.LogDebug(">>> Entering argsL(genParamTysL={GenParamTysL})", genParamTysL)
                     NicePrint.prettyLayoutsOfUnresolvedOverloading denv argRepr retTy genericParameterTypes
 
                 match callerArgs.ArgumentNamesAndTypes with
@@ -972,7 +1013,9 @@ type Exception with
                     let args = LayoutRender.toRichText argsL
 
                     let prefixMessage: RichText -> RichText =
+                        capturingLogger.LogDebug(">>> Entering prefixMessage(RichText={RichText},RichText={RichText1})", RichText, RichText)
                         match items with
+                            capturingLogger.LogDebug("<<< Exiting prefixMessage(RichText={RichText},RichText={RichText1})", RichText, RichText)
                         | [ _ ] -> FSComp.SR.csNoOverloadsFoundArgumentsPrefixSingular
                         | _ -> FSComp.SR.csNoOverloadsFoundArgumentsPrefixPlural
 
@@ -984,20 +1027,28 @@ type Exception with
                 | Some _ -> Some(FSComp.SR.csNoOverloadsFoundReturnType returnType)
 
             let genericParametersMessage =
+                capturingLogger.LogDebug(">>> Entering genericParametersMessage()")
                 match genericParameterTypes with
+                    capturingLogger.LogDebug("<<< Exiting genericParametersMessage()")
                 | [] -> None
                 | [ _ ] -> Some(FSComp.SR.csNoOverloadsFoundTypeParametersPrefixSingular genericParametersMessage)
                 | _ -> Some(FSComp.SR.csNoOverloadsFoundTypeParametersPrefixPlural genericParametersMessage)
 
             let overloadMethodInfo displayEnv m (x: OverloadInformation) =
+                capturingLogger.LogDebug(">>> Entering overloadMethodInfo(displayEnv={DisplayEnv},m={M},x={X})", displayEnv, m, x)
                 let paramInfo =
+                    capturingLogger.LogDebug(">>> Entering paramInfo()")
                     match x.error with
+                        capturingLogger.LogDebug("<<< Exiting paramInfo()")
                     | :? ArgDoesNotMatchError as x ->
+                        capturingLogger.LogError("Exception in paramInfo(): {Arg0}", x.getMessage())
                         let nameOrOneBasedIndexMessage =
+                            capturingLogger.LogDebug(">>> Entering nameOrOneBasedIndexMessage()")
                             x.calledArg.NameOpt
                             |> Option.map (fun n -> FSComp.SR.csOverloadCandidateNamedArgumentTypeMismatch (RichText.mkParameter n.idText))
                             |> Option.defaultValue (
                                 RichText.mkText (FSComp.SR.csOverloadCandidateIndexedArgumentTypeMismatch ((vsnd x.calledArg.Position) + 1))
+                            capturingLogger.LogDebug("<<< Exiting nameOrOneBasedIndexMessage()")
                             ) //snd
 
                         RichText.append (RichText.mkText " // ") nameOrOneBasedIndexMessage
@@ -1008,18 +1059,23 @@ type Exception with
             let nl = Environment.NewLine
 
             let formatOverloads (overloads: OverloadInformation list) =
+                capturingLogger.LogDebug(">>> Entering formatOverloads(overloads={Overloads})", overloads)
                 overloads
                 |> List.map (overloadMethodInfo denv m)
                 |> List.sortBy (fun overload -> overload.Text)
                 |> List.map FSComp.SR.formatDashItem
+                capturingLogger.LogDebug("<<< Exiting formatOverloads(overloads={Overloads})", overloads)
                 |> RichText.concatWith (RichText.mkText nl)
 
             // assemble final message composing the parts
             let msg =
                 let optionalParts =
+                    capturingLogger.LogDebug(">>> Entering optionalParts()")
                     let result =
+                        capturingLogger.LogDebug(">>> Entering result()")
                         [ knownReturnType; genericParametersMessage; argsMessage ]
                         |> List.choose id
+                        capturingLogger.LogDebug("<<< Exiting result()")
                         |> RichText.concatWith (RichText.mkText (nl + nl))
 
                     if result.IsEmpty then
@@ -1038,7 +1094,9 @@ type Exception with
                 | PossibleCandidates(methodName, [], _, _) -> FSComp.SR.csMethodIsOverloaded (RichText.mkMethod methodName)
                 | PossibleCandidates(methodName, overloads, _, incomparableInfo) ->
                     let baseMessage =
+                        capturingLogger.LogDebug(">>> Entering baseMessage()")
                         RichText.concat
+                        capturingLogger.LogDebug("<<< Exiting baseMessage()")
                             [
                                 FSComp.SR.csMethodIsOverloaded (RichText.mkMethod methodName)
                                 optionalParts
@@ -1048,7 +1106,9 @@ type Exception with
                     match incomparableInfo with
                     | Some info ->
                         let formatPositions positions =
+                            capturingLogger.LogDebug(">>> Entering formatPositions(positions={Positions})", positions)
                             match positions with
+                                capturingLogger.LogDebug("<<< Exiting formatPositions(positions={Positions})", positions)
                             | [ p ] -> FSComp.SR.csConcretenessPosition p
                             | _ ->
                                 positions
@@ -1057,13 +1117,17 @@ type Exception with
                                 |> FSComp.SR.csConcretenessPositions
 
                         let line1 =
+                            capturingLogger.LogDebug(">>> Entering line1()")
                             FSComp.SR.formatDashItem (
                                 FSComp.SR.csConcretenessMoreConcreteAt (info.Method1Signature, formatPositions info.Method1BetterPositions)
+                            capturingLogger.LogDebug("<<< Exiting line1()")
                             )
 
                         let line2 =
+                            capturingLogger.LogDebug(">>> Entering line2()")
                             FSComp.SR.formatDashItem (
                                 FSComp.SR.csConcretenessMoreConcreteAt (info.Method2Signature, formatPositions info.Method2BetterPositions)
+                            capturingLogger.LogDebug("<<< Exiting line2()")
                             )
 
                         RichText.concat
@@ -1071,6 +1135,8 @@ type Exception with
                                 baseMessage
                                 RichText.mkText nl
                                 RichText.mkText (FSComp.SR.csIncomparableConcreteness (line1 + nl + line2))
+                            capturingLogger.LogDebug(">>> Entering msg()")
+                            capturingLogger.LogDebug("<<< Exiting msg()")
                             ]
                     | None -> baseMessage
 
@@ -1210,7 +1276,9 @@ type Exception with
                 | _ -> None
 
             let tokenIdToText tid =
+                capturingLogger.LogDebug(">>> Entering tokenIdToText(tid={Tid})", tid)
                 match tid with
+                    capturingLogger.LogDebug("<<< Exiting tokenIdToText(tid={Tid})", tid)
                 | Parser.TOKEN_IDENT -> SR.GetString("Parser.TOKEN.IDENT")
                 | Parser.TOKEN_BIGNUM
                 | Parser.TOKEN_INT8
@@ -1414,6 +1482,7 @@ type Exception with
                 | Parser.TOKEN_BAR_JUST_BEFORE_NULL -> SR.GetString("Parser.TOKEN.BAR_JUST_BEFORE_NULL")
                 | unknown ->
                     let result = sprintf "unknown token tag %+A" unknown
+                    capturingLogger.LogDebug("tokenIdToText(tid={Tid}): result → {Result}", tid, result)
                     Debug.Assert(false, result)
                     result
 
@@ -1422,7 +1491,9 @@ type Exception with
                 printfn "parser stack:"
 
                 let rps =
+                    capturingLogger.LogDebug(">>> Entering rps()")
                     ctxt.ReducibleProductions
+                    capturingLogger.LogDebug("<<< Exiting rps()")
                     |> List.map (fun rps -> rps |> List.map (fun rp -> rp, Parser.prodIdxToNonTerminal rp))
 
                 for rps in rps do
@@ -1444,6 +1515,7 @@ type Exception with
 
                 // Search for a state producing a single recognized non-terminal in the states on the stack
                 let foundInContext =
+                    capturingLogger.LogDebug(">>> Entering foundInContext()")
 
                     // Merge a bunch of expression non terminals
                     let (|NONTERM_Category_Expr|_|) nonTerminal =
@@ -1515,6 +1587,7 @@ type Exception with
                         | _ -> None
 
                     // Canonicalize the categories and check for a unique category
+                    capturingLogger.LogDebug("<<< Exiting foundInContext()")
                     ctxt.ReducibleProductions
                     |> List.exists (fun prods ->
                         let prodIds =
@@ -1659,11 +1732,17 @@ type Exception with
                 // 'identifier'. The message drops that wording, so it is what tells us how to classify
                 // what is left of it.
                 let fix (s: string) =
+                    capturingLogger.LogDebug(">>> Entering fix(s={S})", s)
                     let keyword = SR.GetString("FixKeyword")
+                    capturingLogger.LogDebug("<<< Exiting fix(s={S})", s)
+                    capturingLogger.LogDebug("fix(s={S}): keyword → {Keyword}", s, keyword)
                     let symbol = SR.GetString("FixSymbol")
 
+                    capturingLogger.LogDebug("fix(s={S}): symbol → {Symbol}", s, symbol)
                     let tag =
+                        capturingLogger.LogDebug(">>> Entering tag()")
                         if s.Contains keyword then TextTag.Keyword
+                        capturingLogger.LogDebug("<<< Exiting tag()")
                         elif s.Contains symbol then TextTag.Punctuation
                         else TextTag.Text
 
@@ -1671,6 +1750,7 @@ type Exception with
                     |> RichText.ofTag tag
 
                 let tokenNames =
+                    capturingLogger.LogDebug(">>> Entering tokenNames()")
                     ctxt.ShiftTokens
                     |> List.map Parser.tokenTagToTokenId
                     |> List.filter (function
@@ -1680,6 +1760,7 @@ type Exception with
                         | _ -> true)
                     |> List.map tokenIdToText
                     |> Set.ofList
+                    capturingLogger.LogDebug("<<< Exiting tokenNames()")
                     |> Set.toList
 
                 match tokenNames with
@@ -1728,12 +1809,15 @@ type Exception with
                 // Improve error message when attempting to override generic return type with unit:
                 // we need to check if unit was used as a type argument
                 let hasUnitTType_app (types: TType list) =
+                    capturingLogger.LogDebug(">>> Entering hasUnitTType_app(types={Types})", types)
                     types
                     |> List.exists (function
                         | TType_app(maybeUnit, [], _) ->
                             match maybeUnit.TypeAbbrev with
                             | Some ty when isUnitTy g ty -> true
-                            | _ -> false
+                            | _ ->
+                              capturingLogger.LogDebug("<<< Exiting hasUnitTType_app(types={Types})", types)
+                              false
                         | _ -> false)
 
                 match minfoVirt.ApparentEnclosingType with
@@ -1761,6 +1845,7 @@ type Exception with
 
         | ValueNotContained(_, denv, infoReader, mref, implVal, sigVal, f) ->
             let text1, text2 =
+                capturingLogger.LogDebug(">>> Entering text1(text2={Text2})", text2)
                 NicePrint.minimalRichTextsOfTwoValues denv infoReader (mkLocalValRef implVal) (mkLocalValRef sigVal)
 
             os.Append(f (richTextOfQualifiedModRef mref, text1, text2))
@@ -1938,6 +2023,7 @@ type Exception with
             let name = vref.DisplayName
 
             let msg =
+                capturingLogger.LogDebug(">>> Entering msg()")
                 if vref.Deref.IsParameter then
                     ValNotMutableParameterE().Format name name name
                 else
@@ -1976,6 +2062,7 @@ type Exception with
         | ValueRestriction(denv, infoReader, v, _, _) ->
             let denv =
                 { denv with
+                    capturingLogger.LogDebug("denv(): showInferenceTyparAnnotations → {ShowInferenceTyparAnnotations}", showInferenceTyparAnnotations)
                     showInferenceTyparAnnotations = true
                 }
 
@@ -1984,6 +2071,7 @@ type Exception with
             let name = richTextOfValName denv.g v
 
             let signature =
+                capturingLogger.LogDebug(">>> Entering signature()")
                 NicePrint.richTextOfQualifiedValOrMember denv infoReader (mkLocalValRef v)
 
             if isFunTy denv.g tau && (arityOfVal v).HasNoArgs then
@@ -2068,6 +2156,7 @@ type Exception with
 
         | DefinitionsInSigAndImplNotCompatibleAbbreviationsDiffer(denv, implTycon, _sigTycon, implTypeAbbrev, sigTypeAbbrev, _m) ->
             let s1, s2, _ =
+                capturingLogger.LogDebug(">>> Entering s1()")
                 NicePrint.minimalRichTextsOfTwoTypes denv implTypeAbbrev sigTypeAbbrev
 
             os.Append(
@@ -2119,12 +2208,16 @@ type PhasedDiagnostic with
 
     // remove any newlines and tabs
     member x.FormatRichCore(flattenErrors: bool, suggestNames: bool) =
+        capturingLogger.LogDebug(">>> Entering FormatRichCore(flattenErrors={FlattenErrors},suggestNames={SuggestNames})", flattenErrors, suggestNames)
         let buf = RichTextBuilder()
 
+        capturingLogger.LogDebug("FormatRichCore(flattenErrors={FlattenErrors},suggestNames={SuggestNames}): buf → {Buf}", flattenErrors, suggestNames, buf)
         x.Exception.Output(buf, suggestNames)
 
         let text = buf.ToRichText()
+        capturingLogger.LogDebug("FormatRichCore(flattenErrors={FlattenErrors},suggestNames={SuggestNames}): text → {Text}", flattenErrors, suggestNames, text)
 
+        capturingLogger.LogDebug("<<< Exiting FormatRichCore(flattenErrors={FlattenErrors},suggestNames={SuggestNames})", flattenErrors, suggestNames)
         if flattenErrors then NormalizeErrorRichText text else text
 
     member x.FormatCore(flattenErrors: bool, suggestNames: bool) = x.FormatRichCore(flattenErrors, suggestNames).Text
@@ -2154,6 +2247,7 @@ let SanitizeFileName fileName implicitIncludeDir =
         else
             fullPath.Replace(currentDir + "\\", "")
     with _ ->
+        capturingLogger.LogDebug("<<< Exiting SanitizeFileName(fileName={FileName},implicitIncludeDir={ImplicitIncludeDir})", fileName, implicitIncludeDir)
         fileName
 
 [<RequireQualifiedAccess>]
@@ -2191,7 +2285,13 @@ type FormattedDiagnostic =
 let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnosticLocation =
     if Range.equals m rangeStartup || Range.equals m rangeCmdArgs then
         {
+        capturingLogger.LogDebug(">>> Entering FormatDiagnosticLocation(tcConfig={TcConfig})", tcConfig)
+        capturingLogger.LogDebug("FormatDiagnosticLocation(tcConfig={TcConfig}): Range → {Range}", tcConfig, Range)
+        capturingLogger.LogDebug("FormatDiagnosticLocation(tcConfig={TcConfig}): TextRepresentation → {TextRepresentation}", tcConfig, TextRepresentation)
+        capturingLogger.LogDebug("FormatDiagnosticLocation(tcConfig={TcConfig}): IsEmpty → {IsEmpty}", tcConfig, IsEmpty)
+        capturingLogger.LogDebug("FormatDiagnosticLocation(tcConfig={TcConfig}): File → {File}", tcConfig, File)
             Range = m
+            capturingLogger.LogDebug("<<< Exiting FormatDiagnosticLocation(tcConfig={TcConfig})", tcConfig)
             TextRepresentation = ""
             IsEmpty = true
             File = ""
@@ -2201,21 +2301,27 @@ let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnost
         let file = m.FileName
 
         let file =
+            capturingLogger.LogDebug(">>> Entering file()")
             if tcConfig.showFullPaths then
+                capturingLogger.LogDebug("<<< Exiting file()")
                 FileSystem.GetFullFilePathInDirectoryShim tcConfig.implicitIncludeDir file
             else
                 SanitizeFileName file tcConfig.implicitIncludeDir
 
         let text, m, file =
+            capturingLogger.LogDebug(">>> Entering text(file={File})", file)
             match tcConfig.diagnosticStyle with
             | DiagnosticStyle.Emacs ->
                 let file = file.Replace("\\", "/")
+                capturingLogger.LogDebug("text(file={File}): file → {File1}", file, file)
                 (sprintf "File \"%s\", line %d, characters %d-%d: " file m.StartLine m.StartColumn m.EndColumn), m, file
 
             // We're adjusting the columns here to be 1-based - both for parity with C# and for MSBuild, which assumes 1-based columns for error output
             | DiagnosticStyle.Default ->
                 let file = file.Replace('/', Path.DirectorySeparatorChar)
                 let m = withStart (mkPos m.StartLine (m.StartColumn + 1)) m
+                capturingLogger.LogDebug("text(file={File}): m → {M}", file, m)
+                capturingLogger.LogDebug("<<< Exiting text(file={File})", file)
                 (sprintf "%s(%d,%d): " file m.StartLine m.StartColumn), m, file
 
             // We may also want to change Test to be 1-based
@@ -2231,6 +2337,7 @@ let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnost
                 let file = file.Replace('/', Path.DirectorySeparatorChar)
 
                 let m =
+                    capturingLogger.LogDebug(">>> Entering m()")
                     withStartEnd (mkPos m.StartLine (m.StartColumn + 1)) (mkPos m.EndLine (m.EndColumn + 1)) m
 
                 sprintf "%s:%d:%d: " file m.StartLine m.StartColumn, m, file
@@ -2247,6 +2354,7 @@ let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnost
                     let file = file.Replace("/", "\\")
 
                     let m =
+                        capturingLogger.LogDebug(">>> Entering m()")
                         withStartEnd (mkPos m.StartLine (m.StartColumn + 1)) (mkPos m.EndLine (m.EndColumn + 1)) m
 
                     sprintf "%s(%d,%d,%d,%d): " file m.StartLine m.StartColumn m.EndLine m.EndColumn, m, file
@@ -2255,6 +2363,8 @@ let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnost
             | DiagnosticStyle.Rich ->
                 let file = file.Replace('/', Path.DirectorySeparatorChar)
                 let m = withStart (mkPos m.StartLine (m.StartColumn + 1)) m
+                capturingLogger.LogDebug(">>> Entering text()")
+                capturingLogger.LogDebug("<<< Exiting text()")
                 (sprintf "\n  --> %s (%d,%d)" file m.StartLine m.StartColumn), m, file
 
         {
@@ -2266,7 +2376,9 @@ let FormatDiagnosticLocation (tcConfig: TcConfig) (m: Range) : FormattedDiagnost
 
 /// returns sequence that contains Diagnostic for the given error + Diagnostic for all related errors
 let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticSeverity, diagnostic: PhasedDiagnostic, suggestNames: bool) =
+    capturingLogger.LogDebug(">>> Entering CollectFormattedDiagnostics(tcConfig={TcConfig},severity={Severity},diagnostic={Diagnostic},suggestNames={SuggestNames})", tcConfig, severity, diagnostic, suggestNames)
 
+    capturingLogger.LogDebug("<<< Exiting CollectFormattedDiagnostics(tcConfig={TcConfig},severity={Severity},diagnostic={Diagnostic},suggestNames={SuggestNames})", tcConfig, severity, diagnostic, suggestNames)
     match diagnostic.Exception with
     | ReportedError _ ->
         assert ("" = "Unexpected ReportedError") //  this should never happen
@@ -2276,10 +2388,14 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
         [||]
     | _ ->
         let errors = ResizeArray()
+        capturingLogger.LogDebug("CollectFormattedDiagnostics(tcConfig={TcConfig},severity={Severity},diagnostic={Diagnostic},suggestNames={SuggestNames}): errors → {Errors}", tcConfig, severity, diagnostic, suggestNames, errors)
 
         let report (diagnostic: PhasedDiagnostic) =
+            capturingLogger.LogDebug(">>> Entering report(diagnostic={Diagnostic})", diagnostic)
             let where =
+                capturingLogger.LogDebug(">>> Entering where()")
                 match diagnostic.Range with
+                    capturingLogger.LogDebug("<<< Exiting where()")
                 | Some m -> FormatDiagnosticLocation tcConfig m |> Some
                 | None -> None
 
@@ -2291,6 +2407,8 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
                 | FSharpDiagnosticSeverity.Error -> "error"
                 | FSharpDiagnosticSeverity.Warning -> "warning"
                 | FSharpDiagnosticSeverity.Info
+                capturingLogger.LogDebug(">>> Entering message()")
+                capturingLogger.LogDebug("<<< Exiting message()")
                 | FSharpDiagnosticSeverity.Hidden -> "info"
 
             let text =
@@ -2304,9 +2422,14 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
                 | DiagnosticStyle.Rich -> sprintf "%s FS%04d: " message errorNumber
 
             let canonical: FormattedDiagnosticCanonicalInformation =
+                capturingLogger.LogDebug(">>> Entering canonical(FormattedDiagnosticCanonicalInformation={FormattedDiagnosticCanonicalInformation})", FormattedDiagnosticCanonicalInformation)
                 {
                     ErrorNumber = errorNumber
                     Subcategory = subcategory
+                    capturingLogger.LogDebug("canonical(FormattedDiagnosticCanonicalInformation={FormattedDiagnosticCanonicalInformation}): Subcategory → {Subcategory}", FormattedDiagnosticCanonicalInformation, Subcategory)
+                    capturingLogger.LogDebug("canonical(FormattedDiagnosticCanonicalInformation={FormattedDiagnosticCanonicalInformation}): ErrorNumber → {ErrorNumber}", FormattedDiagnosticCanonicalInformation, ErrorNumber)
+                    capturingLogger.LogDebug("canonical(FormattedDiagnosticCanonicalInformation={FormattedDiagnosticCanonicalInformation}): TextRepresentation → {TextRepresentation}", FormattedDiagnosticCanonicalInformation, TextRepresentation)
+                    capturingLogger.LogDebug("<<< Exiting canonical(FormattedDiagnosticCanonicalInformation={FormattedDiagnosticCanonicalInformation})", FormattedDiagnosticCanonicalInformation)
                     TextRepresentation = text
                 }
 
@@ -2320,7 +2443,9 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
                 | DiagnosticStyle.VisualStudio -> diagnostic.FormatCore(tcConfig.flatErrors, suggestNames)
 
             let context =
+                capturingLogger.LogDebug(">>> Entering context()")
                 match tcConfig.diagnosticStyle with
+                    capturingLogger.LogDebug("<<< Exiting context()")
                 | DiagnosticStyle.Emacs
                 | DiagnosticStyle.Gcc
                 | DiagnosticStyle.Default
@@ -2330,10 +2455,13 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
                     match diagnostic.Range with
                     | Some m ->
                         let m = m.ApplyLineDirectives()
+                        capturingLogger.LogDebug("context(): m → {M}", m)
 
                         let content =
+                            capturingLogger.LogDebug(">>> Entering content()")
                             m.FileName
                             |> FileSystem.GetFullFilePathInDirectoryShim tcConfig.implicitIncludeDir
+                            capturingLogger.LogDebug("<<< Exiting content()")
                             |> File.ReadAllLines
 
                         if m.StartLine = m.EndLine then
@@ -2351,11 +2479,18 @@ let CollectFormattedDiagnostics (tcConfig: TcConfig, severity: FSharpDiagnosticS
                     | None -> None
 
             let entry: FormattedDiagnosticDetailedInfo =
+                capturingLogger.LogDebug(">>> Entering entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo})", FormattedDiagnosticDetailedInfo)
                 {
                     Location = where
                     Context = context
                     Canonical = canonical
                     Message = message
+                    capturingLogger.LogDebug("entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo}): Context → {Context}", FormattedDiagnosticDetailedInfo, Context)
+                    capturingLogger.LogDebug("entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo}): Location → {Location}", FormattedDiagnosticDetailedInfo, Location)
+                    capturingLogger.LogDebug("entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo}): Canonical → {Canonical}", FormattedDiagnosticDetailedInfo, Canonical)
+                    capturingLogger.LogDebug("entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo}): DiagnosticStyle → {DiagnosticStyle}", FormattedDiagnosticDetailedInfo, DiagnosticStyle)
+                    capturingLogger.LogDebug("entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo}): Message → {Message}", FormattedDiagnosticDetailedInfo, Message)
+                    capturingLogger.LogDebug("<<< Exiting entry(FormattedDiagnosticDetailedInfo={FormattedDiagnosticDetailedInfo})", FormattedDiagnosticDetailedInfo)
                     DiagnosticStyle = tcConfig.diagnosticStyle
                 }
 
@@ -2377,6 +2512,7 @@ type PhasedDiagnostic with
 
         // 'true' for "canSuggestNames" is passed last here because we want to report suggestions in fsc.exe and fsi.exe, just not in regular IDE usage.
         let diagnostics = CollectFormattedDiagnostics(tcConfig, severity, diagnostic, true)
+        capturingLogger.LogDebug("Output(buf={Buf},tcConfig={TcConfig},severity={Severity}): diagnostics → {Diagnostics}", buf, tcConfig, severity, diagnostics)
 
         for e in diagnostics do
             Printf.bprintf buf "\n"
@@ -2413,10 +2549,13 @@ type PhasedDiagnostic with
                     | _ -> ()
 
     member diagnostic.OutputContext(buf, prefix, fileLineFunction) =
+        capturingLogger.LogDebug(">>> Entering OutputContext(buf={Buf},prefix={Prefix},fileLineFunction={FileLineFunction})", buf, prefix, fileLineFunction)
         match diagnostic.Range with
+            capturingLogger.LogDebug("<<< Exiting OutputContext(buf={Buf},prefix={Prefix},fileLineFunction={FileLineFunction})", buf, prefix, fileLineFunction)
         | None -> ()
         | Some m ->
             let m = m.ApplyLineDirectives()
+            capturingLogger.LogDebug("OutputContext(buf={Buf},prefix={Prefix},fileLineFunction={FileLineFunction}): m → {M}", buf, prefix, fileLineFunction, m)
             let fileName = m.FileName
             let lineA = m.StartLine
             let lineB = m.EndLine
@@ -2426,12 +2565,15 @@ type PhasedDiagnostic with
                 let iA = m.StartColumn
                 let iB = m.EndColumn
                 let iLen = if lineA = lineB then max (iB - iA) 1 else 1
+                capturingLogger.LogDebug("OutputContext(buf={Buf},prefix={Prefix},fileLineFunction={FileLineFunction}): iLen → {ILen}", buf, prefix, fileLineFunction, iLen)
                 Printf.bprintf buf "%s%s\n" prefix line
                 Printf.bprintf buf "%s%s%s\n" prefix (String.make iA '-') (String.make iLen '^')
 
     member diagnostic.WriteWithContext(os, prefix, fileLineFunction, tcConfig, severity) =
+        capturingLogger.LogDebug(">>> Entering WriteWithContext(os={Os},prefix={Prefix},fileLineFunction={FileLineFunction},tcConfig={TcConfig},severity={Severity})", os, prefix, fileLineFunction, tcConfig, severity)
         writeViaBuffer os (fun buf ->
             diagnostic.OutputContext(buf, prefix, fileLineFunction)
+            capturingLogger.LogDebug("<<< Exiting WriteWithContext(os={Os},prefix={Prefix},fileLineFunction={FileLineFunction},tcConfig={TcConfig},severity={Severity})", os, prefix, fileLineFunction, tcConfig, severity)
             diagnostic.Output(buf, tcConfig, severity))
 
 /// Build an DiagnosticsLogger that delegates to another DiagnosticsLogger but filters warnings
@@ -2455,4 +2597,5 @@ type DiagnosticsLoggerFilteringByScopedNowarn(diagnosticOptions: FSharpDiagnosti
     override _.CheckForRealErrorsIgnoringWarnings = realErrorPresent
 
 let GetDiagnosticsLoggerFilteringByScopedNowarn (diagnosticOptions, diagnosticsLogger) =
+    capturingLogger.LogDebug(">>> Entering GetDiagnosticsLoggerFilteringByScopedNowarn(diagnosticOptions={DiagnosticOptions},diagnosticsLogger={DiagnosticsLogger})", diagnosticOptions, diagnosticsLogger)
     DiagnosticsLoggerFilteringByScopedNowarn(diagnosticOptions, diagnosticsLogger) :> DiagnosticsLogger

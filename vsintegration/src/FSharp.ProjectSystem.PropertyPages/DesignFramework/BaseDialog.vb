@@ -11,6 +11,7 @@ Imports System.Drawing
 Imports System.ComponentModel.Design
 Imports EnvDTE
 Imports VSHelp = Microsoft.VisualStudio.VSHelp
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
@@ -26,6 +27,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     '**************************************************************************
     Public Class BaseDialog
         Inherits Form
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         '= PUBLIC =============================================================
 
@@ -44,7 +46,17 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' </remarks>
         <EditorBrowsable(EditorBrowsableState.Never)> _
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             Debug.Fail("You should use the constructor with a ServiceProvider parameter")
+			_logger.LogDebug("<<< Exiting New()")
+			_logger.LogDebug(">>> Entering New(ServiceProvider={ServiceProvider})", ServiceProvider)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): Me.m_ServiceProvider → {Arg1}", ServiceProvider, Me.m_ServiceProvider)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): KeyPreview → {KeyPreview}", ServiceProvider, KeyPreview)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): MaximizeBox → {MaximizeBox}", ServiceProvider, MaximizeBox)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): MinimizeBox → {MinimizeBox}", ServiceProvider, MinimizeBox)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): ShowInTaskbar → {ShowInTaskbar}", ServiceProvider, ShowInTaskbar)
+			_logger.LogDebug("New(ServiceProvider={ServiceProvider}): StartPosition → {StartPosition}", ServiceProvider, StartPosition)
+			_logger.LogDebug("<<< Exiting New(ServiceProvider={ServiceProvider})", ServiceProvider)
         End Sub
 
         '**************************************************************************
@@ -161,9 +173,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Shows the help topic for the dialog.
         '**************************************************************************
         Protected Sub ShowHelp()
+			_logger.LogDebug(">>> Entering ShowHelp()")
             If m_ServiceProvider IsNot Nothing AndAlso F1Keyword IsNot Nothing Then
                 DesignUtil.DisplayTopicFromF1Keyword(m_ServiceProvider, F1Keyword)
             End If
+			_logger.LogDebug("<<< Exiting ShowHelp()")
         End Sub 'ShowHelp
 
         '**************************************************************************
@@ -173,7 +187,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Set the font style of all controls on the dialog to its font style.
         '**************************************************************************
         Protected Sub SetFontStyles()
+			_logger.LogDebug(">>> Entering SetFontStyles()")
             DesignUtil.SetFontStyles(Me)
+			_logger.LogDebug("<<< Exiting SetFontStyles()")
         End Sub 'SetFontStyles
 
         '**************************************************************************
@@ -187,6 +203,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   An Object contains the service.
         '**************************************************************************
         Protected Overrides Function GetService(ByVal ServiceType As Type) As Object
+			_logger.LogDebug(">>> Entering GetService(ServiceType={ServiceType})", ServiceType)
+			_logger.LogDebug("<<< Exiting GetService(ServiceType={ServiceType})", ServiceType)
             Return ServiceProvider.GetService(ServiceType)
         End Function 'GetService
 
@@ -202,7 +220,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   ErrorMessage: The text to display in the message box.
         '**************************************************************************
         Protected Overloads Sub ReportError(ByVal ErrorMessage As String)
+			_logger.LogDebug(">>> Entering ReportError(ErrorMessage={ErrorMessage})", ErrorMessage)
             DesignUtil.ReportError(ServiceProvider, ErrorMessage)
+			_logger.LogDebug("<<< Exiting ReportError(ErrorMessage={ErrorMessage})", ErrorMessage)
+			_logger.LogDebug(">>> Entering ReportError(errorMessage={ErrorMessage},helpLink={HelpLink})", errorMessage, helpLink)
+			_logger.LogDebug("<<< Exiting ReportError(errorMessage={ErrorMessage},helpLink={HelpLink})", errorMessage, helpLink)
         End Sub 'ReportError
 
         '**************************************************************************
@@ -237,6 +259,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '**************************************************************************
         Protected Overloads Function ShowMessage(ByVal Message As String, ByVal Caption As String, _
                 ByVal Buttons As MessageBoxButtons, ByVal Icon As MessageBoxIcon) As DialogResult
+				_logger.LogDebug(">>> Entering ShowMessage(Message={Message},Caption={Caption},_={_},Icon={Icon})", Message, Caption, _, Icon)
+			_logger.LogDebug("<<< Exiting ShowMessage(Message={Message},Caption={Caption},_={_},Icon={Icon})", Message, Caption, _, Icon)
+			_logger.LogDebug("<<< Exiting ShowMessage(Message={Message},Caption={Caption},_={_},Icon={Icon},_={_1})", Message, Caption, _, Icon, _)
             Return DesignerMessageBox.Show(ServiceProvider, Message, Caption, Buttons, Icon)
         End Function 'ShowMessage
 
@@ -269,10 +294,13 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Handle the HelpRequested event.
         '**************************************************************************
         Private Overloads Sub OnHelpRequested(ByVal sender As Object, ByVal e As HelpEventArgs)
+			_logger.LogDebug(">>> Entering OnHelpRequested(sender={Sender},e={E})", sender, e)
             If Not e.Handled Then
                 ShowHelp()
                 e.Handled = True
+				_logger.LogDebug("OnHelpRequested(sender={Sender},e={E}): e.Handled → {Arg2}", sender, e, e.Handled)
             End If
+			_logger.LogDebug("<<< Exiting OnHelpRequested(sender={Sender},e={E})", sender, e)
         End Sub 'OnHelpRequested
 
         Private m_ServiceProvider As IServiceProvider

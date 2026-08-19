@@ -15,15 +15,20 @@ open FSharp.Compiler.Driver
 open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 [<Dependency("FSharp.Compiler.Service", LoadHint.Always)>]
 do ()
 
 [<EntryPoint>]
 let main (argv) =
+    LogRiteLogging._logger.LogDebug(">>> Entering main(argv={Argv})", argv)
 
     let compilerName =
+        LogRiteLogging._logger.LogDebug(">>> Entering compilerName()")
         // the 64 bit desktop version of the compiler is name fscAnyCpu.exe, all others are fsc.exe
+        LogRiteLogging._logger.LogDebug("<<< Exiting compilerName()")
         if
             Environment.Is64BitProcess
             && typeof<obj>.Assembly.GetName().Name <> "System.Private.CoreLib"

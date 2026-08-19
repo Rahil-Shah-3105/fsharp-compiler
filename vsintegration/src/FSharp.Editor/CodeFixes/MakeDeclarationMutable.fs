@@ -12,6 +12,7 @@ open FSharp.Compiler.EditorServices
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.MakeDeclarationMutable); Shared>]
 type internal MakeDeclarationMutableCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -25,7 +26,9 @@ type internal MakeDeclarationMutableCodeFixProvider [<ImportingConstructor>] () 
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let document = context.Document
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 if isSignatureFile document.FilePath then
                     return ValueNone
@@ -52,11 +55,13 @@ type internal MakeDeclarationMutableCodeFixProvider [<ImportingConstructor>] () 
                             document.GetFSharpParseAndCheckResultsAsync(nameof MakeDeclarationMutableCodeFixProvider)
 
                         let decl =
+                            _logBlock.LogDebug(">>> Entering decl()")
                             checkFileResults.GetDeclarationLocation(
                                 fcsTextLineNumber,
                                 lexerSymbol.Ident.idRange.EndColumn,
                                 textLine,
                                 lexerSymbol.FullIsland,
+                                _logBlock.LogDebug("<<< Exiting decl()")
                                 false
                             )
 

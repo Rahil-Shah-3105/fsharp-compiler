@@ -17,6 +17,7 @@ using System.Diagnostics;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// The purpose of DesignPropertyDescriptor is to allow us to customize the
     /// display name of the property in the property grid.  None of the CLR
@@ -80,6 +81,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override object GetEditor(Type editorBaseType)
         {
+			Scope.LogDebug(">>> Entering GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
             object editor = this.editors[editorBaseType];
             if (editor == null)
             {
@@ -91,9 +93,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         continue;
                     }
                     Type editorType = Type.GetType(attr.EditorBaseTypeName);
+					Scope.LogDebug("GetEditor(editorBaseType={EditorBaseType}): editorType → {EditorType}", editorBaseType, editorType);
                     if (editorBaseType == editorType)
                     {
                         Type type = GetTypeFromNameProperty(attr.EditorTypeName);
+						Scope.LogDebug("GetEditor(editorBaseType={EditorBaseType}): type → {Type}", editorBaseType, type);
                         if (type != null)
                         {
                             editor = CreateInstance(type);
@@ -103,6 +107,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
             return editor;
         }
 
@@ -138,6 +143,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual Type GetTypeFromNameProperty(string typeName)
         {
+			Scope.LogDebug(">>> Entering GetTypeFromNameProperty(typeName={TypeName})", typeName);
+			Scope.LogDebug("<<< Exiting GetTypeFromNameProperty(typeName={TypeName})", typeName);
             return Type.GetType(typeName);
         }
 
@@ -147,7 +154,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override bool CanResetValue(object component)
         {
+			Scope.LogDebug(">>> Entering CanResetValue(component={Component})", component);
             bool result = this.property.CanResetValue(component);
+			Scope.LogDebug(">>> Entering ResetValue(component={Component})", component);
+			Scope.LogDebug("<<< Exiting ResetValue(component={Component})", component);
+			Scope.LogDebug("<<< Exiting CanResetValue(component={Component})", component);
             return result;
         }
 
@@ -156,7 +167,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override object GetValue(object component)
         {
+			Scope.LogDebug(">>> Entering GetValue(component={Component})", component);
             object value = this.property.GetValue(component);
+			Scope.LogDebug("GetValue(component={Component}): value → {Value}", component, value);
+			Scope.LogDebug("<<< Exiting GetValue(component={Component})", component);
             return value;
         }
 
@@ -173,8 +187,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override void SetValue(object component, object value)
         {
+			Scope.LogDebug(">>> Entering SetValue(component={Component},value={Value})", component, value);
             this.property.SetValue(component, value);
             OnValueChanged(component, EventArgs.Empty);
+			Scope.LogDebug("<<< Exiting SetValue(component={Component},value={Value})", component, value);
         }
 
         /// <summary>
@@ -182,7 +198,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override bool ShouldSerializeValue(object component)
         {
+			Scope.LogDebug(">>> Entering ShouldSerializeValue(component={Component})", component);
             bool result = this.property.ShouldSerializeValue(component);
+			Scope.LogDebug("<<< Exiting ShouldSerializeValue(component={Component})", component);
             return result;
         }
 
@@ -192,9 +210,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public DesignPropertyDescriptor(PropertyDescriptor prop) : base(prop)
         {
+			Scope.LogDebug(">>> Entering DesignPropertyDescriptor(prop={Prop})", prop);
             this.property = prop;
 
+			Scope.LogDebug("DesignPropertyDescriptor(prop={Prop}): this.property → {Arg1}", prop, this.property);
+			Scope.LogInformation("DesignPropertyDescriptor(prop={Prop}): property → {Property}", prop, property);
             Attribute attr = prop.Attributes[typeof(DisplayNameAttribute)];
+			Scope.LogDebug("DesignPropertyDescriptor(prop={Prop}): attr → {Attr}", prop, attr);
 
             if (attr is DisplayNameAttribute)
             {
@@ -204,6 +226,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 this.displayName = prop.Name;
             }
+			Scope.LogDebug("DesignPropertyDescriptor(prop={Prop}): this.displayName → {Arg1}", prop, this.displayName);
+			Scope.LogDebug("<<< Exiting DesignPropertyDescriptor(prop={Prop})", prop);
         }
     }
 }

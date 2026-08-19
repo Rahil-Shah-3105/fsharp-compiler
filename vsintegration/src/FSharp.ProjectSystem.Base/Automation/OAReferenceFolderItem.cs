@@ -23,9 +23,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAReferenceFolderItem : OAProjectItem<ReferenceContainerNode>
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAReferenceFolderItem(OAProject project, ReferenceContainerNode node)
             : base(project, node)
         {
+		Scope.LogDebug(">>> Entering OAReferenceFolderItem(project={Project},node={Node})", project, node);
+		Scope.LogDebug("<<< Exiting OAReferenceFolderItem(project={Project},node={Node})", project, node);
         }
 
         /// <summary>
@@ -41,6 +44,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         private List<EnvDTE.ProjectItem> GetListOfProjectItems()
         {
+			Scope.LogDebug(">>> Entering GetListOfProjectItems()");
             List<EnvDTE.ProjectItem> list = new List<EnvDTE.ProjectItem>();
             for (HierarchyNode child = this.Node.FirstChild; child != null; child = child.NextSibling)
             {
@@ -50,6 +54,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetListOfProjectItems()");
             return list;
         }
     }

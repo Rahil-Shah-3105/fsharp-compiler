@@ -15,6 +15,7 @@ open Microsoft.VisualStudio.Utilities
 open CancellableTasks
 open Microsoft.VisualStudio.FSharp.Editor.Telemetry
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 // This causes re-analysis to happen when a F# document is saved.
 // We do this because FCS relies on the file system and existing open documents
 // need to be re-analyzed so the changes are propagated.
@@ -32,8 +33,11 @@ type internal FSharpAnalysisSaveFileCommandHandler [<ImportingConstructor>] (ana
         member _.DisplayName = Constants.FSharpAnalysisSaveFileHandler
 
         member _.ExecuteCommand(args: SaveCommandArgs, nextCommandHandler: Action, _) =
+            _logBlock.LogDebug(">>> Entering ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler})", args, nextCommandHandler)
             let textContainer = args.SubjectBuffer.AsTextContainer()
 
+            _logBlock.LogDebug("<<< Exiting ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler})", args, nextCommandHandler)
+            _logBlock.LogDebug("ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler}): textContainer → {TextContainer}", args, nextCommandHandler, textContainer)
             match textContainer with
             | null -> ()
             | _ ->
@@ -42,11 +46,13 @@ type internal FSharpAnalysisSaveFileCommandHandler [<ImportingConstructor>] (ana
                 if Workspace.TryGetWorkspace(textContainer, &workspace) then
                     let solution = workspace.CurrentSolution
                     let documentId = workspace.GetDocumentIdInCurrentContext(textContainer)
+                    _logBlock.LogDebug("ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler}): documentId → {DocumentId}", args, nextCommandHandler, documentId)
 
                     match box documentId with
                     | null -> ()
                     | _ ->
                         let document = solution.GetDocument(documentId)
+                        _logBlock.LogDebug("ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler}): document → {Document}", args, nextCommandHandler, document)
 
                         if document.Project.Language <> LanguageNames.FSharp then
                             ()
@@ -54,9 +60,12 @@ type internal FSharpAnalysisSaveFileCommandHandler [<ImportingConstructor>] (ana
                             cancellableTask {
                                 try
                                     let openDocIds = workspace.GetOpenDocumentIds()
+                                    _logBlock.LogDebug("ExecuteCommand(args={Args},nextCommandHandler={NextCommandHandler}): openDocIds → {OpenDocIds}", args, nextCommandHandler, openDocIds)
 
                                     let docIdsToReanalyze =
+                                        _logBlock.LogDebug(">>> Entering docIdsToReanalyze()")
                                         if document.IsFSharpScript then
+                                            _logBlock.LogDebug("<<< Exiting docIdsToReanalyze()")
                                             [|
                                                 for x in openDocIds do
                                                     if
@@ -71,6 +80,7 @@ type internal FSharpAnalysisSaveFileCommandHandler [<ImportingConstructor>] (ana
                                             |]
                                         else
                                             let depProjIds = document.Project.GetDependentProjectIds().Add(document.Project.Id)
+                                            _logBlock.LogDebug("docIdsToReanalyze(): depProjIds → {DepProjIds}", depProjIds)
 
                                             [|
                                                 for x in openDocIds do

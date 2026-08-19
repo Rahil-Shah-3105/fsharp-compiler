@@ -6,6 +6,7 @@
 /// interface for string, blob, GUID, and user-string heap access.
 module internal FSharp.Compiler.AbstractIL.ILMetadataHeaps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Abstraction for metadata heap indexing operations.
 /// This interface allows both full assembly and delta emission to share
 /// the same heap access patterns while using different underlying storage.
@@ -30,7 +31,9 @@ module MetadataHeapsExtensions =
     type IMetadataHeaps with
         /// Get string heap index for an optional string, returning 0 for None.
         member this.GetStringHeapIdxOption(sopt: string option) =
+            capturingLogger.LogDebug(">>> Entering GetStringHeapIdxOption(sopt={Sopt})", sopt)
             match sopt with
+                capturingLogger.LogDebug("<<< Exiting GetStringHeapIdxOption(sopt={Sopt})", sopt)
             | Some s -> this.GetStringHeapIdx s
             | None -> 0
 

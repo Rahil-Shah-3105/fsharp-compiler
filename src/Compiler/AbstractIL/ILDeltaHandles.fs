@@ -11,6 +11,7 @@ module internal FSharp.Compiler.AbstractIL.ILDeltaHandles
 open System
 open FSharp.Compiler.AbstractIL.BinaryConstants
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // ============================================================================
 // Entity Token
 // ============================================================================
@@ -243,6 +244,7 @@ type HasCustomAttribute =
     | HCA_MethodSpec of MethodSpecHandle
 
     member this.CodedTag =
+        capturingLogger.LogDebug(">>> Entering CodedTag()")
         match this with
         | HCA_MethodDef _ -> hca_MethodDef.Tag
         | HCA_Field _ -> hca_FieldDef.Tag
@@ -265,12 +267,15 @@ type HasCustomAttribute =
         | HCA_ManifestResource _ -> hca_ManifestResource.Tag
         | HCA_GenericParam _ -> hca_GenericParam.Tag
         // HasCustomAttribute coded-index tags for GenericParamConstraint (0x14) and
+        capturingLogger.LogDebug("<<< Exiting CodedTag()")
         // MethodSpec (0x15), per ECMA-335 II.24.2.6.
         | HCA_GenericParamConstraint _ -> 20
         | HCA_MethodSpec _ -> 21
 
     member this.RowId =
+        capturingLogger.LogDebug(">>> Entering RowId()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting RowId()")
         | HCA_MethodDef h -> h.RowId
         | HCA_Field h -> h.RowId
         | HCA_TypeRef h -> h.RowId
@@ -496,7 +501,9 @@ type Implementation =
     | IMP_ExportedType of ExportedTypeHandle
 
     member this.TableIndex =
+        capturingLogger.LogDebug(">>> Entering TableIndex()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting TableIndex()")
         | IMP_File _ -> 0x26
         | IMP_AssemblyRef _ -> 0x23
         | IMP_ExportedType _ -> 0x27
@@ -549,18 +556,24 @@ module DeltaTokens =
     /// Token format: [table index : 8 bits][row number : 24 bits]
     /// Internal: TableName is from BinaryConstants which is internal.
     let internal makeToken (table: TableName) (rowNumber: int) =
+        capturingLogger.LogDebug(">>> Entering makeToken(table={Table})", table)
         (table.Index <<< 24) ||| (rowNumber &&& 0x00FFFFFF)
 
     /// Create a metadata token from a raw table index (int) and row number.
     /// Use this for PDB tables which don't have TableName definitions,
     /// or when calling from outside the compiler assembly.
     let makeTokenFromIndex (tableIndex: int) (rowNumber: int) =
+        capturingLogger.LogDebug(">>> Entering makeTokenFromIndex(tableIndex={TableIndex})", tableIndex)
         (tableIndex <<< 24) ||| (rowNumber &&& 0x00FFFFFF)
 
     /// Create an EntityToken from a raw token value
     let toEntityToken (token: int) : EntityToken =
+        capturingLogger.LogDebug(">>> Entering toEntityToken(token=<redacted>)")
         {
             TableIndex = getTableIndex token
+        capturingLogger.LogDebug("toEntityToken(token=<redacted>): TableIndex → {TableIndex}", TableIndex)
+        capturingLogger.LogDebug("toEntityToken(token=<redacted>): RowId → {RowId}", RowId)
+        capturingLogger.LogDebug("<<< Exiting toEntityToken(token=<redacted>)")
             RowId = getRowNumber token
         }
 
@@ -592,7 +605,9 @@ module HandleConversions =
     /// Create a HasCustomAttribute from table index and row ID
     /// Returns None for invalid table indices
     let tryMakeHasCustomAttribute (tableIndex: int) (rowId: int) : HasCustomAttribute option =
+        capturingLogger.LogDebug(">>> Entering tryMakeHasCustomAttribute(tableIndex={TableIndex})", tableIndex)
         match tableIndex with
+            capturingLogger.LogDebug("<<< Exiting tryMakeHasCustomAttribute(tableIndex={TableIndex})", tableIndex)
         | 0x06 -> Some(HCA_MethodDef(MethodDefHandle rowId))
         | 0x04 -> Some(HCA_Field(FieldHandle rowId))
         | 0x01 -> Some(HCA_TypeRef(TypeRefHandle rowId))
@@ -619,7 +634,9 @@ module HandleConversions =
 
     /// Create a ResolutionScope from table index and row ID
     let tryMakeResolutionScope (tableIndex: int) (rowId: int) : ResolutionScope option =
+        capturingLogger.LogDebug(">>> Entering tryMakeResolutionScope(tableIndex={TableIndex})", tableIndex)
         match tableIndex with
+            capturingLogger.LogDebug("<<< Exiting tryMakeResolutionScope(tableIndex={TableIndex})", tableIndex)
         | 0x00 -> Some(RS_Module(ModuleHandle rowId))
         | 0x1A -> Some(RS_ModuleRef(ModuleRefHandle rowId))
         | 0x23 -> Some(RS_AssemblyRef(AssemblyRefHandle rowId))
@@ -628,7 +645,9 @@ module HandleConversions =
 
     /// Create a MemberRefParent from table index and row ID
     let tryMakeMemberRefParent (tableIndex: int) (rowId: int) : MemberRefParent option =
+        capturingLogger.LogDebug(">>> Entering tryMakeMemberRefParent(tableIndex={TableIndex})", tableIndex)
         match tableIndex with
+            capturingLogger.LogDebug("<<< Exiting tryMakeMemberRefParent(tableIndex={TableIndex})", tableIndex)
         | 0x02 -> Some(MRP_TypeDef(TypeDefHandle rowId))
         | 0x01 -> Some(MRP_TypeRef(TypeRefHandle rowId))
         | 0x1A -> Some(MRP_ModuleRef(ModuleRefHandle rowId))
@@ -638,14 +657,18 @@ module HandleConversions =
 
     /// Create a CustomAttributeType from table index and row ID
     let tryMakeCustomAttributeType (tableIndex: int) (rowId: int) : CustomAttributeType option =
+        capturingLogger.LogDebug(">>> Entering tryMakeCustomAttributeType(tableIndex={TableIndex})", tableIndex)
         match tableIndex with
+            capturingLogger.LogDebug("<<< Exiting tryMakeCustomAttributeType(tableIndex={TableIndex})", tableIndex)
         | 0x06 -> Some(CAT_MethodDef(MethodDefHandle rowId))
         | 0x0A -> Some(CAT_MemberRef(MemberRefHandle rowId))
         | _ -> None
 
     /// Create a TypeDefOrRef from table index and row ID
     let tryMakeTypeDefOrRef (tableIndex: int) (rowId: int) : TypeDefOrRef option =
+        capturingLogger.LogDebug(">>> Entering tryMakeTypeDefOrRef(tableIndex={TableIndex})", tableIndex)
         match tableIndex with
+            capturingLogger.LogDebug("<<< Exiting tryMakeTypeDefOrRef(tableIndex={TableIndex})", tableIndex)
         | 0x02 -> Some(TDR_TypeDef(TypeDefHandle rowId))
         | 0x01 -> Some(TDR_TypeRef(TypeRefHandle rowId))
         | 0x1B -> Some(TDR_TypeSpec(TypeSpecHandle rowId))
@@ -673,7 +696,9 @@ type EditAndContinueOperation =
     /// System.Reflection.Metadata.Ecma335.EditAndContinueOperation):
     /// Default=0, AddMethod=1, AddField=2, AddParameter=3, AddProperty=4, AddEvent=5.
     member this.Value =
+        capturingLogger.LogDebug(">>> Entering Value()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting Value()")
         | Default -> 0
         | AddMethod -> 1
         | AddField -> 2

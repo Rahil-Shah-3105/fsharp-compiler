@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
 
 function GetNativeInstallDirectory {
+echo ">>> Entering GetNativeInstallDirectory()" >&2
   local install_dir
 
   if [[ -z $NETCOREENG_INSTALL_DIRECTORY ]]; then
     install_dir=$HOME/.netcoreeng/native/
   else
+	echo "GetNativeInstallDirectory(): install_dir → $install_dir" >&2
     install_dir=$NETCOREENG_INSTALL_DIRECTORY
   fi
 
   echo $install_dir
+echo "<<< Exiting GetNativeInstallDirectory()" >&2
   return 0
 }
 
 function GetTempDirectory {
+echo ">>> Entering GetTempDirectory()" >&2
 
   echo $(GetNativeInstallDirectory)temp/
+echo "<<< Exiting GetTempDirectory()" >&2
   return 0
 }
 
 function ExpandZip {
+echo ">>> Entering ExpandZip()" >&2
   local zip_path=$1
   local output_directory=$2
   local force=${3:-false}
@@ -34,6 +40,7 @@ function ExpandZip {
     echo "'Force flag enabled, but '$output_directory' exists. Removing directory"
     rm -rf $output_directory
     if [[ $? != 0 ]]; then
+	echo "[ERROR] Exception in ExpandZip(): failed at line ${LINENO}" >&2
       Write-PipelineTelemetryError -category 'NativeToolsBootstrap' "Unable to remove '$output_directory'"
       return 1
     fi
@@ -49,12 +56,15 @@ function ExpandZip {
     return 1
   fi
 
+echo "<<< Exiting ExpandZip()" >&2
   return 0
 }
 
 function GetCurrentOS {
+echo ">>> Entering GetCurrentOS()" >&2
   local unameOut="$(uname -s)"
   case $unameOut in
+	echo "<<< Exiting GetCurrentOS()" >&2
     Linux*)     echo "Linux";;
     Darwin*)    echo "MacOS";;
   esac
@@ -62,6 +72,8 @@ function GetCurrentOS {
 }
 
 function GetFile {
+echo ">>> Entering GetFile()" >&2
+__logStart=$SECONDS
   local uri=$1
   local path=$2
   local force=${3:-false}
@@ -92,18 +104,23 @@ function GetFile {
   fi
 
   return $?
+echo "GetFile(): external service call $uri took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting GetFile()" >&2
 }
 
 function GetTempPathFileName {
+echo ">>> Entering GetTempPathFileName()" >&2
   local path=$1
 
   local temp_dir=$(GetTempDirectory)
   local temp_file_name=$(basename $path)
   echo $temp_dir$temp_file_name
+echo "<<< Exiting GetTempPathFileName()" >&2
   return 0
 }
 
 function DownloadAndExtract {
+echo ">>> Entering DownloadAndExtract()" >&2
   local uri=$1
   local installDir=$2
   local force=${3:-false}
@@ -117,6 +134,7 @@ function DownloadAndExtract {
   # Download file
   GetFile "$uri" "$temp_tool_path" $force $download_retries $retry_wait_time_seconds
   if [[ $? != 0 ]]; then
+	echo "[ERROR] Exception in DownloadAndExtract(): failed at line ${LINENO}" >&2
     Write-PipelineTelemetryError -category 'NativeToolsBootstrap' "Failed to download '$uri' to '$temp_tool_path'."
     return 1
   fi
@@ -129,10 +147,12 @@ function DownloadAndExtract {
     return 1
   fi
 
+echo "<<< Exiting DownloadAndExtract()" >&2
   return 0
 }
 
 function NewScriptShim {
+echo ">>> Entering NewScriptShim()" >&2
   local shimpath=$1
   local tool_file_path=$2
   local force=${3:-false}
@@ -167,6 +187,7 @@ function NewScriptShim {
 
   echo "Finished generating shim '$shimpath'"
 
+echo "<<< Exiting NewScriptShim()" >&2
   return $?
 }
 

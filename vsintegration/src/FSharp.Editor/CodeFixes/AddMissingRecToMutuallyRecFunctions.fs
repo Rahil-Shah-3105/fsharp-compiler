@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddMissingRecToMutuallyRecFunctions); Shared>]
 type internal AddMissingRecToMutuallyRecFunctionsCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -24,7 +25,9 @@ type internal AddMissingRecToMutuallyRecFunctionsCodeFixProvider [<ImportingCons
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! cancellationToken = CancellableTask.getCancellationToken ()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! defines, langVersion =
                     context.Document.GetFsharpParsingOptionsAsync(nameof (AddMissingRecToMutuallyRecFunctionsCodeFixProvider))
@@ -32,8 +35,11 @@ type internal AddMissingRecToMutuallyRecFunctionsCodeFixProvider [<ImportingCons
                 let! sourceText = context.GetSourceTextAsync()
 
                 let funcStartPos =
+                    _logBlock.LogDebug(">>> Entering funcStartPos()")
                     let rec loop ch pos =
+                        _logBlock.LogDebug(">>> Entering loop(ch={Ch},pos={Pos})", ch, pos)
                         if not (Char.IsWhiteSpace(ch)) then
+                            _logBlock.LogDebug("<<< Exiting loop(ch={Ch},pos={Pos})", ch, pos)
                             pos
                         else
                             loop sourceText.[pos + 1] (pos + 1)

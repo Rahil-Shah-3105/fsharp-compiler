@@ -4,7 +4,9 @@ namespace FSharp.DependencyManager.Nuget
 open System
 open System.IO
 open Internal.Utilities.FSharpEnvironment
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // Package reference information
 type PackageReference =
     {
@@ -22,13 +24,17 @@ module internal ProjectFile =
     let csxExt = ".csx"
 
     let makeScriptFromReferences (references: string seq) poundRprefix dotnetHostPath =
+        LogRiteLogging._logger.LogDebug(">>> Entering makeScriptFromReferences(references={References})", references)
         let expandReferences =
+            LogRiteLogging._logger.LogDebug(">>> Entering expandReferences()")
             references
+            LogRiteLogging._logger.LogDebug("<<< Exiting expandReferences()")
             |> Seq.fold (fun acc r -> acc + poundRprefix + r + "\"" + Environment.NewLine) ""
 
         let dotnetHostPath = Option.defaultValue "???" dotnetHostPath
 
         let projectTemplate =
+            LogRiteLogging._logger.LogDebug(">>> Entering projectTemplate()")
             $"""
 // Generated from #r "nuget:Package References"
 // ============================================
@@ -44,6 +50,7 @@ $(POUND_R)
         projectTemplate.Replace("$(POUND_R)", expandReferences)
 
     let generateProjectFile =
+        LogRiteLogging._logger.LogDebug(">>> Entering generateProjectFile()")
         """
 <Project Sdk='Microsoft.NET.Sdk'>
 

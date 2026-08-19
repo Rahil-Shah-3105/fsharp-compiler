@@ -15,6 +15,7 @@ open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Text
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type private PerDocumentSavedData =
     {
         Hash: int
@@ -36,10 +37,12 @@ type internal SimplifyNameDiagnosticAnalyzer [<ImportingConstructor>] () =
         member _.AnalyzeSemanticsAsync(descriptor, document: Document, cancellationToken: CancellationToken) =
 
             asyncMaybe {
+            _logBlock.LogDebug(">>> Entering AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>)", descriptor, document)
                 do! Option.guard document.Project.IsFSharpCodeFixesSimplifyNameEnabled
                 do Trace.TraceInformation("{0:n3} (start) SimplifyName", DateTime.Now.TimeOfDay.TotalSeconds)
                 let! textVersion = document.GetTextVersionAsync(cancellationToken)
                 let textVersionHash = textVersion.GetHashCode()
+                _logBlock.LogDebug("AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>): textVersionHash → {TextVersionHash}", descriptor, document, textVersionHash)
 
                 let! lockObtained =
                     guard.WaitAsync(DefaultTuning.PerDocumentSavedDataSlidingWindow, cancellationToken)
@@ -50,10 +53,12 @@ type internal SimplifyNameDiagnosticAnalyzer [<ImportingConstructor>] () =
 
                 try
                     let key = document.Id.ToString()
+                    _logBlock.LogWarning("AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>): key → {Key}", descriptor, document, key)
 
                     match cache.Get(key) with
                     | :? PerDocumentSavedData as data when data.Hash = textVersionHash -> return data.Diagnostics
                     | _ ->
+                        _logBlock.LogError("Exception in AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>): {Arg3}", descriptor, document, _.Message)
                         let! sourceText = document.GetTextAsync()
 
                         let! _, checkResults =
@@ -70,6 +75,7 @@ type internal SimplifyNameDiagnosticAnalyzer [<ImportingConstructor>] () =
                             |> liftAsync
 
                         let mutable diag = ResizeArray()
+                        _logBlock.LogDebug("AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>): diag → {Diag}", descriptor, document, diag)
 
                         for r in result do
                             diag.Add(
@@ -83,17 +89,23 @@ type internal SimplifyNameDiagnosticAnalyzer [<ImportingConstructor>] () =
                             )
 
                         let diagnostics = diag.ToImmutableArray()
+                        _logBlock.LogDebug("AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>): diagnostics → {Diagnostics}", descriptor, document, diagnostics)
                         cache.Remove(key) |> ignore
 
                         let data =
+                            _logBlock.LogDebug(">>> Entering data()")
                             {
                                 Hash = textVersionHash
+                            _logBlock.LogDebug("data(): Diagnostics → {Diagnostics}", Diagnostics)
+                            _logBlock.LogDebug("data(): Hash → {Hash}", Hash)
+                            _logBlock.LogDebug("<<< Exiting data()")
                                 Diagnostics = diagnostics
                             }
 
                         let cacheItem = CacheItem(key, data)
 
                         let policy =
+                            _logBlock.LogDebug(">>> Entering policy()")
                             CacheItemPolicy(SlidingExpiration = DefaultTuning.PerDocumentSavedDataSlidingWindow)
 
                         cache.Set(cacheItem, policy)

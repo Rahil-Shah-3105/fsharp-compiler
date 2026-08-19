@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Editor
 open CancellableTasks.CancellableTaskBuilder
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpBraceMatcher>)>]
 type internal FSharpBraceMatchingService [<ImportingConstructor>] () =
 
@@ -27,7 +28,9 @@ type internal FSharpBraceMatchingService [<ImportingConstructor>] () =
             let! matchedBraces = checker.MatchBraces(fileName, sourceText.ToFSharpSourceText(), parsingOptions, userOpName)
 
             let isPositionInRange range =
+                _logBlock.LogDebug(">>> Entering isPositionInRange(range={Range})", range)
                 match RoslynHelpers.TryFSharpRangeToTextSpan(sourceText, range) with
+                    _logBlock.LogDebug("<<< Exiting isPositionInRange(range={Range})", range)
                 | ValueNone -> false
                 | ValueSome span ->
                     if forFormatting then
@@ -44,6 +47,7 @@ type internal FSharpBraceMatchingService [<ImportingConstructor>] () =
     interface IFSharpBraceMatcher with
         member this.FindBracesAsync(document, position, cancellationToken) =
             asyncMaybe {
+            _logBlock.LogDebug(">>> Entering FindBracesAsync(document={Document},position={Position},cancellationToken=<redacted>)", document, position)
                 let! checker, _, parsingOptions, _ =
                     document.GetFSharpCompilationOptionsAsync(nameof (FSharpBraceMatchingService))
                     |> CancellableTask.start cancellationToken

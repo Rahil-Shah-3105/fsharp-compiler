@@ -29,7 +29,9 @@ To use the tokenizer, reference `FSharp.Compiler.Service.dll` and open the
 *)
 #r "FSharp.Compiler.Service.dll"
 open FSharp.Compiler.Tokenization
+open Microsoft.Extensions.Logging
 (**
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 Now you can create an instance of `FSharpSourceTokenizer`. The class takes two 
 arguments - the first is the list of defined symbols and the second is the
 file name of the source code. The defined symbols are required because the
@@ -62,7 +64,9 @@ returns an `FSharpTokenInfo` object with all the interesting details:
 *)
 /// Tokenize a single line of F# code
 let rec tokenizeLine (tokenizer:FSharpLineTokenizer) state =
+  LogRiteLogging._logger.LogDebug(">>> Entering tokenizeLine(tokenizer=<redacted>)")
   match tokenizer.ScanToken(state) with
+   LogRiteLogging._logger.LogDebug("<<< Exiting tokenizeLine(tokenizer=<redacted>)")
   | Some tok, state ->
       // Print token name
       printf "%s " tok.TokenName

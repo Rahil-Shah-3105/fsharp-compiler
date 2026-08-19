@@ -22,6 +22,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// This class triggers the project events for "our" hierarchies.
     /// </summary>
@@ -40,27 +41,33 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public SolutionListenerForProjectEvents(IServiceProvider serviceProvider)
             : base(serviceProvider)
         {
+		Scope.LogDebug(">>> Entering SolutionListenerForProjectEvents(serviceProvider={ServiceProvider})", serviceProvider);
         }
+		Scope.LogDebug("<<< Exiting SolutionListenerForProjectEvents(serviceProvider={ServiceProvider})", serviceProvider);
 
         public override int OnAfterOpenProject(IVsHierarchy hierarchy, int added)
         {
+			Scope.LogDebug(">>> Entering OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
             IProjectEventsListener projectEventListener = hierarchy as IProjectEventsListener;
             if (projectEventListener != null && projectEventListener.IsProjectEventsListener)
             {
                 this.RaiseAfterProjectFileOpened((added != 0) ? true : false);
             }
 
+			Scope.LogDebug("<<< Exiting OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
             return VSConstants.S_OK;
         }
 
         public override int OnBeforeCloseProject(IVsHierarchy hierarchy, int removed)
         {
+			Scope.LogDebug(">>> Entering OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed})", hierarchy, removed);
             IProjectEventsListener projectEvents = hierarchy as IProjectEventsListener;
             if (projectEvents != null && projectEvents.IsProjectEventsListener)
             {
                 this.RaiseBeforeProjectFileClosed((removed != 0) ? true : false);
             }
 
+			Scope.LogDebug("<<< Exiting OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed})", hierarchy, removed);
             return VSConstants.S_OK;
         }
 
@@ -70,12 +77,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="added">True if the project is added to the solution after the solution is opened. false if the project is added to the solution while the solution is being opened.</param>
         private void RaiseAfterProjectFileOpened(bool added)
         {
+			Scope.LogDebug(">>> Entering RaiseAfterProjectFileOpened(added={Added})", added);
             // Save event in temporary variable to avoid race condition.
             EventHandler<AfterProjectFileOpenedEventArgs> tempEvent = this.AfterProjectFileOpened;
             if (tempEvent != null)
             {
                 tempEvent(this, new AfterProjectFileOpenedEventArgs(added));
             }
+			Scope.LogDebug("<<< Exiting RaiseAfterProjectFileOpened(added={Added})", added);
         }
 
         
@@ -87,12 +96,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="removed">true if the project was removed from the solution before the solution was closed. false if the project was removed from the solution while the solution was being closed.</param>
         private void RaiseBeforeProjectFileClosed(bool removed)
         {
+			Scope.LogDebug(">>> Entering RaiseBeforeProjectFileClosed(removed={Removed})", removed);
             // Save event in temporary variable to avoid race condition.
             EventHandler<BeforeProjectFileClosedEventArgs> tempEvent = this.BeforeProjectFileClosed;
             if (tempEvent != null)
             {
                 tempEvent(this, new BeforeProjectFileClosedEventArgs(removed));
             }
+			Scope.LogDebug("<<< Exiting RaiseBeforeProjectFileClosed(removed={Removed})", removed);
         }
     }
 }

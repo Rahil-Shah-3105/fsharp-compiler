@@ -7,6 +7,7 @@ Imports Microsoft.VisualStudio.Shell.Interop
 Imports System.Runtime.InteropServices
 Imports VSHelp = Microsoft.VisualStudio.VSHelp
 Imports Design = Microsoft.VisualStudio.Shell.Design
+Imports Microsoft.Extensions.Logging
 
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
@@ -19,6 +20,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     '   This class is converted from <DD>\wizard\vsdesigner\designer\microsoft\vsdesigner\data\DesignUtil.cs
     '**************************************************************************
     Friend NotInheritable Class DesignUtil
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         '= FRIEND =============================================================
 
@@ -32,7 +34,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   ErrorMessage: The text to display in the message box.
         '**************************************************************************
         Friend Overloads Shared Sub ReportError(ByVal ServiceProvider As IServiceProvider, ByVal ErrorMessage As String)
+			_logger.LogDebug(">>> Entering ReportError(ServiceProvider={ServiceProvider},ErrorMessage={ErrorMessage})", ServiceProvider, ErrorMessage)
             ReportError(ServiceProvider, ErrorMessage, Nothing)
+			_logger.LogDebug("<<< Exiting ReportError(ServiceProvider={ServiceProvider},ErrorMessage={ErrorMessage})", ServiceProvider, ErrorMessage)
+			_logger.LogDebug(">>> Entering ReportError(ServiceProvider={ServiceProvider},ErrorMessage={ErrorMessage},_={_})", ServiceProvider, ErrorMessage, _)
+			_logger.LogDebug("<<< Exiting ReportError(ServiceProvider={ServiceProvider},ErrorMessage={ErrorMessage},_={_})", ServiceProvider, ErrorMessage, _)
         End Sub 'ReportError
 
         '**************************************************************************
@@ -63,8 +69,10 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Message: The text to display in the message box.
         '**************************************************************************
         Friend Shared Sub ShowWarning(ByVal ServiceProvider As IServiceProvider, ByVal Message As String)
+			_logger.LogDebug(">>> Entering ShowWarning(ServiceProvider={ServiceProvider},Message={Message})", ServiceProvider, Message)
             DesignerMessageBox.Show(ServiceProvider, Message, GetDefaultCaption(ServiceProvider), MessageBoxButtons.OK, _
                     MessageBoxIcon.Warning)
+					_logger.LogDebug("<<< Exiting ShowWarning(ServiceProvider={ServiceProvider},Message={Message})", ServiceProvider, Message)
         End Sub 'ShowWarning
 
         '**************************************************************************
@@ -83,6 +91,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '**************************************************************************
         Friend Overloads Shared Function ShowMessage(ByVal ServiceProvider As IServiceProvider, ByVal Message As String, _
                 ByVal Caption As String, ByVal Buttons As MessageBoxButtons, ByVal Icon As MessageBoxIcon) As DialogResult
+				_logger.LogDebug(">>> Entering ShowMessage(ServiceProvider={ServiceProvider},Message={Message},_={_},Buttons={Buttons},Icon={Icon})", ServiceProvider, Message, _, Buttons, Icon)
+			_logger.LogDebug("<<< Exiting ShowMessage(ServiceProvider={ServiceProvider},Message={Message},_={_},Buttons={Buttons},Icon={Icon})", ServiceProvider, Message, _, Buttons, Icon)
+			_logger.LogDebug("<<< Exiting ShowMessage(ServiceProvider={ServiceProvider},Message={Message},_={_},Buttons={Buttons},Icon={Icon},_={_1})", ServiceProvider, Message, _, Buttons, Icon, _)
             Return DesignerMessageBox.Show(ServiceProvider, Message, Caption, Buttons, Icon)
         End Function 'ShowMessage
 
@@ -114,16 +125,20 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns></returns>
         ''' <remarks></remarks>
         Friend Shared Function GetDefaultCaption(ByVal sp As IServiceProvider) As String
+			_logger.LogDebug(">>> Entering GetDefaultCaption(sp={Sp})", sp)
+			_logger.LogDebug("GetDefaultCaption(sp={Sp}): caption → {Caption}", sp, caption)
             Dim caption As String = ""
             Dim uiShell As IVsUIShell = Nothing
             If sp IsNot Nothing Then
                 uiShell = DirectCast(sp.GetService(GetType(IVsUIShell)), IVsUIShell)
+				_logger.LogDebug("GetDefaultCaption(sp={Sp}): uiShell → {UiShell}", sp, uiShell)
             End If
 
             If uiShell Is Nothing OrElse Interop.NativeMethods.Failed(uiShell.GetAppName(caption)) Then
                 caption = SR.GetString(SR.DFX_Error_Default_Caption)
             End If
 
+			_logger.LogDebug("<<< Exiting GetDefaultCaption(sp={Sp})", sp)
             Return caption
         End Function
 
@@ -134,6 +149,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <param name="keyword"></param>
         ''' <remarks></remarks>
         Friend Shared Sub DisplayTopicFromF1Keyword(ByVal ServiceProvider As IServiceProvider, ByVal keyword As String)
+			_logger.LogDebug(">>> Entering DisplayTopicFromF1Keyword(ServiceProvider={ServiceProvider},keyword={Keyword})", ServiceProvider, keyword)
             If ServiceProvider Is Nothing Then
                 System.Diagnostics.Debug.Fail("NULL serviceprovider - can't show help!")
                 Return
@@ -145,6 +161,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
             End If
 
             Dim vshelp As VSHelp.Help = CType(ServiceProvider.GetService(GetType(VSHelp.Help)), VSHelp.Help)
+			_logger.LogDebug("DisplayTopicFromF1Keyword(ServiceProvider={ServiceProvider},keyword={Keyword}): vshelp → {Vshelp}", ServiceProvider, keyword, vshelp)
 
             If vshelp Is Nothing Then
                 System.Diagnostics.Debug.Fail("Failed to get VSHelp.Help service from given service provider - can't show help!")
@@ -154,9 +171,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
             Try
                 vshelp.DisplayTopicFromF1Keyword(keyword)
             Catch ex As System.Runtime.InteropServices.COMException
+				_logger.LogError("Exception in DisplayTopicFromF1Keyword(ServiceProvider={ServiceProvider},keyword={Keyword}): {Arg2}", ServiceProvider, keyword, ex.getMessage())
                 ' DisplayTopicFromF1Keyword may throw COM exceptions even though dexplore shows the appropriate error message
                 System.Diagnostics.Debug.Assert(System.Runtime.InteropServices.Marshal.GetHRForException(ex) = &H80040305, String.Format("Unknown COM Exception {0} when trying to show help topic {1}", ex, keyword))
             End Try
+			_logger.LogDebug("<<< Exiting DisplayTopicFromF1Keyword(ServiceProvider={ServiceProvider},keyword={Keyword})", ServiceProvider, keyword)
         End Sub
 
         '**************************************************************************
@@ -172,7 +191,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '       of the font (bolded for example) will recreate their font and use the VS shell font but bolded.
         '**************************************************************************
         Friend Overloads Shared Sub SetFontStyles(ByVal TopControl As Control)
+			_logger.LogDebug(">>> Entering SetFontStyles(TopControl={TopControl})", TopControl)
             SetFontStyles(TopControl, TopControl, TopControl.Font)
+			_logger.LogDebug("<<< Exiting SetFontStyles(TopControl={TopControl})", TopControl)
+			_logger.LogDebug(">>> Entering SetFontStyles(TopControl={TopControl},Parent={Parent},ReferenceFont={ReferenceFont})", TopControl, Parent, ReferenceFont)
+			_logger.LogDebug("<<< Exiting SetFontStyles(TopControl={TopControl},Parent={Parent},ReferenceFont={ReferenceFont})", TopControl, Parent, ReferenceFont)
         End Sub 'SetFontStyles
 
         '= PRIVATE ============================================================
@@ -208,6 +231,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns>The signed hi word</returns>
         ''' <remarks></remarks>
         Public Shared Function SignedHiWord(ByVal Number As IntPtr) As Integer
+			_logger.LogDebug(">>> Entering SignedHiWord(Number={Number})", Number)
+			_logger.LogDebug("<<< Exiting SignedHiWord(Number={Number})", Number)
             Return (CType(Number, Integer) >> 16) And &HFFFF
         End Function
 
@@ -219,6 +244,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns>The signed lo word</returns>
         ''' <remarks></remarks>
         Public Shared Function SignedLoWord(ByVal Number As IntPtr) As Integer
+			_logger.LogDebug(">>> Entering SignedLoWord(Number={Number})", Number)
+			_logger.LogDebug("<<< Exiting SignedLoWord(Number={Number})", Number)
             Return (CType(Number, Integer) And &HFFFF)
         End Function
 
@@ -230,6 +257,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <returns>The context event args to use for raising the event.</returns>
         ''' <remarks></remarks>
         Public Shared Function GetContextMenuMouseEventArgs(ByVal Control As Control, ByRef m As Message) As MouseEventArgs
+			_logger.LogDebug(">>> Entering GetContextMenuMouseEventArgs(Control={Control},m={M})", Control, m)
+			_logger.LogDebug("GetContextMenuMouseEventArgs(Control={Control},m={M}): x → {X}", Control, m, x)
+			_logger.LogDebug("GetContextMenuMouseEventArgs(Control={Control},m={M}): y → {Y}", Control, m, y)
             Dim x As Integer = DesignUtil.SignedLoWord(m.LParam)
             Dim y As Integer = DesignUtil.SignedHiWord(m.LParam)
 
@@ -241,6 +271,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
             End If
 
             'CONSIDER: If mouse is not in client area, don't show the context menu. 
+			_logger.LogDebug("<<< Exiting GetContextMenuMouseEventArgs(Control={Control},m={M})", Control, m)
             Return New MouseEventArgs(System.Windows.Forms.MouseButtons.Right, 1, x, y, 0)
         End Function
 

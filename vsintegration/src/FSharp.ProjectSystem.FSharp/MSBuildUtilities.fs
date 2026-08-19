@@ -12,6 +12,7 @@ open System.Diagnostics
 open System.IO
 open System
 
+let logger = new Microsoft.Build.Logging.ConsoleLogger(Microsoft.Build.Framework.LoggerVerbosity.Diagnostic,
 // The Dev9 MSBuild OM is not very good for re-ordering items.  This class
 // abstracts over some MSBuild-manipulation intentions.  The implementation
 // will differ from Dev9 to Dev10.  For Dev9, use reflection to access internal
@@ -47,7 +48,9 @@ type internal MSBuildUtilities() =
             if m.Name = ProjectFileConstants.Link && not(String.IsNullOrEmpty(m.Value)) then
                 foundLink <- Some(m.Value)
         let escaped =
+            logger.LogDebug(">>> Entering escaped()")
             match foundLink with
+                logger.LogDebug("<<< Exiting escaped()")
             | None -> item.Include
             | Some(link) -> link
         ProjectCollection.Unescape(escaped) |> NormalizePath
@@ -82,29 +85,37 @@ type internal MSBuildUtilities() =
                                         if x.Count = 0 then 
                                             0
                                         else
+                                            logger.LogDebug("<<< Exiting GetHashCode(x={X})", x)
                                             x.[x.Count - 1].GetHashCode() }
         let explicitFolders = new Dictionary<List<string>, (ProjectItemElement * int)>( pathsComparer )   // int is number of items under folder
         let Inc( pathParts : List<string> ) =
+            logger.LogDebug(">>> Entering Inc(pathParts={PathParts})", pathParts)
             if explicitFolders.ContainsKey(pathParts) then
+                logger.LogDebug("<<< Exiting Inc(pathParts={PathParts})", pathParts)
                 let bi, oldCount = explicitFolders.[pathParts]
                 explicitFolders.[pathParts] <- (bi, oldCount + 1)
 
         let alreadyRenderedFolders = new HashSet<List<string>>( pathsComparer)
 
         let IsPrefix(x : List<string>, y : List<string>) =
+            logger.LogDebug(">>> Entering IsPrefix(x={X},y={Y})", x, y)
             if x.Count > y.Count then
+                logger.LogDebug("<<< Exiting IsPrefix(x={X},y={Y})", x, y)
                 false
             elif x.Count = 0 then
                 true
             else
                 let mutable result = true
+                logger.LogDebug("IsPrefix(x={X},y={Y}): result → {Result}", x, y, result)
                 for i in 0 .. x.Count - 1 do
                     if FolderComparer.Compare(x.[i], y.[i]) <> 0 then
                         result <- false
                 result
         
         let SameList(x : List<string>, y : List<string>) =
+            logger.LogDebug(">>> Entering SameList(x={X},y={Y})", x, y)
             if x.Count <> y.Count then
+                logger.LogDebug("<<< Exiting SameList(x={X},y={Y})", x, y)
                 false
             else
                 let mutable r = true
@@ -221,9 +232,11 @@ type internal MSBuildUtilities() =
         big.RemoveChild itemToMove
             
         let precedingFile =
+            logger.LogDebug(">>> Entering precedingFile()")
             projectNode.AllDescendants
             |> Seq.choose (function :? FileNode as fileNode -> Some fileNode | _ -> None)
             |> Seq.takeWhile ((<>) fileNode)
+            logger.LogDebug("<<< Exiting precedingFile()")
             |> Seq.tryLast
             
         match precedingFile with
@@ -296,11 +309,14 @@ type internal MSBuildUtilities() =
         let mutable index = 0
         let mutable itemToMoveBeforeIndex = -1
         let itemsToMove = 
+            logger.LogDebug(">>> Entering itemsToMove()")
             [for bi in EnumerateItems(big) do
                 let curFolder = ComputeFolder(GetUnescapedUnevaluatedInclude(bi), projectNode.BaseURI)
                 if curFolder.StartsWith(folderToBeMoved, StringComparison.OrdinalIgnoreCase) then
                     yield (bi, index)
                 if Same(bi, itemToMoveBefore) then
+                    logger.LogDebug("itemsToMove(): curFolder → {CurFolder}", curFolder)
+                    logger.LogDebug("<<< Exiting itemsToMove()")
                     itemToMoveBeforeIndex <- index
                 index <- index + 1]
         if itemToMoveBeforeIndex = -1 then

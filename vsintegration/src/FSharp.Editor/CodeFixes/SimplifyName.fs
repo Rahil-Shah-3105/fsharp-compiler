@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.SimplifyName); Shared>]
 type internal SimplifyNameCodeFixProvider() =
     inherit CodeFixProvider()
@@ -25,11 +26,16 @@ type internal SimplifyNameCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let propertyBag = context.Diagnostics[0].Properties
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let title =
+                    _logBlock.LogDebug(">>> Entering title()")
                     match propertyBag.TryGetValue SimplifyNameDiagnosticAnalyzer.LongIdentPropertyKey with
-                    | true, longIdent -> sprintf "%s '%s'" (SR.SimplifyName()) longIdent
+                    | true, longIdent ->
+                      _logBlock.LogDebug("<<< Exiting title()")
+                      sprintf "%s '%s'" (SR.SimplifyName()) longIdent
                     // TODO: figure out if this can happen in the real world
                     | _ -> SR.SimplifyName()
 

@@ -10,18 +10,27 @@ open FSharp.Compiler.Text.Range
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypedTree
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Make a method that simply loads a field
 let mkLdfldMethodDef (ilMethName, iLAccess, isStatic, ilTy, ilFieldName, ilPropType, retTyAttrs, customAttrs) =
+    capturingLogger.LogDebug(">>> Entering mkLdfldMethodDef(ilMethName={IlMethName},iLAccess={ILAccess},isStatic={IsStatic},ilTy={IlTy},ilFieldName={IlFieldName},ilPropType={IlPropType},retTyAttrs={RetTyAttrs},customAttrs={CustomAttrs})", ilMethName, iLAccess, isStatic, ilTy, ilFieldName, ilPropType, retTyAttrs, customAttrs)
     let ilFieldSpec = mkILFieldSpecInTy (ilTy, ilFieldName, ilPropType)
+    capturingLogger.LogDebug("<<< Exiting mkLdfldMethodDef(ilMethName={IlMethName},iLAccess={ILAccess},isStatic={IsStatic},ilTy={IlTy},ilFieldName={IlFieldName},ilPropType={IlPropType},retTyAttrs={RetTyAttrs},customAttrs={CustomAttrs})", ilMethName, iLAccess, isStatic, ilTy, ilFieldName, ilPropType, retTyAttrs, customAttrs)
+    capturingLogger.LogDebug("mkLdfldMethodDef(ilMethName={IlMethName},iLAccess={ILAccess},isStatic={IsStatic},ilTy={IlTy},ilFieldName={IlFieldName},ilPropType={IlPropType},retTyAttrs={RetTyAttrs},customAttrs={CustomAttrs}): ilFieldSpec → {IlFieldSpec}", ilMethName, iLAccess, isStatic, ilTy, ilFieldName, ilPropType, retTyAttrs, customAttrs, ilFieldSpec)
 
     let ilReturn =
+        capturingLogger.LogDebug(">>> Entering ilReturn()")
         { mkILReturn ilPropType with
+            capturingLogger.LogDebug("ilReturn(): CustomAttrsStored → {CustomAttrsStored}", CustomAttrsStored)
+            capturingLogger.LogDebug("<<< Exiting ilReturn()")
             CustomAttrsStored = storeILCustomAttrs retTyAttrs
         }
 
     let ilMethodDef =
+        capturingLogger.LogDebug(">>> Entering ilMethodDef()")
         if isStatic then
             let body =
+                capturingLogger.LogDebug(">>> Entering body()")
                 mkMethodBody (true, [], 2, nonBranchingInstrsToCode [ mkNormalLdsfld ilFieldSpec ], None, None)
 
             mkILNonGenericStaticMethod (ilMethName, iLAccess, [], ilReturn, body)
@@ -34,11 +43,15 @@ let mkLdfldMethodDef (ilMethName, iLAccess, isStatic, ilTy, ilFieldName, ilPropT
     ilMethodDef.With(customAttrs = mkILCustomAttrs customAttrs).WithSpecialName
 
 let mkFlagsAttribute (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering mkFlagsAttribute(g={G})", g)
     mkILCustomAttribute (g.attrib_FlagsAttribute.TypeRef, [], [], [])
 
 let mkLocalPrivateAttributeWithDefaultConstructor (g: TcGlobals, name: string) =
+    capturingLogger.LogDebug(">>> Entering mkLocalPrivateAttributeWithDefaultConstructor(g={G},name={Name})", g, name)
     let ilMethods =
+        capturingLogger.LogDebug(">>> Entering ilMethods()")
         mkILMethods
+        capturingLogger.LogDebug("<<< Exiting ilMethods()")
             [
                 g.AddMethodGeneratedAttributes(mkILNonGenericEmptyCtor (g.ilg.typ_Attribute, None, None))
             ]
@@ -61,6 +74,7 @@ let mkLocalPrivateAttributeWithDefaultConstructor (g: TcGlobals, name: string) =
     )
 
 let mkILNonGenericInstanceProperty (name, ilType, propertyAttribute, customAttributes, getMethod, setMethod) =
+    capturingLogger.LogDebug(">>> Entering mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod})", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod)
     ILPropertyDef(
         name = name,
         attributes = propertyAttribute,
@@ -70,6 +84,13 @@ let mkILNonGenericInstanceProperty (name, ilType, propertyAttribute, customAttri
         propertyType = ilType,
         init = None,
         args = [],
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): init → {Init}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, init)
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): attributes → {Attributes}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, attributes)
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): customAttrs → {CustomAttrs}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, customAttrs)
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): propertyType → {PropertyType}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, propertyType)
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): args → {Args}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, args)
+        capturingLogger.LogDebug("mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod}): callingConv → {CallingConv}", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod, callingConv)
+        capturingLogger.LogDebug("<<< Exiting mkILNonGenericInstanceProperty(name={Name},ilType={IlType},propertyAttribute={PropertyAttribute},customAttributes={CustomAttributes},getMethod={GetMethod},setMethod={SetMethod})", name, ilType, propertyAttribute, customAttributes, getMethod, setMethod)
         customAttrs = customAttributes
     )
 
@@ -79,7 +100,10 @@ type AttrDataGenerationStyle =
 
 let getFieldMemberAccess =
     function
-    | PublicFields -> ILMemberAccess.Public
+        capturingLogger.LogDebug(">>> Entering getFieldMemberAccess()")
+    | PublicFields ->
+      capturingLogger.LogDebug("<<< Exiting getFieldMemberAccess()")
+      ILMemberAccess.Public
     | EncapsulatedProperties -> ILMemberAccess.Private
 
 let mkLocalPrivateAttributeWithPropertyConstructors
@@ -89,6 +113,7 @@ let mkLocalPrivateAttributeWithPropertyConstructors
     let ilTy = mkILFormalNamedTy ILBoxity.AsObject ilTypeRef []
 
     let ilElements =
+        capturingLogger.LogDebug(">>> Entering ilElements()")
         attrProperties
         |> Option.defaultValue []
         |> List.map (fun (name, ilType) ->
@@ -119,10 +144,13 @@ let mkLocalPrivateAttributeWithPropertyConstructors
                         )
                     )
                 ],
+                capturingLogger.LogDebug("ilElements(): fieldName → {FieldName}", fieldName)
+                capturingLogger.LogDebug("<<< Exiting ilElements()")
                 (name, fieldName, ilType, []))
 
     // Generate constructor with required arguments
     let ilCtorDef =
+        capturingLogger.LogDebug(">>> Entering ilCtorDef()")
         g.AddMethodGeneratedAttributes(
             mkILSimpleStorageCtorWithParamNames (
                 Some g.ilg.typ_Attribute.TypeSpec,
@@ -132,6 +160,7 @@ let mkLocalPrivateAttributeWithPropertyConstructors
                 ILMemberAccess.Public,
                 None,
                 None
+            capturingLogger.LogDebug("<<< Exiting ilCtorDef()")
             )
         )
 
@@ -154,17 +183,22 @@ let mkLocalPrivateAttributeWithPropertyConstructors
     )
 
 let mkLocalPrivateAttributeWithByteAndByteArrayConstructors (g: TcGlobals, name: string, bytePropertyName: string) =
+    capturingLogger.LogDebug(">>> Entering mkLocalPrivateAttributeWithByteAndByteArrayConstructors(g={G},name={Name},bytePropertyName={BytePropertyName})", g, name, bytePropertyName)
     let ilTypeRef = mkILTyRef (ILScopeRef.Local, name)
     let ilTy = mkILFormalNamedTy ILBoxity.AsObject ilTypeRef []
+    capturingLogger.LogDebug("mkLocalPrivateAttributeWithByteAndByteArrayConstructors(g={G},name={Name},bytePropertyName={BytePropertyName}): ilTypeRef → {IlTypeRef}", g, name, bytePropertyName, ilTypeRef)
 
     let fieldName = bytePropertyName
+    capturingLogger.LogDebug("<<< Exiting mkLocalPrivateAttributeWithByteAndByteArrayConstructors(g={G},name={Name},bytePropertyName={BytePropertyName})", g, name, bytePropertyName)
     let fieldType = g.ilg.typ_ByteArray
 
     let fieldDef =
+        capturingLogger.LogDebug(">>> Entering fieldDef()")
         g.AddFieldGeneratedAttributes(mkILInstanceField (fieldName, fieldType, None, ILMemberAccess.Public))
 
     // Constructor taking an array
     let ilArrayCtorDef =
+        capturingLogger.LogDebug(">>> Entering ilArrayCtorDef()")
         g.AddMethodGeneratedAttributes(
             mkILSimpleStorageCtorWithParamNames (
                 Some g.ilg.typ_Attribute.TypeSpec,
@@ -174,12 +208,15 @@ let mkLocalPrivateAttributeWithByteAndByteArrayConstructors (g: TcGlobals, name:
                 ILMemberAccess.Public,
                 None,
                 None
+            capturingLogger.LogDebug("<<< Exiting ilArrayCtorDef()")
             )
         )
 
     let ilScalarCtorDef =
+        capturingLogger.LogDebug(">>> Entering ilScalarCtorDef()")
         let scalarValueIlType = g.ilg.typ_Byte
 
+        capturingLogger.LogDebug("<<< Exiting ilScalarCtorDef()")
         g.AddMethodGeneratedAttributes(
             let code =
                 [
@@ -216,12 +253,17 @@ let mkLocalPrivateAttributeWithByteAndByteArrayConstructors (g: TcGlobals, name:
     )
 
 let mkLocalPrivateInt32Enum (g: TcGlobals, tref: ILTypeRef, values: (string * int32) array) =
+    capturingLogger.LogDebug(">>> Entering mkLocalPrivateInt32Enum(g={G},tref={Tref},values={Values})", g, tref, values)
     let ilType = ILType.Value(mkILNonGenericTySpec tref)
+    capturingLogger.LogDebug("<<< Exiting mkLocalPrivateInt32Enum(g={G},tref={Tref},values={Values})", g, tref, values)
+    capturingLogger.LogDebug("mkLocalPrivateInt32Enum(g={G},tref={Tref},values={Values}): ilType → {IlType}", g, tref, values, ilType)
 
     let enumFields =
+        capturingLogger.LogDebug(">>> Entering enumFields()")
         values
         |> Array.map (fun (name, value) -> mkILStaticLiteralField (name, ilType, ILFieldInit.Int32 value, None, ILMemberAccess.Public))
         |> Array.append
+        capturingLogger.LogDebug("<<< Exiting enumFields()")
             [|
                 (mkILInstanceField ("value__", g.ilg.typ_Int32, None, ILMemberAccess.Public)).WithSpecialName(true)
             |]
@@ -248,19 +290,25 @@ let mkLocalPrivateInt32Enum (g: TcGlobals, tref: ILTypeRef, values: (string * in
 //--------------------------------------------------------------------------
 
 let private getPotentiallyEmbeddableAttribute (g: TcGlobals) (info: BuiltinAttribInfo) =
+    capturingLogger.LogDebug(">>> Entering getPotentiallyEmbeddableAttribute(g={G})", g)
     let tref = info.TypeRef
     g.TryEmbedILType(tref, (fun () -> mkLocalPrivateAttributeWithDefaultConstructor (g, tref.Name)))
+    capturingLogger.LogDebug("<<< Exiting getPotentiallyEmbeddableAttribute(g={G})", g)
     mkILCustomAttribute (info.TypeRef, [], [], [])
 
 let GetReadOnlyAttribute (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering GetReadOnlyAttribute(g={G})", g)
     getPotentiallyEmbeddableAttribute g g.attrib_IsReadOnlyAttribute
 
 let GetIsUnmanagedAttribute (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering GetIsUnmanagedAttribute(g={G})", g)
     getPotentiallyEmbeddableAttribute g g.attrib_IsUnmanagedAttribute
 
 let GetDynamicallyAccessedMemberTypes (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering GetDynamicallyAccessedMemberTypes(g={G})", g)
     let tref = g.enum_DynamicallyAccessedMemberTypes.TypeRef
 
+    capturingLogger.LogDebug("<<< Exiting GetDynamicallyAccessedMemberTypes(g={G})", g)
     if not g.compilingFSharpCore then
         g.TryEmbedILType(
             tref,
@@ -291,8 +339,10 @@ let GetDynamicallyAccessedMemberTypes (g: TcGlobals) =
     ILType.Value(mkILNonGenericTySpec tref)
 
 let GetDynamicDependencyAttribute (g: TcGlobals) memberTypes (ilType: ILType) =
+    capturingLogger.LogDebug(">>> Entering GetDynamicDependencyAttribute(g={G})", g)
     let tref = g.attrib_DynamicDependencyAttribute.TypeRef
 
+    capturingLogger.LogDebug("<<< Exiting GetDynamicDependencyAttribute(g={G})", g)
     g.TryEmbedILType(
         tref,
         (fun () ->
@@ -303,6 +353,7 @@ let GetDynamicDependencyAttribute (g: TcGlobals) memberTypes (ilType: ILType) =
     )
 
     let typIlMemberTypes =
+        capturingLogger.LogDebug(">>> Entering typIlMemberTypes()")
         ILType.Value(mkILNonGenericTySpec g.enum_DynamicallyAccessedMemberTypes.TypeRef)
 
     mkILCustomAttribute (
@@ -317,6 +368,7 @@ let GetDynamicDependencyAttribute (g: TcGlobals) memberTypes (ilType: ILType) =
 /// Doing it that way is a heuristical decision supporting limited usage of (| null) annotations and not allowing nulls in >50% of F# code
 /// (if majority of fields/parameters/return values would be nullable, this heuristic would lead to bloat of generated metadata)
 let GetNullableContextAttribute (g: TcGlobals) flagValue =
+    capturingLogger.LogDebug(">>> Entering GetNullableContextAttribute(g={G})", g)
     let tref = g.attrib_NullableContextAttribute.TypeRef
 
     g.TryEmbedILType(
@@ -325,12 +377,16 @@ let GetNullableContextAttribute (g: TcGlobals) flagValue =
             let fields = Some [ "Flag", g.ilg.typ_Byte ]
             mkLocalPrivateAttributeWithPropertyConstructors (g, tref.Name, fields, PublicFields))
     )
+    capturingLogger.LogDebug("GetNullableContextAttribute(g={G}): fields → {Fields}", g, fields)
 
+    capturingLogger.LogDebug("<<< Exiting GetNullableContextAttribute(g={G})", g)
     mkILCustomAttribute (tref, [ g.ilg.typ_Byte ], [ ILAttribElem.Byte flagValue ], [])
 
 let GetNotNullWhenTrueAttribute (g: TcGlobals) (propNames: string array) =
+    capturingLogger.LogDebug(">>> Entering GetNotNullWhenTrueAttribute(g={G})", g)
     let tref = g.attrib_MemberNotNullWhenAttribute.TypeRef
 
+    capturingLogger.LogDebug("<<< Exiting GetNotNullWhenTrueAttribute(g={G})", g)
     g.TryEmbedILType(
         tref,
         (fun () ->
@@ -341,6 +397,7 @@ let GetNotNullWhenTrueAttribute (g: TcGlobals) (propNames: string array) =
     )
 
     let stringArgs =
+        capturingLogger.LogDebug(">>> Entering stringArgs()")
         propNames |> Array.map (Some >> ILAttribElem.String) |> List.ofArray
 
     mkILCustomAttribute (
@@ -351,12 +408,16 @@ let GetNotNullWhenTrueAttribute (g: TcGlobals) (propNames: string array) =
     )
 
 let GetNullableAttribute (g: TcGlobals) (nullnessInfos: NullnessInfo list) =
+    capturingLogger.LogDebug(">>> Entering GetNullableAttribute(g={G})", g)
     let tref = g.attrib_NullableAttribute.TypeRef
 
+    capturingLogger.LogDebug("<<< Exiting GetNullableAttribute(g={G})", g)
     g.TryEmbedILType(tref, (fun () -> mkLocalPrivateAttributeWithByteAndByteArrayConstructors (g, tref.Name, "NullableFlags")))
 
     let byteValue ni =
+        capturingLogger.LogDebug(">>> Entering byteValue(ni={Ni})", ni)
         match ni with
+            capturingLogger.LogDebug("<<< Exiting byteValue(ni={Ni})", ni)
         | NullnessInfo.WithNull -> 2uy
         | NullnessInfo.AmbivalentToNull -> 0uy
         | NullnessInfo.WithoutNull -> 1uy
@@ -368,7 +429,9 @@ let GetNullableAttribute (g: TcGlobals) (nullnessInfos: NullnessInfo list) =
     | listOfBytes -> mkILCustomAttribute (tref, [ g.ilg.typ_ByteArray ], [ ILAttribElem.Array(g.ilg.typ_Byte, listOfBytes) ], [])
 
 let GenReadOnlyIfNecessary g ty =
+    capturingLogger.LogDebug(">>> Entering GenReadOnlyIfNecessary(g={G},ty={Ty})", g, ty)
     if isInByrefTy g ty then
+        capturingLogger.LogDebug("<<< Exiting GenReadOnlyIfNecessary(g={G},ty={Ty})", g, ty)
         let attr = GetReadOnlyAttribute g
         Some attr
     else
@@ -388,7 +451,9 @@ Tuple: the representation of the underlying constructed type
 Type parameter reference: the nullability (0, 1, or 2, with 0 for unconstrained type parameter)
 *)
 let rec GetNullnessFromTType (g: TcGlobals) ty =
+    capturingLogger.LogDebug(">>> Entering GetNullnessFromTType(g={G})", g)
     match ty |> stripTyEqns g with
+        capturingLogger.LogDebug("<<< Exiting GetNullnessFromTType(g={G})", g)
     | TType_app(tcref, tinst, nullness) ->
         let isValueType = tcref.IsStructOrEnumTycon
         let isNonGeneric = tinst.IsEmpty
@@ -449,7 +514,9 @@ let rec GetNullnessFromTType (g: TcGlobals) ty =
     | TType_var(nullness = nullness) -> [ nullness.Evaluate() ]
 
 let GenNullnessIfNecessary (g: TcGlobals) ty =
+    capturingLogger.LogDebug(">>> Entering GenNullnessIfNecessary(g={G})", g)
     if g.langFeatureNullness && g.checkNullness then
+        capturingLogger.LogDebug("<<< Exiting GenNullnessIfNecessary(g={G})", g)
         let nullnessList = GetNullnessFromTType g ty
 
         match nullnessList with
@@ -467,14 +534,18 @@ let GenNullnessIfNecessary (g: TcGlobals) ty =
         None
 
 let GenAdditionalAttributesForTy g ty =
+    capturingLogger.LogDebug(">>> Entering GenAdditionalAttributesForTy(g={G},ty={Ty})", g, ty)
     let readOnly = GenReadOnlyIfNecessary g ty |> Option.toList
     let nullable = GenNullnessIfNecessary g ty |> Option.toList
+    capturingLogger.LogDebug("<<< Exiting GenAdditionalAttributesForTy(g={G},ty={Ty})", g, ty)
     readOnly @ nullable
 
 /// Generate "modreq([mscorlib]System.Runtime.InteropServices.InAttribute)" on inref types.
 let GenReadOnlyModReqIfNecessary (g: TcGlobals) ty ilTy =
+    capturingLogger.LogDebug(">>> Entering GenReadOnlyModReqIfNecessary(g={G})", g)
     let add = isInByrefTy g ty && g.attrib_InAttribute.TyconRef.CanDeref
 
+    capturingLogger.LogDebug("<<< Exiting GenReadOnlyModReqIfNecessary(g={G})", g)
     if add then
         ILType.Modified(true, g.attrib_InAttribute.TypeRef, ilTy)
     else
@@ -484,12 +555,16 @@ let GenReadOnlyModReqIfNecessary (g: TcGlobals) ty ilTy =
 /// If baseName doesn't conflict, returns it as-is.
 /// Otherwise appends "0", "1", "2", etc. until a unique name is found.
 let ChooseUniqueName (baseName: string) (existingNames: Set<string>) =
+    capturingLogger.LogDebug(">>> Entering ChooseUniqueName(baseName={BaseName})", baseName)
     if not (Set.contains baseName existingNames) then
+        capturingLogger.LogDebug("<<< Exiting ChooseUniqueName(baseName={BaseName})", baseName)
         baseName
     else
         let rec findUnique n =
+            capturingLogger.LogDebug(">>> Entering findUnique(n={N})", n)
             let candidate = baseName + string n
 
+            capturingLogger.LogDebug("<<< Exiting findUnique(n={N})", n)
             if Set.contains candidate existingNames then
                 findUnique (n + 1)
             else

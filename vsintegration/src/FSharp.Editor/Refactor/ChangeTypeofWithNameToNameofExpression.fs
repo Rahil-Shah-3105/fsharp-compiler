@@ -17,6 +17,7 @@ open Microsoft.CodeAnalysis.CodeRefactorings
 open Microsoft.CodeAnalysis.CodeActions
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeRefactoringProvider(FSharpConstants.FSharpLanguageName, Name = "ChangeTypeofWithNameToNameofExpression"); Shared>]
 type internal FSharpChangeTypeofWithNameToNameofExpressionRefactoring [<ImportingConstructor>] () =
     inherit CodeRefactoringProvider()
@@ -33,6 +34,7 @@ type internal FSharpChangeTypeofWithNameToNameofExpressionRefactoring [<Importin
                 |> liftAsync
 
             let selectionRange =
+                _logBlock.LogDebug(">>> Entering selectionRange()")
                 RoslynHelpers.TextSpanToFSharpRange(document.FilePath, context.Span, sourceText)
 
             let! namedTypeOfResults = parseResults.TryRangeOfTypeofWithNameAndTypeExpr(selectionRange.Start)
@@ -52,7 +54,10 @@ type internal FSharpChangeTypeofWithNameToNameofExpressionRefactoring [<Importin
                     title,
                     (fun (cancellationToken: CancellationToken) ->
                         async {
+                            _logBlock.LogDebug(">>> Entering codeAction()")
                             let! sourceText = context.Document.GetTextAsync(cancellationToken) |> Async.AwaitTask
+                            _logBlock.LogDebug(">>> Entering getChangedText(sourceText={SourceText})", sourceText)
+                            _logBlock.LogDebug("<<< Exiting codeAction()")
                             return context.Document.WithText(getChangedText sourceText)
                         }
                         |> RoslynHelpers.StartAsyncAsTask(cancellationToken)),

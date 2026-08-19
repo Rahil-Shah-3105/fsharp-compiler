@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 show_usage() {
+	echo ">>> Entering show_usage()" >&2
     echo "Common settings:"
     echo "  --task <value>           Name of Arcade task (name of a project in toolset directory of the Arcade SDK package)"
     echo "  --restore                (Legacy) Restore runs by default; retained for backward compatibility. Use --norestore to skip"
@@ -14,6 +15,7 @@ show_usage() {
     echo "  --noWarnAsError          Do not warn as error"
     echo ""
     echo "Command line arguments not listed above are passed thru to msbuild."
+	echo "<<< Exiting show_usage()" >&2
 }
 
 source="${BASH_SOURCE[0]}"
@@ -29,6 +31,7 @@ done
 scriptroot="$( cd -P "$( dirname "$source" )" && pwd )"
 
 Build() {
+	echo ">>> Entering Build()" >&2
     local target=$1
     local log_suffix=""
     [[ "$target" != "Execute" ]] && log_suffix=".$target"
@@ -45,6 +48,7 @@ Build() {
         /p:BaseIntermediateOutputPath="$output_path" \
         /v:"$verbosity" \
         $properties
+		echo "<<< Exiting Build()" >&2
 }
 
 binary_log=true

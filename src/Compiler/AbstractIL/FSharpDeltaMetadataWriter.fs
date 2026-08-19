@@ -12,6 +12,7 @@ open FSharp.Compiler.AbstractIL.DeltaMetadataTypes
 open FSharp.Compiler.AbstractIL.DeltaTableLayout
 open FSharp.Compiler.AbstractIL.DeltaMetadataSerializer
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<Literal>]
 let private TraceMetadataFlagName = "FSHARP_HOTRELOAD_TRACE_METADATA"
 
@@ -26,7 +27,9 @@ let private TraceMethodsFlagName = "FSHARP_HOTRELOAD_TRACE_METHODS"
 /// scope, so the writer's trace-flag checks carry their own tiny copy instead of pulling in
 /// an extra out-of-scope file.
 let private isEnvVarTruthy (name: string) =
+    capturingLogger.LogDebug(">>> Entering isEnvVarTruthy(name={Name})", name)
     match Environment.GetEnvironmentVariable(name) with
+        capturingLogger.LogDebug("<<< Exiting isEnvVarTruthy(name={Name})", name)
     | null
     | "" -> false
     | value when String.Equals(value, "1", StringComparison.OrdinalIgnoreCase) -> true
@@ -40,6 +43,7 @@ let private shouldTraceHeaps () = isEnvVarTruthy TraceHeapsFlagName
 let private shouldTraceMethodRows () = isEnvVarTruthy TraceMethodsFlagName
 
 let private sortRowsByRowId tableName getRowId rows =
+    capturingLogger.LogDebug(">>> Entering sortRowsByRowId(tableName={TableName},getRowId={GetRowId},rows={Rows})", tableName, getRowId, rows)
     let sorted = rows |> List.sortBy getRowId
 
     sorted
@@ -48,15 +52,18 @@ let private sortRowsByRowId tableName getRowId rows =
         let rowId = getRowId current
 
         if getRowId previous = rowId then
+            capturingLogger.LogDebug("<<< Exiting sortRowsByRowId(tableName={TableName},getRowId={GetRowId},rows={Rows})", tableName, getRowId, rows)
             invalidArg "rows" $"Duplicate {tableName} row id {rowId}.")
 
     sorted
 
 let private validatePrimaryKeyOrder tableName getPrimaryKey rows =
+    capturingLogger.LogDebug(">>> Entering validatePrimaryKeyOrder(tableName={TableName},getPrimaryKey={GetPrimaryKey},rows={Rows})", tableName, getPrimaryKey, rows)
     rows
     |> List.pairwise
     |> List.iter (fun (previous, current) ->
         if getPrimaryKey previous > getPrimaryKey current then
+            capturingLogger.LogDebug("<<< Exiting validatePrimaryKeyOrder(tableName={TableName},getPrimaryKey={GetPrimaryKey},rows={Rows})", tableName, getPrimaryKey, rows)
             invalidArg "rows" $"{tableName} row ids are not allocated in the table's required primary-key order.")
 
     rows
@@ -154,6 +161,7 @@ let emitWithTypeDefinitions
     (externalRowCounts: int[])
     : MetadataDelta =
     let methodDefinitionRows =
+        capturingLogger.LogDebug(">>> Entering methodDefinitionRows()")
         methodDefinitionRows |> sortRowsByRowId "MethodDef" (fun row -> row.RowId)
 
     if shouldTraceMetadata () then
@@ -161,14 +169,18 @@ let emitWithTypeDefinitions
 
         for row in methodDefinitionRows do
             let offset =
+                capturingLogger.LogDebug(">>> Entering offset()")
                 match row.NameOffset with
+                    capturingLogger.LogDebug("<<< Exiting offset()")
                 | Some(StringOffset o) -> Some o
                 | None -> None
 
             printfn "[fsharp-hotreload][metadata-writer] method-row name=%s isAdded=%b offset=%A" row.Name row.IsAdded offset
 
     let normalizedExternalRowCounts =
+        capturingLogger.LogDebug(">>> Entering normalizedExternalRowCounts()")
         if externalRowCounts.Length = DeltaTokens.TableCount then
+            capturingLogger.LogDebug("<<< Exiting normalizedExternalRowCounts()")
             externalRowCounts
         else
             Array.zeroCreate DeltaTokens.TableCount
@@ -177,6 +189,7 @@ let emitWithTypeDefinitions
     // instance field appends a Field row but changes no constructor. Only
     // short-circuit when there is genuinely nothing to write.
     let hasRowPayload =
+        capturingLogger.LogDebug(">>> Entering hasRowPayload()")
         not (List.isEmpty updates)
         || not (List.isEmpty typeDefinitionRows)
         || not (List.isEmpty nestedClassRows)
@@ -199,6 +212,7 @@ let emitWithTypeDefinitions
         || not (List.isEmpty eventMapRows)
         || not (List.isEmpty methodSemanticsRows)
         || not (List.isEmpty standaloneSignatureRows)
+        capturingLogger.LogDebug("<<< Exiting hasRowPayload()")
         || not (List.isEmpty customAttributeRows)
 
     if not hasRowPayload then
@@ -208,6 +222,7 @@ let emitWithTypeDefinitions
             DeltaMetadataSerializer.computeMetadataSizes emptyMirror normalizedExternalRowCounts
 
         {
+        capturingLogger.LogDebug(">>> Entering emptySizes()")
             Metadata = Array.empty
             StringHeap = Array.empty
             BlobHeap = Array.empty
@@ -243,6 +258,7 @@ let emitWithTypeDefinitions
         tableMirror.AddModuleRow(moduleName, moduleNameOffset, generation, moduleId, encId, encBaseId)
 
         let updatesByKey =
+            capturingLogger.LogDebug(">>> Entering updatesByKey()")
             Dictionary<MethodDefinitionKey, MethodMetadataUpdate>(HashIdentity.Structural)
 
         for update in updates do
@@ -269,6 +285,7 @@ let emitWithTypeDefinitions
         // Build EncLog and EncMap entries using TableName for type safety.
         // EncLog records each modification; EncMap provides sorted token listing.
         let mutable encLog =
+            capturingLogger.LogDebug(">>> Entering mutable(encLog={EncLog})", encLog)
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let mutable encMap = ResizeArray<struct (TableName * int)>()
@@ -291,9 +308,11 @@ let emitWithTypeDefinitions
         // Only the added member row (never the parent entry) appears in EncMap.
         // ---------------------------------------------------------------------------------
         let methodEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering methodEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let methodRowsByKey =
+            capturingLogger.LogDebug(">>> Entering methodRowsByKey()")
             Dictionary<MethodDefinitionKey, MethodDefinitionRowInfo>(HashIdentity.Structural)
 
         // Added TypeDef rows are logged as plain Default entries (the row content is
@@ -303,9 +322,11 @@ let emitWithTypeDefinitions
         // TypeDef row's Default entry comes immediately before its AddField/AddMethod
         // member pairs; the NestedClass row trails at the end of the log.
         let typeDefEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering typeDefEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let typeDefinitionRows =
+            capturingLogger.LogDebug(">>> Entering typeDefinitionRows()")
             typeDefinitionRows |> sortRowsByRowId "TypeDef" (fun row -> row.RowId)
 
         for row in typeDefinitionRows do
@@ -314,11 +335,15 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.TypeDef, row.RowId))
 
         let nestedClassEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering nestedClassEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let nestedClassRows =
+            capturingLogger.LogDebug(">>> Entering nestedClassRows()")
             nestedClassRows
-            |> sortRowsByRowId "NestedClass" (fun row -> row.RowId)
+            |> sortRowsByRowId "NestedClass" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting nestedClassRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "NestedClass" (fun row -> row.NestedTypeDefRowId)
 
         for row in nestedClassRows do
@@ -331,11 +356,15 @@ let emitWithTypeDefinitions
         // row trailing the generation-1 log; MethodImpl rows (F#'s explicit interface
         // implementations) follow the same shape.
         let interfaceImplEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering interfaceImplEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let interfaceImplRows =
+            capturingLogger.LogDebug(">>> Entering interfaceImplRows()")
             interfaceImplRows
-            |> sortRowsByRowId "InterfaceImpl" (fun row -> row.RowId)
+            |> sortRowsByRowId "InterfaceImpl" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting interfaceImplRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "InterfaceImpl" (fun row -> row.ClassTypeDefRowId)
 
         for row in interfaceImplRows do
@@ -344,11 +373,15 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.InterfaceImpl, row.RowId))
 
         let methodImplEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering methodImplEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let methodImplRows =
+            capturingLogger.LogDebug(">>> Entering methodImplRows()")
             methodImplRows
-            |> sortRowsByRowId "MethodImpl" (fun row -> row.RowId)
+            |> sortRowsByRowId "MethodImpl" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting methodImplRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "MethodImpl" (fun row -> row.ClassTypeDefRowId)
 
         for row in methodImplRows do
@@ -360,11 +393,15 @@ let emitWithTypeDefinitions
         // the log: the C# 'new_enum' reference template logs the three Constant rows of
         // an added enum LAST, after the member pairs and the updated-method rows.
         let constantEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering constantEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let hasConstantKey (parent: HasConstant) =
+            capturingLogger.LogDebug(">>> Entering hasConstantKey(parent={Parent})", parent)
             let tag =
+                capturingLogger.LogDebug(">>> Entering tag()")
                 match parent with
+                    capturingLogger.LogDebug("<<< Exiting tag()")
                 | HC_Field _ -> 0
                 | HC_Param _ -> 1
                 | HC_Property _ -> 2
@@ -372,8 +409,11 @@ let emitWithTypeDefinitions
             (parent.RowId <<< 2) ||| tag
 
         let constantRows =
+            capturingLogger.LogDebug(">>> Entering constantRows()")
             constantRows
-            |> sortRowsByRowId "Constant" (fun row -> row.RowId)
+            |> sortRowsByRowId "Constant" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting constantRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "Constant" (fun row -> hasConstantKey row.Parent)
 
         for row in constantRows do
@@ -410,9 +450,11 @@ let emitWithTypeDefinitions
                 invalidOp $"Method row '{row.Key.DeclaringType}::{row.Key.Name}' has no matching update payload."
 
         let parameterEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering parameterEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let parameterDefinitionRows =
+            capturingLogger.LogDebug(">>> Entering parameterDefinitionRows()")
             parameterDefinitionRows |> sortRowsByRowId "Param" (fun row -> row.RowId)
 
         for row in parameterDefinitionRows do
@@ -430,6 +472,7 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.Param, row.RowId))
 
         let fieldDefinitionRows =
+            capturingLogger.LogDebug(">>> Entering fieldDefinitionRows()")
             fieldDefinitionRows |> sortRowsByRowId "Field" (fun row -> row.RowId)
 
         for row in fieldDefinitionRows do
@@ -438,16 +481,19 @@ let emitWithTypeDefinitions
                 encMap.Add(struct (TableNames.Field, row.RowId))
 
         let fieldEncLogPairs =
+            capturingLogger.LogDebug(">>> Entering fieldEncLogPairs()")
             fieldDefinitionRows
             |> List.filter (fun row -> row.IsAdded)
             |> List.sortBy (fun row -> row.RowId)
             |> List.collect (fun row ->
                 [
                     struct (TableNames.TypeDef, row.ParentTypeDefRowId, EditAndContinueOperation.AddField)
+                    capturingLogger.LogDebug("<<< Exiting fieldEncLogPairs()")
                     struct (TableNames.Field, row.RowId, EditAndContinueOperation.Default)
                 ])
 
         let typeReferenceRows =
+            capturingLogger.LogDebug(">>> Entering typeReferenceRows()")
             typeReferenceRows |> sortRowsByRowId "TypeRef" (fun row -> row.RowId)
 
         for row in typeReferenceRows do
@@ -457,6 +503,7 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.TypeRef, row.RowId))
 
         let memberReferenceRows =
+            capturingLogger.LogDebug(">>> Entering memberReferenceRows()")
             memberReferenceRows |> sortRowsByRowId "MemberRef" (fun row -> row.RowId)
 
         for row in memberReferenceRows do
@@ -466,6 +513,7 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.MemberRef, row.RowId))
 
         let methodSpecificationRows =
+            capturingLogger.LogDebug(">>> Entering methodSpecificationRows()")
             methodSpecificationRows |> sortRowsByRowId "MethodSpec" (fun row -> row.RowId)
 
         for row in methodSpecificationRows do
@@ -478,6 +526,7 @@ let emitWithTypeDefinitions
         // applied via ApplyTableDelta, exactly like the C# reference template's
         // "TypeSpec 0x1b00xxxx Default" entry for an added-lambda delta.
         let typeSpecificationRows =
+            capturingLogger.LogDebug(">>> Entering typeSpecificationRows()")
             typeSpecificationRows |> sortRowsByRowId "TypeSpec" (fun row -> row.RowId)
 
         for row in typeSpecificationRows do
@@ -492,13 +541,17 @@ let emitWithTypeDefinitions
         // lists the row in EncMap. Kept as a dedicated group appended after the parameter
         // pairs so the owning method rows are already logged.
         let genericParamEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering genericParamEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let typeOrMethodDefKey (owner: TypeOrMethodDef) = (owner.RowId <<< 1) ||| owner.CodedTag
 
         let genericParamRows =
+            capturingLogger.LogDebug(">>> Entering genericParamRows()")
             genericParamRows
-            |> sortRowsByRowId "GenericParam" (fun row -> row.RowId)
+            |> sortRowsByRowId "GenericParam" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting genericParamRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "GenericParam" (fun row -> typeOrMethodDefKey row.Owner, row.Number)
 
         for row in genericParamRows do
@@ -511,8 +564,11 @@ let emitWithTypeDefinitions
         // 'generic_constraint_add': GenericParamConstraint 0x2c000001 Default follows
         // GenericParam 0x2a000001 Default; both EncMap adds).
         let genericParamConstraintRows =
+            capturingLogger.LogDebug(">>> Entering genericParamConstraintRows()")
             genericParamConstraintRows
-            |> sortRowsByRowId "GenericParamConstraint" (fun row -> row.RowId)
+            |> sortRowsByRowId "GenericParamConstraint" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting genericParamConstraintRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "GenericParamConstraint" (fun row -> row.OwnerGenericParamRowId)
 
         for row in genericParamConstraintRows do
@@ -521,6 +577,7 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.GenericParamConstraint, row.RowId))
 
         let assemblyReferenceRows =
+            capturingLogger.LogDebug(">>> Entering assemblyReferenceRows()")
             assemblyReferenceRows |> sortRowsByRowId "AssemblyRef" (fun row -> row.RowId)
 
         for row in assemblyReferenceRows do
@@ -530,7 +587,9 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.AssemblyRef, row.RowId))
 
         let standaloneSignatureRows =
+            capturingLogger.LogDebug(">>> Entering standaloneSignatureRows()")
             standaloneSignatureRows
+            capturingLogger.LogDebug("<<< Exiting standaloneSignatureRows()")
             |> sortRowsByRowId "StandAloneSig" (fun row -> row.RowId)
 
         for signature in standaloneSignatureRows do
@@ -542,6 +601,7 @@ let emitWithTypeDefinitions
             encMap.Add(struct (TableNames.StandAloneSig, rowId))
 
         let customAttributeRows =
+            capturingLogger.LogDebug(">>> Entering customAttributeRows()")
             customAttributeRows |> sortRowsByRowId "CustomAttribute" (fun row -> row.RowId)
 
         for row in customAttributeRows do
@@ -554,11 +614,13 @@ let emitWithTypeDefinitions
         // row content is applied via ApplyTableDelta) and MUST precede the AddProperty /
         // AddEvent entries that reference them as parents.
         let propertyMapEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering propertyMapEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let propertyMapRowIdByType = Dictionary<string, int>(StringComparer.Ordinal)
 
         let propertyMapRows =
+            capturingLogger.LogDebug(">>> Entering propertyMapRows()")
             propertyMapRows |> sortRowsByRowId "PropertyMap" (fun row -> row.RowId)
 
         for row in propertyMapRows do
@@ -570,6 +632,7 @@ let emitWithTypeDefinitions
             propertyMapRowIdByType[row.DeclaringType] <- row.RowId
 
         let eventMapEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering eventMapEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let eventMapRowIdByType = Dictionary<string, int>(StringComparer.Ordinal)
@@ -585,9 +648,11 @@ let emitWithTypeDefinitions
             eventMapRowIdByType[row.DeclaringType] <- row.RowId
 
         let propertyEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering propertyEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let propertyDefinitionRows =
+            capturingLogger.LogDebug(">>> Entering propertyDefinitionRows()")
             propertyDefinitionRows |> sortRowsByRowId "Property" (fun row -> row.RowId)
 
         for row in propertyDefinitionRows do
@@ -595,7 +660,9 @@ let emitWithTypeDefinitions
                 tableMirror.AddPropertyRow row
 
                 let parentMapRowId =
+                    capturingLogger.LogDebug(">>> Entering parentMapRowId()")
                     match row.ParentPropertyMapRowId with
+                        capturingLogger.LogDebug("<<< Exiting parentMapRowId()")
                     | Some rowId -> rowId
                     | None ->
                         match propertyMapRowIdByType.TryGetValue row.Key.DeclaringType with
@@ -609,9 +676,11 @@ let emitWithTypeDefinitions
                 encMap.Add(struct (TableNames.Property, row.RowId))
 
         let eventEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering eventEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let eventDefinitionRows =
+            capturingLogger.LogDebug(">>> Entering eventDefinitionRows()")
             eventDefinitionRows |> sortRowsByRowId "Event" (fun row -> row.RowId)
 
         for row in eventDefinitionRows do
@@ -635,16 +704,22 @@ let emitWithTypeDefinitions
         // MethodSemantics rows are logged as plain Default entries (Roslyn parity); the CLR
         // applies them via ApplyTableDelta like any other appended row.
         let methodSemanticsEncLogEntries =
+            capturingLogger.LogDebug(">>> Entering methodSemanticsEncLogEntries()")
             ResizeArray<struct (TableName * int * EditAndContinueOperation)>()
 
         let hasSemanticsKey row =
+            capturingLogger.LogDebug(">>> Entering hasSemanticsKey(row={Row})", row)
             match row.AssociationInfo with
+                capturingLogger.LogDebug("<<< Exiting hasSemanticsKey(row={Row})", row)
             | MethodSemanticsAssociation.EventAssociation(_, rowId) -> rowId <<< 1
             | MethodSemanticsAssociation.PropertyAssociation(_, rowId) -> (rowId <<< 1) ||| 1
 
         let methodSemanticsRows =
+            capturingLogger.LogDebug(">>> Entering methodSemanticsRows()")
             methodSemanticsRows
-            |> sortRowsByRowId "MethodSemantics" (fun row -> row.RowId)
+            |> sortRowsByRowId "MethodSemantics" (fun row ->
+              capturingLogger.LogDebug("<<< Exiting methodSemanticsRows()")
+              row.RowId)
             |> validatePrimaryKeyOrder "MethodSemantics" hasSemanticsKey
 
         for row in methodSemanticsRows do
@@ -664,9 +739,12 @@ let emitWithTypeDefinitions
         // from the member row it creates. Map rows precede the Add* entries that use them as
         // parents, and method entries precede the parameter pairs that reference them.
         let encLogEntries =
+            capturingLogger.LogDebug(">>> Entering encLogEntries()")
             let snapshot = encLog |> Seq.toArray
+            capturingLogger.LogDebug("<<< Exiting encLogEntries()")
 
             let referenceTables =
+                capturingLogger.LogDebug(">>> Entering referenceTables()")
                 [|
                     TableNames.TypeRef
                     TableNames.MemberRef
@@ -674,11 +752,14 @@ let emitWithTypeDefinitions
                     TableNames.TypeSpec
                     TableNames.AssemblyRef
                     TableNames.StandAloneSig
+                    capturingLogger.LogDebug("<<< Exiting referenceTables()")
                     TableNames.CustomAttribute
                 |]
 
             let handledTables =
+                capturingLogger.LogDebug(">>> Entering handledTables()")
                 Set.ofList
+                capturingLogger.LogDebug("<<< Exiting handledTables()")
                     [
                         TableNames.Module.Index
                         yield! referenceTables |> Seq.map (fun t -> t.Index)
@@ -687,9 +768,12 @@ let emitWithTypeDefinitions
             let builder = ResizeArray()
 
             let appendEntries (table: TableName) =
+                capturingLogger.LogDebug(">>> Entering appendEntries(table={Table})", table)
                 snapshot
                 |> Seq.filter (fun struct (t, _, _) -> t.Index = table.Index)
-                |> Seq.sortBy (fun struct (_, rowId, _) -> rowId)
+                |> Seq.sortBy (fun struct (_, rowId, _) ->
+                  capturingLogger.LogDebug("<<< Exiting appendEntries(table={Table})", table)
+                  rowId)
                 |> Seq.iter builder.Add
 
             appendEntries TableNames.Module
@@ -732,8 +816,11 @@ let emitWithTypeDefinitions
 
         // Sort EncMap entries by token (table index << 24 | row ID)
         let encMapEntries =
+            capturingLogger.LogDebug(">>> Entering encMapEntries()")
             encMap
-            |> Seq.sortBy (fun struct (table, rowId) -> (table.Index <<< 24) ||| (rowId &&& 0x00FFFFFF))
+            |> Seq.sortBy (fun struct (table, rowId) ->
+              capturingLogger.LogDebug("<<< Exiting encMapEntries()")
+              (table.Index <<< 24) ||| (rowId &&& 0x00FFFFFF))
             |> Seq.toArray
 
         // Write EncLog and EncMap rows to the mirror
@@ -744,6 +831,7 @@ let emitWithTypeDefinitions
             tableMirror.AddEncMapRow(table, rowId)
 
         let metadataSizes =
+            capturingLogger.LogDebug(">>> Entering metadataSizes()")
             DeltaMetadataSerializer.computeMetadataSizes tableMirror normalizedExternalRowCounts
 
         let tableRowCounts = metadataSizes.RowCounts
@@ -751,6 +839,7 @@ let emitWithTypeDefinitions
         let indexSizes = metadataSizes.IndexSizes
 
         let tableStreamInput =
+            capturingLogger.LogDebug(">>> Entering tableStreamInput()")
             {
                 DeltaMetadataSerializer.DeltaTableSerializerInput.Tables = tableMirror.TableRows
                 MetadataSizes = metadataSizes
@@ -759,6 +848,14 @@ let emitWithTypeDefinitions
                 BlobHeap = tableMirror.BlobHeapBytes
                 BlobHeapOffsets = tableMirror.BlobHeapOffsets
                 GuidHeap = tableMirror.GuidHeapBytes
+                capturingLogger.LogDebug("tableStreamInput(): BlobHeap → {BlobHeap}", BlobHeap)
+                capturingLogger.LogDebug("tableStreamInput(): StringHeapOffsets → {StringHeapOffsets}", StringHeapOffsets)
+                capturingLogger.LogDebug("tableStreamInput(): BlobHeapOffsets → {BlobHeapOffsets}", BlobHeapOffsets)
+                capturingLogger.LogDebug("tableStreamInput(): HeapOffsets → {HeapOffsets}", HeapOffsets)
+                capturingLogger.LogDebug("tableStreamInput(): GuidHeap → {GuidHeap}", GuidHeap)
+                capturingLogger.LogDebug("tableStreamInput(): StringHeap → {StringHeap}", StringHeap)
+                capturingLogger.LogDebug("tableStreamInput(): MetadataSizes → {MetadataSizes}", MetadataSizes)
+                capturingLogger.LogDebug("<<< Exiting tableStreamInput()")
                 HeapOffsets = heapOffsets
             }
 
@@ -766,6 +863,7 @@ let emitWithTypeDefinitions
         let heapStreams = DeltaMetadataSerializer.buildHeapStreams tableMirror
 
         let metadataBytes =
+            capturingLogger.LogDebug(">>> Entering metadataBytes()")
             DeltaMetadataSerializer.serializeMetadataRoot tableStreamInput heapStreams tableStream
 
         if shouldTraceMetadata () then
@@ -807,10 +905,16 @@ let emitWithTypeDefinitions
         // - UserStringHeap, BlobHeap, GuidHeap: SRM does NOT trim, so use padded size (stream header size)
         // This is important for EnC offset calculations via MetadataAggregator
         let heapSizes: MetadataHeapSizes =
+            capturingLogger.LogDebug(">>> Entering heapSizes(MetadataHeapSizes={MetadataHeapSizes})", MetadataHeapSizes)
             {
                 StringHeapSize = tableMirror.StringHeapBytes.Length // unpadded - SRM trims trailing zeros
                 UserStringHeapSize = heapStreams.UserStringsLength // padded - SRM does not trim
                 BlobHeapSize = heapStreams.BlobsLength // padded - SRM does not trim
+                capturingLogger.LogDebug("heapSizes(MetadataHeapSizes={MetadataHeapSizes}): GuidHeapSize → {GuidHeapSize}", MetadataHeapSizes, GuidHeapSize)
+                capturingLogger.LogDebug("heapSizes(MetadataHeapSizes={MetadataHeapSizes}): StringHeapSize → {StringHeapSize}", MetadataHeapSizes, StringHeapSize)
+                capturingLogger.LogDebug("heapSizes(MetadataHeapSizes={MetadataHeapSizes}): UserStringHeapSize → {UserStringHeapSize}", MetadataHeapSizes, UserStringHeapSize)
+                capturingLogger.LogDebug("heapSizes(MetadataHeapSizes={MetadataHeapSizes}): BlobHeapSize → {BlobHeapSize}", MetadataHeapSizes, BlobHeapSize)
+                capturingLogger.LogDebug("<<< Exiting heapSizes(MetadataHeapSizes={MetadataHeapSizes})", MetadataHeapSizes)
                 GuidHeapSize = heapStreams.GuidsLength
             } // padded - SRM does not trim
 

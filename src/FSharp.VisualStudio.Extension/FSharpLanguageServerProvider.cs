@@ -27,6 +27,7 @@ using Microsoft.VisualStudio.LanguageServer.Protocol;
 using Microsoft.VisualStudio.ProjectSystem.Query;
 using Microsoft.VisualStudio.RpcContracts.LanguageServerProvider;
 using Nerdbank.Streams;
+using Microsoft.Extensions.Logging;
 
 /// <inheritdoc/>
 #pragma warning disable VSEXTPREVIEW_LSP // Type is for evaluation purposes only and is subject to change or removal in future updates.
@@ -36,6 +37,7 @@ using Nerdbank.Streams;
 
 internal static class Extensions
 {
+	private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     public static List<IQueryResultItem<T>> Please<T>(this IAsyncQueryable<T> x) => x.QueryAsync(CancellationToken.None).ToBlockingEnumerable().ToList();
 }
 
@@ -44,6 +46,7 @@ internal class VsServerCapabilitiesOverride : IServerCapabilitiesOverride
 {
     public ServerCapabilities OverrideServerCapabilities(FSharpLanguageServerConfig config, ServerCapabilities value, ClientCapabilities clientCapabilities)
     {
+		_logger.LogDebug(">>> Entering OverrideServerCapabilities(config={Config},value={Value},clientCapabilities={ClientCapabilities})", config, value, clientCapabilities);
         var capabilities = new VSInternalServerCapabilities
         {
             TextDocumentSync = value.TextDocumentSync,
@@ -91,6 +94,7 @@ internal class VsServerCapabilitiesOverride : IServerCapabilitiesOverride
             //    WorkDoneProgress = true
             //}
         };
+		_logger.LogDebug("<<< Exiting OverrideServerCapabilities(config={Config},value={Value},clientCapabilities={ClientCapabilities})", config, value, clientCapabilities);
         return capabilities;
     }
 }
@@ -114,6 +118,7 @@ internal class VsDiagnosticsHandler
             Diagnostics = [.. report.Diagnostics.Select(FSharpDiagnosticExtensions.ToLspDiagnostic)]
         };
 
+		_logger.LogDebug("<<< Exiting HandleRequestAsync(request={Request},context={Context},cancellationToken=<redacted>)", request, context);
         return [vsReport];
     }
 
@@ -146,16 +151,22 @@ internal class SolutionObserver : IObserver<IQueryResults<ISolutionSnapshot>>
 {
     public void OnCompleted()
     {
+	_logger.LogDebug(">>> Entering OnCompleted()");
 
+	_logger.LogDebug("<<< Exiting OnCompleted()");
     }
 
     public void OnError(Exception error)
     {
+	_logger.LogDebug(">>> Entering OnError(error={Error})", error);
+	_logger.LogDebug("<<< Exiting OnError(error={Error})", error);
     }
 
     public void OnNext(IQueryResults<ISolutionSnapshot> value)
     {
+		_logger.LogDebug(">>> Entering OnNext(value={Value})", value);
         Trace.TraceInformation("Solution was updated");
+		_logger.LogDebug("<<< Exiting OnNext(value={Value})", value);
     }
 
 }
@@ -166,6 +177,7 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
 
     internal void ProcessProject(IProjectSnapshot project)
     {
+		_logger.LogDebug(">>> Entering ProcessProject(project={Project})", project);
         project.Id.TryGetValue("ProjectPath", out var projectPath);
 
         List<(string, string)> projectInfos = [];
@@ -173,6 +185,7 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
         if (projectPath != null && projectPath.ToLower().EndsWith(".fsproj"))
         {
             var configs = project.ActiveConfigurations.ToList();
+			_logger.LogDebug("ProcessProject(project={Project}): configs → {Configs}", project, configs);
 
             foreach (var config in configs)
             {
@@ -180,6 +193,7 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
                 {
                     // Extract bin output path for each active config
                     var data = config.OutputGroups;
+					_logger.LogDebug("ProcessProject(project={Project}): data → {Data}", project, data);
 
                     string? outputPath = null;
                     foreach (var group in data)
@@ -191,6 +205,7 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
                                 if (output.FinalOutputPath != null && (output.FinalOutputPath.ToLower().EndsWith(".dll") || output.FinalOutputPath.ToLower().EndsWith(".exe")))
                                 {
                                     outputPath = output.FinalOutputPath;
+									_logger.LogDebug("ProcessProject(project={Project}): outputPath → {OutputPath}", project, outputPath);
                                     break;
                                 }
                             }
@@ -209,6 +224,7 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
                             // XXX Not sure why there would be more than one item for this rule result
                             // Taking first one, ignoring the rest
                             var args = ruleResults?.Items?.FirstOrDefault()?.Name;
+							_logger.LogDebug("ProcessProject(project={Project}): args → {Args}", project, args);
                             if (args != null && outputPath != null) projectInfos.Add((outputPath, args));
                         }
                     }
@@ -227,14 +243,17 @@ internal class ProjectObserver(FSharpWorkspace workspace) : IObserver<IQueryResu
             //Trace.TraceInformation($"Auto-saving workspace graph to {graphPath}");
 
         }
+		_logger.LogDebug("<<< Exiting ProcessProject(project={Project})", project);
     }
 
     public void OnNext(IQueryResults<IProjectSnapshot> result)
     {
+		_logger.LogDebug(">>> Entering OnNext(result={Result})", result);
         foreach (var project in result)
         {
             this.ProcessProject(project);
         }
+		_logger.LogDebug("<<< Exiting OnNext(result={Result})", result);
     }
 
     public void OnCompleted()
@@ -268,8 +287,11 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
     /// <inheritdoc/>
     public override async Task<IDuplexPipe?> CreateServerConnectionAsync(CancellationToken cancellationToken)
     {
+		_logger.LogDebug(">>> Entering CreateServerConnectionAsync(cancellationToken=<redacted>)");
         var activitySourceName = "fsc";
 
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): activitySourceName → {ActivitySourceName}", activitySourceName);
+		_logger.LogDebug("<<< Exiting CreateServerConnectionAsync(cancellationToken=<redacted>)");
         FSharp.Compiler.LanguageServer.Activity.listenToSome();
 
 #pragma warning disable VSEXTPREVIEW_SETTINGS // Type is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
@@ -277,6 +299,7 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
         // Write default settings unless they're overridden. Otherwise users can't even find which settings exist.
 
         var settingsReadResult = await this.Extensibility.Settings().ReadEffectiveValuesAsync(FSharpExtensionSettings.AllStringSettings, cancellationToken);
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): settingsReadResult → {SettingsReadResult}", settingsReadResult);
 
         var settingValues = FSharpExtensionSettings.AllStringSettings.Select(
             setting => (setting, settingsReadResult.ValueOrDefault(setting, defaultValue: FSharpExtensionSettings.UNSET)));
@@ -328,7 +351,9 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
 
 
         var activitySource = new ActivitySource(activitySourceName);
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): activitySource → {ActivitySource}", activitySource);
         var activity = activitySource.CreateActivity("CreateServerConnectionAsync", ActivityKind.Internal);
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): activity → {Activity}", activity);
 
         if (activity != null)
         {
@@ -340,6 +365,7 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
         }
 
         var ws = this.Extensibility.Workspaces();
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): ws → {Ws}", ws);
 
         var projectQuery = (IAsyncQueryable<IProjectSnapshot> project) => project
             .With(p => p.ActiveConfigurations
@@ -361,10 +387,12 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
         IQueryResults<IProjectSnapshot>? result = await ws.QueryProjectsAsync(p => projectQuery(p).With(p => new { p.ActiveConfigurations, p.Id, p.Guid }), cancellationToken);
 
         var workspace = new FSharpWorkspace();
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): workspace → {Workspace}", workspace);
 
         foreach (var project in result)
         {
             var observer = new ProjectObserver(workspace);
+			_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): observer → {Observer}", observer);
 
             await projectQuery(project.AsQueryable()).SubscribeAsync(observer, CancellationToken.None);
 
@@ -383,6 +411,7 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
     cancellationToken);
 
         var singleSolution = solutions.FirstOrDefault();
+		_logger.LogDebug("CreateServerConnectionAsync(cancellationToken=<redacted>): singleSolution → {SingleSolution}", singleSolution);
 
         if (singleSolution != null)
         {
@@ -400,12 +429,15 @@ internal class FSharpLanguageServerProvider : LanguageServerProvider
     /// <inheritdoc/>
     public override Task OnServerInitializationResultAsync(ServerInitializationResult serverInitializationResult, LanguageServerInitializationFailureInfo? initializationFailureInfo, CancellationToken cancellationToken)
     {
+		_logger.LogDebug(">>> Entering OnServerInitializationResultAsync(serverInitializationResult={ServerInitializationResult},initializationFailureInfo={InitializationFailureInfo},cancellationToken=<redacted>)", serverInitializationResult, initializationFailureInfo);
         if (serverInitializationResult == ServerInitializationResult.Failed)
         {
             // Log telemetry for failure and disable the server from being activated again.
             this.Enabled = false;
+			_logger.LogDebug("OnServerInitializationResultAsync(serverInitializationResult={ServerInitializationResult},initializationFailureInfo={InitializationFailureInfo},cancellationToken=<redacted>): this.Enabled → {Arg3}", serverInitializationResult, initializationFailureInfo, this.Enabled);
         }
 
+		_logger.LogDebug("<<< Exiting OnServerInitializationResultAsync(serverInitializationResult={ServerInitializationResult},initializationFailureInfo={InitializationFailureInfo},cancellationToken=<redacted>)", serverInitializationResult, initializationFailureInfo);
         return base.OnServerInitializationResultAsync(serverInitializationResult, initializationFailureInfo, cancellationToken);
     }
 }

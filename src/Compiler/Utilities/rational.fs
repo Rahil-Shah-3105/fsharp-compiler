@@ -5,6 +5,7 @@ module internal Internal.Utilities.Rational
 
 open System.Numerics
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type Rational =
     {
         numerator: BigInteger
@@ -12,16 +13,20 @@ type Rational =
     }
 
 let rec gcd a (b: BigInteger) =
+    capturingLogger.LogDebug(">>> Entering gcd(a={A},b={B})", a, b)
     if b = BigInteger.Zero then a else gcd b (a % b)
 
 let lcm a b = (a * b) / (gcd a b)
 
 let mkRational p q =
+    capturingLogger.LogDebug(">>> Entering mkRational(p={P},q={Q})", p, q)
     let p, q =
+        capturingLogger.LogDebug(">>> Entering p(q={Q})", q)
         if q = BigInteger.Zero then
             raise (System.DivideByZeroException())
 
         let g = gcd q p in
+        capturingLogger.LogDebug("<<< Exiting p(q={Q})", q)
         p / g, q / g
 
     let p, q = if q > BigInteger.Zero then p, q else -p, -q
@@ -31,15 +36,18 @@ let mkRational p q =
     { numerator = p; denominator = q }
 
 let intToRational (p: int) =
+    capturingLogger.LogDebug(">>> Entering intToRational(p={P})", p)
     mkRational (BigInteger(p)) BigInteger.One
 
 let ZeroRational = mkRational BigInteger.Zero BigInteger.One
 let OneRational = mkRational BigInteger.One BigInteger.One
 
 let AddRational m n =
+    capturingLogger.LogDebug(">>> Entering AddRational(m={M},n={N})", m, n)
     let d = gcd m.denominator n.denominator
     let m' = m.denominator / d
     let n' = n.denominator / d
+    capturingLogger.LogDebug("<<< Exiting AddRational(m={M},n={N})", m, n)
     mkRational (m.numerator * n' + n.numerator * m') (m.denominator * n')
 
 let NegRational m = mkRational (-m.numerator) m.denominator

@@ -19,13 +19,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [CLSCompliant(false), ComVisible(true)]
     public class OAProperty : EnvDTE.Property
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private OAProperties parent;
         private PropertyInfo pi;
 
         internal OAProperty(OAProperties parent, PropertyInfo pi)
         {
+			Scope.LogDebug(">>> Entering OAProperty(parent={Parent},pi={Pi})", parent, pi);
             this.parent = parent;
             this.pi = pi;
+			Scope.LogDebug("OAProperty(parent={Parent},pi={Pi}): pi → {Pi1}", parent, pi, pi);
+			Scope.LogDebug("OAProperty(parent={Parent},pi={Pi}): this.parent → {Arg2}", parent, pi, this.parent);
+			Scope.LogDebug("<<< Exiting OAProperty(parent={Parent},pi={Pi})", parent, pi);
         }
 
         /// <summary>
@@ -69,11 +74,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>The value of a property</returns>
         public object get_IndexedValue(object index1, object index2, object index3, object index4)
         {
+			Scope.LogDebug(">>> Entering get_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4})", index1, index2, index3, index4);
             ParameterInfo[] par = pi.GetIndexParameters();
             int len = Math.Min(par.Length, 4);
+			Scope.LogDebug("get_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4}): len → {Len}", index1, index2, index3, index4, len);
             if (len == 0) return this.Value;
             object[] index = new object[len];
             Array.Copy(new object[4] { index1, index2, index3, index4 }, index, len);
+			Scope.LogDebug("<<< Exiting get_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4})", index1, index2, index3, index4);
             return this.pi.GetValue(this.parent.Target, index);
         }
 
@@ -83,7 +91,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="value"></param>
         public void let_Value(object value)
         {
+			Scope.LogDebug(">>> Entering let_Value(value={Value})", value);
             this.Value = value;
+			Scope.LogDebug("let_Value(value={Value}): this.Value → {Arg1}", value, this.Value);
+			Scope.LogDebug("<<< Exiting let_Value(value={Value})", value);
         }
 
         /// <summary>
@@ -137,11 +148,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="value">The value to set.</param>
         public void set_IndexedValue(object index1, object index2, object index3, object index4, object value)
         {
+			Scope.LogDebug(">>> Entering set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value})", index1, index2, index3, index4, value);
             ParameterInfo[] par = pi.GetIndexParameters();
             int len = Math.Min(par.Length, 4);
+			Scope.LogDebug("set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value}): len → {Len}", index1, index2, index3, index4, value, len);
             if (len == 0)
             {
                 this.Value = value;
+				Scope.LogDebug("set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value}): this.Value → {Arg5}", index1, index2, index3, index4, value, this.Value);
             }
             else
             {
@@ -149,9 +163,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 Array.Copy(new object[4] { index1, index2, index3, index4 }, index, len);
 
                 IVsExtensibility3 extensibility = this.parent.Target.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value}): extensibility → {Extensibility}", index1, index2, index3, index4, value, extensibility);
 
                 if (extensibility == null)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value})", index1, index2, index3, index4, value);
                     throw new InvalidOperationException();
                 }
 
@@ -165,6 +181,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 {
                     extensibility.ExitAutomationFunction();
                 }
+			Scope.LogDebug("<<< Exiting set_IndexedValue(index1={Index1},index2={Index2},index3={Index3},index4={Index4},value={Value})", index1, index2, index3, index4, value);
             }
 
         }

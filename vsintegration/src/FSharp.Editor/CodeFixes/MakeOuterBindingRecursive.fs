@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.MakeOuterBindingRecursive); Shared>]
 type internal MakeOuterBindingRecursiveCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -22,7 +23,9 @@ type internal MakeOuterBindingRecursiveCodeFixProvider [<ImportingConstructor>] 
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof MakeOuterBindingRecursiveCodeFixProvider)
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
                 let! diagnosticRange = context.GetErrorRangeAsync()
 
@@ -37,6 +40,7 @@ type internal MakeOuterBindingRecursiveCodeFixProvider [<ImportingConstructor>] 
                             sourceText.GetSubText(bindingSpan).ContentEquals(sourceText.GetSubText context.Span))
                         |> ValueOption.map (fun bindingSpan ->
                             let title =
+                                _logBlock.LogDebug(">>> Entering title()")
                                 String.Format(SR.MakeOuterBindingRecursive(), sourceText.GetSubText(bindingSpan).ToString())
 
                             {

@@ -23,6 +23,7 @@ open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 open FSharp.Compiler.TypeRelations
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //-------------------------------------------------------------------------
 // Completeness of classes
 //------------------------------------------------------------------------- 
@@ -73,33 +74,43 @@ type RequiredSlot =
 
     /// A slot which does not have to be implemented, because an inherited implementation is available.
     member this.IsOptional =
+        capturingLogger.LogDebug(">>> Entering IsOptional()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting IsOptional()")
         | RequiredSlot(_, isOptional)
         | DefaultInterfaceImplementationSlot(_, isOptional, _) -> isOptional
 
     /// A slot which has a default interface implementation.
     /// A combination of this flag and the lack of IsOptional means the slot may have been reabstracted.
     member this.HasDefaultInterfaceImplementation =
+        capturingLogger.LogDebug(">>> Entering HasDefaultInterfaceImplementation()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting HasDefaultInterfaceImplementation()")
         | DefaultInterfaceImplementationSlot _ -> true
         | _ -> false
             
     /// A slot that *might* have ambiguity due to multiple inheritance; happens with default interface implementations.
     member this.PossiblyNoMostSpecificImplementation =
+        capturingLogger.LogDebug(">>> Entering PossiblyNoMostSpecificImplementation()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting PossiblyNoMostSpecificImplementation()")
         | DefaultInterfaceImplementationSlot(_, _, possiblyNoMostSpecific) -> possiblyNoMostSpecific
         | _ -> false
 
     /// Checks if this slot has implicit DIM coverage (used when the ImplicitDIMCoverage feature is enabled).
     /// A slot has DIM coverage when it has a default interface implementation AND is optional (not re-abstracted).
     member this.HasImplicitDIMCoverage(g: TcGlobals) =
+        capturingLogger.LogDebug(">>> Entering HasImplicitDIMCoverage(g={G})", g)
         g.langVersion.SupportsFeature LanguageFeature.ImplicitDIMCoverage
         && this.HasDefaultInterfaceImplementation
+        capturingLogger.LogDebug("<<< Exiting HasImplicitDIMCoverage(g={G})", g)
         && this.IsOptional
 
     /// Gets the method info.
     member this.MethodInfo =
+        capturingLogger.LogDebug(">>> Entering MethodInfo()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting MethodInfo()")
         | RequiredSlot(methInfo, _)
         | DefaultInterfaceImplementationSlot(methInfo, _, _) -> methInfo
 
@@ -117,9 +128,13 @@ module DispatchSlotChecking =
     /// Print the signature of an override to a buffer as part of an error message
     let FormatOverride denv (Override(_, _, id, methTypars, memberToParentInst, argTys, retTy, _, _, _)) = 
        let denv = { denv with showTyparBinding = true }
+       capturingLogger.LogDebug("<<< Exiting FormatOverride(denv={Denv})", denv)
        let retTy = (retTy  |> GetFSharpViewOfReturnType denv.g)
+       capturingLogger.LogDebug("FormatOverride(denv={Denv}): retTy → {RetTy}", denv, retTy)
        let argInfos = 
+           capturingLogger.LogDebug(">>> Entering argInfos()")
            match argTys with 
+               capturingLogger.LogDebug("<<< Exiting argInfos()")
            | [] -> [[(denv.g.unit_ty, ValReprInfo.unnamedTopArg1)]]
            | _ -> argTys |> List.mapSquared (fun ty -> (ty, ValReprInfo.unnamedTopArg1)) 
        LayoutRender.toRichText (NicePrint.prettyLayoutOfMemberSig denv (memberToParentInst, id.idText, methTypars, argInfos, retTy))
@@ -130,14 +145,17 @@ module DispatchSlotChecking =
         let retTy = (retTy  |> GetFSharpViewOfReturnType g)
         let argInfos = argTys |> List.mapSquared (fun ty -> (ty, ValReprInfo.unnamedTopArg1))
         let nm = minfo.LogicalName
+        capturingLogger.LogDebug("<<< Exiting FormatMethInfoSig(g={G},amap={Amap},m={M},denv={Denv},minfo={Minfo})", g, amap, m, denv, minfo)
         LayoutRender.toRichText (NicePrint.prettyLayoutOfMemberSig denv (ttpinst, nm, fmethTypars, argInfos, retTy))
 
     /// Get the override info for an existing (inherited) method being used to implement a dispatch slot.
     let GetInheritedMemberOverrideInfo g amap m parentType (minfo: MethInfo) = 
+        capturingLogger.LogDebug(">>> Entering GetInheritedMemberOverrideInfo(g={G},amap={Amap},m={M},parentType={ParentType},minfo={Minfo})", g, amap, m, parentType, minfo)
         let nm = minfo.LogicalName
         let (CompiledSig (argTys, retTy, fmethTypars, ttpinst)) = CompiledSigOfMeth g amap m minfo
 
         let isFakeEventProperty = minfo.IsFSharpEventPropertyMethod
+        capturingLogger.LogDebug("<<< Exiting GetInheritedMemberOverrideInfo(g={G},amap={Amap},m={M},parentType={ParentType},minfo={Minfo})", g, amap, m, parentType, minfo)
         Override(parentType, minfo.ApparentEnclosingTyconRef, mkSynId m nm, fmethTypars, ttpinst, argTys, retTy, isFakeEventProperty, false, minfo.IsInstance)
 
     /// Get the override info for a value being used to implement a dispatch slot.
@@ -154,9 +172,13 @@ module DispatchSlotChecking =
         let argTys = argInfos |> List.mapSquared fst
         
         let memberMethodTypars, memberToParentInst, argTys, retTy = 
+            capturingLogger.LogDebug(">>> Entering memberMethodTypars(retTy={RetTy})", retTy)
             match PartitionValRefTypars g overrideBy with
+                capturingLogger.LogDebug("<<< Exiting memberMethodTypars(retTy={RetTy})", retTy)
             | Some(_, _, memberMethodTypars, memberToParentInst, _tinst) -> 
                 let argTys = argTys |> List.mapSquared (instType memberToParentInst) 
+                capturingLogger.LogDebug("memberMethodTypars(retTy={RetTy}): argTys → {ArgTys}", retTy, argTys)
+                capturingLogger.LogDebug("memberMethodTypars(retTy={RetTy}): retTy → {RetTy1}", retTy, retTy)
                 let retTy = retTy |> Option.map (instType memberToParentInst) 
                 memberMethodTypars, memberToParentInst, argTys, retTy
             | None -> 
@@ -166,7 +188,9 @@ module DispatchSlotChecking =
             if ValRefIsExplicitImpl g overrideBy then 
                 
                 let belongsToReqdTy = 
+                    capturingLogger.LogDebug(">>> Entering belongsToReqdTy()")
                     match overrideBy.MemberInfo.Value.ImplementedSlotSigs with
+                        capturingLogger.LogDebug("<<< Exiting belongsToReqdTy()")
                     | [] -> false
                     | ss :: _ -> isInterfaceTy g ss.DeclaringType && typeEquiv g reqdTy ss.DeclaringType
                 if belongsToReqdTy then 
@@ -180,13 +204,17 @@ module DispatchSlotChecking =
             
             else 
                 CanImplementAnyClassHierarchySlot
+                capturingLogger.LogDebug(">>> Entering implKind()")
+                capturingLogger.LogDebug("<<< Exiting implKind()")
                 //CanImplementAnySlot  <<----- Change to this to enable implicit interface implementation
 
         let isFakeEventProperty = overrideBy.IsFSharpEventProperty(g)
+        capturingLogger.LogDebug("<<< Exiting GetTypeMemberOverrideInfo(g={G},reqdTy={ReqdTy},overrideBy={OverrideBy})", g, reqdTy, overrideBy)
         Override(implKind, overrideBy.MemberApparentEntity, mkSynId overrideBy.Range nm, memberMethodTypars, memberToParentInst, argTys, retTy, isFakeEventProperty, overrideBy.IsCompilerGenerated, overrideBy.IsInstanceMember)
 
     /// Get the override information for an object expression method being used to implement dispatch slots
     let GetObjectExprOverrideInfo g amap (implTy, id: Ident, memberFlags, ty, arityInfo, bindingAttribs, rhsExpr) = 
+        capturingLogger.LogDebug(">>> Entering GetObjectExprOverrideInfo(g={G},amap={Amap})", g, amap)
         // Dissect the type. The '0' indicates there are no enclosing generic class type parameters relevant here.
         let tps, _, argInfos, retTy, _ = GetMemberTypeInMemberForm g memberFlags arityInfo 0 ty id.idRange
         let argTys = argInfos |> List.mapSquared fst
@@ -197,6 +225,7 @@ module DispatchSlotChecking =
         assert ctorThisValOpt.IsNone
 
         // Drop 'this'
+        capturingLogger.LogDebug("<<< Exiting GetObjectExprOverrideInfo(g={G},amap={Amap})", g, amap)
         match vsl with 
         | [thisv] :: vs -> 
             // Check for empty variable list from a () arg
@@ -215,12 +244,15 @@ module DispatchSlotChecking =
           
     /// Check if an override matches a dispatch slot by name
     let IsNameMatch (dispatchSlot: MethInfo) (overrideBy: OverrideInfo) = 
+        capturingLogger.LogDebug(">>> Entering IsNameMatch(dispatchSlot={DispatchSlot})", dispatchSlot)
         (overrideBy.LogicalName = dispatchSlot.LogicalName)
           
     /// Check if an override matches a dispatch slot by name
     let IsImplMatch g (dispatchSlot: MethInfo) (overrideBy: OverrideInfo) = 
+        capturingLogger.LogDebug(">>> Entering IsImplMatch(g={G},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, dispatchSlot, overrideBy)
         // If the override is listed as only relevant to one type, and we're matching it against an abstract slot of an interface type,
         // then check that interface type is the right type.
+        capturingLogger.LogDebug("<<< Exiting IsImplMatch(g={G},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, dispatchSlot, overrideBy)
         match overrideBy.CanImplement with 
         | CanImplementNoSlots -> false
         | CanImplementAnySlot -> true 
@@ -231,32 +263,41 @@ module DispatchSlotChecking =
     let IsTyparKindMatch compiledSig overrideBy = 
         let (Override(methTypars=methTypars)) = overrideBy
         let (CompiledSig (_, _, fvmethTypars, _)) = compiledSig
+        capturingLogger.LogDebug("<<< Exiting IsTyparKindMatch(compiledSig={CompiledSig},overrideBy={OverrideBy})", compiledSig, overrideBy)
         List.lengthsEqAndForall2 (fun (tp1: Typar) (tp2: Typar) -> tp1.Kind = tp2.Kind) methTypars fvmethTypars
         
     /// Check if an override is a partial match for the requirements for a dispatch slot except for the name.
     let IsSigPartialMatch g (dispatchSlot: MethInfo) compiledSig overrideBy =
+        capturingLogger.LogDebug(">>> Entering IsSigPartialMatch(g={G},dispatchSlot={DispatchSlot})", g, dispatchSlot)
         let (Override(_, _, _, methTypars, _, argTys, _retTy, _, _, _)) = overrideBy
         let (CompiledSig (vargTys, _, fvmethTypars, _)) = compiledSig
         methTypars.Length = fvmethTypars.Length &&
         IsTyparKindMatch compiledSig overrideBy && 
         argTys.Length = vargTys.Length &&
+        capturingLogger.LogDebug("IsSigPartialMatch(g={G},dispatchSlot={DispatchSlot}): methTypars.Length → {Arg2}", g, dispatchSlot, methTypars.Length)
+        capturingLogger.LogDebug("<<< Exiting IsSigPartialMatch(g={G},dispatchSlot={DispatchSlot})", g, dispatchSlot)
         IsImplMatch g dispatchSlot overrideBy
         
     /// Check if an override is a partial match for the requirements for a dispatch slot.
     let IsPartialMatch g dispatchSlot compiledSig overrideBy = 
+        capturingLogger.LogDebug(">>> Entering IsPartialMatch(g={G},dispatchSlot={DispatchSlot},compiledSig={CompiledSig},overrideBy={OverrideBy})", g, dispatchSlot, compiledSig, overrideBy)
         IsNameMatch dispatchSlot overrideBy &&
+        capturingLogger.LogDebug("<<< Exiting IsPartialMatch(g={G},dispatchSlot={DispatchSlot},compiledSig={CompiledSig},overrideBy={OverrideBy})", g, dispatchSlot, compiledSig, overrideBy)
         IsSigPartialMatch g dispatchSlot compiledSig overrideBy
           
     /// Compute the reverse of a type parameter renaming.
     let ReverseTyparRenaming g tinst = 
+        capturingLogger.LogDebug(">>> Entering ReverseTyparRenaming(g={G},tinst={Tinst})", g, tinst)
         tinst |> List.map (fun (tp, ty) -> (destTyparTy g ty, mkTyparTy tp))
 
     /// Compose two instantiations of type parameters.
     let ComposeTyparInsts inst1 inst2 = 
+        capturingLogger.LogDebug(">>> Entering ComposeTyparInsts(inst1={Inst1},inst2={Inst2})", inst1, inst2)
         inst1 |> List.map (map2Of2 (instType inst2)) 
      
     /// Check if an override exactly matches the requirements for a dispatch slot except for the name.
     let IsSigExactMatch g amap m dispatchSlot overrideBy =
+        capturingLogger.LogDebug(">>> Entering IsSigExactMatch(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, amap, m, dispatchSlot, overrideBy)
         let (Override(_, _, _, methTypars, memberToParentInst, argTys, retTy, _, _, _)) = overrideBy
         let compiledSig = CompiledSigOfMeth g amap m dispatchSlot
         IsSigPartialMatch g dispatchSlot compiledSig overrideBy &&
@@ -291,10 +332,13 @@ module DispatchSlotChecking =
         //        
         //     Now fvtmps[ttps] and memberToParentInst[ttps] are comparable, i.e. have constraints w.r.t. the same set of type variables 
         //         
+        capturingLogger.LogDebug("<<< Exiting IsSigExactMatch(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, amap, m, dispatchSlot, overrideBy)
         // i.e.  Compose the substitutions ttpinst and rev(memberToParentInst) 
         
         let ttpinst = 
+            capturingLogger.LogDebug(">>> Entering ttpinst()")
             // check we can reverse - in some error recovery situations we can't 
+            capturingLogger.LogDebug("<<< Exiting ttpinst()")
             if memberToParentInst |> List.exists (snd >> isTyparTy g >> not) then
                 ttpinst 
             else
@@ -307,20 +351,26 @@ module DispatchSlotChecking =
 
     /// Check if an override exactly matches the requirements for a dispatch slot.
     let IsExactMatch g amap m dispatchSlot overrideBy =
+        capturingLogger.LogDebug(">>> Entering IsExactMatch(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, amap, m, dispatchSlot, overrideBy)
         IsNameMatch dispatchSlot overrideBy &&
         IsSigExactMatch g amap m dispatchSlot overrideBy &&
+        capturingLogger.LogDebug("IsExactMatch(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},overrideBy={OverrideBy}): dispatchSlot.IsInstance → {Arg5}", g, amap, m, dispatchSlot, overrideBy, dispatchSlot.IsInstance)
+        capturingLogger.LogDebug("<<< Exiting IsExactMatch(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},overrideBy={OverrideBy})", g, amap, m, dispatchSlot, overrideBy)
         dispatchSlot.IsInstance = overrideBy.IsInstance
 
     /// Check if an override implements a dispatch slot 
     let OverrideImplementsDispatchSlot g amap m dispatchSlot availPriorOverride =
+        capturingLogger.LogDebug(">>> Entering OverrideImplementsDispatchSlot(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},availPriorOverride={AvailPriorOverride})", g, amap, m, dispatchSlot, availPriorOverride)
         IsExactMatch g amap m dispatchSlot availPriorOverride &&
         // The override has to actually be in some subtype of the dispatch slot
+        capturingLogger.LogDebug("<<< Exiting OverrideImplementsDispatchSlot(g={G},amap={Amap},m={M},dispatchSlot={DispatchSlot},availPriorOverride={AvailPriorOverride})", g, amap, m, dispatchSlot, availPriorOverride)
         ExistsHeadTypeInEntireHierarchy g amap m (generalizedTyconRef g availPriorOverride.BoundingTyconRef) dispatchSlot.DeclaringTyconRef
 
     /// Check if a dispatch slot is already implemented
     let DispatchSlotIsAlreadyImplemented g amap m availPriorOverridesKeyed (dispatchSlot: MethInfo) =
         availPriorOverridesKeyed 
             |> NameMultiMap.find  dispatchSlot.LogicalName  
+            capturingLogger.LogDebug("<<< Exiting DispatchSlotIsAlreadyImplemented(g={G},amap={Amap},m={M},availPriorOverridesKeyed={AvailPriorOverridesKeyed},dispatchSlot={DispatchSlot})", g, amap, m, availPriorOverridesKeyed, dispatchSlot)
             |> List.exists (OverrideImplementsDispatchSlot g amap m dispatchSlot)
 
     /// Check all dispatch slots are implemented by some override.
@@ -341,7 +391,9 @@ module DispatchSlotChecking =
         
         let mutable res = true
         let fail exn =
+            capturingLogger.LogDebug(">>> Entering fail(exn={Exn})", exn)
             res <- false
+            capturingLogger.LogDebug("<<< Exiting fail(exn={Exn})", exn)
             if showMissingMethodsAndRaiseErrors then
                 errorR exn
 
@@ -360,7 +412,9 @@ module DispatchSlotChecking =
                 checkLanguageFeatureRuntimeAndRecover infoReader LanguageFeature.DefaultInterfaceMemberConsumption m
 
             let maybeResolvedSlot =
+                capturingLogger.LogDebug(">>> Entering maybeResolvedSlot()")
                 NameMultiMap.find dispatchSlot.LogicalName overridesKeyed 
+                capturingLogger.LogDebug("<<< Exiting maybeResolvedSlot()")
                 |> List.filter (OverrideImplementsDispatchSlot g amap m dispatchSlot)
 
             match maybeResolvedSlot with
@@ -388,12 +442,15 @@ module DispatchSlotChecking =
                     let compiledSig = CompiledSigOfMeth g amap m dispatchSlot
                     
                     let noimpl() =
+                        capturingLogger.LogDebug(">>> Entering noimpl()")
                         missingOverloadImplementation.Add((isReqdTyInterface, lazy NicePrint.richTextOfMethInfo infoReader m denv dispatchSlot))
                     
                     match overrides |> List.filter (IsPartialMatch g dispatchSlot compiledSig) with 
                     | [] -> 
                         let possibleOverrides =
+                            capturingLogger.LogDebug(">>> Entering possibleOverrides()")
                             overrides
+                            capturingLogger.LogDebug("<<< Exiting possibleOverrides()")
                             |> List.filter (fun overrideBy -> IsNameMatch dispatchSlot overrideBy && IsImplMatch g dispatchSlot overrideBy)
 
                         match possibleOverrides with 
@@ -404,9 +461,11 @@ module DispatchSlotChecking =
                             let (Override(_, _, _, methTypars, _, argTys, _, _, _, isInstance)) = overrideBy
 
                             let moreThanOnePossibleDispatchSlot =
+                                capturingLogger.LogDebug(">>> Entering moreThanOnePossibleDispatchSlot()")
                                 dispatchSlots
                                 |> List.filter (fun reqdSlot-> IsNameMatch reqdSlot.MethodInfo overrideBy && IsImplMatch g reqdSlot.MethodInfo overrideBy)
                                 |> isNilOrSingleton
+                                capturingLogger.LogDebug("<<< Exiting moreThanOnePossibleDispatchSlot()")
                                 |> not
                             
                             let (CompiledSig (vargTys, _, fvmethTypars, _)) = compiledSig
@@ -441,8 +500,10 @@ module DispatchSlotChecking =
             let maxDisplayedOverrides = 10
             let shouldTruncate = missingOverloadImplementation.Count > maxDisplayedOverrides
             let messageWithInterfaceSuggestion = 
+                capturingLogger.LogDebug(">>> Entering messageWithInterfaceSuggestion()")
                 // check any of the missing overrides has isReqdTyInterface flag set
                 // in which case we use the message "with suggestion"
+                capturingLogger.LogDebug("<<< Exiting messageWithInterfaceSuggestion()")
                 missingOverloadImplementation 
                 |> Seq.exists fst 
 
@@ -455,20 +516,25 @@ module DispatchSlotChecking =
                     fail(Error(FSComp.SR.typrelNoImplementationGiven(signature), m))
             else
                 let signatures = 
+                    capturingLogger.LogDebug(">>> Entering signatures()")
                     let listed =
+                        capturingLogger.LogDebug(">>> Entering listed()")
                         missingOverloadImplementation 
                         |> Seq.truncate maxDisplayedOverrides 
                         |> Seq.map (fun (_, signature) ->
                             RichText.concat
                                 [ RichText.mkText (System.Environment.NewLine + "\t'")
                                   signature.Value
+                                capturingLogger.LogDebug("<<< Exiting listed()")
                                   RichText.mkText "'" ])
                         |> RichText.concat
                     RichText.append listed (RichText.mkText System.Environment.NewLine) 
                 
                 // we have specific message if the list is truncated
                 let messageFunction: RichText -> int * RichText =
+                    capturingLogger.LogDebug(">>> Entering messageFunction(RichText={RichText},int={Int},RichText={RichText1})", RichText, int, RichText)
                     match shouldTruncate, messageWithInterfaceSuggestion with
+                        capturingLogger.LogDebug("<<< Exiting messageFunction(RichText={RichText},int={Int},RichText={RichText1})", RichText, int, RichText)
                     | false, true  -> FSComp.SR.typrelNoImplementationGivenSeveralWithSuggestion
                     | false, false -> FSComp.SR.typrelNoImplementationGivenSeveral
                     | true , true  -> FSComp.SR.typrelNoImplementationGivenSeveralTruncatedWithSuggestion
@@ -479,16 +545,20 @@ module DispatchSlotChecking =
 
     /// This is to find override methods that are at the most specific in the hierarchy of interface types.
     let GetMostSpecificOverrideInterfaceMethodSets (infoReader: InfoReader) allReqdTys =
+        capturingLogger.LogDebug(">>> Entering GetMostSpecificOverrideInterfaceMethodSets(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
+        capturingLogger.LogDebug("<<< Exiting GetMostSpecificOverrideInterfaceMethodSets(infoReader={InfoReader})", infoReader)
         let amap = infoReader.amap
 
         let multipleSets =
+            capturingLogger.LogDebug(">>> Entering multipleSets()")
             allReqdTys
             // Widdle down to the most specific interfaces.
             |> GetMostSpecificItemsByType g amap (fun (ty, m) ->
                 if isInterfaceTy g ty then
                     Some(ty, m)
                 else
+                    capturingLogger.LogDebug("<<< Exiting multipleSets()")
                     None)
 
             // Get the most specific method overrides for each interface type.
@@ -514,8 +584,10 @@ module DispatchSlotChecking =
 
     /// Finds the override interface methods from the most specific overrides by the given method.
     let GetMostSpecificOverrideInterfaceMethodsByMethod g amap m (mostSpecificOverrides: NameMultiMap<TType * MethInfo>) (minfo: MethInfo) =
+        capturingLogger.LogDebug(">>> Entering GetMostSpecificOverrideInterfaceMethodsByMethod(g={G},amap={Amap},m={M},mostSpecificOverrides={MostSpecificOverrides},minfo={Minfo})", g, amap, m, mostSpecificOverrides, minfo)
         let overrideBy = GetInheritedMemberOverrideInfo g amap m OverrideCanImplement.CanImplementAnyInterfaceSlot minfo
         let minfoTy = generalizedTyconRef g minfo.ApparentEnclosingTyconRef
+        capturingLogger.LogDebug("<<< Exiting GetMostSpecificOverrideInterfaceMethodsByMethod(g={G},amap={Amap},m={M},mostSpecificOverrides={MostSpecificOverrides},minfo={Minfo})", g, amap, m, mostSpecificOverrides, minfo)
         NameMultiMap.find minfo.LogicalName mostSpecificOverrides
         |> List.filter (fun (overriddenTy, minfo2) -> 
             typeEquiv g overriddenTy minfoTy && 
@@ -523,14 +595,17 @@ module DispatchSlotChecking =
 
     /// Get a collection of slots for the given interface type.
     let GetInterfaceDispatchSlots (infoReader: InfoReader) ad m availImpliedInterfaces mostSpecificOverrides interfaceTy =
+        capturingLogger.LogDebug(">>> Entering GetInterfaceDispatchSlots(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
         let amap = infoReader.amap
 
+        capturingLogger.LogDebug("<<< Exiting GetInterfaceDispatchSlots(infoReader={InfoReader})", infoReader)
         if isInterfaceTy g interfaceTy then
             // Check if the interface has an inherited implementation
             // If so, you do not have to implement all the methods - each
             // specific method is "optionally" implemented.
             let isInterfaceOptional = ListSet.contains (typeEquiv g) interfaceTy availImpliedInterfaces
+            capturingLogger.LogDebug("GetInterfaceDispatchSlots(infoReader={InfoReader}): isInterfaceOptional → {IsInterfaceOptional}", infoReader, isInterfaceOptional)
             [ for minfo in GetImmediateIntrinsicMethInfosOfType (None, ad) g amap m interfaceTy do
                 if minfo.IsNewSlot then
                       // If the interface itself is considered optional, then we are finished and do not need anymore context.
@@ -574,17 +649,21 @@ module DispatchSlotChecking =
 
     /// Get a collection of slots for the given class type.
     let GetClassDispatchSlots (infoReader: InfoReader) ad m reqdTy =
+        capturingLogger.LogDebug(">>> Entering GetClassDispatchSlots(infoReader={InfoReader})", infoReader)
         [ if not (isInterfaceTy infoReader.g reqdTy) then
             // In the normal case, the requirements for a class are precisely all the abstract slots up the whole hierarchy.
             // So here we get and yield all of those.
             for minfo in reqdTy |> GetIntrinsicMethInfosOfType infoReader None ad AllowMultiIntfInstantiations.Yes IgnoreOverrides m do
                 if minfo.IsDispatchSlot then
+                    capturingLogger.LogDebug("<<< Exiting GetClassDispatchSlots(infoReader={InfoReader})", infoReader)
                     yield RequiredSlot(minfo, not minfo.IsAbstract) ]
 
     /// Get a collection of slots for the given type and implied types.
     let GetDispatchSlotSet (infoReader: InfoReader) ad m availImpliedInterfaces mostSpecificOverrides reqdTy impliedTys =
+        capturingLogger.LogDebug(">>> Entering GetDispatchSlotSet(infoReader={InfoReader})", infoReader)
         let g = infoReader.g
 
+        capturingLogger.LogDebug("<<< Exiting GetDispatchSlotSet(infoReader={InfoReader})", infoReader)
         if isInterfaceTy g reqdTy then 
             [ for impliedTy in impliedTys do
                 yield (impliedTy, GetInterfaceDispatchSlots infoReader ad m availImpliedInterfaces mostSpecificOverrides impliedTy) ]
@@ -629,10 +708,12 @@ module DispatchSlotChecking =
                             errorR(OverrideDoesntOverride(denv, overrideBy, Some dispatchSlot, g, amap, m))
                     | possibleDispatchSlots -> 
                        let details =
+                            capturingLogger.LogDebug(">>> Entering details()")
                             possibleDispatchSlots
                             |> List.map (fun dispatchSlot ->
                                 RichText.append
                                     (RichText.mkText (System.Environment.NewLine + "   "))
+                                    capturingLogger.LogDebug("<<< Exiting details()")
                                     (FormatMethInfoSig g amap m denv dispatchSlot))
                             |> RichText.concat
 
@@ -646,8 +727,11 @@ module DispatchSlotChecking =
             | matchedSlots -> 
                 // Filter out slots that have DIM coverage directly from RequiredSlot
                 let slotsWithoutDIMCoverage =
+                    capturingLogger.LogDebug(">>> Entering slotsWithoutDIMCoverage()")
                     matchedSlots
-                    |> List.filter (fun rs -> not (rs.HasImplicitDIMCoverage g))
+                    |> List.filter (fun rs ->
+                      capturingLogger.LogDebug("<<< Exiting slotsWithoutDIMCoverage()")
+                      not (rs.HasImplicitDIMCoverage g))
                     |> List.map (fun rs -> rs.MethodInfo)
 
                 match slotsWithoutDIMCoverage |> List.filter (fun dispatchSlot ->
@@ -663,7 +747,9 @@ module DispatchSlotChecking =
                     match allMatchedVirts with
                     | meth :: _ when meth.IsFinal ->
                         let name =
+                            capturingLogger.LogDebug(">>> Entering name()")
                             RichText.concat
+                            capturingLogger.LogDebug("<<< Exiting name()")
                                 [ NicePrint.richTextOfTy denv meth.ApparentEnclosingType
                                   RichText.mkPunctuation "::"
                                   RichText.mkMethod meth.LogicalName ]
@@ -679,25 +765,33 @@ module DispatchSlotChecking =
     ///
     /// allReqdTys can include one class/record/union type. 
     let GetSlotImplSets (infoReader: InfoReader) denv ad isObjExpr allReqdTys = 
+        capturingLogger.LogDebug(">>> Entering GetSlotImplSets(infoReader={InfoReader})", infoReader)
 
         let g = infoReader.g
+        capturingLogger.LogDebug("<<< Exiting GetSlotImplSets(infoReader={InfoReader})", infoReader)
         let amap = infoReader.amap
         
         let availImpliedInterfaces : TType list = 
+            capturingLogger.LogDebug(">>> Entering availImpliedInterfaces(TType={TType},list={List})", TType, list)
             [ for reqdTy, m in allReqdTys do
                 if not (isInterfaceTy g reqdTy) then 
                     let baseTyOpt = if isObjExpr then Some reqdTy else GetSuperTypeOfType g amap m reqdTy 
                     match baseTyOpt with 
-                    | None -> ()
+                    | None ->
+                      capturingLogger.LogDebug("<<< Exiting availImpliedInterfaces(TType={TType},list={List})", TType, list)
+                      ()
                     | Some baseTy -> yield! AllInterfacesOfType g amap m AllowMultiIntfInstantiations.Yes baseTy  ]
                     
         // For each implemented type, get a list containing the transitive closure of
         // interface types implied by the type. This includes the implemented type itself if the implemented type
         // is an interface type.
         let intfSets = 
+            capturingLogger.LogDebug(">>> Entering intfSets()")
             allReqdTys |> List.mapi (fun i (reqdTy, m) -> 
                 let interfaces = AllInterfacesOfType g amap m AllowMultiIntfInstantiations.Yes reqdTy 
                 let impliedTys = (if isInterfaceTy g reqdTy then interfaces else reqdTy :: interfaces)
+                capturingLogger.LogDebug("intfSets(): impliedTys → {ImpliedTys}", impliedTys)
+                capturingLogger.LogDebug("<<< Exiting intfSets()")
                 (i, reqdTy, impliedTys, m))
 
         // For each implemented type, reduce its list of implied interfaces by subtracting out those implied 
@@ -705,6 +799,7 @@ module DispatchSlotChecking =
         //
         // REVIEW: Note complexity O(N^2)
         let reqdTyInfos = 
+            capturingLogger.LogDebug(">>> Entering reqdTyInfos()")
             intfSets |> List.map (fun (i, reqdTy, impliedTys, m) -> 
                 let reduced = 
                     (impliedTys, intfSets) ||> List.fold (fun acc (j, jty, impliedTys2, m) -> 
@@ -795,16 +890,20 @@ module DispatchSlotChecking =
     /// Check that a type definition implements all its required interfaces after processing all declarations 
     /// within a file.
     let CheckImplementationRelationAtEndOfInferenceScope (infoReader : InfoReader, denv, nenv, sink, tycon: Tycon, isImplementation) =
+        capturingLogger.LogDebug(">>> Entering CheckImplementationRelationAtEndOfInferenceScope(infoReader={InfoReader},denv={Denv},nenv={Nenv},sink={Sink},tycon={Tycon},isImplementation={IsImplementation})", infoReader, denv, nenv, sink, tycon, isImplementation)
 
         let g = infoReader.g
         let amap = infoReader.amap
 
         let tcaug = tycon.TypeContents        
         let interfaces = tycon.ImmediateInterfacesOfFSharpTycon |> List.map (fun (intfTy, _compgen, m) -> (intfTy, m))
+        capturingLogger.LogDebug("CheckImplementationRelationAtEndOfInferenceScope(infoReader={InfoReader},denv={Denv},nenv={Nenv},sink={Sink},tycon={Tycon},isImplementation={IsImplementation}): interfaces → {Interfaces}", infoReader, denv, nenv, sink, tycon, isImplementation, interfaces)
 
         let overallTy = generalizedTyconRef g (mkLocalTyconRef tycon)
+        capturingLogger.LogDebug("CheckImplementationRelationAtEndOfInferenceScope(infoReader={InfoReader},denv={Denv},nenv={Nenv},sink={Sink},tycon={Tycon},isImplementation={IsImplementation}): overallTy → {OverallTy}", infoReader, denv, nenv, sink, tycon, isImplementation, overallTy)
 
         let allReqdTys = (overallTy, tycon.Range) :: interfaces 
+        capturingLogger.LogDebug("CheckImplementationRelationAtEndOfInferenceScope(infoReader={InfoReader},denv={Denv},nenv={Nenv},sink={Sink},tycon={Tycon},isImplementation={IsImplementation}): allReqdTys → {AllReqdTys}", infoReader, denv, nenv, sink, tycon, isImplementation, allReqdTys)
 
         // Get all the members that are immediately part of this type
         // Include the auto-generated members
@@ -819,19 +918,24 @@ module DispatchSlotChecking =
         //
         // Methods that are
         //   - Not static OR Static in the interface
+        capturingLogger.LogDebug("<<< Exiting CheckImplementationRelationAtEndOfInferenceScope(infoReader={InfoReader},denv={Denv},nenv={Nenv},sink={Sink},tycon={Tycon},isImplementation={IsImplementation})", infoReader, denv, nenv, sink, tycon, isImplementation)
         //   - override/default
         let allImmediateMembersThatMightImplementDispatchSlots = 
+            capturingLogger.LogDebug(">>> Entering allImmediateMembersThatMightImplementDispatchSlots()")
             allImmediateMembers |> List.filter (fun overrideBy -> 
                 (overrideBy.IsInstanceMember || IsStaticAbstractImpl overrideBy) &&
                 overrideBy.IsVirtualMember &&
+                capturingLogger.LogDebug("<<< Exiting allImmediateMembersThatMightImplementDispatchSlots()")
                 not overrideBy.IsDispatchSlotMember)
 
         let mustOverrideSomething reqdTy (overrideBy: ValRef) =
+           capturingLogger.LogDebug(">>> Entering mustOverrideSomething(reqdTy={ReqdTy},overrideBy={OverrideBy})", reqdTy, overrideBy)
            let memberInfo = overrideBy.MemberInfo.Value
            not (overrideBy.IsFSharpEventProperty(g)) &&
            memberInfo.MemberFlags.IsOverrideOrExplicitImpl && 
     
            match memberInfo.ImplementedSlotSigs with 
+               capturingLogger.LogDebug("<<< Exiting mustOverrideSomething(reqdTy={ReqdTy},overrideBy={OverrideBy})", reqdTy, overrideBy)
            | [] -> 
                 // Are we looking at the implementation of the class hierarchy? If so include all the override members
                 not (isInterfaceTy g reqdTy)
@@ -861,8 +965,10 @@ module DispatchSlotChecking =
                 if isImplementation && not (isInterfaceTy g overallTy) then 
                     let overrides = allImmediateMembersThatMightImplementDispatchSlots |> List.map snd
                     let isExplicitInterfaceImpl =
+                        capturingLogger.LogDebug(">>> Entering isExplicitInterfaceImpl()")
                         isInterfaceTy g reqdTy
                         && tycon.ImmediateInterfacesOfFSharpTycon
+                        capturingLogger.LogDebug("<<< Exiting isExplicitInterfaceImpl()")
                            |> List.exists (fun (ty, compgen, _) -> not compgen && typeEquiv g ty reqdTy)
 
                     let allCorrect = CheckDispatchSlotsAreImplemented (denv, infoReader, m, nenv, sink, tcaug.tcaug_abstract, false, isExplicitInterfaceImpl, reqdTy, dispatchSlots, availPriorOverrides, overrides)
@@ -872,8 +978,10 @@ module DispatchSlotChecking =
                         errorR(TypeIsImplicitlyAbstract(m))
                     
                     let overridesToCheck = 
+                        capturingLogger.LogDebug(">>> Entering overridesToCheck()")
                         allImmediateMembersThatMightImplementDispatchSlots 
                            |> List.filter (fst >> mustOverrideSomething reqdTy)
+                           capturingLogger.LogDebug("<<< Exiting overridesToCheck()")
                            |> List.map snd
 
                     CheckOverridesAreAllUsedOnce (denv, g, infoReader, false, reqdTy, dispatchSlotsKeyed, availPriorOverrides, overridesToCheck)
@@ -924,6 +1032,7 @@ module DispatchSlotChecking =
 
 /// "Type Completion" inference and a few other checks at the end of the inference scope
 let FinalTypeDefinitionChecksAtEndOfInferenceScope (infoReader: InfoReader, nenv, sink, isImplementation, denv, tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering FinalTypeDefinitionChecksAtEndOfInferenceScope(infoReader={InfoReader},nenv={Nenv},sink={Sink},isImplementation={IsImplementation},denv={Denv},tycon={Tycon})", infoReader, nenv, sink, isImplementation, denv, tycon)
 
     let g = infoReader.g
     let amap = infoReader.amap
@@ -932,6 +1041,7 @@ let FinalTypeDefinitionChecksAtEndOfInferenceScope (infoReader: InfoReader, nenv
     tcaug.tcaug_closed <- true
   
     // Note you only have to explicitly implement 'System.IComparable' to customize structural comparison AND equality on F# types 
+    capturingLogger.LogDebug("<<< Exiting FinalTypeDefinitionChecksAtEndOfInferenceScope(infoReader={InfoReader},nenv={Nenv},sink={Sink},isImplementation={IsImplementation},denv={Denv},tycon={Tycon})", infoReader, nenv, sink, isImplementation, denv, tycon)
     if isImplementation &&
 #if !NO_TYPEPROVIDERS
        not tycon.IsProvidedGeneratedTycon &&

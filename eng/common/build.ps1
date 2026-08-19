@@ -43,6 +43,7 @@ if($env:Platform) {
   $env:Platform=""  
 }
 function Print-Usage() {
+Write-Host "[DEBUG] >>> Entering Print-Usage()"
   Write-Host "Common settings:"
   Write-Host "  -configuration <value>  Build configuration: 'Debug' or 'Release' (short: -c)"
   Write-Host "  -platform <value>       Platform configuration: 'x86', 'x64' or any valid Platform value to pass to msbuild"
@@ -91,6 +92,7 @@ function Print-Usage() {
 . $PSScriptRoot\tools.ps1
 
 function InitializeCustomToolset {
+Write-Host "[DEBUG] >>> Entering InitializeCustomToolset()"
   if (-not $restore) {
     return
   }
@@ -100,9 +102,11 @@ function InitializeCustomToolset {
   if (Test-Path $script) {
     . $script
   }
+Write-Host "[DEBUG] <<< Exiting InitializeCustomToolset()"
 }
 
 function Build {
+Write-Host "[DEBUG] >>> Entering Build()"
   $toolsetBuildProj = InitializeToolset
   InitializeCustomToolset
 

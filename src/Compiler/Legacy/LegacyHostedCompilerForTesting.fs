@@ -24,6 +24,7 @@ type internal InProcDiagnosticsLoggerProvider() =
     let warnings = ResizeArray()
 
     member _.Provider =
+        loggerProvider.LogDebug(">>> Entering Provider()")
         { new IDiagnosticsLoggerProvider with
 
             member _.CreateLogger(tcConfigB, exiter) =
@@ -93,13 +94,18 @@ type internal CompilationOutput =
 
 type internal InProcCompiler(legacyReferenceResolver) =
     member _.Compile(argv) =
+        loggerProvider.LogDebug(">>> Entering Compile(argv={Argv})", argv)
 
         // Explanation: Compilation happens on whichever thread calls this function.
         let ctok = AssumeCompilationThreadWithoutEvidence()
+        loggerProvider.LogDebug("Compile(argv={Argv}): ctok → {Ctok}", argv, ctok)
 
         let loggerProvider = InProcDiagnosticsLoggerProvider()
+        loggerProvider.LogDebug("Compile(argv={Argv}): loggerProvider → {LoggerProvider}", argv, loggerProvider)
         let exiter = StopProcessingExiter()
+        loggerProvider.LogDebug("Compile(argv={Argv}): exiter → {Exiter}", argv, exiter)
 
+        loggerProvider.LogDebug("<<< Exiting Compile(argv={Argv})", argv)
         try
             CompileFromCommandLineArguments(
                 ctok,
@@ -114,15 +120,21 @@ type internal InProcCompiler(legacyReferenceResolver) =
                 None
             )
         with
-        | StopProcessing -> ()
+        | StopProcessing ->
+          loggerProvider.LogError("Exception in Compile(argv={Argv}): {Arg1}", argv, StopProcessing.Message)
+          ()
         | ReportedError _
         | WrappedError(ReportedError _, _) ->
             exiter.ExitCode <- 1
             ()
 
         let output: CompilationOutput =
+            loggerProvider.LogDebug(">>> Entering output(CompilationOutput={CompilationOutput})", CompilationOutput)
             {
                 Warnings = loggerProvider.CapturedWarnings
+            loggerProvider.LogDebug("output(CompilationOutput={CompilationOutput}): Warnings → {Warnings}", CompilationOutput, Warnings)
+            loggerProvider.LogDebug("output(CompilationOutput={CompilationOutput}): Errors → {Errors}", CompilationOutput, Errors)
+            loggerProvider.LogDebug("<<< Exiting output(CompilationOutput={CompilationOutput})", CompilationOutput)
                 Errors = loggerProvider.CapturedErrors
             }
 
@@ -133,10 +145,16 @@ type internal FscCompiler(legacyReferenceResolver) =
     let compiler = InProcCompiler(legacyReferenceResolver)
 
     let emptyLocation =
+        loggerProvider.LogDebug(">>> Entering emptyLocation()")
         {
             StartColumn = 0
             EndColumn = 0
             StartLine = 0
+            loggerProvider.LogDebug("emptyLocation(): EndColumn → {EndColumn}", EndColumn)
+            loggerProvider.LogDebug("emptyLocation(): StartLine → {StartLine}", StartLine)
+            loggerProvider.LogDebug("emptyLocation(): StartColumn → {StartColumn}", StartColumn)
+            loggerProvider.LogDebug("emptyLocation(): EndLine → {EndLine}", EndLine)
+            loggerProvider.LogDebug("<<< Exiting emptyLocation()")
             EndLine = 0
         }
 
@@ -145,7 +163,14 @@ type internal FscCompiler(legacyReferenceResolver) =
         match issue with
         | FormattedDiagnostic.Short(severity, text) ->
             {
+            loggerProvider.LogDebug(">>> Entering convert(issue={Issue})", issue)
+            loggerProvider.LogDebug("convert(issue={Issue}): Location → {Location}", issue, Location)
+            loggerProvider.LogDebug("convert(issue={Issue}): Code → {Code}", issue, Code)
+            loggerProvider.LogDebug("convert(issue={Issue}): Subcategory → {Subcategory}", issue, Subcategory)
+            loggerProvider.LogDebug("convert(issue={Issue}): File → {File}", issue, File)
+            loggerProvider.LogDebug("convert(issue={Issue}): Text → {Text}", issue, Text)
                 Location = emptyLocation
+                loggerProvider.LogDebug("<<< Exiting convert(issue={Issue})", issue)
                 Code = ""
                 Subcategory = ""
                 File = ""
@@ -161,7 +186,13 @@ type internal FscCompiler(legacyReferenceResolver) =
                 match details.Location with
                 | Some l when not l.IsEmpty ->
                     {
+                    loggerProvider.LogDebug(">>> Entering loc(file={File})", file)
+                    loggerProvider.LogDebug("loc(file={File}): StartColumn → {StartColumn}", file, StartColumn)
+                    loggerProvider.LogDebug("loc(file={File}): EndColumn → {EndColumn}", file, EndColumn)
+                    loggerProvider.LogDebug("loc(file={File}): StartLine → {StartLine}", file, StartLine)
+                    loggerProvider.LogDebug("loc(file={File}): EndLine → {EndLine}", file, EndLine)
                         StartColumn = l.Range.StartColumn
+                        loggerProvider.LogDebug("<<< Exiting loc(file={File})", file)
                         EndColumn = l.Range.EndColumn
                         StartLine = l.Range.StartLine
                         EndLine = l.Range.EndLine
@@ -184,13 +215,16 @@ type internal FscCompiler(legacyReferenceResolver) =
 
     /// test if --test:ErrorRanges flag is set
     let errorRangesArg =
+        loggerProvider.LogDebug(">>> Entering errorRangesArg()")
         let regex =
+            loggerProvider.LogDebug(">>> Entering regex()")
             Regex(@"^(/|--)test:ErrorRanges$", RegexOptions.Compiled ||| RegexOptions.IgnoreCase)
 
         fun (arg: string) -> regex.IsMatch(arg)
 
     /// test if --vserrors flag is set
     let vsErrorsArg =
+        loggerProvider.LogDebug(">>> Entering vsErrorsArg()")
         let regex =
             Regex(@"^(/|--)vserrors$", RegexOptions.Compiled ||| RegexOptions.IgnoreCase)
 
@@ -198,6 +232,7 @@ type internal FscCompiler(legacyReferenceResolver) =
 
     /// test if an arg is a path to fsc.exe
     let fscExeArg =
+        loggerProvider.LogDebug(">>> Entering fscExeArg()")
         let regex =
             Regex(@"fsc(\.exe)?$", RegexOptions.Compiled ||| RegexOptions.IgnoreCase)
 
@@ -208,7 +243,9 @@ type internal FscCompiler(legacyReferenceResolver) =
         // args.[0] is later discarded, assuming it is just the path to fsc.
         // compensate for this in case caller didn't know
         let args =
+            loggerProvider.LogDebug(">>> Entering args()")
             match box args with
+                loggerProvider.LogDebug("<<< Exiting args()")
             | null -> [| "fsc" |]
             | _ ->
                 match args with
@@ -223,6 +260,7 @@ type internal FscCompiler(legacyReferenceResolver) =
         let exitCode = if ok then 0 else 1
 
         let lines =
+            loggerProvider.LogDebug(">>> Entering lines()")
             Seq.append result.Errors result.Warnings
             |> Seq.map convert
             |> Seq.map (fun issue ->
@@ -267,8 +305,11 @@ module internal CompilerHelpers =
     /// splits a provided command line string into argv array
     /// currently handles quotes, but not escaped quotes
     let parseCommandLine (commandLine: string) =
+        loggerProvider.LogDebug(">>> Entering parseCommandLine(commandLine={CommandLine})", commandLine)
         let folder (inQuote: bool, currArg: string, argLst: string list) ch =
+            loggerProvider.LogDebug(">>> Entering folder(inQuote={InQuote},currArg={CurrArg},argLst={ArgLst})", inQuote, currArg, argLst)
             match (ch, inQuote) with
+                loggerProvider.LogDebug("<<< Exiting folder(inQuote={InQuote},currArg={CurrArg},argLst={ArgLst})", inQuote, currArg, argLst)
             | '"', _ -> (not inQuote, currArg, argLst)
             | ' ', false ->
                 if currArg.Length > 0 then
@@ -288,23 +329,29 @@ module internal CompilerHelpers =
 
     /// runs in-proc fsc compilation, returns array consisting of exit code, then compiler output
     let fscCompile legacyReferenceResolver directory args =
+        loggerProvider.LogDebug(">>> Entering fscCompile(legacyReferenceResolver={LegacyReferenceResolver},directory={Directory},args={Args})", legacyReferenceResolver, directory, args)
         // in-proc compiler still prints banner to console, so need this to capture it
         let origOut = Console.Out
         let origError = Console.Error
         let sw = new StringWriter()
+        loggerProvider.LogDebug("fscCompile(legacyReferenceResolver={LegacyReferenceResolver},directory={Directory},args={Args}): sw → {Sw}", legacyReferenceResolver, directory, args, sw)
         Console.SetOut(sw)
         let ew = new StringWriter()
+        loggerProvider.LogDebug("fscCompile(legacyReferenceResolver={LegacyReferenceResolver},directory={Directory},args={Args}): ew → {Ew}", legacyReferenceResolver, directory, args, ew)
         Console.SetError(ew)
 
+        loggerProvider.LogDebug("<<< Exiting fscCompile(legacyReferenceResolver={LegacyReferenceResolver},directory={Directory},args={Args})", legacyReferenceResolver, directory, args)
         try
             try
                 Directory.SetCurrentDirectory directory
                 let exitCode, output = FscCompiler(legacyReferenceResolver).Compile(args)
 
                 let consoleOut =
+                    loggerProvider.LogDebug(">>> Entering consoleOut()")
                     sw.ToString().Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
 
                 let consoleError =
+                    loggerProvider.LogDebug(">>> Entering consoleError()")
                     ew.ToString().Split([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)
 
                 exitCode, [| yield! consoleOut; yield! output |], consoleError

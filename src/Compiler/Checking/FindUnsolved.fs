@@ -14,6 +14,7 @@ open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TcGlobals
 open FSharp.Compiler.TypeRelations
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type env = | NoEnv
 
 /// The environment and collector
@@ -28,7 +29,9 @@ type cenv =
 
 /// Walk types, collecting type variables
 let accTy cenv _env (mFallback: range) ty =
+    capturingLogger.LogDebug(">>> Entering accTy(cenv={Cenv},_env={_env},mFallback={MFallback})", cenv, _env, mFallback)
     let normalizedTy = tryNormalizeMeasureInType cenv.g ty
+    capturingLogger.LogDebug("<<< Exiting accTy(cenv={Cenv},_env={_env},mFallback={MFallback})", cenv, _env, mFallback)
     (freeInType CollectTyparsNoCaching normalizedTy).FreeTypars |> Zset.iter (fun tp ->
         if (tp.Rigidity <> TyparRigidity.Rigid) then
             match mFallback with
@@ -38,13 +41,16 @@ let accTy cenv _env (mFallback: range) ty =
 
 /// Walk type arguments, collecting type variables
 let accTypeInst cenv env mFallback tyargs =
+    capturingLogger.LogDebug(">>> Entering accTypeInst(cenv={Cenv},env={Env},mFallback={MFallback},tyargs={Tyargs})", cenv, env, mFallback, tyargs)
     tyargs |> List.iter (accTy cenv env mFallback)
 
 /// Walk expressions, collecting type variables
 let rec accExpr (cenv: cenv) (env: env) expr =
+    capturingLogger.LogDebug(">>> Entering accExpr(cenv={Cenv})", cenv)
     cenv.stackGuard.Guard <| fun () ->
 
     let expr = stripExpr expr
+    capturingLogger.LogDebug("<<< Exiting accExpr(cenv={Cenv})", cenv)
     match expr with
     | Expr.Sequential (e1, e2, _, _) ->
         accExpr cenv env e1
@@ -87,6 +93,7 @@ let rec accExpr (cenv: cenv) (env: env) expr =
 
     | Expr.Lambda (_, _ctorThisValOpt, _baseValOpt, argvs, _body, m, bodyTy) ->
         let valReprInfo = ValReprInfo ([], [argvs |> List.map (fun _ -> ValReprInfo.unnamedTopArg1)], ValReprInfo.unnamedRetVal)
+        capturingLogger.LogDebug("accExpr(cenv={Cenv}): valReprInfo → {ValReprInfo}", cenv, valReprInfo)
         let ty = mkMultiLambdaTy cenv.g m argvs bodyTy
         accLambdas cenv env valReprInfo expr ty
 
@@ -263,14 +270,18 @@ and accBinds cenv env binds =
 
 /// Walk a record field of a type constructor, collecting type variables
 let accTyconRecdField cenv env _tycon (rfield:RecdField) =
+    capturingLogger.LogDebug(">>> Entering accTyconRecdField(cenv={Cenv},env={Env},_tycon={_tycon},rfield={Rfield})", cenv, env, _tycon, rfield)
     accAttribs cenv env rfield.PropertyAttribs
+    capturingLogger.LogDebug("<<< Exiting accTyconRecdField(cenv={Cenv},env={Env},_tycon={_tycon},rfield={Rfield})", cenv, env, _tycon, rfield)
     accAttribs cenv env rfield.FieldAttribs
 
 /// Walk a type constructor, collecting type variables
 let accTycon cenv env (tycon:Tycon) =
+    capturingLogger.LogDebug(">>> Entering accTycon(cenv={Cenv},env={Env},tycon={Tycon})", cenv, env, tycon)
     accAttribs cenv env tycon.Attribs
     abstractSlotValsOfTycons [tycon] |> List.iter (accVal cenv env)
     tycon.AllFieldsArray |> Array.iter (accTyconRecdField cenv env tycon)
+    capturingLogger.LogDebug("<<< Exiting accTycon(cenv={Cenv},env={Env},tycon={Tycon})", cenv, env, tycon)
     if tycon.IsUnionTycon then                             (* This covers finite unions. *)
       tycon.UnionCasesArray |> Array.iter (fun uc ->
           accAttribs cenv env uc.Attribs
@@ -278,10 +289,12 @@ let accTycon cenv env (tycon:Tycon) =
 
 /// Walk a list of type constructors, collecting type variables
 let accTycons cenv env tycons =
+    capturingLogger.LogDebug(">>> Entering accTycons(cenv={Cenv},env={Env},tycons={Tycons})", cenv, env, tycons)
     List.iter (accTycon cenv env) tycons
 
 /// Walk a list of module or namespace definitions, collecting type variables
 let rec accModuleOrNamespaceDefs cenv env defs =
+    capturingLogger.LogDebug(">>> Entering accModuleOrNamespaceDefs(cenv={Cenv},env={Env},defs={Defs})", cenv, env, defs)
     List.iter (accModuleOrNamespaceDef cenv env) defs
 
 /// Walk a module or namespace definition, collecting type variables
@@ -310,11 +323,18 @@ and accModuleOrNamespaceBind cenv env x =
 
 /// Find all unsolved inference variables after type inference for an entire file
 let UnsolvedTyparsOfModuleDef g amap denv mdef extraAttribs =
+    capturingLogger.LogDebug(">>> Entering UnsolvedTyparsOfModuleDef(g={G},amap={Amap},denv={Denv},mdef={Mdef},extraAttribs={ExtraAttribs})", g, amap, denv, mdef, extraAttribs)
     let cenv =
+        capturingLogger.LogDebug(">>> Entering cenv()")
         { g =g
           amap=amap
           denv=denv
           unsolved = []
+          capturingLogger.LogDebug("cenv(): stackGuard → {StackGuard}", stackGuard)
+          capturingLogger.LogDebug("cenv(): denv → {Denv}", denv)
+          capturingLogger.LogDebug("cenv(): amap → {Amap}", amap)
+          capturingLogger.LogDebug("cenv(): unsolved → {Unsolved}", unsolved)
+          capturingLogger.LogDebug("<<< Exiting cenv()")
           stackGuard = StackGuard("UnsolvedTyparsOfModuleDef") }
     accModuleOrNamespaceDef cenv NoEnv mdef
     accAttribs cenv NoEnv extraAttribs

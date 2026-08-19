@@ -4,6 +4,7 @@ Imports System
 Imports System.Diagnostics
 Imports Microsoft.VisualStudio.Editors.Common
 Imports Microsoft.VisualStudio.Editors.Interop
+Imports Microsoft.Extensions.Logging
 
 'NOTE: To test property pages under different SKUs, use the PDSku and PDSubSku
 '  switches (see common\switches.vb).
@@ -13,6 +14,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     'Class retries SKU info from the shell to make available
     ' within our assembly
     Public NotInheritable Class VSProductSKU
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Shared m_ProductSKU As VSASKUEdition = VSASKUEdition.None
         Private Shared m_ProductSubSKU As VSASubSKUEdition = VSASubSKUEdition.None
@@ -187,11 +189,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Private Shared Sub EnsureInited()
+			_logger.LogDebug(">>> Entering EnsureInited()")
             If m_ProductSKU = VSASKUEdition.None Then
                 If Utils.VBPackageInstance IsNot Nothing Then
                     Init(DirectCast(Utils.VBPackageInstance, IServiceProvider))
                 End If
             End If
+			_logger.LogDebug("<<< Exiting EnsureInited()")
         End Sub
 
 

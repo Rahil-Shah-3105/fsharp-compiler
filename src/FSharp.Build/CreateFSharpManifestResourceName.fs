@@ -5,7 +5,9 @@ namespace FSharp.Build
 open System
 open System.IO
 open Microsoft.Build.Tasks
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 type CreateFSharpManifestResourceName public () =
     inherit CreateCSharpManifestResourceName()
 
@@ -29,17 +31,22 @@ type CreateFSharpManifestResourceName public () =
         //     SubDir\abc.resx --> SubDir.abc.resources
 
         let fileName, linkFileName, rootNamespace =
+            LogRiteLogging._logger.LogDebug(">>> Entering fileName(rootNamespace={RootNamespace})", rootNamespace)
             match this.UseStandardResourceNames with
+                LogRiteLogging._logger.LogDebug("<<< Exiting fileName(rootNamespace={RootNamespace})", rootNamespace)
             | true -> fileName, linkFileName, rootNamespace
             | false -> fileName, linkFileName, ""
 
         let embeddedFileName =
+            LogRiteLogging._logger.LogDebug(">>> Entering embeddedFileName()")
             match linkFileName with
+                LogRiteLogging._logger.LogDebug("<<< Exiting embeddedFileName()")
             | null -> fileName
             | _ -> linkFileName
 
         // since we do not support resources dependent on a form, we always pass null for a binary stream
         let cSharpResult =
+            LogRiteLogging._logger.LogDebug(">>> Entering cSharpResult()")
             base.CreateManifestName(fileName, linkFileName, rootNamespace, dependentUponFileName, null)
         // Workaround that makes us keep .resources extension on both 3.5 and 3.5SP1
         // 3.5 stripped ".resources", 3.5 SP1 does not. We should do 3.5SP1  thing

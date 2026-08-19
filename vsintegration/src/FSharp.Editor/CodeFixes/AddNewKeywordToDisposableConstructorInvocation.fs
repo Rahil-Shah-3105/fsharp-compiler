@@ -13,6 +13,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddNewKeyword); Shared>]
 type internal AddNewKeywordCodeFixProvider() =
     inherit CodeFixProvider()
@@ -28,13 +29,17 @@ type internal AddNewKeywordCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseFileResults = context.Document.GetFSharpParseResultsAsync(nameof AddNewKeywordCodeFixProvider)
 
                 let getSourceLineStr line =
+                    _logBlock.LogDebug(">>> Entering getSourceLineStr(line={Line})", line)
                     sourceText.Lines[Line.toZ line].ToString()
 
                 let range =
+                    _logBlock.LogDebug(">>> Entering range()")
                     RoslynHelpers.TextSpanToFSharpRange(context.Document.FilePath, context.Span, sourceText)
 
                 // Constructor arg
@@ -42,6 +47,7 @@ type internal AddNewKeywordCodeFixProvider() =
                 // Constructor<TypeArg> arg
                 // Qualified.Constructor<TypeArg> arg
                 let matchingApp path node =
+                    _logBlock.LogDebug(">>> Entering matchingApp(path={Path},node={Node})", path, node)
                     let (|TargetTy|_|) expr =
                         match expr with
                         | SynExpr.Ident id -> Some(SynType.LongIdent(SynLongIdent([ id ], [], [])))
@@ -62,6 +68,7 @@ type internal AddNewKeywordCodeFixProvider() =
                             Some(
                                 SynType.App(SynType.LongIdent longDotId, Some lessRange, typeArgs, commaRanges, greaterRange, false, range)
                             )
+                        _logBlock.LogDebug("<<< Exiting matchingApp(path={Path},node={Node})", path, node)
                         | _ -> None
 
                     match node with
@@ -76,13 +83,18 @@ type internal AddNewKeywordCodeFixProvider() =
                 | Some(targetTy, argExpr, path) ->
                     // Adding `new` may require additional parentheses: https://github.com/dotnet/fsharp/issues/15622
                     let needsParens =
+                        _logBlock.LogDebug(">>> Entering needsParens()")
                         let newExpr = SynExpr.New(false, targetTy, argExpr, range)
 
+                        _logBlock.LogDebug("<<< Exiting needsParens()")
                         argExpr
+                        _logBlock.LogDebug("needsParens(): newExpr → {NewExpr}", newExpr)
                         |> SynExpr.shouldBeParenthesizedInContext getSourceLineStr (SyntaxNode.SynExpr newExpr :: path)
 
                     let newText =
+                        _logBlock.LogDebug(">>> Entering newText()")
                         let targetTyText =
+                            _logBlock.LogDebug(">>> Entering targetTyText()")
                             sourceText.ToString(RoslynHelpers.FSharpRangeToTextSpan(sourceText, targetTy.Range))
 
                         // Constructor namedArg  → new Constructor(namedArg)
@@ -92,7 +104,9 @@ type internal AddNewKeywordCodeFixProvider() =
                         // Constructor           → new Constructor
                         // ····indentedArg         ····(indentedArg)
                         let textBetween =
+                            _logBlock.LogDebug(">>> Entering textBetween()")
                             let range =
+                                _logBlock.LogDebug(">>> Entering range()")
                                 Range.mkRange context.Document.FilePath targetTy.Range.End argExpr.Range.Start
 
                             if needsParens && range.StartLine = range.EndLine then
@@ -101,7 +115,9 @@ type internal AddNewKeywordCodeFixProvider() =
                                 sourceText.ToString(RoslynHelpers.FSharpRangeToTextSpan(sourceText, range))
 
                         let argExprText =
+                            _logBlock.LogDebug(">>> Entering argExprText()")
                             let originalArgText =
+                                _logBlock.LogDebug(">>> Entering originalArgText()")
                                 sourceText.ToString(RoslynHelpers.FSharpRangeToTextSpan(sourceText, argExpr.Range))
 
                             if needsParens then

@@ -15,6 +15,7 @@ open FSharp.Compiler.TcGlobals
 open FSharp.Compiler.AbstractIL.IL
 open FSharp.Compiler.AbstractIL.ILX.Types
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // ============================================================================
 // Architecture: Two-axis classification model
 //
@@ -52,7 +53,9 @@ type DataAccess =
 
 /// Compute the access strategy from the per-call-site flag and per-union helpers setting.
 let computeDataAccess (avoidHelpers: bool) (cuspec: IlxUnionSpec) =
+    capturingLogger.LogDebug(">>> Entering computeDataAccess(avoidHelpers={AvoidHelpers})", avoidHelpers)
     if avoidHelpers then
+        capturingLogger.LogDebug("<<< Exiting computeDataAccess(avoidHelpers={AvoidHelpers})", avoidHelpers)
         DataAccess.RawFields
     else
         match cuspec.HasHelpers with
@@ -92,10 +95,13 @@ type UnionLayout =
     | TaggedStructAllNullary of baseTy: ILType
 
 let baseTyOfUnionSpec (cuspec: IlxUnionSpec) =
+    capturingLogger.LogDebug(">>> Entering baseTyOfUnionSpec(cuspec={Cuspec})", cuspec)
     mkILNamedTy cuspec.Boxity cuspec.TypeRef cuspec.GenericArgs
 
 let mkMakerName (cuspec: IlxUnionSpec) nm =
+    capturingLogger.LogDebug(">>> Entering mkMakerName(cuspec={Cuspec})", cuspec)
     match cuspec.HasHelpers with
+        capturingLogger.LogDebug("<<< Exiting mkMakerName(cuspec={Cuspec})", cuspec)
     | SpecialFSharpListHelpers
     | SpecialFSharpOptionHelpers -> nm // Leave 'Some', 'None', 'Cons', 'Empty' as is
     | AllHelpers
@@ -114,7 +120,9 @@ let private classifyUnion baseTy (alts: IlxUnionCase[]) nullPermitted isList isS
     | _, n, false when n < 4 && not allNullary ->
         // Small ref union (2-3 cases, not all nullary): discriminate by isinst
         let nullAsTrueValueIdx =
+            capturingLogger.LogDebug(">>> Entering nullAsTrueValueIdx()")
             if
+            capturingLogger.LogDebug("<<< Exiting nullAsTrueValueIdx()")
                 nullPermitted
                 && alts |> Array.existsOne (fun alt -> alt.IsNullary)
                 && alts |> Array.exists (fun alt -> not alt.IsNullary)
@@ -130,24 +138,33 @@ let private classifyUnion baseTy (alts: IlxUnionCase[]) nullPermitted isList isS
         match isStruct, allNullary with
         | true, true -> UnionLayout.TaggedStructAllNullary baseTy
         | true, false -> UnionLayout.TaggedStruct baseTy
-        | false, true -> UnionLayout.TaggedRefAllNullary baseTy
+        | false, true ->
+          capturingLogger.LogDebug("<<< Exiting classifyUnion(baseTy={BaseTy},alts={Alts})", baseTy, alts)
+          UnionLayout.TaggedRefAllNullary baseTy
         | false, false -> UnionLayout.TaggedRef baseTy
 
 /// Classify from an IlxUnionSpec (used in IL instruction generation).
 let classifyFromSpec (cuspec: IlxUnionSpec) =
+    capturingLogger.LogDebug(">>> Entering classifyFromSpec(cuspec={Cuspec})", cuspec)
     let baseTy = baseTyOfUnionSpec cuspec
     let alts = cuspec.AlternativesArray
     let nullPermitted = cuspec.IsNullPermitted
     let isList = (cuspec.HasHelpers = IlxUnionHasHelpers.SpecialFSharpListHelpers)
+    capturingLogger.LogDebug("classifyFromSpec(cuspec={Cuspec}): isList → {IsList}", cuspec, isList)
     let isStruct = (cuspec.Boxity = ILBoxity.AsValue)
+    capturingLogger.LogDebug("<<< Exiting classifyFromSpec(cuspec={Cuspec})", cuspec)
+    capturingLogger.LogDebug("classifyFromSpec(cuspec={Cuspec}): isStruct → {IsStruct}", cuspec, isStruct)
     classifyUnion baseTy alts nullPermitted isList isStruct
 
 /// Classify from an ILTypeDef + IlxUnionInfo (used in type definition generation).
 let classifyFromDef (td: ILTypeDef) (cud: IlxUnionInfo) (baseTy: ILType) =
+    capturingLogger.LogDebug(">>> Entering classifyFromDef(td={Td})", td)
     let alts = cud.UnionCases
     let nullPermitted = cud.IsNullPermitted
     let isList = (cud.HasHelpers = IlxUnionHasHelpers.SpecialFSharpListHelpers)
+    capturingLogger.LogDebug("classifyFromDef(td={Td}): isList → {IsList}", td, isList)
     let isStruct = td.IsStruct
+    capturingLogger.LogDebug("<<< Exiting classifyFromDef(td={Td})", td)
     classifyUnion baseTy alts nullPermitted isList isStruct
 
 // ---- Exhaustive Active Patterns for UnionLayout ----
@@ -190,6 +207,8 @@ let inline (|CaseIsNull|CaseIsAllocated|) (layout, cidx) =
     | UnionLayout.TaggedRef _
     | UnionLayout.TaggedRefAllNullary _
     | UnionLayout.TaggedStruct _
+    capturingLogger.LogDebug(">>> Entering inline(nullnessCheckingEnabled={NullnessCheckingEnabled},g={G})", nullnessCheckingEnabled, g)
+    capturingLogger.LogDebug("<<< Exiting inline(cidx={Cidx})", cidx)
     | UnionLayout.TaggedStructAllNullary _ -> CaseIsAllocated
 
 /// Is this a value type (struct) or reference type layout?
@@ -211,6 +230,7 @@ let (|ValueTypeLayout|ReferenceTypeLayout|) layout =
 /// Does this non-nullary alternative fold to root class via fresh instances?
 /// Equivalent to the old RepresentAlternativeAsFreshInstancesOfRootClass.
 let caseFieldsOnRoot (layout: UnionLayout) (alt: IlxUnionCase) (alts: IlxUnionCase[]) =
+    capturingLogger.LogDebug(">>> Entering caseFieldsOnRoot(layout={Layout})", layout)
     not alt.IsNullary
     && (match layout with
         | UnionLayout.FSharpList _ -> alt.Name = ALT_NAME_CONS
@@ -221,12 +241,15 @@ let caseFieldsOnRoot (layout: UnionLayout) (alt: IlxUnionCase) (alts: IlxUnionCa
         | UnionLayout.TaggedRef _
         | UnionLayout.TaggedRefAllNullary _
         | UnionLayout.TaggedStruct _
+        capturingLogger.LogDebug("<<< Exiting caseFieldsOnRoot(layout={Layout})", layout)
         | UnionLayout.TaggedStructAllNullary _ -> false)
 
 /// Does this alternative optimize to root class (no nested type needed)?
 /// Equivalent to the old OptimizeAlternativeToRootClass.
 let caseRepresentedOnRoot (layout: UnionLayout) (alt: IlxUnionCase) (alts: IlxUnionCase[]) (cidx: int) =
+    capturingLogger.LogDebug(">>> Entering caseRepresentedOnRoot(layout={Layout})", layout)
     match layout with
+        capturingLogger.LogDebug("<<< Exiting caseRepresentedOnRoot(layout={Layout})", layout)
     | UnionLayout.FSharpList _
     | UnionLayout.SingleCaseRef _
     | UnionLayout.SingleCaseStruct _
@@ -245,8 +268,10 @@ let caseRepresentedOnRoot (layout: UnionLayout) (alt: IlxUnionCase) (alts: IlxUn
 /// Equivalent to the old MaintainPossiblyUniqueConstantFieldForAlternative.
 /// Only for nullary cases on reference types that are not null-represented.
 let needsSingletonField (layout: UnionLayout) (alt: IlxUnionCase) (cidx: int) =
+    capturingLogger.LogDebug(">>> Entering needsSingletonField(layout={Layout})", layout)
     alt.IsNullary
     && match layout, cidx with
+       capturingLogger.LogDebug("<<< Exiting needsSingletonField(layout={Layout})", layout)
        | CaseIsNull -> false
        | _ ->
            match layout with
@@ -254,12 +279,16 @@ let needsSingletonField (layout: UnionLayout) (alt: IlxUnionCase) (cidx: int) =
            | ValueTypeLayout -> false
 
 let tyForAltIdxWith (layout: UnionLayout) (baseTy: ILType) (cuspec: IlxUnionSpec) (alt: IlxUnionCase) cidx =
+    capturingLogger.LogDebug(">>> Entering tyForAltIdxWith(layout={Layout})", layout)
     if caseRepresentedOnRoot layout alt cuspec.AlternativesArray cidx then
+        capturingLogger.LogDebug("<<< Exiting tyForAltIdxWith(layout={Layout})", layout)
         baseTy
     else
         let isList = (cuspec.HasHelpers = IlxUnionHasHelpers.SpecialFSharpListHelpers)
+        capturingLogger.LogDebug("tyForAltIdxWith(layout={Layout}): isList → {IsList}", layout, isList)
         let altName = alt.Name
         let nm = if alt.IsNullary || isList then "_" + altName else altName
+        capturingLogger.LogDebug("tyForAltIdxWith(layout={Layout}): nm → {Nm}", layout, nm)
         mkILNamedTy cuspec.Boxity (mkILTyRefInTyRef (mkCasesTypeRef cuspec, nm)) cuspec.GenericArgs
 
 let tyForAltIdx cuspec (alt: IlxUnionCase) cidx =
@@ -278,7 +307,9 @@ type CaseStorage =
     | InNestedType of nestedType: ILType
 
 let classifyCaseStorage (layout: UnionLayout) (cuspec: IlxUnionSpec) (cidx: int) (alt: IlxUnionCase) =
+    capturingLogger.LogDebug(">>> Entering classifyCaseStorage(layout={Layout})", layout)
     match layout, cidx with
+        capturingLogger.LogDebug("<<< Exiting classifyCaseStorage(layout={Layout})", layout)
     | CaseIsNull -> CaseStorage.Null
     | _ ->
         if caseRepresentedOnRoot layout alt cuspec.AlternativesArray cidx then
@@ -299,55 +330,72 @@ let tagPropertyName = "Tag"
 
 /// Adjust field names for F# list type (Head→HeadOrDefault, Tail→TailOrNull).
 let adjustFieldNameForList nm =
+    capturingLogger.LogDebug(">>> Entering adjustFieldNameForList(nm={Nm})", nm)
     match nm with
+        capturingLogger.LogDebug("<<< Exiting adjustFieldNameForList(nm={Nm})", nm)
     | "Head" -> "HeadOrDefault"
     | "Tail" -> "TailOrNull"
     | _ -> nm
 
 let mkUnionCaseFieldId (fdef: IlxUnionCaseField) =
+    capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldId(fdef={Fdef})", fdef)
     // Use the lower case name of a field or constructor as the field/parameter name if it differs from the uppercase name
+    capturingLogger.LogDebug("<<< Exiting mkUnionCaseFieldId(fdef={Fdef})", fdef)
     fdef.LowerName, fdef.Type
 
 /// Is nullness checking enabled in the compiler settings?
 let inline nullnessCheckingEnabled (g: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering inline(getFieldsNullability={GetFieldsNullability},g={G},ilf={Ilf})", getFieldsNullability, g, ilf)
+    capturingLogger.LogDebug("<<< Exiting inline(getFieldsNullability={GetFieldsNullability},g={G},ilf={Ilf})", getFieldsNullability, g, ilf)
     g.checkNullness && g.langFeatureNullness
 
 let inline getFieldsNullability (g: TcGlobals) (ilf: ILFieldDef) =
     if g.checkNullness then
+        capturingLogger.LogDebug("<<< Exiting inline(getFieldsNullability={GetFieldsNullability},g={G},ilf={Ilf})", getFieldsNullability, g, ilf)
         ilf.CustomAttrs.AsArray()
         |> Array.tryFind (IsILAttrib g.attrib_NullableAttribute)
     else
         None
 
 let mkUnionCaseFieldIdAndAttrs g fdef =
+    capturingLogger.LogDebug(">>> Entering mkUnionCaseFieldIdAndAttrs(g={G},fdef={Fdef})", g, fdef)
     let nm, t = mkUnionCaseFieldId fdef
     let attrs = getFieldsNullability g fdef.ILField
+    capturingLogger.LogDebug("<<< Exiting mkUnionCaseFieldIdAndAttrs(g={G},fdef={Fdef})", g, fdef)
     nm, t, attrs |> Option.toList
 
 let refToFieldInTy ty (nm, fldTy) = mkILFieldSpecInTy (ty, nm, fldTy)
 
 let formalTypeArgs (baseTy: ILType) =
+    capturingLogger.LogDebug(">>> Entering formalTypeArgs(baseTy={BaseTy})", baseTy)
     List.mapi (fun i _ -> mkILTyvarTy (uint16 i)) baseTy.GenericArgs
 
 let constFieldName nm = "_unique_" + nm
 
 let constFormalFieldTy (baseTy: ILType) =
+    capturingLogger.LogDebug(">>> Entering constFormalFieldTy(baseTy={BaseTy})", baseTy)
     mkILNamedTy baseTy.Boxity baseTy.TypeRef (formalTypeArgs baseTy)
 
 let mkConstFieldSpecFromId (baseTy: ILType) constFieldId = refToFieldInTy baseTy constFieldId
 
 let mkConstFieldSpec nm (baseTy: ILType) =
+    capturingLogger.LogDebug(">>> Entering mkConstFieldSpec(nm={Nm},baseTy={BaseTy})", nm, baseTy)
     mkConstFieldSpecFromId baseTy (constFieldName nm, constFormalFieldTy baseTy)
 
 let tyForAlt (cuspec: IlxUnionSpec) (alt: IlxUnionCase) =
+    capturingLogger.LogDebug(">>> Entering tyForAlt(cuspec={Cuspec})", cuspec)
     let cidx =
+        capturingLogger.LogDebug(">>> Entering cidx()")
         cuspec.AlternativesArray
-        |> Array.tryFindIndex (fun (a: IlxUnionCase) -> a.Name = alt.Name)
+        |> Array.tryFindIndex (fun (a: IlxUnionCase) ->
+          capturingLogger.LogDebug("<<< Exiting cidx()")
+          a.Name = alt.Name)
         |> Option.defaultWith (fun () -> failwith $"tyForAlt: case '{alt.Name}' not in union spec")
 
     tyForAltIdx cuspec alt cidx
 
 let GetILTypeForAlternative cuspec alt =
+    capturingLogger.LogDebug(">>> Entering GetILTypeForAlternative(cuspec={Cuspec},alt={Alt})", cuspec, alt)
     tyForAlt cuspec (cuspec.Alternative alt)
 
 let mkTagFieldType (ilg: ILGlobals) = ilg.typ_Int32
@@ -355,8 +403,10 @@ let mkTagFieldType (ilg: ILGlobals) = ilg.typ_Int32
 let mkTagFieldId ilg = "_tag", mkTagFieldType ilg
 
 let altOfUnionSpec (cuspec: IlxUnionSpec) cidx =
+    capturingLogger.LogDebug(">>> Entering altOfUnionSpec(cuspec={Cuspec})", cuspec)
     let alts = cuspec.AlternativesArray
 
+    capturingLogger.LogDebug("<<< Exiting altOfUnionSpec(cuspec={Cuspec})", cuspec)
     if cidx < 0 || cidx >= alts.Length then
         failwith $"alternative {cidx} not found (union has {alts.Length} cases)"
     else
@@ -377,8 +427,14 @@ let resolveCaseWith (layout: UnionLayout) (baseTy: ILType) (cuspec: IlxUnionSpec
     let alt = altOfUnionSpec cuspec cidx
 
     {
+    capturingLogger.LogDebug(">>> Entering resolveCaseWith(layout={Layout})", layout)
+    capturingLogger.LogDebug("resolveCaseWith(layout={Layout}): Index → {Index}", layout, Index)
+    capturingLogger.LogDebug("resolveCaseWith(layout={Layout}): Case → {Case}", layout, Case)
+    capturingLogger.LogDebug("resolveCaseWith(layout={Layout}): CaseType → {CaseType}", layout, CaseType)
         Index = cidx
+        capturingLogger.LogDebug("<<< Exiting resolveCaseWith(layout={Layout})", layout)
         Case = alt
         CaseType = tyForAltIdxWith layout baseTy cuspec alt cidx
+        capturingLogger.LogDebug("resolveCaseWith(layout={Layout}): CaseName → {CaseName}", layout, CaseName)
         CaseName = alt.Name
     }

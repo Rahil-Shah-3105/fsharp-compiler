@@ -5,10 +5,13 @@ namespace Microsoft.VisualStudio.FSharp.Editor.Hints
 open Microsoft.VisualStudio.FSharp.Editor
 open Hints
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module OptionParser =
 
     let inline getHintKinds options =
+        _logBlock.LogDebug(">>> Entering inline(getHintKinds={GetHintKinds},options={Options})", getHintKinds, options)
         Set
+        _logBlock.LogDebug("<<< Exiting inline(getHintKinds={GetHintKinds},options={Options})", getHintKinds, options)
             [
                 if options.IsInlayTypeHintsEnabled then
                     HintKind.TypeHint

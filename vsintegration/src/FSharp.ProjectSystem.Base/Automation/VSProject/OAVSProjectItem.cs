@@ -25,11 +25,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAVSProjectItem : VSProjectItem
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private FileNode fileNode;
 
         internal OAVSProjectItem(FileNode fileNode)
         {
+			Scope.LogDebug(">>> Entering OAVSProjectItem(fileNode={FileNode})", fileNode);
             this.FileNode = fileNode;
+			Scope.LogDebug("OAVSProjectItem(fileNode={FileNode}): this.FileNode → {Arg1}", fileNode, this.FileNode);
+			Scope.LogDebug("<<< Exiting OAVSProjectItem(fileNode={FileNode})", fileNode);
         }
 
         public virtual Project ContainingProject
@@ -49,6 +53,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         public virtual void RunCustomTool()
         {
+		Scope.LogDebug(">>> Entering RunCustomTool()");
+		Scope.LogDebug("<<< Exiting RunCustomTool()");
         }
 
         public FileNode FileNode

@@ -20,6 +20,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type SemanticClassificationType =
     | ReferenceType = 0
     | ValueType = 1
@@ -71,40 +72,52 @@ module TcResolutionsExtensions =
         (cnr.Item, cnr.ItemOccurrence, cnr.DisplayEnv, cnr.NameResolutionEnv, cnr.AccessorDomain, cnr.Range)
 
     let isDisposableTy g amap (ty: TType) =
+        capturingLogger.LogDebug(">>> Entering isDisposableTy(g={G},amap={Amap},ty={Ty})", g, amap, ty)
         not (typeEquiv g ty g.system_IDisposable_ty)
         && protectAssemblyExplorationNoReraise false false (fun () ->
+            capturingLogger.LogDebug("<<< Exiting isDisposableTy(g={G},amap={Amap},ty={Ty})", g, amap, ty)
             ExistsHeadTypeInEntireHierarchy g amap range0 ty g.tcref_System_IDisposable)
 
     let isDiscard (str: string) = str.StartsWithOrdinal("_")
 
     let isValRefDisposable g amap (vref: ValRef) =
+        capturingLogger.LogDebug(">>> Entering isValRefDisposable(g={G},amap={Amap},vref={Vref})", g, amap, vref)
         not (isDiscard vref.DisplayName)
         &&
         // For values, we actually do want to color things if they literally are IDisposables
         protectAssemblyExplorationNoReraise false false (fun () ->
+            capturingLogger.LogDebug("<<< Exiting isValRefDisposable(g={G},amap={Amap},vref={Vref})", g, amap, vref)
             ExistsHeadTypeInEntireHierarchy g amap range0 vref.Type g.tcref_System_IDisposable)
 
     let isStructTyconRef g (tcref: TyconRef) =
+        capturingLogger.LogDebug(">>> Entering isStructTyconRef(g={G},tcref={Tcref})", g, tcref)
         let ty = generalizedTyconRef g tcref
         let underlyingTy = stripTyEqnsAndMeasureEqns g ty
+        capturingLogger.LogDebug("<<< Exiting isStructTyconRef(g={G},tcref={Tcref})", g, tcref)
         isStructTy g underlyingTy
 
     let isValRefMutable g (vref: ValRef) =
+        capturingLogger.LogDebug(">>> Entering isValRefMutable(g={G},vref={Vref})", g, vref)
         // Mutable values, ref cells, and non-inref byrefs are mutable.
         // Exclude CtorThisVal: the compiler wraps recursive object self-references
         // (`as this`, `let rec` self-refs) in a ref cell for initialization, but the
         // user-visible binding is immutable. Mirrors FSharpMemberOrFunctionOrValue.IsMutable
         // in src/Compiler/Symbols/Symbols.fs.
+        capturingLogger.LogDebug("<<< Exiting isValRefMutable(g={G},vref={Vref})", g, vref)
         vref.IsMutable
         || (not vref.IsCtorThisVal && isRefCellTy g vref.Type)
         || (isByrefTy g vref.Type && not (isInByrefTy g vref.Type))
 
     let isRecdFieldMutable g (rfinfo: RecdFieldInfo) =
+        capturingLogger.LogDebug(">>> Entering isRecdFieldMutable(g={G},rfinfo={Rfinfo})", g, rfinfo)
         (rfinfo.RecdField.IsMutable && rfinfo.LiteralValue.IsNone)
+        capturingLogger.LogDebug("<<< Exiting isRecdFieldMutable(g={G},rfinfo={Rfinfo})", g, rfinfo)
         || isRefCellTy g rfinfo.RecdField.FormalType
 
     let reprToClassificationType g repr tcref =
+        capturingLogger.LogDebug(">>> Entering reprToClassificationType(g={G},repr={Repr},tcref={Tcref})", g, repr, tcref)
         match repr with
+            capturingLogger.LogDebug("<<< Exiting reprToClassificationType(g={G},repr={Repr},tcref={Tcref})", g, repr, tcref)
         | TFSharpTyconRepr om ->
             match om.fsobjmodel_kind with
             | TFSharpUnion

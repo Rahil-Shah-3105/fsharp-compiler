@@ -14,6 +14,7 @@ open Microsoft.CodeAnalysis.Text
 open Microsoft.CodeAnalysis.Classification
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Completion
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal HashCompletion =
     {
         DirectiveRegex: Regex
@@ -37,27 +38,34 @@ type internal HashDirectiveCompletionProvider
     let NetworkPath = "\\\\"
 
     let commitRules =
+        _logBlock.LogDebug(">>> Entering commitRules()")
         ImmutableArray.Create(CharacterSetModificationRule.Create(CharacterSetModificationKind.Replace, '"', '\\', ',', '/'))
 
     let rules = CompletionItemRules.Create(commitCharacterRules = commitRules)
 
     let getQuotedPathStart (text: SourceText, position: int, quotedPathGroup: Group) =
+        _logBlock.LogDebug(">>> Entering getQuotedPathStart(text={Text},position={Position},quotedPathGroup={QuotedPathGroup})", text, position, quotedPathGroup)
         text.Lines.GetLineFromPosition(position).Start + quotedPathGroup.Index
 
     let getPathThroughLastSlash (text: SourceText, position: int, quotedPathGroup: Group) =
+        _logBlock.LogDebug(">>> Entering getPathThroughLastSlash(text={Text},position={Position},quotedPathGroup={QuotedPathGroup})", text, position, quotedPathGroup)
         PathCompletionUtilities.GetPathThroughLastSlash(
             quotedPathGroup.Value,
             getQuotedPathStart (text, position, quotedPathGroup),
+            _logBlock.LogDebug("<<< Exiting getPathThroughLastSlash(text={Text},position={Position},quotedPathGroup={QuotedPathGroup})", text, position, quotedPathGroup)
             position
         )
 
     let getFileGlyph (extension: string) =
+        _logBlock.LogDebug(">>> Entering getFileGlyph(extension={Extension})", extension)
         match extension with
+            _logBlock.LogDebug("<<< Exiting getFileGlyph(extension={Extension})", extension)
         | ".exe"
         | ".dll" -> Some Glyph.Assembly
         | _ -> None
 
     let includeDirectiveCleanRegex =
+        _logBlock.LogDebug(">>> Entering includeDirectiveCleanRegex()")
         Regex("""#I\s+(@?"*(?<literal>[^"]*)"?)""", RegexOptions.Compiled ||| RegexOptions.ExplicitCapture)
 
     let getClassifiedSpans (text: SourceText, position: int) : ResizeArray<ClassifiedSpan> =
@@ -162,7 +170,9 @@ type internal HashDirectiveCompletionProvider
             do! Option.guard (not (isNull snapshot))
 
             let extraSearchPaths =
+                _logBlock.LogDebug(">>> Entering extraSearchPaths()")
                 if completion.UseIncludeDirectives then
+                    _logBlock.LogDebug("<<< Exiting extraSearchPaths()")
                     getIncludeDirectives (text, position)
                 else
                     []
@@ -171,6 +181,7 @@ type internal HashDirectiveCompletionProvider
             let searchPaths = defaultSearchPath :: extraSearchPaths
 
             let helper =
+                _logBlock.LogDebug(">>> Entering helper()")
                 FSharpFileSystemCompletionHelper(
                     Glyph.OpenFolder,
                     completion.AllowableExtensions
@@ -179,6 +190,7 @@ type internal HashDirectiveCompletionProvider
                     Seq.toImmutableArray searchPaths,
                     null,
                     completion.AllowableExtensions |> Seq.toImmutableArray,
+                    _logBlock.LogDebug("<<< Exiting helper()")
                     rules
                 )
 

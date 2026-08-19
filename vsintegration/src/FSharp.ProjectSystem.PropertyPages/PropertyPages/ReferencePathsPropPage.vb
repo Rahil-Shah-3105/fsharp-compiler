@@ -12,10 +12,12 @@ Imports Microsoft.VisualStudio.Editors
 Imports Microsoft.VisualStudio.Editors.Common
 Imports VB = Microsoft.VisualBasic
 Imports VSLangProj80
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
     Friend Class ReferencePathsPropPage
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits UserControl
         Inherits PropPageUserControlBase
 
@@ -36,6 +38,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 #Region " Windows Form Designer generated code "
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
@@ -43,9 +46,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             'Add any initialization after the InitializeComponent() call
             Me.MinimumSize = Me.Size
+			_logger.LogDebug("New(): Me.MinimumSize → {Arg0}", Me.MinimumSize)
             
             ' Recalculate all images for the button from the default image we put in the resource file
             MoveUpImageOriginal = Me.MoveUp.Image
+			_logger.LogDebug("New(): MoveUpImageOriginal → {MoveUpImageOriginal}", MoveUpImageOriginal)
+			_logger.LogDebug("New(): MoveDownImageOriginal → {MoveDownImageOriginal}", MoveDownImageOriginal)
+			_logger.LogDebug("New(): RemoveFolderImageOriginal → {RemoveFolderImageOriginal}", RemoveFolderImageOriginal)
             MoveDownImageOriginal = Me.MoveDown.Image
             RemoveFolderImageOriginal = Me.RemoveFolder.Image
 
@@ -56,10 +63,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             EnableReferencePathGroup()
 
             AddHandler SystemEvents.UserPreferenceChanged, AddressOf Me.SystemEvents_UserPreferenceChanged
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         'Form overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
@@ -67,6 +76,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 RemoveHandler SystemEvents.UserPreferenceChanged, AddressOf Me.SystemEvents_UserPreferenceChanged
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
         'Required by the Windows Form Designer
@@ -275,15 +285,21 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   selected configuration, it is called again. 
         ''' </remarks>
         Protected Overrides Sub PostInitPage()
+			_logger.LogDebug(">>> Entering PostInitPage()")
             MyBase.PostInitPage()
             EnableReferencePathGroup()
+			_logger.LogDebug("<<< Exiting PostInitPage()")
         End Sub
 
         Private Function IsValidFolderPath(ByRef Dir As String) As Boolean
+			_logger.LogDebug(">>> Entering IsValidFolderPath(Dir={Dir})", Dir)
+			_logger.LogDebug("<<< Exiting IsValidFolderPath(Dir={Dir})", Dir)
             Return System.IO.Directory.Exists(Dir)
         End Function
 
         Private Sub AddFolder_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles AddFolder.Click
+			_logger.LogDebug(">>> Entering AddFolder_Click(sender={Sender},e={E})", sender, e)
+			_logger.LogDebug("AddFolder_Click(sender={Sender},e={E}): FolderText → {FolderText}", sender, e, FolderText)
             Dim FolderText As String = GetCurrentFolderPathAbsolute()
             If Len(FolderText) > 0 AndAlso ReferencePath.FindStringExact(FolderText) = -1 Then
                 If IsValidFolderPath(FolderText) Then
@@ -293,9 +309,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     ShowErrorMessage(SR.GetString(SR.PPG_InvalidFolderPath))
                 End If
             End If
+			_logger.LogDebug("<<< Exiting AddFolder_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub UpdateFolder_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles UpdateFolder.Click
+			_logger.LogDebug(">>> Entering UpdateFolder_Click(sender={Sender},e={E})", sender, e)
+			_logger.LogDebug("UpdateFolder_Click(sender={Sender},e={E}): FolderText → {FolderText}", sender, e, FolderText)
             Dim FolderText As String = GetCurrentFolderPathAbsolute()
             Dim index As Integer = Me.ReferencePath.SelectedIndex
 
@@ -304,18 +323,23 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Me.ReferencePath.Items(index) = FolderText
                     SetDirty(VsProjPropId.VBPROJPROPID_ReferencePath)
                     UpdateFolder.Enabled = False
+					_logger.LogDebug("UpdateFolder_Click(sender={Sender},e={E}): UpdateFolder.Enabled → {Arg2}", sender, e, UpdateFolder.Enabled)
                 Else
                     ShowErrorMessage(SR.GetString(SR.PPG_InvalidFolderPath))
                 End If
             End If
+			_logger.LogDebug("<<< Exiting UpdateFolder_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub RemoveFolder_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles RemoveFolder.Click
+			_logger.LogDebug(">>> Entering RemoveFolder_Click(sender={Sender},e={E})", sender, e)
             '
             RemoveCurrentPath()
+			_logger.LogDebug("<<< Exiting RemoveFolder_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub RemoveCurrentPath()
+			_logger.LogDebug(">>> Entering RemoveCurrentPath()")
             Dim SelectedIndex As Integer = ReferencePath.SelectedIndex
 
             If SelectedIndex >= 0 Then
@@ -324,9 +348,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ReferencePath.EndUpdate()
                 SetDirty(VsProjPropId.VBPROJPROPID_ReferencePath)
             End If
+			_logger.LogDebug("<<< Exiting RemoveCurrentPath()")
         End Sub
 
         Private Sub MoveUp_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles MoveUp.Click
+			_logger.LogDebug(">>> Entering MoveUp_Click(sender={Sender},e={E})", sender, e)
             '
             Dim SelectedIndex As Integer = ReferencePath.SelectedIndex
             Dim SelectedItem As Object = ReferencePath.SelectedItem
@@ -338,14 +364,17 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ReferencePath.Items.Insert(SelectedIndex - 1, SelectedItem)
                 'Change selection
                 ReferencePath.SelectedIndex = SelectedIndex - 1
+				_logger.LogDebug("MoveUp_Click(sender={Sender},e={E}): ReferencePath.SelectedIndex → {Arg2}", sender, e, ReferencePath.SelectedIndex)
                 'Remove old copy
                 ReferencePath.Items.RemoveAt(SelectedIndex + 1) 'add 1 because of insertion
                 ReferencePath.EndUpdate()
                 SetDirty(VsProjPropId.VBPROJPROPID_ReferencePath)
             End If
+			_logger.LogDebug("<<< Exiting MoveUp_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub MoveDown_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles MoveDown.Click
+			_logger.LogDebug(">>> Entering MoveDown_Click(sender={Sender},e={E})", sender, e)
             '
             Dim SelectedIndex As Integer = ReferencePath.SelectedIndex
             Dim SelectedItem As Object = ReferencePath.SelectedItem
@@ -357,20 +386,24 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ReferencePath.Items.Insert(SelectedIndex + 2, SelectedItem)
                 'Change item selection
                 ReferencePath.SelectedIndex = SelectedIndex + 2
+				_logger.LogDebug("MoveDown_Click(sender={Sender},e={E}): ReferencePath.SelectedIndex → {Arg2}", sender, e, ReferencePath.SelectedIndex)
                 'Remove old location
                 ReferencePath.Items.RemoveAt(SelectedIndex) 'add 1 because of insertion
                 ReferencePath.EndUpdate()
                 SetDirty(VsProjPropId.VBPROJPROPID_ReferencePath)
             End If
+			_logger.LogDebug("<<< Exiting MoveDown_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub ReferencePath_SelectedIndexChanged(ByVal sender As Object, ByVal e As System.EventArgs) Handles ReferencePath.SelectedIndexChanged
+			_logger.LogDebug(">>> Entering ReferencePath_SelectedIndexChanged(sender={Sender},e={E})", sender, e)
             If Not m_fInsideInit Then
                 Dim FolderText As String
                 Dim SelectedIndex As Integer = Me.ReferencePath.SelectedIndex
 
                 If SelectedIndex = -1 Then
                     FolderText = ""
+					_logger.LogDebug("ReferencePath_SelectedIndexChanged(sender={Sender},e={E}): FolderText → {FolderText}", sender, e, FolderText)
                 Else
                     FolderText = DirectCast(Me.ReferencePath.Items(SelectedIndex), String)
                 End If
@@ -384,6 +417,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 End If
                 Me.EnableReferencePathGroup()
             End If
+			_logger.LogDebug("<<< Exiting ReferencePath_SelectedIndexChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         ''' <summary>
@@ -509,6 +543,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Protected Function GetRelativeRefPathDirectoryPath(ByVal BasePath As String, ByVal DirectoryPath As String) As String
+			_logger.LogDebug(">>> Entering GetRelativeRefPathDirectoryPath(BasePath={BasePath},DirectoryPath={DirectoryPath})", BasePath, DirectoryPath)
+			_logger.LogDebug("GetRelativeRefPathDirectoryPath(BasePath={BasePath},DirectoryPath={DirectoryPath}): RelativePath → {RelativePath}", BasePath, DirectoryPath, RelativePath)
             Dim RelativePath As String = ""
 
             BasePath = Utils.AppendBackslash(BasePath)
@@ -534,29 +570,38 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 RelativePath = DirectoryPath
             End If
 
+			_logger.LogDebug("<<< Exiting GetRelativeRefPathDirectoryPath(BasePath={BasePath},DirectoryPath={DirectoryPath})", BasePath, DirectoryPath)
             Return RelativePath
         End Function
 
         Function GetRefPathProjectPath() As String
+			_logger.LogDebug(">>> Entering GetRefPathProjectPath()")
+			_logger.LogDebug("GetRefPathProjectPath(): fullPathProperty → {FullPathProperty}", fullPathProperty)
             Dim fullPathProperty As EnvDTE.Property = DTEProject.Properties.Item("FullPath")
             If fullPathProperty IsNot Nothing AndAlso fullPathProperty.Value IsNot Nothing Then
                 Return CType(fullPathProperty.Value, String)
             Else
                 Return ""
             End If
+			_logger.LogDebug("<<< Exiting GetRefPathProjectPath()")
         End Function
 
         Private Sub FolderBrowse_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles FolderBrowse.Click
+			_logger.LogDebug(">>> Entering FolderBrowse_Click(sender={Sender},e={E})", sender, e)
             Dim value As String = Nothing
             If GetDirectoryViaBrowse(GetCurrentFolderPathAbsolute(), SR.GetString(SR.PPG_SelectReferencePath), value) Then
                 Dim projectFullPath As String = GetRefPathProjectPath()
+				_logger.LogDebug("FolderBrowse_Click(sender={Sender},e={E}): projectFullPath → {ProjectFullPath}", sender, e, projectFullPath)
                 If Not String.IsNullOrEmpty(projectFullPath) Then
                     Folder.Text = GetRelativeRefPathDirectoryPath(projectFullPath, value)
                 End If
             End If
+			_logger.LogDebug("<<< Exiting FolderBrowse_Click(sender={Sender},e={E})", sender, e)
         End Sub
 
         Protected Overrides Function GetF1HelpKeyword() As String
+			_logger.LogDebug(">>> Entering GetF1HelpKeyword()")
+			_logger.LogDebug("<<< Exiting GetF1HelpKeyword()")
             Return HelpKeywords.FSProjPropReferencePaths
         End Function
 
@@ -622,6 +667,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''  Handle SystemEvents, so we will update Bottom image when SystemColor was changed...
         ''' </summary>
         Private Sub SystemEvents_UserPreferenceChanged(ByVal sender As Object, ByVal e As UserPreferenceChangedEventArgs)
+			_logger.LogDebug(">>> Entering SystemEvents_UserPreferenceChanged(sender={Sender},e={E})", sender, e)
             Select Case e.Category
                 Case UserPreferenceCategory.Accessibility
                     If inContrastMode <> SystemInformation.HighContrast Then
@@ -632,6 +678,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     GenerateButtonImages()
                     UpdateButtonImages()
             End Select
+			_logger.LogDebug("<<< Exiting SystemEvents_UserPreferenceChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
     End Class
@@ -655,6 +702,8 @@ Public NotInheritable Class FSharpReferencePathsPropPageComClass
         End Property
 
         Protected Overrides Function CreateControl() As Control
+			_logger.LogDebug(">>> Entering CreateControl()")
+			_logger.LogDebug("<<< Exiting CreateControl()")
             Return New ReferencePathsPropPage
         End Function
 

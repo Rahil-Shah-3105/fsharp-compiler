@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.Text
 open Microsoft.VisualStudio.FSharp.Editor.Extensions
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<AutoOpen>]
 module private Patterns =
     let inline toPat f x = if f x then ValueSome() else ValueNone
@@ -102,7 +103,10 @@ type internal FSharpRemoveUnnecessaryParenthesesCodeFixProvider [<ImportingConst
             let spans =
                 SortedSet
                     { new IComparer<TextSpan> with
+                        _logBlock.LogDebug(">>> Entering spans()")
                         member _.Compare(x, y) =
+                            _logBlock.LogDebug("<<< Exiting spans()")
+                            _logBlock.LogDebug(">>> Entering Compare(x={X},y={Y})", x, y)
                             if x.IntersectsWith y then 0 else x.CompareTo y
                     }
 
@@ -119,8 +123,11 @@ type internal FSharpRemoveUnnecessaryParenthesesCodeFixProvider [<ImportingConst
             assert (context.Span.Length >= 3) // (…)
 
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let txt = sourceText.ToString(TextSpan(context.Span.Start, context.Span.Length))
+                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): txt → {Txt}", context, txt)
 
                 let firstChar = txt[0]
                 let lastChar = txt[txt.Length - 1]
@@ -134,6 +141,7 @@ type internal FSharpRemoveUnnecessaryParenthesesCodeFixProvider [<ImportingConst
                     let (|Trim|) (sourceText: SourceText) =
                         let linePosition = sourceText.Lines.GetLinePosition context.Span.Start
                         let line = (sourceText.Lines.GetLineFromPosition context.Span.Start).ToString()
+                        _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): line → {Line}", context, line)
 
                         if line.AsSpan(0, linePosition.Character).LastIndexOfAnyExcept(' ', '(') >= 0 then
                             fun (s: string) -> s.TrimEnd().TrimStart ' '
@@ -152,8 +160,11 @@ type internal FSharpRemoveUnnecessaryParenthesesCodeFixProvider [<ImportingConst
                             let outerOffsides = startLinePosition.Character
 
                             let rec loop innerOffsides lineNo startCol =
+                                _logBlock.LogDebug(">>> Entering loop(innerOffsides={InnerOffsides},lineNo={LineNo},startCol={StartCol})", innerOffsides, lineNo, startCol)
                                 if lineNo <= endLineNo then
+                                    _logBlock.LogDebug("<<< Exiting loop(innerOffsides={InnerOffsides},lineNo={LineNo},startCol={StartCol})", innerOffsides, lineNo, startCol)
                                     let line = sourceText.Lines[lineNo].ToString()
+                                    _logBlock.LogDebug("loop(innerOffsides={InnerOffsides},lineNo={LineNo},startCol={StartCol}): line → {Line}", innerOffsides, lineNo, startCol, line)
 
                                     match line.AsSpan(startCol).IndexOfAnyExcept(' ', ')') with
                                     | -1 -> loop innerOffsides (lineNo + 1) 0
@@ -184,13 +195,16 @@ type internal FSharpRemoveUnnecessaryParenthesesCodeFixProvider [<ImportingConst
                                 | primaryOffset -> ShiftLeft primaryOffset
 
                     let adjusted =
+                        _logBlock.LogDebug(">>> Entering adjusted()")
                         match sourceText with
+                            _logBlock.LogDebug("<<< Exiting adjusted()")
                         | TrailingOpen context.Span -> txt[1 .. txt.Length - 2].TrimEnd()
                         | Trim trim & NoShift -> trim txt[1 .. txt.Length - 2]
                         | Trim trim & ShiftLeft spaces -> trim (txt[1 .. txt.Length - 2].Replace("\n" + String(' ', spaces), "\n"))
                         | Trim trim & ShiftRight spaces -> trim (txt[1 .. txt.Length - 2].Replace("\n", "\n" + String(' ', spaces)))
 
                     let newText =
+                        _logBlock.LogDebug(">>> Entering newText()")
                         let (|ShouldPutSpaceBefore|_|) (s: string) =
                             match s with
                             | StartsWithMatch -> None

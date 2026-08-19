@@ -5,6 +5,8 @@ Imports System.Diagnostics
 Imports System
 
 Imports Microsoft.VisualStudio.OLE.Interop
+Imports Microsoft.Extensions.Logging
+Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 Namespace Microsoft.VisualStudio.Editors.Interop
 
@@ -16,6 +18,7 @@ Namespace Microsoft.VisualStudio.Editors.Interop
 
         <PreserveSig()> _
         Function OnChanged(ByVal dispid As Integer, <MarshalAs(UnmanagedType.LPWStr)> ByVal wszConfigName As String) As Integer
+		_logger.LogDebug(">>> Entering OnChanged(dispid={Dispid})", dispid)
 
     End Interface
 

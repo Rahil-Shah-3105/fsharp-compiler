@@ -33,12 +33,15 @@ open FSharp.Compiler.TypedTreeBasics
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 [<AutoOpen>]
 module internal TypeRemapping =
 
     let inline compareBy (x: 'T | null) (y: 'T | null) ([<InlineIfLambda>] func: 'T -> 'K) =
+        capturingLogger.LogDebug(">>> Entering inline(compareBy={CompareBy},x={X},y={Y})", compareBy, x, y)
         match x, y with
+            capturingLogger.LogDebug("<<< Exiting inline(compareBy={CompareBy},x={X},y={Y})", compareBy, x, y)
         | null, null -> 0
         | null, _ -> -1
         | _, null -> 1
@@ -58,19 +61,27 @@ module internal TypeRemapping =
                 m[tp.Stamp]
 
         member tm.ContainsKey(tp: Typar) =
+            capturingLogger.LogDebug(">>> Entering ContainsKey(tp={Tp})", tp)
             let (TPMap m) = tm
+            capturingLogger.LogDebug("<<< Exiting ContainsKey(tp={Tp})", tp)
             m.ContainsKey(tp.Stamp)
 
         member tm.TryGetValue(tp: Typar) =
+            capturingLogger.LogDebug(">>> Entering TryGetValue(tp={Tp})", tp)
             let (TPMap m) = tm
+            capturingLogger.LogDebug("<<< Exiting TryGetValue(tp={Tp})", tp)
             m.TryGetValue(tp.Stamp)
 
         member tm.TryFind(tp: Typar) =
+            capturingLogger.LogDebug(">>> Entering TryFind(tp={Tp})", tp)
             let (TPMap m) = tm
+            capturingLogger.LogDebug("<<< Exiting TryFind(tp={Tp})", tp)
             m.TryFind(tp.Stamp)
 
         member tm.Add(tp: Typar, x) =
+            capturingLogger.LogDebug(">>> Entering Add(tp={Tp},x={X})", tp, x)
             let (TPMap m) = tm
+            capturingLogger.LogDebug("<<< Exiting Add(tp={Tp},x={X})", tp, x)
             TPMap(m.Add(tp.Stamp, x))
 
         static member Empty: TyparMap<'T> = TPMap Map.empty

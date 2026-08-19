@@ -5,6 +5,7 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Syntax
 open FSharp.Compiler.Text
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type UnusedBinding =
     | Expression of range
     | SelfId of range
@@ -13,8 +14,10 @@ type UnusedBinding =
 type FSharpParseFileResults with
 
     member this.TryRangeOfBindingWithHeadPatternWithPos pos =
+        _logBlock.LogDebug(">>> Entering TryRangeOfBindingWithHeadPatternWithPos(pos={Pos})", pos)
         let input = this.ParseTree
 
+        _logBlock.LogDebug("<<< Exiting TryRangeOfBindingWithHeadPatternWithPos(pos={Pos})", pos)
         SyntaxTraversal.Traverse(
             pos,
             input,
@@ -85,6 +88,8 @@ type FSharpParseFileResults with
                                 Some
                                     {|
                                         NamedIdentRange = typeArgs.Head.Range
+                                    _logBlock.LogDebug(">>> Entering TryRangeOfTypeofWithNameAndTypeExpr(pos={Pos})", pos)
+                                    _logBlock.LogDebug("<<< Exiting TryRangeOfTypeofWithNameAndTypeExpr(pos={Pos})", pos)
                                         FullExpressionRange = range
                                     |}
                             else

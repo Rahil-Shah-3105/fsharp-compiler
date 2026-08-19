@@ -10,15 +10,20 @@ using Microsoft.Build.Evaluation;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     // Abstracts over the most common differences between the Dev9 and Dev10 MSBuild item OM
     internal static class MSBuildItem
     {
         public static string GetItemType(Microsoft.Build.Evaluation.ProjectItem item)
         {
+			Scope.LogDebug(">>> Entering GetItemType(item={Item})", item);
+			Scope.LogDebug("<<< Exiting GetItemType(item={Item})", item);
             return item.ItemType;
         }
         public static string GetMetadataValue(Microsoft.Build.Evaluation.ProjectItem item, string name)
         {
+			Scope.LogDebug(">>> Entering GetMetadataValue(item={Item},name={Name})", item, name);
+			Scope.LogDebug("<<< Exiting GetMetadataValue(item={Item},name={Name})", item, name);
             return item.GetMetadataValue(name);
         }
         public static string GetMetadataValue(Microsoft.Build.Execution.ProjectItemInstance item, string name)
@@ -27,10 +32,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         }
         public static void SetMetadataValue(Microsoft.Build.Evaluation.ProjectItem item, string name, string value)
         {
+			Scope.LogDebug(">>> Entering SetMetadataValue(item={Item},name={Name},value={Value})", item, name, value);
             item.SetMetadataValue(name, value);
+			Scope.LogDebug("<<< Exiting SetMetadataValue(item={Item},name={Name},value={Value})", item, name, value);
         }
         public static string GetEvaluatedInclude(Microsoft.Build.Evaluation.ProjectItem item)
         {
+			Scope.LogDebug(">>> Entering GetEvaluatedInclude(item={Item})", item);
+			Scope.LogDebug("<<< Exiting GetEvaluatedInclude(item={Item})", item);
             return item.EvaluatedInclude;
         }
         public static string GetEvaluatedInclude(Microsoft.Build.Execution.ProjectItemInstance item)
@@ -107,13 +116,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public ProjectElement(ProjectNode project, string itemPath, string itemType)
         {
+			Scope.LogDebug(">>> Entering ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType})", project, itemPath, itemType);
             if (project == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType})", project, itemPath, itemType);
                 throw new ArgumentNullException("project");
             }
 
             if (String.IsNullOrEmpty(itemPath))
             {
+				Scope.LogWarning("Throwing ArgumentException from ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType})", project, itemPath, itemType);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "itemPath");
             }
 
@@ -124,6 +136,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             this.itemProject = project;
+			Scope.LogDebug("ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType}): itemProject → {ItemProject}", project, itemPath, itemType, itemProject);
+			Scope.LogDebug("ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType}): this.itemProject → {Arg3}", project, itemPath, itemType, this.itemProject);
 
             // create and add the item to the project
             DoAdd(itemType, itemPath);
@@ -131,24 +145,32 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             this.itemProject.SetProjectFileDirty(true);
             this.RefreshProperties();
+			Scope.LogDebug("<<< Exiting ProjectElement(project={Project},itemPath={ItemPath},itemType={ItemType})", project, itemPath, itemType);
         }
 
         private void DoAdd(string itemType, string itemPath)
         {
+			Scope.LogDebug(">>> Entering DoAdd(itemType={ItemType},itemPath={ItemPath})", itemType, itemPath);
             var added = this.itemProject.BuildProject.AddItem(itemType, ProjectCollection.Escape(itemPath));
             Debug.Assert(added.Count == 1, "adding a file created more than 1 new item, should not be possible since we escape wildcard characters");
+			Scope.LogDebug("DoAdd(itemType={ItemType},itemPath={ItemPath}): added → {Added}", itemType, itemPath, added);
             this.item = added[0];
+			Scope.LogDebug("DoAdd(itemType={ItemType},itemPath={ItemPath}): item → {Item}", itemType, itemPath, item);
+			Scope.LogDebug("<<< Exiting DoAdd(itemType={ItemType},itemPath={ItemPath})", itemType, itemPath);
+			Scope.LogDebug("DoAdd(itemType={ItemType},itemPath={ItemPath}): this.item → {Arg2}", itemType, itemPath, this.item);
 
         }
 
         private void CheckAndTryToFixWildcards(string itemType, string itemPath)
         {
+			Scope.LogDebug(">>> Entering CheckAndTryToFixWildcards(itemType={ItemType},itemPath={ItemPath})", itemType, itemPath);
             try
             {
                 this.itemProject.CheckForWildcards();
             }
             catch (CannotOpenProjectsWithWildcardsException)
             {
+				Scope.LogError("Exception in CheckAndTryToFixWildcards(itemType={ItemType},itemPath={ItemPath}): {Arg2}", itemType, itemPath, CannotOpenProjectsWithWildcardsException.getMessage());
                 this.itemProject.BuildProject.RemoveItem(this.item);
                 // At least in the simple case of single file matching the wildcard, removing the item 
                 // expands wildcard in fsproj. Try to add again, and if failed, forsake the effort 
@@ -160,9 +182,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 catch (CannotOpenProjectsWithWildcardsException e)
                 {
+					Scope.LogError("Exception in CheckAndTryToFixWildcards(itemType={ItemType},itemPath={ItemPath}): {Arg2}", itemType, itemPath, e.Message);
                     this.itemProject.BuildProject.RemoveItem(this.item);
+					Scope.LogWarning("Throwing CannotAddItemToProjectWithWildcardsException from CheckAndTryToFixWildcards(itemType={ItemType},itemPath={ItemPath})", itemType, itemPath);
                     throw new CannotAddItemToProjectWithWildcardsException(e.ProjectFileName, e.ItemType, e.ItemSpecification, itemPath);
                 }
+			Scope.LogDebug("<<< Exiting CheckAndTryToFixWildcards(itemType={ItemType},itemPath={ItemPath})", itemType, itemPath);
             }
 
         }
@@ -177,15 +202,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="virtualFolder">Is this item virtual (such as reference folder)</param>
         public ProjectElement(ProjectNode project, Microsoft.Build.Evaluation.ProjectItem existingItem, bool virtualFolder)
         {
+			Scope.LogDebug(">>> Entering ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder})", project, existingItem, virtualFolder);
             if (project == null)
+				Scope.LogWarning("Throwing ArgumentNullException from ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder})", project, existingItem, virtualFolder);
                 throw new ArgumentNullException("project");
             if (!virtualFolder && existingItem == null)
                 throw new ArgumentNullException("existingItem");
 
             // Keep a reference to project and item
             this.itemProject = project;
+			Scope.LogDebug("ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder}): itemProject → {ItemProject}", project, existingItem, virtualFolder, itemProject);
+			Scope.LogDebug("ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder}): this.itemProject → {Arg3}", project, existingItem, virtualFolder, this.itemProject);
             this.item = existingItem;
             this.isVirtual = virtualFolder;
+			Scope.LogDebug("ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder}): item → {Item}", project, existingItem, virtualFolder, item);
+			Scope.LogDebug("ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder}): this.item → {Arg3}", project, existingItem, virtualFolder, this.item);
+			Scope.LogDebug("ProjectElement(project={Project},existingItem={ExistingItem},virtualFolder={VirtualFolder}): this.isVirtual → {Arg3}", project, existingItem, virtualFolder, this.isVirtual);
 
             if (this.isVirtual)
                 this.virtualProperties = new Dictionary<string, string>();
@@ -198,14 +230,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void RemoveFromProjectFile()
         {
+			Scope.LogDebug(">>> Entering RemoveFromProjectFile()");
             if (!deleted && item != null)
             {
                 deleted = true;
+				Scope.LogDebug("RemoveFromProjectFile(): deleted → {Deleted}", deleted);
                 itemProject.BuildProject.RemoveItem(item);
                 itemProject.SetProjectFileDirty(true);
             }
             itemProject = null;
+			Scope.LogDebug("RemoveFromProjectFile(): itemProject → {ItemProject}", itemProject);
             item = null;
+			Scope.LogDebug("RemoveFromProjectFile(): item → {Item}", item);
+			Scope.LogDebug("<<< Exiting RemoveFromProjectFile()");
         }
 
         /// <summary>
@@ -215,6 +252,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="attributeValue">Value to give to the attribute</param>
         public void SetMetadata(string attributeName, string attributeValue)
         {
+			Scope.LogDebug(">>> Entering SetMetadata(attributeName={AttributeName},attributeValue={AttributeValue})", attributeName, attributeValue);
             Debug.Assert(String.Compare(attributeName, ProjectFileConstants.Include, StringComparison.OrdinalIgnoreCase) != 0, "Use rename as this won't work");
 
             if (this.IsVirtual)
@@ -230,12 +268,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (String.Compare(attributeName, ProjectFileConstants.BuildAction, StringComparison.OrdinalIgnoreCase) == 0)
             {
                 item.ItemType = attributeValue;
+				Scope.LogDebug("SetMetadata(attributeName={AttributeName},attributeValue={AttributeValue}): item.ItemType → {Arg2}", attributeName, attributeValue, item.ItemType);
                 return;
             }
 
             // Check out the project file.
             if (!this.itemProject.QueryEditProjectFile(false))
             {
+				Scope.LogWarning("Throwing GetExceptionForHR from SetMetadata(attributeName={AttributeName},attributeValue={AttributeValue})", attributeName, attributeValue);
                 throw Marshal.GetExceptionForHR(VSConstants.OLE_E_PROMPTSAVECANCELLED);
             }
 
@@ -248,6 +288,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public string GetEvaluatedMetadata(string attributeName)
         {
+			Scope.LogDebug(">>> Entering GetEvaluatedMetadata(attributeName={AttributeName})", attributeName);
             if (this.IsVirtual)
             {
                 // For virtual items, use our virtual property collection
@@ -267,6 +308,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Build Action is the type, not a property, so intercept this one as well
             if (String.Compare(attributeName, ProjectFileConstants.BuildAction, StringComparison.OrdinalIgnoreCase) == 0)
             {
+			Scope.LogDebug("<<< Exiting GetEvaluatedMetadata(attributeName={AttributeName})", attributeName);
                 return MSBuildItem.GetItemType(item);
             }
 
@@ -280,6 +322,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Value of the attribute</returns>
         public string GetMetadata(string attributeName)
         {
+			Scope.LogDebug(">>> Entering GetMetadata(attributeName={AttributeName})", attributeName);
             if (this.IsVirtual)
             {
                 // For virtual items, use our virtual property collection
@@ -308,6 +351,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>The method will throw an Exception and neglect the passed in exception if the attribute is deleted</remarks>
         public string GetMetadataAndThrow(string attributeName, Exception exception)
         {
+			Scope.LogDebug(">>> Entering GetMetadataAndThrow(attributeName={AttributeName},exception={Exception})", attributeName, exception);
             Debug.Assert(!String.IsNullOrEmpty(attributeName), "Cannot retrieve an attribute for a null or empty attribute name");
             string attribute = GetMetadata(attributeName);
 
@@ -317,8 +361,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 {
                     Debug.Assert(!String.IsNullOrEmpty(this.itemProject.BaseURI.AbsoluteUrl), "Cannot retrieve an attribute for a project that does not have a name");
                     string message = String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.AttributeLoad, CultureInfo.CurrentUICulture), attributeName, this.itemProject.BaseURI.AbsoluteUrl);
+					Scope.LogWarning("Throwing ApplicationException from GetMetadataAndThrow(attributeName={AttributeName},exception={Exception})", attributeName, exception);
+				Scope.LogWarning("Throwing exception from GetMetadataAndThrow(attributeName={AttributeName},exception={Exception})", attributeName, exception);
                     throw new ApplicationException(message, exception);
                 }
+			Scope.LogDebug("<<< Exiting GetMetadataAndThrow(attributeName={AttributeName},exception={Exception})", attributeName, exception);
                 throw exception;
             }
 
@@ -328,6 +375,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public void Rename(string newPath)
         {
+			Scope.LogDebug(">>> Entering Rename(newPath={NewPath})", newPath);
             string escapedPath = ProjectCollection.Escape(newPath);
             if (this.IsVirtual)
             {
@@ -337,6 +385,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             item.Rename(escapedPath);
             this.RefreshProperties();
+			Scope.LogDebug("<<< Exiting Rename(newPath={NewPath})", newPath);
         }
 
 
@@ -349,6 +398,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void RefreshProperties()
         {
+			Scope.LogDebug(">>> Entering RefreshProperties()");
             if (this.IsVirtual)
                 return;
 
@@ -359,6 +409,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if(projectItem!= null && projectItem.UnevaluatedInclude.Equals(item.UnevaluatedInclude))
                 {
                     item = projectItem;
+					Scope.LogDebug("RefreshProperties(): item → {Item}", item);
+					Scope.LogDebug("<<< Exiting RefreshProperties()");
                     return;
                 }
             }
@@ -376,12 +428,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>FullPath</returns>
         public string GetFullPathForElement()
         {
+			Scope.LogDebug(">>> Entering GetFullPathForElement()");
             string path = this.GetMetadata(ProjectFileConstants.Include);
             if (!Path.IsPathRooted(path))
                 path = Path.Combine(this.itemProject.ProjectFolder, path);
 
             // If any part of the path used relative paths, resolve this now
             path = Path.GetFullPath(path);
+			Scope.LogDebug("<<< Exiting GetFullPathForElement()");
             return path;
         }
 
@@ -390,6 +444,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private bool HasItemBeenDeleted()
         {
+			Scope.LogDebug(">>> Entering HasItemBeenDeleted()");
+			Scope.LogDebug("<<< Exiting HasItemBeenDeleted()");
             return (this.deleted || this.item == null);
         }
 
@@ -440,6 +496,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override bool Equals(object obj)
         {
+			Scope.LogDebug(">>> Entering Equals(obj={Obj})", obj);
             ProjectElement element2 = obj as ProjectElement;
             if (element2 == null)
                 return false;
@@ -450,7 +507,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override int GetHashCode()
         {
+			Scope.LogDebug(">>> Entering GetHashCode()");
             // TODO, this is not in sync with Equals, so don't put these objects in a dictionary
+			Scope.LogDebug("<<< Exiting GetHashCode()");
             return base.GetHashCode();
         }
 
