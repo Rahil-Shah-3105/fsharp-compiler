@@ -15,18 +15,24 @@ open FSharp.Compiler.Symbols
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddMissingAttributeToSignature); Shared>]
 type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
 
     // Normalize for slash/case/relative differences between FCS and Roslyn.
     let tryFindSigDocument (document: Document) (sigFilePath: string) =
+        _logBlock.LogDebug(">>> Entering tryFindSigDocument(document={Document})", document)
         let solution = document.Project.Solution
+        _logBlock.LogDebug("<<< Exiting tryFindSigDocument(document={Document})", document)
 
         let normalizedPath =
+            _logBlock.LogDebug(">>> Entering normalizedPath()")
             try
+                _logBlock.LogDebug("<<< Exiting normalizedPath()")
                 System.IO.Path.GetFullPath(sigFilePath)
             with _ ->
+                _logBlock.LogError("Exception in normalizedPath(): {Arg0}", _.Message)
                 sigFilePath
 
         let docIds = solution.GetDocumentIdsWithFilePath(normalizedPath)
@@ -42,25 +48,35 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
 
     // `Conditional("DEBUG")` -> `"Conditional"`, `"(\"DEBUG\")"`.
     let splitAttribHead (text: string) : struct (string * string) =
+        _logBlock.LogDebug(">>> Entering splitAttribHead(text={Text})", text)
         let mutable i = 0
 
         while i < text.Length && text.[i] <> '(' && not (Char.IsWhiteSpace(text.[i])) do
+            _logBlock.LogDebug("<<< Exiting splitAttribHead(text={Text})", text)
             i <- i + 1
 
         struct (text.Substring(0, i), text.Substring(i))
 
     // Lookbehind avoids re-qualifying `X.Foo.` or matching a substring of a longer identifier.
     let qualifyEnumToken (simple: string) (qualified: string) (text: string) : string =
+        _logBlock.LogDebug(">>> Entering qualifyEnumToken(simple={Simple})", simple)
         let pattern = $@"(?<![\w\.]){System.Text.RegularExpressions.Regex.Escape(simple)}\."
+        _logBlock.LogDebug("qualifyEnumToken(simple={Simple}): pattern → {Pattern}", simple, pattern)
         let replacement = qualified + "."
+        _logBlock.LogDebug("qualifyEnumToken(simple={Simple}): replacement → {Replacement}", simple, replacement)
+        _logBlock.LogDebug("<<< Exiting qualifyEnumToken(simple={Simple})", simple)
         System.Text.RegularExpressions.Regex.Replace(text, pattern, replacement)
 
     // Inserted text must compile inside the .fsi without requiring extra `open`s.
     let canonicalizeAttribName (attribText: string) : string =
+        _logBlock.LogDebug(">>> Entering canonicalizeAttribName(attribText={AttribText})", attribText)
         let struct (head, rest) = splitAttribHead attribText
+        _logBlock.LogDebug("<<< Exiting canonicalizeAttribName(attribText={AttribText})", attribText)
 
         let qualifiedHead =
+            _logBlock.LogDebug(">>> Entering qualifiedHead()")
             if head.Contains(".") then
+                _logBlock.LogDebug("<<< Exiting qualifiedHead()")
                 head
             else
                 match head with
@@ -79,26 +95,34 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                 | _ -> head
 
         let qualifiedRest =
+            _logBlock.LogDebug(">>> Entering qualifiedRest()")
             rest
             |> qualifyEnumToken "EditorBrowsableState" "System.ComponentModel.EditorBrowsableState"
+            _logBlock.LogDebug("<<< Exiting qualifiedRest()")
             |> qualifyEnumToken "AttributeTargets" "System.AttributeTargets"
 
         qualifiedHead + qualifiedRest
 
     let indentOfLine (sigSourceText: SourceText) (lineStart: int) =
+        _logBlock.LogDebug(">>> Entering indentOfLine(sigSourceText={SigSourceText})", sigSourceText)
         let line = sigSourceText.Lines.GetLineFromPosition(lineStart).ToString()
         let mutable i = 0
+        _logBlock.LogDebug("indentOfLine(sigSourceText={SigSourceText}): line → {Line}", sigSourceText, line)
 
         while i < line.Length && (line.[i] = ' ' || line.[i] = '\t') do
+            _logBlock.LogDebug("<<< Exiting indentOfLine(sigSourceText={SigSourceText})", sigSourceText)
             i <- i + 1
 
         line.Substring(0, i)
 
     // Match the .fsi's existing newline; fall back to Environment.NewLine.
     let lineBreakAt (sigSourceText: SourceText) (lineStart: int) =
+        _logBlock.LogDebug(">>> Entering lineBreakAt(sigSourceText={SigSourceText})", sigSourceText)
         let inline lineBreakOf (line: TextLine) =
+            _logBlock.LogDebug(">>> Entering inline(lineBreakOf={LineBreakOf},line={Line})", lineBreakOf, line)
             let lbLen = line.EndIncludingLineBreak - line.End
 
+            _logBlock.LogDebug("<<< Exiting inline(lineBreakOf={LineBreakOf},line={Line})", lineBreakOf, line)
             if lbLen > 0 then
                 Some(sigSourceText.ToString(TextSpan(line.End, lbLen)))
             else
@@ -117,9 +141,12 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
 
     // Returns None if the .fsi was truncated between registration and apply.
     let tryFSharpRangeToTextSpan (text: SourceText) (range: FSharp.Compiler.Text.range) =
+        _logBlock.LogDebug(">>> Entering tryFSharpRangeToTextSpan(text={Text})", text)
         try
+            _logBlock.LogDebug("<<< Exiting tryFSharpRangeToTextSpan(text={Text})", text)
             Some(RoslynHelpers.FSharpRangeToTextSpan(text, range))
         with
+            _logBlock.LogError("Exception in tryFSharpRangeToTextSpan(text={Text}): {Arg1}", text, _.Message)
         | :? ArgumentOutOfRangeException
         | :? IndexOutOfRangeException -> None
 
@@ -145,9 +172,11 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                 let! _, checkResults = document.GetFSharpParseAndCheckResultsAsync "AddMissingAttributeToSignature"
 
                 let diagFsRange =
+                    _logBlock.LogDebug(">>> Entering diagFsRange()")
                     RoslynHelpers.TextSpanToFSharpRange(document.FilePath, attribSpan, sourceText)
 
                 let candidates =
+                    _logBlock.LogDebug(">>> Entering candidates()")
                     checkResults.GetAllUsesOfAllSymbolsInFile(context.CancellationToken)
                     |> Seq.filter (fun (u: FSharp.Compiler.CodeAnalysis.FSharpSymbolUse) ->
                         u.IsFromDefinition
@@ -160,13 +189,17 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                         && (match u.Symbol with
                             | :? FSharpMemberOrFunctionOrValue as mfv -> not mfv.IsConstructor
                             | _ -> true)
+                        _logBlock.LogError("Exception in candidates(): {Arg0}", mfv.getMessage())
+                        _logBlock.LogDebug("<<< Exiting candidates()")
                         && (u.Range.StartLine > diagFsRange.EndLine
                             || (u.Range.StartLine = diagFsRange.EndLine
                                 && u.Range.StartColumn >= diagFsRange.EndColumn)))
                     |> Seq.toArray
 
                 let symbolUse =
+                    _logBlock.LogDebug(">>> Entering symbolUse()")
                     if candidates.Length = 0 then
+                        _logBlock.LogDebug("<<< Exiting symbolUse()")
                         None
                     else
                         // Tie-break by name for deterministic overload/ctor selection.
@@ -183,9 +216,12 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                         let sigDocId = sigDoc.Id
 
                         let normalizedSigPath =
+                            _logBlock.LogDebug(">>> Entering normalizedSigPath()")
                             try
+                                _logBlock.LogDebug("<<< Exiting normalizedSigPath()")
                                 System.IO.Path.GetFullPath(sigRange.FileName)
                             with _ ->
+                                _logBlock.LogError("Exception in normalizedSigPath(): {Arg0}", _.Message)
                                 sigRange.FileName
 
                         let createChangedSolution
@@ -208,12 +244,14 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                                         let currentInsertion = $"{currentIndent}{bracketed}{currentLineBreak}"
 
                                         let updated =
+                                            _logBlock.LogDebug(">>> Entering updated()")
                                             current.WithChanges(TextChange(TextSpan(currentLineStart, 0), currentInsertion))
 
                                         return liveSigDoc.WithText(updated).Project.Solution
                             }
 
                         let action =
+                            _logBlock.LogDebug(">>> Entering action()")
                             CodeAction.Create(
                                 $"Add {bracketed} to signature",
                                 System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Solution>>(
@@ -221,6 +259,7 @@ type internal AddMissingAttributeToSignatureCodeFixProvider [<ImportingConstruct
                                 ),
                                 equivalenceKey =
                                     $"{CodeFix.AddMissingAttributeToSignature}:{bracketed}:{normalizedSigPath}:{sigRange.StartLine}:{sigRange.StartColumn}:{sigRange.EndLine}:{sigRange.EndColumn}"
+                            _logBlock.LogDebug("<<< Exiting action()")
                             )
 
                         context.RegisterCodeFix(action, context.Diagnostics)

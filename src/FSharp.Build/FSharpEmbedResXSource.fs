@@ -9,7 +9,9 @@ open System.Text
 open System.Xml.Linq
 open Microsoft.Build.Framework
 open Microsoft.Build.Utilities
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 type FSharpEmbedResXSource() as this =
     inherit Task()
     let mutable _embeddedText: ITaskItem[] = [||]
@@ -18,7 +20,9 @@ type FSharpEmbedResXSource() as this =
     let mutable _targetFramework: string = ""
 
     let failTask fmt =
+        LogRiteLogging._logger.LogDebug(">>> Entering failTask(fmt={Fmt})", fmt)
         Printf.ksprintf
+        LogRiteLogging._logger.LogDebug("<<< Exiting failTask(fmt={Fmt})", fmt)
             (fun msg ->
                 this.Log.LogError msg
                 raise TaskFailed)
@@ -38,10 +42,13 @@ module internal {1} =
     let GetString(name:System.String) : System.String = ResourceManager.GetString(name, CultureInfo.CurrentUICulture)"
 
     let boilerplateGetObject =
+        LogRiteLogging._logger.LogDebug(">>> Entering boilerplateGetObject()")
         "    let GetObject(name:System.String) : System.Object = ResourceManager.GetObject(name, CultureInfo.CurrentUICulture)"
 
     let generateSource (resx: string) (fullModuleName: string) (generateLegacy: bool) (generateLiteral: bool) =
+        LogRiteLogging._logger.LogDebug(">>> Entering generateSource(resx={Resx})", resx)
         try
+            LogRiteLogging._logger.LogDebug("<<< Exiting generateSource(resx={Resx})", resx)
             let printMessage fmt = Printf.ksprintf this.Log.LogMessage fmt
             let justFileName = Path.GetFileNameWithoutExtension(resx)
             let sourcePath = Path.Combine(_outputPath, justFileName + ".fs")
@@ -56,22 +63,28 @@ module internal {1} =
                 Some(sourcePath)
             else
                 let namespaceName, moduleName =
+                    LogRiteLogging._logger.LogDebug(">>> Entering namespaceName(moduleName={ModuleName})", moduleName)
                     let parts = fullModuleName.Split('.')
 
+                    LogRiteLogging._logger.LogDebug("<<< Exiting namespaceName(moduleName={ModuleName})", moduleName)
+                    LogRiteLogging._logger.LogDebug("namespaceName(moduleName={ModuleName}): parts → {Parts}", moduleName, parts)
                     if parts.Length = 1 then
                         ("global", parts.[0])
                     else
                         (String.Join(".", parts, 0, parts.Length - 1), parts.[parts.Length - 1])
 
                 let generateGetObject =
+                    LogRiteLogging._logger.LogDebug(">>> Entering generateGetObject()")
                     not (
                         _targetFramework.StartsWith("netstandard1.")
+                    LogRiteLogging._logger.LogDebug("<<< Exiting generateGetObject()")
                         || _targetFramework.StartsWith("netcoreapp1.")
                     )
 
                 printMessage "Generating code for target framework %s" _targetFramework
 
                 let sb =
+                    LogRiteLogging._logger.LogDebug(">>> Entering sb()")
                     StringBuilder().AppendLine(String.Format(boilerplate, namespaceName, moduleName, justFileName))
 
                 if generateGetObject then
@@ -80,8 +93,10 @@ module internal {1} =
                 printMessage "Generating: %s" sourcePath
 
                 let body =
+                    LogRiteLogging._logger.LogDebug(">>> Entering body()")
                     let xname = XName.op_Implicit
 
+                    LogRiteLogging._logger.LogDebug("<<< Exiting body()")
                     XDocument.Load(resx).Descendants(xname "data")
                     |> Seq.fold
                         (fun (sb: StringBuilder) (node: XElement) ->
@@ -147,7 +162,9 @@ module internal {1} =
     override this.Execute() =
         try
             let getBooleanMetadata (metadataName: string) (defaultValue: bool) (item: ITaskItem) =
+                LogRiteLogging._logger.LogDebug(">>> Entering getBooleanMetadata(metadataName={MetadataName})", metadataName)
                 match item.GetMetadata(metadataName) with
+                    LogRiteLogging._logger.LogDebug("<<< Exiting getBooleanMetadata(metadataName={MetadataName})", metadataName)
                 | value when String.IsNullOrWhiteSpace(value) -> defaultValue
                 | value ->
                     match value.ToLowerInvariant() with
@@ -158,6 +175,7 @@ module internal {1} =
             let mutable success = true
 
             let generatedSource =
+                LogRiteLogging._logger.LogDebug(">>> Entering generatedSource()")
                 [|
                     for item in this.EmbeddedResource do
                         if getBooleanMetadata "GenerateSource" false item then

@@ -13,11 +13,14 @@ open Internal.Utilities.FSharpEnvironment
 open FSharp.Reflection
 open System.Collections.Concurrent
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module Option =
 
     /// Convert string into Option string where null and String.Empty result in None
     let ofString (s: string | null) =
+        capturingLogger.LogDebug(">>> Entering ofString(s={S})", s)
         match s with
+            capturingLogger.LogDebug("<<< Exiting ofString(s={S})", s)
         | null -> None
         | "" -> None
         | s -> Some s
@@ -43,22 +46,30 @@ module ReflectionHelper =
     let seqEmpty = Seq.empty<string>
 
     let assemblyHasAttribute (theAssembly: Assembly) attributeName =
+        capturingLogger.LogDebug(">>> Entering assemblyHasAttribute(theAssembly={TheAssembly})", theAssembly)
         try
+            capturingLogger.LogDebug("<<< Exiting assemblyHasAttribute(theAssembly={TheAssembly})", theAssembly)
             CustomAttributeExtensions.GetCustomAttributes(theAssembly)
             |> Seq.exists (fun a -> a.GetType().Name = attributeName)
         with _ ->
+            capturingLogger.LogError("Exception in assemblyHasAttribute(theAssembly={TheAssembly}): {Arg1}", theAssembly, _.Message)
             false
 
     let getAttributeNamed (theType: Type) attributeName =
+        capturingLogger.LogDebug(">>> Entering getAttributeNamed(theType={TheType})", theType)
         try
+            capturingLogger.LogDebug("<<< Exiting getAttributeNamed(theType={TheType})", theType)
             theType.GetTypeInfo().GetCustomAttributes false
             |> Seq.tryFind (fun a -> a.GetType().Name = attributeName)
         with _ ->
+            capturingLogger.LogError("Exception in getAttributeNamed(theType={TheType}): {Arg1}", theType, _.Message)
             None
 
     let getInstanceProperty<'T> (theType: Type) propertyName =
+        capturingLogger.LogDebug(">>> Entering getInstanceProperty(theType={TheType})", theType)
         try
             let instanceFlags =
+                capturingLogger.LogDebug(">>> Entering instanceFlags()")
                 BindingFlags.Public ||| BindingFlags.NonPublic ||| BindingFlags.Instance
 
             match theType.GetProperty(propertyName, instanceFlags, null, typeof<'T>, [||], [||]) with

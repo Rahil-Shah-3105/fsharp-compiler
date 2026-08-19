@@ -4,6 +4,7 @@ Imports Microsoft.VisualStudio.Editors
 Imports Microsoft.VisualStudio.ManagedInterfaces.ProjectDesigner
 Imports System
 Imports System.Diagnostics
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -15,6 +16,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     Public Class ChildPageSite
         Implements IPropertyPageSiteInternal
         Implements IVsProjectDesignerPageSite
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         ''' <summary>
         ''' The character that separates the property page type name from the property name in the special mangled
@@ -71,6 +73,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function GetLocaleID() As Integer Implements IPropertyPageSiteInternal.GetLocaleID
+			_logger.LogDebug(">>> Entering GetLocaleID()")
+			_logger.LogDebug("<<< Exiting GetLocaleID()")
             Return m_wrappedInternalSite.GetLocaleID()
         End Function
 
@@ -81,6 +85,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Public Function GetService(ByVal ServiceType As System.Type) As Object Implements IPropertyPageSiteInternal.GetService
+			_logger.LogDebug(">>> Entering GetService(ServiceType={ServiceType})", ServiceType)
+			_logger.LogDebug("<<< Exiting GetService(ServiceType={ServiceType})", ServiceType)
             Return m_wrappedInternalSite.GetService(ServiceType)
         End Function
 
@@ -164,11 +170,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function MungePropertyName(ByVal propertyName As String) As String
+			_logger.LogDebug(">>> Entering MungePropertyName(propertyName={PropertyName})", propertyName)
             'We need to mark properties as having coming from our hosted page.  We're forwarding undo/redo functionality to the same
             '  undo site (IVsPropertyDesignerPageSite) that handles the parent page, so that we create an undo/redo unit on the
             '  parent form that may be undone by the user.  But that means that the parent page will receive the requests (through
             '  IVsPropertyDesignerPage) for looking up and setting properties related to undo/redo functionality.  Prefixing the
             '  property name with the child page's type name lets the parent page know where to forward these requests.
+			_logger.LogDebug("<<< Exiting MungePropertyName(propertyName={PropertyName})", propertyName)
             Return m_nestedPropertyNamePrefix & propertyName
         End Function
 

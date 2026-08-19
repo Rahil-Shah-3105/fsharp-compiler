@@ -20,9 +20,11 @@ $fsharpNetCoreProductTfm = if (Test-Path variable:fsharpNetCoreProductTfm) { $fs
 $properties = if (Test-Path variable:properties) { $properties } else { @() }
 
 function GetProjectOutputBinary([string]$fileName, [string]$projectName = "", [string]$configuration = $script:configuration, [string]$tfm = "net472", [string]$rid = "", [bool]$published = $false) {
+Write-Host "[DEBUG] >>> Entering GetProjectOutputBinary()"
   $projectName = if ($projectName -ne "") { $projectName } else { [System.IO.Path]::GetFileNameWithoutExtension($fileName) }
   $publishDir = if ($published) { "publish\" } else { "" }
   $ridDir = if ($rid -ne "") { "$rid\" } else { "" }
+Write-Host "[DEBUG] <<< Exiting GetProjectOutputBinary()"
   return Join-Path $ArtifactsDir "bin\$projectName\$configuration\$tfm\$ridDir$publishDir$fileName"
 }
 
@@ -36,20 +38,25 @@ function GetProjectOutputBinary([string]$fileName, [string]$projectName = "", [s
 # 
 # Original sample came from: http://jameskovacs.com/2010/02/25/the-exec-problem/
 function Exec-Block([scriptblock]$cmd) {
+	Write-Host "[DEBUG] >>> Entering Exec-Block()"
     & $cmd
 
     # Need to check both of these cases for errors as they represent different items
     # - $?: did the powershell script block throw an error
     # - $lastexitcode: did a windows command executed by the script block end in error
     if ((-not $?) -or ($lastexitcode -ne 0)) {
+		Write-Host "[WARN] Throwing exception from Exec-Block()"
+	Write-Host "[DEBUG] <<< Exiting Exec-Block()"
         throw "Command failed to execute: $cmd"
     }
 }
 
 function Exec-CommandCore([string]$command, [string]$commandArgs, [switch]$useConsole = $true) {
+	Write-Host "[DEBUG] >>> Entering Exec-CommandCore()"
     if ($useConsole) {
         $exitCode = Exec-Process $command $commandArgs
         if ($exitCode -ne 0) { 
+			Write-Host "[WARN] Throwing exception from Exec-CommandCore()"
             throw "Command failed to execute with exit code $($exitCode): $command $commandArgs" 
         }
         return
@@ -96,6 +103,7 @@ function Exec-CommandCore([string]$command, [string]$commandArgs, [switch]$useCo
         if (-not $finished) {
             $process.Kill()
         }
+	Write-Host "[DEBUG] <<< Exiting Exec-CommandCore()"
     }
 }
 
@@ -109,6 +117,8 @@ function Exec-CommandCore([string]$command, [string]$commandArgs, [switch]$useCo
 #   Exec-Command $msbuild $args
 # 
 function Exec-Command([string]$command, [string]$commandArgs) {
+	Write-Host "[DEBUG] >>> Entering Exec-Command()"
+	Write-Host "[DEBUG] <<< Exiting Exec-Command()"
     Exec-CommandCore -command $command -commandArgs $commandargs -useConsole:$false
 }
 
@@ -119,6 +129,8 @@ function Exec-Command([string]$command, [string]$commandArgs) {
 #   Exec-Command $msbuild $args | Out-Host
 #
 function Exec-Console([string]$command, [string]$commandArgs) {
+	Write-Host "[DEBUG] >>> Entering Exec-Console()"
+	Write-Host "[DEBUG] <<< Exiting Exec-Console()"
     Exec-CommandCore -command $command -commandArgs $commandargs -useConsole:$true
 }
 
@@ -126,22 +138,29 @@ function Exec-Console([string]$command, [string]$commandArgs) {
 # arguments.  Prefer this over & sourcing a script as it will both use a clean
 # environment and do proper error checking
 function Exec-Script([string]$script, [string]$scriptArgs = "") {
+	Write-Host "[DEBUG] >>> Entering Exec-Script()"
+	Write-Host "[DEBUG] <<< Exiting Exec-Script()"
     Exec-Command "powershell" "-noprofile -executionPolicy RemoteSigned -file `"$script`" $scriptArgs"
 }
 
 # Ensure the proper .NET Core SDK is available. Returns the location to the dotnet.exe.
 function Ensure-DotnetSdk() {
+Write-Host "[DEBUG] >>> Entering Ensure-DotnetSdk()"
+Write-Host "[DEBUG] <<< Exiting Ensure-DotnetSdk()"
   return Join-Path (InitializeDotNetCli -install:$true) "dotnet.exe"
 }
 
 function Get-VersionCore([string]$name, [string]$versionFile) {
+	Write-Host "[DEBUG] >>> Entering Get-VersionCore()"
     $name = $name.Replace(".", "")
     $name = $name.Replace("-", "")
     $nodeName = "$($name)Version"
     $x = [xml](Get-Content -raw $versionFile)
     $node = $x.SelectSingleNode("//Project/PropertyGroup/$nodeName")
     if ($node -ne $null) {
+	Write-Host "[WARN] Throwing exception from Get-VersionCore()"
         return $node.InnerText
+	Write-Host "[DEBUG] <<< Exiting Get-VersionCore()"
     }
 
     throw "Cannot find package $name in $versionFile"
@@ -150,12 +169,15 @@ function Get-VersionCore([string]$name, [string]$versionFile) {
 
 # Return the version of the NuGet package as used in this repo
 function Get-PackageVersion([string]$name) {
+	Write-Host "[DEBUG] >>> Entering Get-PackageVersion()"
+	Write-Host "[DEBUG] <<< Exiting Get-PackageVersion()"
     return Get-VersionCore $name (Join-Path $EngRoot "Versions.props")
 }
 
 # Locate the directory where our NuGet packages will be deployed.  Needs to be kept in sync
 # with the logic in Version.props
 function Get-PackagesDir() {
+	Write-Host "[DEBUG] >>> Entering Get-PackagesDir()"
     $d = $null
     if ($env:NUGET_PACKAGES -ne $null) {
         $d = $env:NUGET_PACKAGES
@@ -165,12 +187,14 @@ function Get-PackagesDir() {
     }
 
     Create-Directory $d
+	Write-Host "[DEBUG] <<< Exiting Get-PackagesDir()"
     return $d
 }
 
 # Locate the directory of a specific NuGet package which is restored via our main 
 # toolset values.
 function Get-PackageDir([string]$name, [string]$version = "") {
+	Write-Host "[DEBUG] >>> Entering Get-PackageDir()"
     if ($version -eq "") {
         $version = Get-PackageVersion $name
     }
@@ -178,10 +202,12 @@ function Get-PackageDir([string]$name, [string]$version = "") {
     $p = Get-PackagesDir
     $p = Join-Path $p $name.ToLowerInvariant()
     $p = Join-Path $p $version
+	Write-Host "[DEBUG] <<< Exiting Get-PackageDir()"
     return $p
 }
 
 function Run-MSBuild([string]$projectFilePath, [string]$buildArgs = "", [string]$logFileName = "", [switch]$parallel = $true, [switch]$summary = $true, [switch]$warnAsError = $true, [string]$configuration = $script:configuration, [string]$verbosity = $script:verbosity) {
+	Write-Host "[DEBUG] >>> Entering Run-MSBuild()"
     # Because we override the C#/VB toolset to build against our LKG (Last Known Good) package, it is important
     # that we do not reuse MSBuild nodes from other jobs/builds on the machine. Otherwise,
     # we'll run into issues such as https://github.com/dotnet/roslyn/issues/6211.
@@ -224,6 +250,7 @@ function Run-MSBuild([string]$projectFilePath, [string]$buildArgs = "", [string]
     $args += " $properties"
 
     $buildTool = InitializeBuildTool
+	Write-Host "[DEBUG] <<< Exiting Run-MSBuild()"
     Exec-Console $buildTool.Path "$($buildTool.Command) $args"
 }
 
@@ -233,6 +260,7 @@ function Run-MSBuild([string]$projectFilePath, [string]$buildArgs = "", [string]
 # Important to not set $script:bootstrapDir here yet as we're actually in the process of
 # building the bootstrap.
 function Make-BootstrapBuild() {
+	Write-Host "[DEBUG] >>> Entering Make-BootstrapBuild()"
     Write-Host "Building bootstrap '$bootstrapTfm' compiler with '$fsharpNetCoreProductTfm' .NET Core product TFM"
 
     $dir = Join-Path $ArtifactsDir "Bootstrap"
@@ -252,5 +280,6 @@ function Make-BootstrapBuild() {
     }
     Write-Host "$dotnetExe $args"
     Exec-Console $dotnetExe $args
+	Write-Host "[DEBUG] <<< Exiting Make-BootstrapBuild()"
     return $dir
 }

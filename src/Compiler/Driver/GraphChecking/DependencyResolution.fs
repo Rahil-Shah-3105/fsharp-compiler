@@ -2,12 +2,17 @@
 
 open FSharp.Compiler.Syntax
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// <summary>Find a path from a starting TrieNode and return the end node or None</summary>
 let queryTriePartial (trie: TrieNode) (path: LongIdentifier) : TrieNode option =
+    capturingLogger.LogDebug(">>> Entering queryTriePartial(trie={Trie})", trie)
     let rec visit (currentNode: TrieNode) (path: LongIdentifier) =
+        capturingLogger.LogDebug(">>> Entering visit(currentNode={CurrentNode})", currentNode)
         match path with
         // When we get through all partial identifiers, we've reached the node the full path points to.
-        | [] -> Some currentNode
+        | [] ->
+          capturingLogger.LogDebug("<<< Exiting visit(currentNode={CurrentNode})", currentNode)
+          Some currentNode
         // More segments to get through
         | currentPath :: restPath ->
             match currentNode.Children.TryGetValue(currentPath) with
@@ -17,7 +22,9 @@ let queryTriePartial (trie: TrieNode) (path: LongIdentifier) : TrieNode option =
     visit trie path
 
 let mapNodeToQueryResult (node: TrieNode option) : QueryTrieNodeResult =
+    capturingLogger.LogDebug(">>> Entering mapNodeToQueryResult(node={Node})", node)
     match node with
+        capturingLogger.LogDebug("<<< Exiting mapNodeToQueryResult(node={Node})", node)
     | Some finalNode ->
         if Set.isEmpty finalNode.Files then
             QueryTrieNodeResult.NodeDoesNotExposeData
@@ -27,19 +34,24 @@ let mapNodeToQueryResult (node: TrieNode option) : QueryTrieNodeResult =
 
 /// <summary>Find a path in the Trie.</summary>
 let queryTrie (trie: TrieNode) (path: LongIdentifier) : QueryTrieNodeResult =
+    capturingLogger.LogDebug(">>> Entering queryTrie(trie={Trie})", trie)
     queryTriePartial trie path |> mapNodeToQueryResult
 
 /// <summary>Same as 'queryTrie' but allows passing in a path combined from two parts, avoiding list allocation.</summary>
 let queryTrieDual (trie: TrieNode) (path1: LongIdentifier) (path2: LongIdentifier) : QueryTrieNodeResult =
+    capturingLogger.LogDebug(">>> Entering queryTrieDual(trie={Trie})", trie)
     match queryTriePartial trie path1 with
+        capturingLogger.LogDebug("<<< Exiting queryTrieDual(trie={Trie})", trie)
     | Some intermediateNode -> queryTriePartial intermediateNode path2
     | None -> None
     |> mapNodeToQueryResult
 
 /// Process namespace declaration.
 let processNamespaceDeclaration (trie: TrieNode) (path: LongIdentifier) (state: FileContentQueryState) : FileContentQueryState =
+    capturingLogger.LogDebug(">>> Entering processNamespaceDeclaration(trie={Trie})", trie)
     let queryResult = queryTrie trie path
 
+    capturingLogger.LogDebug("<<< Exiting processNamespaceDeclaration(trie={Trie})", trie)
     match queryResult with
     | QueryTrieNodeResult.NodeDoesNotExist -> state
     | QueryTrieNodeResult.NodeDoesNotExposeData -> state.AddOwnNamespace path
@@ -48,8 +60,10 @@ let processNamespaceDeclaration (trie: TrieNode) (path: LongIdentifier) (state: 
 /// Process an "open" statement.
 /// The statement could link to files and/or should be tracked as an open namespace.
 let processOpenPath (trie: TrieNode) (path: LongIdentifier) (state: FileContentQueryState) : FileContentQueryState =
+    capturingLogger.LogDebug(">>> Entering processOpenPath(trie={Trie})", trie)
     let queryResult = queryTrie trie path
 
+    capturingLogger.LogDebug("<<< Exiting processOpenPath(trie={Trie})", trie)
     match queryResult with
     | QueryTrieNodeResult.NodeDoesNotExist -> state
     | QueryTrieNodeResult.NodeDoesNotExposeData -> state.AddOpenNamespace path
@@ -57,7 +71,9 @@ let processOpenPath (trie: TrieNode) (path: LongIdentifier) (state: FileContentQ
 
 /// Process an identifier.
 let processIdentifier (queryResult: QueryTrieNodeResult) (state: FileContentQueryState) : FileContentQueryState =
+    capturingLogger.LogDebug(">>> Entering processIdentifier(queryResult={QueryResult})", queryResult)
     match queryResult with
+        capturingLogger.LogDebug("<<< Exiting processIdentifier(queryResult={QueryResult})", queryResult)
     | QueryTrieNodeResult.NodeDoesNotExist -> state
     | QueryTrieNodeResult.NodeDoesNotExposeData ->
         // This can occur when you have a file that uses a known namespace (for example namespace System).
@@ -67,10 +83,14 @@ let processIdentifier (queryResult: QueryTrieNodeResult) (state: FileContentQuer
 
 /// Typically used to fold FileContentEntry items over a FileContentQueryState
 let rec processStateEntry (trie: TrieNode) (state: FileContentQueryState) (entry: FileContentEntry) : FileContentQueryState =
+    capturingLogger.LogDebug(">>> Entering processStateEntry(trie={Trie})", trie)
     match entry with
+        capturingLogger.LogDebug("<<< Exiting processStateEntry(trie={Trie})", trie)
     | FileContentEntry.TopLevelNamespace(topLevelPath, content) ->
         let state =
+            capturingLogger.LogDebug(">>> Entering state()")
             match topLevelPath with
+                capturingLogger.LogDebug("<<< Exiting state()")
             | [] -> state
             | _ -> processNamespaceDeclaration trie topLevelPath state
 
@@ -114,6 +134,7 @@ let rec processStateEntry (trie: TrieNode) (state: FileContentQueryState) (entry
             Set.union state.FoundDependencies nestedState.FoundDependencies
 
         { state with
+            capturingLogger.LogDebug(">>> Entering foundDependencies()")
             FoundDependencies = foundDependencies
         }
 
@@ -147,7 +168,9 @@ let rec processStateEntry (trie: TrieNode) (state: FileContentQueryState) (entry
 /// For each unused namespace `open` we return at most one file that defines that namespace.</para>
 /// </remarks>
 let collectGhostDependencies (fileIndex: FileIndex) (trie: TrieNode) (result: FileContentQueryState) =
+    capturingLogger.LogDebug(">>> Entering collectGhostDependencies(fileIndex={FileIndex})", fileIndex)
     // For each opened namespace, if none of already resolved dependencies define it, return the top-most file that defines it.
+    capturingLogger.LogDebug("<<< Exiting collectGhostDependencies(fileIndex={FileIndex})", fileIndex)
     Set.toArray result.OpenedNamespaces
     |> Array.choose (fun path ->
         match queryTrie trie path with
@@ -182,28 +205,36 @@ let collectGhostDependencies (fileIndex: FileIndex) (trie: TrieNode) (result: Fi
                         connectedFileIdx < fileIndex))
 
 let mkGraph (filePairs: FilePairMap) (files: FileInProject array) : Graph<FileIndex> * TrieNode =
+    capturingLogger.LogDebug(">>> Entering mkGraph(filePairs={FilePairs})", filePairs)
     // We know that implementation files backed by signatures cannot be depended upon.
+    capturingLogger.LogDebug("<<< Exiting mkGraph(filePairs={FilePairs})", filePairs)
     // Do not include them when building the Trie.
     let trieInput =
+        capturingLogger.LogDebug(">>> Entering trieInput()")
         files
         |> Array.choose (fun f ->
             match f.ParsedInput with
             | ParsedInput.ImplFile _ when filePairs.HasSignature f.Idx -> None
             | ParsedInput.ImplFile _
+            capturingLogger.LogDebug("<<< Exiting trieInput()")
             | ParsedInput.SigFile _ -> Some f)
 
     let trie = TrieMapping.mkTrie trieInput
 
     let fileContents =
+        capturingLogger.LogDebug(">>> Entering fileContents()")
         files
         |> Array.Parallel.map (fun file ->
             if file.Idx = 0 then
                 List.empty
             else
+                capturingLogger.LogDebug("<<< Exiting fileContents()")
                 FileContentMapping.mkFileContent file)
 
     let findDependencies (file: FileInProject) : FileIndex array =
+        capturingLogger.LogDebug(">>> Entering findDependencies(file={File})", file)
         if file.Idx = 0 then
+            capturingLogger.LogDebug("<<< Exiting findDependencies(file={File})", file)
             // First file cannot have any dependencies.
             Array.empty
 
@@ -213,17 +244,22 @@ let mkGraph (filePairs: FilePairMap) (files: FileInProject array) : Graph<FileIn
             // The Trie we want to use is the one that contains only files before our current index.
             // As we skip implementation files (backed by a signature), we cannot just use the current file index to find the right Trie.
             let trieForFile =
+                capturingLogger.LogDebug(">>> Entering trieForFile()")
                 trie
+                capturingLogger.LogDebug("<<< Exiting trieForFile()")
                 |> Array.fold (fun acc (idx, t) -> if idx < file.Idx then t else acc) TrieNode.Empty
 
             // File depends on all files above it that define accessible symbols at the root level (global namespace).
             let filesFromRoot =
+                capturingLogger.LogDebug(">>> Entering filesFromRoot()")
                 trieForFile.Files |> Set.filter (fun rootIdx -> rootIdx < file.Idx)
             // Start by listing root-level dependencies.
             let initialDepsResult = (FileContentQueryState.Create filesFromRoot), fileContent
             // Sequentially process all relevant entries of the file and keep updating the state and set of dependencies.
             let depsResult =
+                capturingLogger.LogDebug(">>> Entering depsResult()")
                 initialDepsResult
+                capturingLogger.LogDebug("<<< Exiting depsResult()")
                 // Seq is faster than List in this case.
                 ||> Seq.fold (processStateEntry trieForFile)
 
@@ -232,31 +268,40 @@ let mkGraph (filePairs: FilePairMap) (files: FileInProject array) : Graph<FileIn
 
             // Add a link from implementation files to their signature files.
             let signatureDependency =
+                capturingLogger.LogDebug(">>> Entering signatureDependency()")
                 match filePairs.TryGetSignatureIndex file.Idx with
+                    capturingLogger.LogDebug("<<< Exiting signatureDependency()")
                 | None -> Array.empty
                 | Some sigIdx -> Array.singleton sigIdx
 
             // Add a link from signature files to their implementation files, if the implementation file comes before the signature file.
             // This allows us to emit FS0238 (implementation already given).
             let implementationGivenBeforeSignature =
+                capturingLogger.LogDebug(">>> Entering implementationGivenBeforeSignature()")
                 match filePairs.TryGetOutOfOrderImplementationIndex file.Idx with
+                    capturingLogger.LogDebug("<<< Exiting implementationGivenBeforeSignature()")
                 | None -> Array.empty
                 | Some idx -> Array.singleton idx
 
             let allDependencies =
+                capturingLogger.LogDebug(">>> Entering allDependencies()")
                 [|
                     yield! depsResult.FoundDependencies
                     yield! ghostDependencies
                     yield! signatureDependency
                     yield! implementationGivenBeforeSignature
                 |]
+                capturingLogger.LogDebug("<<< Exiting allDependencies()")
                 |> Array.distinct
 
             allDependencies
 
     let graph =
+        capturingLogger.LogDebug(">>> Entering graph()")
         files
-        |> Array.Parallel.map (fun file -> file.Idx, findDependencies file)
+        |> Array.Parallel.map (fun file ->
+          capturingLogger.LogDebug("<<< Exiting graph()")
+          file.Idx, findDependencies file)
         |> readOnlyDict
 
     let trie = trie |> Array.last |> snd

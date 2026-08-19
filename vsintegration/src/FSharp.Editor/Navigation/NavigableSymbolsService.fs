@@ -19,6 +19,7 @@ open Microsoft.VisualStudio.Telemetry
 open CancellableTasks.CancellableTaskBuilder
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<AllowNullLiteral>]
 type internal FSharpNavigableSymbol(item: FSharpNavigableItem, span: SnapshotSpan, gtd: GoToDefinition) =
     interface INavigableSymbol with
@@ -41,12 +42,15 @@ type internal FSharpNavigableSymbolSource(metadataAsSource) =
                 null
             else
                 cancellableTask {
+                _logBlock.LogDebug(">>> Entering GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>)", triggerSpan)
                     use _ =
+                        _logBlock.LogDebug("<<< Exiting GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>)", triggerSpan)
                         TelemetryReporter.ReportSingleEventWithDuration(TelemetryEvents.GoToDefinitionGetSymbol, [||])
 
                     let snapshot = triggerSpan.Snapshot
                     let position = triggerSpan.Start.Position
                     let document = snapshot.GetOpenDocumentInCurrentContextWithChanges()
+                    _logBlock.LogDebug("GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>): document → {Document}", triggerSpan, document)
                     let! cancellationToken = CancellableTask.getCancellationToken ()
                     let! sourceText = document.GetTextAsync(cancellationToken)
 
@@ -58,8 +62,11 @@ type internal FSharpNavigableSymbolSource(metadataAsSource) =
                         | ValueSome(result, range) ->
 
                             let declarationTextSpan = RoslynHelpers.FSharpRangeToTextSpan(sourceText, range)
+                            _logBlock.LogDebug("GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>): declarationTextSpan → {DeclarationTextSpan}", triggerSpan, declarationTextSpan)
                             let declarationSpan = Span(declarationTextSpan.Start, declarationTextSpan.Length)
+                            _logBlock.LogDebug("GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>): declarationSpan → {DeclarationSpan}", triggerSpan, declarationSpan)
                             let symbolSpan = SnapshotSpan(snapshot, declarationSpan)
+                            _logBlock.LogDebug("GetNavigableSymbolAsync(triggerSpan={TriggerSpan},cancellationToken=<redacted>): symbolSpan → {SymbolSpan}", triggerSpan, symbolSpan)
 
                             match result with
                             | FSharpGoToDefinitionResult.NavigableItem(navItem) ->
@@ -103,4 +110,5 @@ type internal FSharpNavigableSymbolService [<ImportingConstructor>] (metadataAsS
 
     interface INavigableSymbolSourceProvider with
         member _.TryCreateNavigableSymbolSource(_: ITextView, _: ITextBuffer) =
+            _logBlock.LogDebug(">>> Entering TryCreateNavigableSymbolSource()")
             new FSharpNavigableSymbolSource(metadataAsSource)

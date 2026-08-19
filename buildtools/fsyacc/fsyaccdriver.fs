@@ -9,23 +9,30 @@ open Printf
 open System.Collections.Generic
 
 let has_extension (s:string) = 
+    logger.LogDebug(">>> Entering has_extension(s={S})", s)
     (s.Length >= 1 && s.[s.Length - 1] = '.') 
+    logger.LogDebug("<<< Exiting has_extension(s={S})", s)
     || Path.HasExtension(s)
 
 let chop_extension (s:string) =
+    logger.LogDebug(">>> Entering chop_extension(s={S})", s)
     if not (has_extension s) then invalidArg "s" "the file name does not have an extension"
+    logger.LogDebug("<<< Exiting chop_extension(s={S})", s)
     Path.Combine (Path.GetDirectoryName s,Path.GetFileNameWithoutExtension(s)) 
 
 let checkSuffix (x:string) (y:string) = x.EndsWith(y)
 
 let readSpecFromFile fileName codePage =
+  logger.LogDebug(">>> Entering readSpecFromFile(fileName={FileName},codePage={CodePage})", fileName, codePage)
   let stream,reader,lexbuf = UnicodeFileAsLexbuf(fileName, codePage)
   use stream = stream
   use reader = reader
+  logger.LogDebug("<<< Exiting readSpecFromFile(fileName={FileName},codePage={CodePage})", fileName, codePage)
   try
       let spec = Parser.spec Lexer.token lexbuf
       Ok spec
   with e ->
+      logger.LogError("Exception in readSpecFromFile(fileName={FileName},codePage={CodePage}): {Arg2}", fileName, codePage, e.Message)
       (e, lexbuf.StartPos.Line, lexbuf.StartPos.Column)
       |> Result.Error
 
@@ -34,6 +41,7 @@ let printTokens filename codePage =
     use stream = stream
     use reader = reader
 
+    logger.LogDebug("<<< Exiting printTokens(filename={Filename},codePage={CodePage})", filename, codePage)
     try 
       while true do 
         printf "tokenize - getting one token";

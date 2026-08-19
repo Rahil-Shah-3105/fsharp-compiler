@@ -20,6 +20,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     public class OAProjectItem<T> : EnvDTE.ProjectItem
          where T : HierarchyNode
     {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
         private T node;
         private OAProject project;
@@ -45,8 +46,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         internal OAProjectItem(OAProject project, T node)
         {
+			Scope.LogDebug(">>> Entering OAProjectItem(project={Project},node={Node})", project, node);
             this.node = node;
             this.project = project;
+			Scope.LogDebug("OAProjectItem(project={Project},node={Node}): this.node → {Arg2}", project, node, this.node);
+			Scope.LogDebug("OAProjectItem(project={Project},node={Node}): project → {Project1}", project, node, project);
+			Scope.LogDebug("<<< Exiting OAProjectItem(project={Project},node={Node})", project, node);
         }
 
         /// <summary>
@@ -56,6 +61,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>The extender object.</returns>
         public virtual object get_Extender(string extenderName)
         {
+			Scope.LogDebug(">>> Entering get_Extender(extenderName={ExtenderName})", extenderName);
+			Scope.LogDebug("<<< Exiting get_Extender(extenderName={ExtenderName})", extenderName);
             return null;
         }
 
@@ -152,6 +159,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <remarks>Implemented by subclasses.</remarks>
         public virtual void Save(string fileName)
         {
+			Scope.LogDebug(">>> Entering Save(fileName={FileName})", fileName);
+			Scope.LogWarning("Throwing NotImplementedException from Save(fileName={FileName})", fileName);
+			Scope.LogDebug("<<< Exiting Save(fileName={FileName})", fileName);
             throw new NotImplementedException();
         }
 
@@ -333,13 +343,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         public virtual void Remove()
         {
+			Scope.LogDebug(">>> Entering Remove()");
             if (this.node == null || this.node.ProjectMgr == null || this.node.ProjectMgr.IsClosed || this.node.ProjectMgr.Site == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from Remove()");
                 throw new InvalidOperationException();
             }
 
             UIThread.DoOnUIThread(delegate() {
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("Remove(): extensibility → {Extensibility}", extensibility);
 
                 if (extensibility == null)
                 {
@@ -356,6 +369,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
             });
+			Scope.LogDebug("<<< Exiting Remove()");
         }
 
         /// <summary>
@@ -363,13 +377,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         public virtual void Delete()
         {
+			Scope.LogDebug(">>> Entering Delete()");
             if (this.node == null || this.node.ProjectMgr == null || this.node.ProjectMgr.IsClosed || this.node.ProjectMgr.Site == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from Delete()");
                 throw new InvalidOperationException();
             }
 
             UIThread.DoOnUIThread(delegate() {
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("Delete(): extensibility → {Extensibility}", extensibility);
 
                 if (extensibility == null)
                 {
@@ -387,6 +404,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
             });
+			Scope.LogDebug("<<< Exiting Delete()");
         }
 
         /// <summary>
@@ -397,6 +415,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <remarks>This method is implemented on subclasses.</remarks>
         public virtual bool SaveAs(string newFileName)
         {
+			Scope.LogDebug(">>> Entering SaveAs(newFileName={NewFileName})", newFileName);
+			Scope.LogWarning("Throwing NotImplementedException from SaveAs(newFileName={NewFileName})", newFileName);
+			Scope.LogDebug("<<< Exiting SaveAs(newFileName={NewFileName})", newFileName);
             throw new NotImplementedException();
         }
 
@@ -407,6 +428,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A Boolean value indicating true if the project is open in the given view type; false if not. </returns>
         public virtual bool get_IsOpen(string viewKind)
         {
+			Scope.LogDebug(">>> Entering get_IsOpen(viewKind={ViewKind})", viewKind);
+			Scope.LogWarning("Throwing NotImplementedException from get_IsOpen(viewKind={ViewKind})", viewKind);
+			Scope.LogDebug("<<< Exiting get_IsOpen(viewKind={ViewKind})", viewKind);
             throw new NotImplementedException();
         }
 
@@ -418,6 +442,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <exception cref="ArgumentOutOfRangeException">Is thrown if index is not one</exception>
         public virtual string get_FileNames(short index)
         {
+			Scope.LogDebug(">>> Entering get_FileNames(index={Index})", index);
             // This method should really only be called with 1 as the parameter, but
             // there used to be a bug in VB/C# that would work with 0. To avoid breaking
             // existing automation they are still accepting 0. To be compatible with them
@@ -425,6 +450,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
             Debug.Assert(index > 0, "Index is 1 based.");
             if (index < 0)
             {
+				Scope.LogWarning("Throwing ArgumentOutOfRangeException from get_FileNames(index={Index})", index);
+			Scope.LogDebug("<<< Exiting get_FileNames(index={Index})", index);
                 throw new ArgumentOutOfRangeException("index");
             }
             return this.node.Url;
@@ -435,13 +462,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         public virtual void ExpandView()
         {
+			Scope.LogDebug(">>> Entering ExpandView()");
             if (this.node == null || this.node.ProjectMgr == null || this.node.ProjectMgr.IsClosed || this.node.ProjectMgr.Site == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from ExpandView()");
                 throw new InvalidOperationException();
             }
 
             UIThread.DoOnUIThread(delegate() {
                 IVsExtensibility3 extensibility = this.Node.ProjectMgr.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("ExpandView(): extensibility → {Extensibility}", extensibility);
 
                 if (extensibility == null)
                 {
@@ -453,6 +483,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 try
                 {
                     IVsUIHierarchyWindow uiHierarchy = UIHierarchyUtilities.GetUIHierarchyWindow(this.node.ProjectMgr.Site, HierarchyNode.SolutionExplorer);
+					Scope.LogDebug("ExpandView(): uiHierarchy → {UiHierarchy}", uiHierarchy);
                     if (uiHierarchy == null)
                     {
                         throw new InvalidOperationException();
@@ -466,6 +497,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
             });
+			Scope.LogDebug("<<< Exiting ExpandView()");
         }
 
         /// <summary>
@@ -475,6 +507,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>Window object</returns>
         public virtual EnvDTE.Window Open(string ViewKind)
         {
+			Scope.LogDebug(">>> Entering Open(ViewKind={ViewKind})", ViewKind);
+			Scope.LogWarning("Throwing NotImplementedException from Open(ViewKind={ViewKind})", ViewKind);
+			Scope.LogDebug("<<< Exiting Open(ViewKind={ViewKind})", ViewKind);
             throw new NotImplementedException();
         }
     }

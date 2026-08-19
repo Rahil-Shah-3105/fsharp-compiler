@@ -12,7 +12,9 @@ type CapabilitiesManager(config: FSharpLanguageServerConfig, scOverrides: IServe
     let mutable initializeParams = None
 
     let getInitializeParams () =
+        logger.LogDebug(">>> Entering getInitializeParams()")
         match initializeParams with
+            logger.LogDebug("<<< Exiting getInitializeParams()")
         | Some params' -> params'
         | None -> failwith "InitializeParams is null"
 

@@ -40,7 +40,9 @@ To use the interactive checker, reference `FSharp.Compiler.Service.dll` and open
 open System
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 (**
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 
 ### Performing untyped parse
 
@@ -64,16 +66,21 @@ return the `ParseTree` property:
 *)
 /// Get untyped tree for a specified input
 let getUntypedTree (file, input) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering getUntypedTree(file={File},input={Input})", file, input)
   // Get compiler options for the 'project' implied by a single script file
   let projOptions, diagnostics = 
+      LogRiteLogging._logger.LogDebug(">>> Entering projOptions(diagnostics={Diagnostics})", diagnostics)
       checker.GetProjectOptionsFromScript(file, input, assumeDotNetFramework=false)
+      LogRiteLogging._logger.LogDebug("<<< Exiting projOptions(diagnostics={Diagnostics})", diagnostics)
       |> Async.RunSynchronously
 
   let parsingOptions, _errors = checker.GetParsingOptionsFromProjectOptions(projOptions)
 
   // Run the first phase (untyped parsing) of the compiler
   let parseFileResults = 
+      LogRiteLogging._logger.LogDebug(">>> Entering parseFileResults()")
       checker.ParseFile(file, input, parsingOptions) 
+      LogRiteLogging._logger.LogDebug("<<< Exiting parseFileResults()")
       |> Async.RunSynchronously
 
   parseFileResults.ParseTree

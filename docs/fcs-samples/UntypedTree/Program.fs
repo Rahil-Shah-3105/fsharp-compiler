@@ -1,7 +1,9 @@
 ﻿// Open the namespace with InteractiveChecker type
 open FSharp.Compiler.SourceCodeServices
 open FSharp.Compiler.Syntax
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // Create a checker instance (ignore notifications)
 let checker = FSharpChecker.Create()
 
@@ -9,8 +11,11 @@ let checker = FSharpChecker.Create()
 
 // Get untyped tree for a specified input
 let getUntypedTree (file, input) = 
+  LogRiteLogging._logger.LogDebug(">>> Entering getUntypedTree(file={File},input={Input})", file, input)
   let parsingOptions = { FSharpParsingOptions.Default with SourceFiles = [| file |] }
   let untypedRes = checker.ParseFile(file, FSharp.Compiler.Text.SourceText.ofString input, parsingOptions) |> Async.RunSynchronously
+  LogRiteLogging._logger.LogDebug("<<< Exiting getUntypedTree(file={File},input={Input})", file, input)
+  LogRiteLogging._logger.LogDebug("getUntypedTree(file={File},input={Input}): untypedRes → {UntypedRes}", file, input, untypedRes)
   match untypedRes.ParseTree with
   | Some tree -> tree
   | None -> failwith "Something went wrong during parsing!"
@@ -22,7 +27,9 @@ let getUntypedTree (file, input) =
 /// Note that there is one implicitly, even if the file
 /// does not explicitly define it..
 let rec visitModulesAndNamespaces modulesOrNss =
+  LogRiteLogging._logger.LogDebug(">>> Entering visitModulesAndNamespaces(modulesOrNss={ModulesOrNss})", modulesOrNss)
   for moduleOrNs in modulesOrNss do
+    LogRiteLogging._logger.LogDebug("<<< Exiting visitModulesAndNamespaces(modulesOrNss={ModulesOrNss})", modulesOrNss)
     let (SynModuleOrNamespace(lid, isRec, isModule, decls, xmlDoc, attribs, synAccess, m)) = moduleOrNs
     printfn "Namespace or module: %A" lid
     visitDeclarations decls
@@ -77,6 +84,8 @@ let input = """
   let foo() = 
     let msg = "Hello world"
     if true then 
+      LogRiteLogging._logger.LogDebug("foo(): msg → {Msg}", msg)
+      LogRiteLogging._logger.LogDebug("<<< Exiting foo()")
       printfn "%s" msg """
 let file = "/home/user/Test.fsx"
 

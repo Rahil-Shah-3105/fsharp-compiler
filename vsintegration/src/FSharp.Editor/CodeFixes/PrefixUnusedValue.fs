@@ -12,6 +12,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.PrefixUnusedValue); Shared>]
 type internal PrefixUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstructor>] () =
 
@@ -33,7 +34,9 @@ type internal PrefixUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstruc
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! symbol = UnusedCodeFixHelper.getUnusedSymbol context.Span context.Document sourceText CodeFix.PrefixUnusedValue
 
                 return
@@ -41,6 +44,9 @@ type internal PrefixUnusedValueWithUnderscoreCodeFixProvider [<ImportingConstruc
                     |> ValueOption.map (fun symbol ->
                         {
                             Name = CodeFix.PrefixUnusedValue
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                             Message = getTitle symbol.DisplayName
                             Changes = [ TextChange(TextSpan(context.Span.Start, 0), "_") ]
                         })

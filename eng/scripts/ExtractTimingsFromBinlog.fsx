@@ -5,11 +5,17 @@
 
 open System
 open Microsoft.Build.Logging.StructuredLogger
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let binlogPath = 
+    LogRiteLogging._logger.LogDebug(">>> Entering binlogPath()")
     let args = Environment.GetCommandLineArgs()
     // When running with dotnet fsi, args are: [0]=dotnet; [1]=fsi.dll; [2]=script.fsx; [3...]=args
+    LogRiteLogging._logger.LogDebug("binlogPath(): args → {Args}", args)
     let scriptArgs = args |> Array.skipWhile (fun a -> not (a.EndsWith(".fsx"))) |> Array.skip 1
+    LogRiteLogging._logger.LogDebug("<<< Exiting binlogPath()")
+    LogRiteLogging._logger.LogDebug("binlogPath(): scriptArgs → {ScriptArgs}", scriptArgs)
     if scriptArgs.Length > 0 then
         scriptArgs.[0]
     else
@@ -20,14 +26,19 @@ if not (IO.File.Exists(binlogPath)) then
     exit 1
 
 let rec findProject (node: TreeNode) =
+    LogRiteLogging._logger.LogDebug(">>> Entering findProject(node={Node})", node)
     match node with
+        LogRiteLogging._logger.LogDebug("<<< Exiting findProject(node={Node})", node)
     | null -> None
-    | :? Project as p -> Some p.Name
+    | :? Project as p ->
+      LogRiteLogging._logger.LogError("Exception in findProject(node={Node}): {Arg1}", node, p.getMessage())
+      Some p.Name
     | _ -> findProject node.Parent
 
 let build = BinaryLog.ReadBuild(binlogPath)
 
 let isTimingLine (s: string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering isTimingLine(s={S})", s)
     s.StartsWith("|") || (s.Length > 10 && s.StartsWith("-") && s.TrimEnd() |> Seq.forall (fun c -> c = '-'))
 
 let mutable foundFscTasks = false

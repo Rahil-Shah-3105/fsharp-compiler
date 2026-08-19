@@ -16,6 +16,7 @@ using System.Diagnostics;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 { 
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// Defines a type converter.
     /// </summary>
@@ -28,7 +29,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public PropertyPageTypeConverterAttribute(Type type)
         {
+			Scope.LogDebug(">>> Entering PropertyPageTypeConverterAttribute(type={Type})", type);
             this.converterType = type;
+			Scope.LogDebug("PropertyPageTypeConverterAttribute(type={Type}): converterType → {ConverterType}", type, converterType);
+			Scope.LogDebug("PropertyPageTypeConverterAttribute(type={Type}): this.converterType → {Arg1}", type, this.converterType);
+			Scope.LogDebug("<<< Exiting PropertyPageTypeConverterAttribute(type={Type})", type);
         } 
 
         public Type ConverterType
@@ -47,7 +52,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public LocDisplayNameAttribute(string name)
         {
+			Scope.LogDebug(">>> Entering LocDisplayNameAttribute(name={Name})", name);
             this.name = name;
+			Scope.LogDebug("LocDisplayNameAttribute(name={Name}): this.name → {Arg1}", name, this.name);
+			Scope.LogDebug("<<< Exiting LocDisplayNameAttribute(name={Name})", name);
         } 
 
         public override string DisplayName

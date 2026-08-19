@@ -30,8 +30,12 @@ type LanguageFeaturesHandler() =
                 let! fsharpDiagnosticReport = context.Workspace.Query.GetDiagnosticsForFile request.TextDocument.Uri
 
                 let report =
+                    logger.LogDebug(">>> Entering report()")
                     FullDocumentDiagnosticReport(
                         Items = (fsharpDiagnosticReport.Diagnostics |> Array.map (_.ToLspDiagnostic())),
+                    logger.LogDebug("report(): Items → {Items}", Items)
+                    logger.LogDebug("report(): ResultId → {ResultId}", ResultId)
+                    logger.LogDebug("<<< Exiting report()")
                         ResultId = fsharpDiagnosticReport.ResultId
                     )
 
@@ -53,6 +57,7 @@ type LanguageFeaturesHandler() =
         [<LanguageServerEndpoint(Methods.TextDocumentSemanticTokensFullName, LanguageServerConstants.DefaultLanguageName)>]
         member _.HandleRequestAsync(request: SemanticTokensParams, context: FSharpRequestContext, cancellationToken: CancellationToken) =
             cancellableTask {
+            logger.LogDebug(">>> Entering HandleRequestAsync(request={Request},context={Context},cancellationToken=<redacted>)", request, context)
                 let! tokens = context.GetSemanticTokensForFile(request.TextDocument.Uri)
                 return SemanticTokens(Data = tokens)
             }

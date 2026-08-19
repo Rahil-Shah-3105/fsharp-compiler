@@ -5,7 +5,9 @@ module FsLexYacc.FsLex.AST
 open System.Collections.Generic
 open System.Globalization
 open FSharp.Text.Lexing
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 type Ident = string
 type Code = string * Position
 
@@ -23,7 +25,9 @@ let Eof : Alphabet = 0xFFFFFFFEu
 let Epsilon : Alphabet = 0xFFFFFFFFu
 
 let unicodeCategories =
+ LogRiteLogging._logger.LogDebug(">>> Entering unicodeCategories()")
  dict
+ LogRiteLogging._logger.LogDebug("<<< Exiting unicodeCategories()")
   [| "Pe", UnicodeCategory.ClosePunctuation; // (Pe)
     "Pc", UnicodeCategory.ConnectorPunctuation; // (Pc)
     "Cc", UnicodeCategory.Control; // (Cc)
@@ -70,7 +74,9 @@ let EncodeUnicodeCategory s: Parser<uint32> = fun ctx ->
         failwithf "invalid Unicode category: '%s'" s
 
 let TryDecodeUnicodeCategory(x:Alphabet) : UnicodeCategory option =
+    LogRiteLogging._logger.LogDebug(">>> Entering TryDecodeUnicodeCategory(x={X})", x)
     let maybeUnicodeCategory = x - encodedUnicodeCategoryBase |> int32 |> enum<UnicodeCategory>
+    LogRiteLogging._logger.LogDebug("<<< Exiting TryDecodeUnicodeCategory(x={X})", x)
     if UnicodeCategory.IsDefined(typeof<UnicodeCategory>, maybeUnicodeCategory) then
         Some maybeUnicodeCategory
     else
@@ -188,10 +194,13 @@ type DfaNode =
 
 type MultiMap<'a,'b> = Dictionary<'a,'b list>
 let LookupMultiMap (trDict:MultiMap<_,_>) a  =
+    LogRiteLogging._logger.LogDebug(">>> Entering LookupMultiMap(trDict={TrDict})", trDict)
     if trDict.ContainsKey(a) then trDict.[a] else []
 
 let AddToMultiMap (trDict:MultiMap<_,_>) a b =
+    LogRiteLogging._logger.LogDebug(">>> Entering AddToMultiMap(trDict={TrDict})", trDict)
     let prev = LookupMultiMap trDict a
+    LogRiteLogging._logger.LogDebug("<<< Exiting AddToMultiMap(trDict={TrDict})", trDict)
     trDict.[a] <- b::prev
 
 type NfaNodeMap() =
@@ -200,13 +209,16 @@ type NfaNodeMap() =
     member x.Count = map.Count
 
     member x.NewNfaNode(trs,ac) =
+        LogRiteLogging._logger.LogDebug(">>> Entering NewNfaNode(trs={Trs},ac={Ac})", trs, ac)
         let nodeId = map.Count+1 // ID zero is reserved
         let trDict = Dictionary<_,_>(List.length trs)
+        LogRiteLogging._logger.LogDebug("NewNfaNode(trs={Trs},ac={Ac}): trDict → {TrDict}", trs, ac, trDict)
         for a,b in trs do
            AddToMultiMap trDict a b
 
         let node : NfaNode = {Id=nodeId; Name=string nodeId; Transitions=trDict; Accepted=ac}
         map.[nodeId] <-node
+        LogRiteLogging._logger.LogDebug("<<< Exiting NewNfaNode(trs={Trs},ac={Ac})", trs, ac)
         node
 
 let LexerStateToNfa ctx (macros: Map<string,_>) (clauses: Clause list) =
@@ -238,12 +250,15 @@ let LexerStateToNfa ctx (macros: Map<string,_>) (clauses: Clause list) =
             | c ->
                 let decodedChar = DecodeChar c ctx
                 let trs =
+                    LogRiteLogging._logger.LogDebug(">>> Entering trs()")
                     [
                         System.Char.ToLowerInvariant decodedChar
                         System.Char.ToUpperInvariant decodedChar
                     ]
                     |> List.distinct
-                    |> List.choose (fun letter -> TryEncodeChar letter ctx)
+                    |> List.choose (fun letter ->
+                      LogRiteLogging._logger.LogDebug("<<< Exiting trs()")
+                      TryEncodeChar letter ctx)
                     |> List.map (fun encodedLetter -> (encodedLetter, dest))
                 nfaNodeMap.NewNfaNode(trs,[])
         | Star re ->
@@ -295,6 +310,7 @@ let LexerStateToNfa ctx (macros: Map<string,_>) (clauses: Clause list) =
                            //else
                                yield Inp(Alphabet(EncodeUnicodeCategory nm))
                  ]
+                 LogRiteLogging._logger.LogDebug("<<< Exiting CompileRegexp(re={Re},dest={Dest})", re, dest)
              )
             CompileRegexp re dest
 
@@ -302,13 +318,17 @@ let LexerStateToNfa ctx (macros: Map<string,_>) (clauses: Clause list) =
 
     /// Compile an acceptance of a regular expression into the NFA
     let sTrans _ nodeId (regexp,code) =
+        LogRiteLogging._logger.LogDebug(">>> Entering sTrans(nodeId={NodeId})", nodeId)
         let actionId = actions.Count
         actions.Add(code)
         let sAccept = nfaNodeMap.NewNfaNode([],[(nodeId,actionId)])
+        LogRiteLogging._logger.LogDebug("<<< Exiting sTrans(nodeId={NodeId})", nodeId)
+        LogRiteLogging._logger.LogDebug("sTrans(nodeId={NodeId}): sAccept → {SAccept}", nodeId, sAccept)
         CompileRegexp regexp sAccept
 
     let trs = clauses |> List.mapi (fun n x -> (Epsilon,sTrans macros n x))
     let nfaStartNode = nfaNodeMap.NewNfaNode(trs,[])
+    LogRiteLogging._logger.LogDebug("<<< Exiting LexerStateToNfa(ctx={Ctx},macros={Macros},clauses={Clauses})", ctx, macros, clauses)
     nfaStartNode,(actions |> Seq.readonly), nfaNodeMap
 
 // TODO: consider a better representation here.
@@ -329,6 +349,7 @@ type NfaNodeIdSet(nodes: NfaNodeIdSetBuilder) =
     member x.Fold f z = Array.fold f z s
     interface System.IComparable with 
         member x.CompareTo(y:obj) =
+            LogRiteLogging._logger.LogDebug(">>> Entering CompareTo(y={Y})", y)
             Array.compareWith compare x.Representation (y :?> NfaNodeIdSet).Representation
 
     override x.Equals(y:obj) = 
@@ -349,12 +370,17 @@ type NfaNodeIdSet(nodes: NfaNodeIdSetBuilder) =
 type NodeSetSet = Set<NfaNodeIdSet>
 
 let newDfaNodeId =
+    LogRiteLogging._logger.LogDebug(">>> Entering newDfaNodeId()")
     let i = ref 0
+    LogRiteLogging._logger.LogDebug("<<< Exiting newDfaNodeId()")
     fun () -> let res = !i in incr i; res
 
 let NfaToDfa (nfaNodeMap:NfaNodeMap) nfaStartNode =
+    LogRiteLogging._logger.LogDebug(">>> Entering NfaToDfa(nfaNodeMap={NfaNodeMap})", nfaNodeMap)
     let rec EClosure1 (acc:NfaNodeIdSetBuilder) (n:NfaNode) =
+        LogRiteLogging._logger.LogDebug(">>> Entering EClosure1(acc={Acc})", acc)
         if not (acc.Contains(n.Id)) then
+            LogRiteLogging._logger.LogDebug("<<< Exiting EClosure1(acc={Acc})", acc)
             acc.Add(n.Id) |> ignore
             if n.Transitions.ContainsKey(Epsilon) then
                 match n.Transitions.[Epsilon] with
@@ -364,21 +390,28 @@ let NfaToDfa (nfaNodeMap:NfaNodeMap) nfaStartNode =
                     tr |> List.iter (EClosure1 acc)
 
     let EClosure (moves:list<NodeId>) =
+        LogRiteLogging._logger.LogDebug(">>> Entering EClosure(moves={Moves})", moves)
         let acc = NfaNodeIdSetBuilder(HashIdentity.Structural)
         for i in moves do
+            LogRiteLogging._logger.LogDebug("EClosure(moves={Moves}): acc → {Acc}", moves, acc)
+            LogRiteLogging._logger.LogDebug("<<< Exiting EClosure(moves={Moves})", moves)
             EClosure1 acc nfaNodeMap.[i]
         NfaNodeIdSet(acc)
 
     // Compute all the immediate one-step moves for a set of NFA states, as a dictionary
     // mapping inputs to destination lists
     let ComputeMoves (nset:NfaNodeIdSet) =
+        LogRiteLogging._logger.LogDebug(">>> Entering ComputeMoves(nset={Nset})", nset)
         let moves = MultiMap<_,_>()
         nset.Iterate(fun nodeId ->
             for KeyValue(inp,dests) in nfaNodeMap.[nodeId].Transitions do
                 if inp <> Epsilon then
                     match dests with
                     | [] -> ()  // this Clause is an optimization - the list is normally empty
-                    | tr -> tr |> List.iter(fun dest -> AddToMultiMap moves inp dest.Id))
+                    | tr ->
+                      LogRiteLogging._logger.LogDebug("ComputeMoves(nset={Nset}): moves → {Moves}", nset, moves)
+                      LogRiteLogging._logger.LogDebug("<<< Exiting ComputeMoves(nset={Nset})", nset)
+                      tr |> List.iter(fun dest -> AddToMultiMap moves inp dest.Id))
         moves
 
     let acc = NfaNodeIdSetBuilder(HashIdentity.Structural)
@@ -388,15 +421,23 @@ let NfaToDfa (nfaNodeMap:NfaNodeMap) nfaStartNode =
     let dfaNodes = Dictionary<NfaNodeIdSet,DfaNode>()
 
     let GetDfaNode nfaSet =
+        LogRiteLogging._logger.LogDebug(">>> Entering GetDfaNode(nfaSet={NfaSet})", nfaSet)
         if dfaNodes.ContainsKey(nfaSet) then
+            LogRiteLogging._logger.LogDebug("<<< Exiting GetDfaNode(nfaSet={NfaSet})", nfaSet)
             dfaNodes.[nfaSet]
         else
             let dfaNode =
+                LogRiteLogging._logger.LogDebug(">>> Entering dfaNode()")
                 { Id = newDfaNodeId()
                   Name = nfaSet.Fold (fun s nid -> nfaNodeMap.[nid].Name+"-"+s) ""
                   Transitions = []
                   Accepted= nfaSet.Elements
-                            |> Seq.map (fun nid -> nfaNodeMap.[nid].Accepted)
+                            |> Seq.map (fun nid ->
+                              LogRiteLogging._logger.LogDebug("dfaNode(): Accepted → {Accepted}", Accepted)
+                              LogRiteLogging._logger.LogDebug("dfaNode(): Name → {Name}", Name)
+                              LogRiteLogging._logger.LogDebug("dfaNode(): Transitions → {Transitions}", Transitions)
+                              LogRiteLogging._logger.LogDebug("<<< Exiting dfaNode()")
+                              nfaNodeMap.[nid].Accepted)
                             |> List.concat }
             //printfn "id = %d" dfaNode.Id
 
@@ -427,14 +468,17 @@ let NfaToDfa (nfaNodeMap:NfaNodeMap) nfaStartNode =
     //printfn "count = %d" !count
     let ruleStartNode = GetDfaNode nfaSet0
     let ruleNodes =
+        LogRiteLogging._logger.LogDebug(">>> Entering ruleNodes()")
         dfaNodes
         |> Seq.map (fun kvp -> kvp.Value)
         |> Seq.toList
+        LogRiteLogging._logger.LogDebug("<<< Exiting ruleNodes()")
         |> List.sortBy (fun s -> s.Id)
     ruleStartNode,ruleNodes
 
 let Compile ctx spec =
     let macros = Map.ofList spec.Macros
+    LogRiteLogging._logger.LogDebug("<<< Exiting Compile(ctx={Ctx},spec={Spec})", ctx, spec)
     List.foldBack
         (fun (_,_,clauses) (perRuleData,dfaNodes) ->
             let nfa, actions, nfaNodeMap = LexerStateToNfa ctx macros clauses

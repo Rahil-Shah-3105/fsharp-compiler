@@ -51,6 +51,7 @@ if [ -z "$darcVersion" ]; then
 fi
 
 function InstallDarcCli {
+echo ">>> Entering InstallDarcCli()" >&2
   local darc_cli_package_name="microsoft.dotnet.darc"
 
   InitializeDotNetCli true
@@ -77,6 +78,7 @@ function InstallDarcCli {
   else
     echo $($dotnet_root/dotnet tool install $darc_cli_package_name --version $darcVersion --source "$arcadeServicesSource" -v $verbosity --tool-path "$toolpath")
   fi
+echo "<<< Exiting InstallDarcCli()" >&2
 }
 
 InstallDarcCli

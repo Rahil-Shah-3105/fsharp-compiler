@@ -19,12 +19,17 @@
 
 open System
 open System.IO
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let args = Environment.GetCommandLineArgs() |> List.ofArray
 
 let getArg name =
+    LogRiteLogging._logger.LogDebug(">>> Entering getArg(name={Name})", name)
     let rec find =
+        LogRiteLogging._logger.LogDebug(">>> Entering find()")
         function
+            LogRiteLogging._logger.LogDebug("<<< Exiting find()")
         | a :: b :: _ when a = name -> Some b
         | _ :: rest -> find rest
         | [] -> None
@@ -36,16 +41,20 @@ let fileArg = getArg "--file"
 let section = (getArg "--section" |> Option.defaultValue "Fixed").Trim()
 
 let repoRoot =
+    LogRiteLogging._logger.LogDebug(">>> Entering repoRoot()")
     Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "..", "..", ".."))
 
 let resolveFile () =
+    LogRiteLogging._logger.LogDebug(">>> Entering resolveFile()")
     match fileArg with
+        LogRiteLogging._logger.LogDebug("<<< Exiting resolveFile()")
     | Some f -> Path.GetFullPath f
     | None ->
         match sink with
         | None -> failwith "Provide --file <path> or --sink <Name> (e.g. FSharp.Compiler.Service)."
         | Some s ->
             let dir = Path.Combine(repoRoot, "docs", "release-notes", "." + s)
+            LogRiteLogging._logger.LogDebug("resolveFile(): dir → {Dir}", dir)
 
             if not (Directory.Exists dir) then
                 failwithf "Sink folder not found: %s" dir
@@ -55,14 +64,18 @@ let resolveFile () =
             | _ ->
                 // Newest version-like file: parse name into ints; non-ints (e.g. "vNext") sort highest.
                 let versionKey (p: string) =
+                    LogRiteLogging._logger.LogDebug(">>> Entering versionKey(p={P})", p)
                     Path.GetFileNameWithoutExtension(p).Split('.')
                     |> Array.map (fun x ->
                         match Int32.TryParse x with
                         | true, v -> v
-                        | _ -> Int32.MaxValue)
+                        | _ ->
+                          LogRiteLogging._logger.LogDebug("<<< Exiting versionKey(p={P})", p)
+                          Int32.MaxValue)
                     |> List.ofArray
 
                 let chosen =
+                    LogRiteLogging._logger.LogDebug(">>> Entering chosen()")
                     Directory.GetFiles(dir, "*.md") |> Array.sortBy versionKey |> Array.last
 
                 // This is the newest file ON DISK, which may not match the VNEXT-targeted
@@ -82,15 +95,20 @@ if not (File.Exists file) then
 let lines = File.ReadAllLines file
 
 let rel =
+    LogRiteLogging._logger.LogDebug(">>> Entering rel()")
     if file.StartsWith(repoRoot, StringComparison.Ordinal) then
+        LogRiteLogging._logger.LogDebug("<<< Exiting rel()")
         Path.GetRelativePath(repoRoot, file)
     else
         file
 let isHeader (l: string) = l.TrimStart().StartsWith("### ")
 
 let headerMatches (l: string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering headerMatches(l={L})", l)
     let t = l.Trim()
     t.StartsWith("### ")
+    LogRiteLogging._logger.LogDebug("headerMatches(l={L}): t → {T}", l, t)
+    LogRiteLogging._logger.LogDebug("<<< Exiting headerMatches(l={L})", l)
     && t.Substring(4).Trim().Equals(section, StringComparison.OrdinalIgnoreCase)
 
 match lines |> Array.tryFindIndex headerMatches with
@@ -105,8 +123,10 @@ match lines |> Array.tryFindIndex headerMatches with
         |> Option.defaultValue lines.Length
 
     let bulletIdxs =
+        LogRiteLogging._logger.LogDebug(">>> Entering bulletIdxs()")
         [ for i in h + 1 .. sectionEnd - 1 do
               if lines.[i].TrimStart().StartsWith("* ") then
+                  LogRiteLogging._logger.LogDebug("<<< Exiting bulletIdxs()")
                   yield i ]
 
     // Candidate insertion points, each a (non-blank anchor line, side) pair. Anchoring
@@ -116,9 +136,11 @@ match lines |> Array.tryFindIndex headerMatches with
     // same spot. Dedup by the resulting gap so we never present two options that land in
     // the same place (which would still merge-conflict).
     let candidates =
+        LogRiteLogging._logger.LogDebug(">>> Entering candidates()")
         [ yield h, "below"
           for b in bulletIdxs do
               yield b, "above"
+              LogRiteLogging._logger.LogDebug("<<< Exiting candidates()")
               yield b, "below" ]
         |> List.distinctBy (fun (idx, side) -> if side = "above" then idx else idx + 1)
 

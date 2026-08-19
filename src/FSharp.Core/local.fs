@@ -11,41 +11,58 @@ module internal DetailedExceptions =
 
     /// takes an argument, a formatting string, a param array to splice into the formatting string
     let inline invalidArgFmt (arg:string) (format:string) (paramArray: obj[]) =
+        LogRiteLogging._logger.LogDebug(">>> Entering inline(invalidArgFmt={InvalidArgFmt},arg={Arg},format={Format},paramArray={ParamArray})", invalidArgFmt, arg, format, paramArray)
         let msg = String.Format (format, paramArray)
+        LogRiteLogging._logger.LogDebug("<<< Exiting inline(invalidArgFmt={InvalidArgFmt},arg={Arg},format={Format},paramArray={ParamArray})", invalidArgFmt, arg, format, paramArray)
+        LogRiteLogging._logger.LogDebug("inline(invalidArgFmt={InvalidArgFmt},arg={Arg},format={Format},paramArray={ParamArray}): msg → {Msg}", invalidArgFmt, arg, format, paramArray, msg)
+        LogRiteLogging._logger.LogDebug(">>> Entering inline(invalidArgOutOfRangeFmt={InvalidArgOutOfRangeFmt},arg={Arg},format={Format},paramArray={ParamArray})", invalidArgOutOfRangeFmt, arg, format, paramArray)
+        LogRiteLogging._logger.LogDebug("<<< Exiting inline(invalidArgOutOfRangeFmt={InvalidArgOutOfRangeFmt},arg={Arg},format={Format},paramArray={ParamArray})", invalidArgOutOfRangeFmt, arg, format, paramArray)
         raise (ArgumentException(msg, arg))
 
     /// takes an argument, a formatting string, a param array to splice into the formatting string
     let inline invalidArgOutOfRangeFmt (arg:string) (format:string) (paramArray: obj[]) =
         let msg = String.Format (format, paramArray)
+        LogRiteLogging._logger.LogDebug("inline(invalidArgOutOfRangeFmt={InvalidArgOutOfRangeFmt},arg={Arg},format={Format},paramArray={ParamArray}): msg → {Msg}", invalidArgOutOfRangeFmt, arg, format, paramArray, msg)
+        LogRiteLogging._logger.LogDebug(">>> Entering inline(invalidOpFmt={InvalidOpFmt},format={Format},paramArray={ParamArray})", invalidOpFmt, format, paramArray)
+        LogRiteLogging._logger.LogDebug("<<< Exiting inline(invalidOpFmt={InvalidOpFmt},format={Format},paramArray={ParamArray})", invalidOpFmt, format, paramArray)
         raise (ArgumentOutOfRangeException(arg, msg))
 
     /// takes a formatting string and a param array to splice into the formatting string
     let inline invalidOpFmt (format:string) (paramArray: obj[]) =
         let msg = String.Format (format, paramArray)
+        LogRiteLogging._logger.LogDebug("inline(invalidOpFmt={InvalidOpFmt},format={Format},paramArray={ParamArray}): msg → {Msg}", invalidOpFmt, format, paramArray, msg)
         raise (InvalidOperationException(msg))
 
     /// throws an invalid argument exception and returns the difference between the lists' lengths
     let invalidArgDifferentListLength (arg1:string) (arg2:string) (diff:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidArgDifferentListLength(arg1={Arg1})", arg1)
         invalidArgFmt arg1
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidArgDifferentListLength(arg1={Arg1})", arg1)
             "{0}\n{1} is {2} {3} shorter than {4}"
             [|SR.GetString SR.listsHadDifferentLengths; arg1; diff; (if diff=1 then "element" else "elements"); arg2|]
 
     /// throws an invalid argument exception and returns the length of the 3 arrays
     let invalidArg3ListsDifferent (arg1:string) (arg2:string) (arg3:string) (len1:int) (len2:int) (len3:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidArg3ListsDifferent(arg1={Arg1})", arg1)
         invalidArgFmt (String.Concat [|arg1; ", "; arg2; ", "; arg3|])
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidArg3ListsDifferent(arg1={Arg1})", arg1)
             "{0}\n {1}.Length = {2}, {3}.Length = {4}, {5}.Length = {6}"
             [|SR.GetString SR.listsHadDifferentLengths; arg1; len1; arg2; len2; arg3; len3|]
 
     /// throws an invalid operation exception and returns how many elements the
     /// list is shorter than the index
     let invalidOpListNotEnoughElements (index:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidOpListNotEnoughElements(index={Index})", index)
         invalidOpFmt
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidOpListNotEnoughElements(index={Index})", index)
             "{0}\nThe list was {1} {2} shorter than the index"
             [|SR.GetString SR.notEnoughElements; index; (if index=1 then "element" else "elements")|]
 
     /// eg. tried to {skip} {2} {elements} past the end of the seq. Seq.Length = {10}
     let invalidOpExceededSeqLength (fnName:string) (diff:int) (len:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidOpExceededSeqLength(fnName={FnName})", fnName)
         invalidOpFmt "{0}\ntried to {1} {2} {3} past the end of the seq\nSeq.Length = {4}"
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidOpExceededSeqLength(fnName={FnName})", fnName)
             [|SR.GetString SR.notEnoughElements; fnName; diff; (if diff=1 then "element" else "elements");len|]
 
     /// throws an invalid argument exception and returns the arg's value
@@ -60,19 +77,25 @@ module internal DetailedExceptions =
     /// a text description of the range, and the bound of the range
     /// e.g. sourceIndex = -4, source axis-0 lower bound = 0"
     let invalidArgOutOfRange (arg:string) (index:int) (text:string) (bound:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidArgOutOfRange(arg={Arg})", arg)
         invalidArgOutOfRangeFmt arg
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidArgOutOfRange(arg={Arg})", arg)
             "{0}\n{1} = {2}, {3} = {4}"
             [|SR.GetString SR.outOfRange; arg; index; text; bound|]
 
     /// throws an invalid argument exception and returns the difference between the lists' lengths
     let invalidArgDifferentArrayLength (arg1:string) (len1:int) (arg2:string) (len2:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidArgDifferentArrayLength(arg1={Arg1})", arg1)
         invalidArgFmt arg1
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidArgDifferentArrayLength(arg1={Arg1})", arg1)
             "{0}\n{1}.Length = {2}, {3}.Length = {4}"
             [|SR.GetString SR.arraysHadDifferentLengths; arg1; len1; arg2; len2 |]
 
     /// throws an invalid argument exception and returns the lengths of the 3 arrays
     let invalidArg3ArraysDifferent (arg1:string) (arg2:string) (arg3:string) (len1:int) (len2:int) (len3:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering invalidArg3ArraysDifferent(arg1={Arg1})", arg1)
         invalidArgFmt (String.Concat [|arg1; ", "; arg2; ", "; arg3|])
+        LogRiteLogging._logger.LogDebug("<<< Exiting invalidArg3ArraysDifferent(arg1={Arg1})", arg1)
             "{0}\n {1}.Length = {2}, {3}.Length = {4}, {5}.Length = {6}"
             [|SR.GetString SR.arraysHadDifferentLengths; arg1; len1; arg2; len2; arg3; len3|]
 
@@ -83,7 +106,9 @@ open Microsoft.FSharp.Core
 open Microsoft.FSharp.Core.LanguagePrimitives.IntrinsicOperators
 open Microsoft.FSharp.Collections
 open System.Collections.Generic
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 
 module internal List =
 
@@ -1237,5 +1262,6 @@ module internal Random =
     let getMaxSetSizeForSampling count =
         let mutable setSize = 21
         if count > 5 then
+            LogRiteLogging._logger.LogDebug("<<< Exiting getMaxSetSizeForSampling(count={Count})", count)
             setSize <- setSize + (4.0 ** ceil (Math.Log(count * 3 |> float, 4)) |> int)
         setSize

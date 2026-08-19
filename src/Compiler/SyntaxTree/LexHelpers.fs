@@ -21,14 +21,18 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Range
 open FSharp.Compiler.UnicodeLexing
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Manage lexer resources (string interning)
 [<Sealed>]
 type LexResourceManager(?capacity: int) =
     let strings =
+        capturingLogger.LogDebug(">>> Entering strings()")
         System.Collections.Concurrent.ConcurrentDictionary<string, token>(Environment.ProcessorCount, defaultArg capacity 1024)
 
     member x.InternIdentifierToken(s) =
+        capturingLogger.LogDebug(">>> Entering InternIdentifierToken(s={S})", s)
         match strings.TryGetValue s with
+            capturingLogger.LogDebug("<<< Exiting InternIdentifierToken(s={S})", s)
         | true, res -> res
         | _ ->
             let res = IDENT s
@@ -56,6 +60,7 @@ type LongUnicodeLexResult =
     | Invalid
 
 let mkLexargs (conditionalDefines, resourceManager, ifdefStack, diagnosticsLogger, pathMap: PathMap, applyLineDirectives) =
+    capturingLogger.LogDebug(">>> Entering mkLexargs(conditionalDefines={ConditionalDefines},resourceManager={ResourceManager},ifdefStack={IfdefStack},diagnosticsLogger={DiagnosticsLogger},pathMap={PathMap},applyLineDirectives={ApplyLineDirectives})", conditionalDefines, resourceManager, ifdefStack, diagnosticsLogger, pathMap, applyLineDirectives)
     {
         conditionalDefines = conditionalDefines
         ifdefStack = ifdefStack
@@ -64,18 +69,26 @@ let mkLexargs (conditionalDefines, resourceManager, ifdefStack, diagnosticsLogge
         applyLineDirectives = applyLineDirectives
         stringNest = []
         pathMap = pathMap
+        capturingLogger.LogDebug("mkLexargs(conditionalDefines={ConditionalDefines},resourceManager={ResourceManager},ifdefStack={IfdefStack},diagnosticsLogger={DiagnosticsLogger},pathMap={PathMap},applyLineDirectives={ApplyLineDirectives}): interpolationDelimiterLength → {InterpolationDelimiterLength}", conditionalDefines, resourceManager, ifdefStack, diagnosticsLogger, pathMap, applyLineDirectives, interpolationDelimiterLength)
+        capturingLogger.LogDebug("mkLexargs(conditionalDefines={ConditionalDefines},resourceManager={ResourceManager},ifdefStack={IfdefStack},diagnosticsLogger={DiagnosticsLogger},pathMap={PathMap},applyLineDirectives={ApplyLineDirectives}): stringNest → {StringNest}", conditionalDefines, resourceManager, ifdefStack, diagnosticsLogger, pathMap, applyLineDirectives, stringNest)
+        capturingLogger.LogDebug("<<< Exiting mkLexargs(conditionalDefines={ConditionalDefines},resourceManager={ResourceManager},ifdefStack={IfdefStack},diagnosticsLogger={DiagnosticsLogger},pathMap={PathMap},applyLineDirectives={ApplyLineDirectives})", conditionalDefines, resourceManager, ifdefStack, diagnosticsLogger, pathMap, applyLineDirectives)
         interpolationDelimiterLength = 0
     }
 
 /// Register the lexbuf and call the given function
 let reusingLexbufForParsing (lexbuf: Lexbuf) f =
+    capturingLogger.LogDebug(">>> Entering reusingLexbufForParsing(lexbuf={Lexbuf})", lexbuf)
     use _ = UseBuildPhase BuildPhase.Parse
 
+    capturingLogger.LogDebug("<<< Exiting reusingLexbufForParsing(lexbuf={Lexbuf})", lexbuf)
     try
         f ()
     with
-    | :? OperationCanceledException -> reraise ()
+    | :? OperationCanceledException ->
+      capturingLogger.LogError("Exception in reusingLexbufForParsing(lexbuf={Lexbuf}): {Arg1}", lexbuf, _.Message)
+      reraise ()
     | e ->
+        capturingLogger.LogError("Exception in reusingLexbufForParsing(lexbuf={Lexbuf}): {Arg1}", lexbuf, e.Message)
         raise (
             WrappedError(
                 e,
@@ -87,11 +100,14 @@ let reusingLexbufForParsing (lexbuf: Lexbuf) f =
         )
 
 let resetLexbufPos fileName (lexbuf: Lexbuf) =
+    capturingLogger.LogDebug(">>> Entering resetLexbufPos(fileName={FileName},lexbuf={Lexbuf})", fileName, lexbuf)
     lexbuf.EndPos <- Position.FirstLine(FileIndex.fileIndexOfFile fileName)
 
 /// Reset the lexbuf, configure the initial position with the given file name and call the given function
 let usingLexbufForParsing (lexbuf: Lexbuf, fileName) f =
+    capturingLogger.LogDebug(">>> Entering usingLexbufForParsing(lexbuf={Lexbuf},fileName={FileName})", lexbuf, fileName)
     resetLexbufPos fileName lexbuf
+    capturingLogger.LogDebug("<<< Exiting usingLexbufForParsing(lexbuf={Lexbuf},fileName={FileName})", lexbuf, fileName)
     reusingLexbufForParsing lexbuf (fun () -> f lexbuf)
 
 //------------------------------------------------------------------------
@@ -99,17 +115,22 @@ let usingLexbufForParsing (lexbuf: Lexbuf, fileName) f =
 //-----------------------------------------------------------------------
 
 let stringBufferAsString (buf: ByteBuffer) =
+    capturingLogger.LogDebug(">>> Entering stringBufferAsString(buf={Buf})", buf)
     let buf = buf.AsMemory()
 
+    capturingLogger.LogDebug("stringBufferAsString(buf={Buf}): buf → {Buf1}", buf, buf)
     if buf.Length % 2 <> 0 then
         failwith "Expected even number of bytes"
 
     let chars: char[] = Array.zeroCreate (buf.Length / 2)
+    capturingLogger.LogDebug("stringBufferAsString(buf={Buf}): chars → {Chars}", buf, chars)
 
     for i = 0 to (buf.Length / 2) - 1 do
         let hi = buf.Span[i * 2 + 1]
         let lo = buf.Span[i * 2]
         let c = char (((int hi) * 256) + (int lo))
+        capturingLogger.LogDebug("stringBufferAsString(buf={Buf}): c → {C}", buf, c)
+        capturingLogger.LogDebug("<<< Exiting stringBufferAsString(buf={Buf})", buf)
         chars[i] <- c
 
     String(chars)
@@ -120,7 +141,10 @@ let stringBufferAsString (buf: ByteBuffer) =
 /// we just take every second byte we stored.  Note all bytes > 127 should have been
 /// stored using addIntChar
 let stringBufferAsBytes (buf: ByteBuffer) =
+    capturingLogger.LogDebug(">>> Entering stringBufferAsBytes(buf={Buf})", buf)
     let bytes = buf.AsMemory()
+    capturingLogger.LogDebug("<<< Exiting stringBufferAsBytes(buf={Buf})", buf)
+    capturingLogger.LogDebug("stringBufferAsBytes(buf={Buf}): bytes → {Bytes}", buf, bytes)
     Array.init (bytes.Length / 2) (fun i -> bytes.Span[i * 2])
 
 [<Flags>]
@@ -133,7 +157,9 @@ type LexerStringFinisher =
     | LexerStringFinisher of (ByteBuffer -> LexerStringKind -> LexerStringFinisherContext -> LexerContinuation -> token)
 
     member fin.Finish (buf: ByteBuffer) kind context cont =
+        capturingLogger.LogDebug(">>> Entering Finish(buf={Buf})", buf)
         let (LexerStringFinisher f) = fin
+        capturingLogger.LogDebug("<<< Exiting Finish(buf={Buf})", buf)
         f buf kind context cont
 
     static member Default =
@@ -180,10 +206,13 @@ type SingleLineCommentArgs = (range * StringBuilder) option * int * range * rang
 type BlockCommentArgs = int * range * LexArgs
 
 let addUnicodeString (buf: ByteBuffer) (x: string) =
+    capturingLogger.LogDebug(">>> Entering addUnicodeString(buf={Buf})", buf)
     buf.EmitBytes(Encoding.Unicode.GetBytes x)
 
 let addIntChar (buf: ByteBuffer) c =
+    capturingLogger.LogDebug(">>> Entering addIntChar(buf={Buf})", buf)
     buf.EmitIntAsByte(c % 256)
+    capturingLogger.LogDebug("<<< Exiting addIntChar(buf={Buf})", buf)
     buf.EmitIntAsByte(c / 256)
 
 let addUnicodeChar buf c = addIntChar buf (int c)
@@ -195,8 +224,10 @@ type LargerThan127ButInsideByte = int
 
 /// Sanity check that high bytes are zeros. Further check each low byte <= 127
 let errorsInByteStringBuffer (buf: ByteBuffer) =
+    capturingLogger.LogDebug(">>> Entering errorsInByteStringBuffer(buf={Buf})", buf)
     let bytes = buf.AsMemory()
     assert (bytes.Length % 2 = 0)
+    capturingLogger.LogDebug("errorsInByteStringBuffer(buf={Buf}): bytes → {Bytes}", buf, bytes)
 
     // Enhancement?: return faulty values?
     //     But issue: we don't know range of values -> no direct mapping from value to range & notation
@@ -210,6 +241,7 @@ let errorsInByteStringBuffer (buf: ByteBuffer) =
         if bytes.Span[i * 2 + 1] <> 0uy then
             largerThanOneByteCount <- largerThanOneByteCount + 1
         elif bytes.Span[i * 2] > 127uy then
+            capturingLogger.LogDebug("<<< Exiting errorsInByteStringBuffer(buf={Buf})", buf)
             largerThan127ButSingleByteCount <- largerThan127ButSingleByteCount + 1
 
     if largerThanOneByteCount + largerThan127ButSingleByteCount > 0 then
@@ -220,44 +252,59 @@ let errorsInByteStringBuffer (buf: ByteBuffer) =
 let incrLine (lexbuf: LexBuffer<_>) = lexbuf.EndPos <- lexbuf.EndPos.NextLine
 
 let advanceColumnBy (lexbuf: LexBuffer<_>) n =
+    capturingLogger.LogDebug(">>> Entering advanceColumnBy(lexbuf={Lexbuf})", lexbuf)
     lexbuf.EndPos <- lexbuf.EndPos.ShiftColumnBy(n)
 
 let trigraph c1 c2 c3 =
+    capturingLogger.LogDebug(">>> Entering trigraph(c1={C1},c2={C2},c3={C3})", c1, c2, c3)
     let digit (c: char) = int c - int '0'
+    capturingLogger.LogDebug("<<< Exiting trigraph(c1={C1},c2={C2},c3={C3})", c1, c2, c3)
     char (digit c1 * 100 + digit c2 * 10 + digit c3)
 
 let digit d =
+    capturingLogger.LogDebug(">>> Entering digit(d={D})", d)
     if d >= '0' && d <= '9' then
+        capturingLogger.LogDebug("<<< Exiting digit(d={D})", d)
         int32 d - int32 '0'
     else
         failwith "digit"
 
 let hexdigit d =
+    capturingLogger.LogDebug(">>> Entering hexdigit(d={D})", d)
     if d >= '0' && d <= '9' then digit d
+    capturingLogger.LogDebug("<<< Exiting hexdigit(d={D})", d)
     elif d >= 'a' && d <= 'f' then int32 d - int32 'a' + 10
     elif d >= 'A' && d <= 'F' then int32 d - int32 'A' + 10
     else failwith "hexdigit"
 
 let unicodeGraphShort (s: string) =
+    capturingLogger.LogDebug(">>> Entering unicodeGraphShort(s={S})", s)
     if s.Length <> 4 then
+        capturingLogger.LogDebug("<<< Exiting unicodeGraphShort(s={S})", s)
         failwith "unicodegraph"
 
     uint16 (hexdigit s[0] * 4096 + hexdigit s[1] * 256 + hexdigit s[2] * 16 + hexdigit s[3])
 
 let hexGraphShort (s: string) =
+    capturingLogger.LogDebug(">>> Entering hexGraphShort(s={S})", s)
     if s.Length <> 2 then
+        capturingLogger.LogDebug("<<< Exiting hexGraphShort(s={S})", s)
         failwith "hexgraph"
 
     uint16 (hexdigit s[0] * 16 + hexdigit s[1])
 
 let unicodeGraphLong (s: string) =
+    capturingLogger.LogDebug(">>> Entering unicodeGraphLong(s={S})", s)
     if s.Length <> 8 then
+        capturingLogger.LogDebug("<<< Exiting unicodeGraphLong(s={S})", s)
         failwith "unicodeGraphLong"
 
     let high =
+        capturingLogger.LogDebug(">>> Entering high()")
         hexdigit s[0] * 4096 + hexdigit s[1] * 256 + hexdigit s[2] * 16 + hexdigit s[3] in
 
     let low =
+        capturingLogger.LogDebug(">>> Entering low()")
         hexdigit s[4] * 4096 + hexdigit s[5] * 256 + hexdigit s[6] * 16 + hexdigit s[7] in
     // not a surrogate pair
     if high = 0 then
@@ -275,7 +322,9 @@ let unicodeGraphLong (s: string) =
         SurrogatePair(hiSurr, loSurr)
 
 let escape c =
+    capturingLogger.LogDebug(">>> Entering escape(c={C})", c)
     match c with
+        capturingLogger.LogDebug("<<< Exiting escape(c={C})", c)
     | '\\' -> '\\'
     | '\'' -> '\''
     | 'a' -> char 7
@@ -299,6 +348,7 @@ module Keywords =
         | FSHARP (* keyword, but an identifier under --ml-compatibility mode *)
 
     let private keywordList =
+        capturingLogger.LogDebug(">>> Entering keywordList()")
         [
             FSHARP, "abstract", ABSTRACT
             ALWAYS, "and", AND
@@ -379,6 +429,7 @@ module Keywords =
             FSHARP, "__token_constraint", CONSTRAINT
         ]
         (*------- reserved keywords which are ml-compatibility ids *)
+        capturingLogger.LogDebug("<<< Exiting keywordList()")
         @ List.map
             (fun s -> (FSHARP, s, RESERVED))
             [
@@ -408,21 +459,28 @@ module Keywords =
     let keywordNames = keywordList |> List.map (fun (_, w, _) -> w)
 
     let keywordTable =
+        capturingLogger.LogDebug(">>> Entering keywordTable()")
         let tab = System.Collections.Generic.Dictionary<string, token>(100)
 
+        capturingLogger.LogDebug("keywordTable(): tab → {Tab}", tab)
         for _, keyword, token in keywordList do
+            capturingLogger.LogDebug("<<< Exiting keywordTable()")
             tab.Add(keyword, token)
 
         tab
 
     let IdentifierToken args (lexbuf: Lexbuf) (s: string) =
+        capturingLogger.LogDebug(">>> Entering IdentifierToken(args={Args},lexbuf={Lexbuf},s={S})", args, lexbuf, s)
         if IsCompilerGeneratedName s then
+            capturingLogger.LogDebug("<<< Exiting IdentifierToken(args={Args},lexbuf={Lexbuf},s={S})", args, lexbuf, s)
             warning (Error(FSComp.SR.lexhlpIdentifiersContainingAtSymbolReserved (), lexbuf.LexemeRange))
 
         args.resourceManager.InternIdentifierToken s
 
     let KeywordOrIdentifierToken args (lexbuf: Lexbuf) s =
+        capturingLogger.LogDebug(">>> Entering KeywordOrIdentifierToken(args={Args},lexbuf={Lexbuf})", args, lexbuf)
         match keywordTable.TryGetValue s with
+            capturingLogger.LogDebug("<<< Exiting KeywordOrIdentifierToken(args={Args},lexbuf={Lexbuf})", args, lexbuf)
         | true, v ->
             match v with
             | RESERVED ->

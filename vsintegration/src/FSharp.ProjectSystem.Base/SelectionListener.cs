@@ -22,6 +22,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
     internal abstract class SelectionListener : IVsSelectionEvents, IDisposable
     {
@@ -36,14 +37,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public SelectionListener(ServiceProvider serviceProvider)
         {
+		Scope.LogDebug(">>> Entering SelectionListener(serviceProvider={ServiceProvider})", serviceProvider);
 
             this.serviceProvider = serviceProvider;
+			Scope.LogDebug("SelectionListener(serviceProvider={ServiceProvider}): serviceProvider → {ServiceProvider1}", serviceProvider, serviceProvider);
+			Scope.LogDebug("SelectionListener(serviceProvider={ServiceProvider}): this.serviceProvider → {Arg1}", serviceProvider, this.serviceProvider);
             this.monSel = serviceProvider.GetService(typeof(SVsShellMonitorSelection)) as IVsMonitorSelection;
 
+			Scope.LogDebug("SelectionListener(serviceProvider={ServiceProvider}): monSel → {MonSel}", serviceProvider, monSel);
             Debug.Assert(this.monSel != null, "Could not get the IVsMonitorSelection object from the services exposed by this project");
 
             if (this.monSel == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from SelectionListener(serviceProvider={ServiceProvider})", serviceProvider);
+			Scope.LogDebug("<<< Exiting SelectionListener(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new InvalidOperationException();
             }
         }
@@ -74,31 +81,41 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual int OnCmdUIContextChanged(uint dwCmdUICookie, int fActive)
         {
+			Scope.LogDebug(">>> Entering OnCmdUIContextChanged(dwCmdUICookie=<redacted>,fActive={FActive})", fActive);
+			Scope.LogDebug("<<< Exiting OnCmdUIContextChanged(dwCmdUICookie=<redacted>,fActive={FActive})", fActive);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int OnElementValueChanged(uint elementid, object varValueOld, object varValueNew)
         {
+			Scope.LogDebug(">>> Entering OnElementValueChanged(elementid={Elementid},varValueOld={VarValueOld},varValueNew={VarValueNew})", elementid, varValueOld, varValueNew);
+			Scope.LogDebug("<<< Exiting OnElementValueChanged(elementid={Elementid},varValueOld={VarValueOld},varValueNew={VarValueNew})", elementid, varValueOld, varValueNew);
             return VSConstants.E_NOTIMPL;
         }
 
         public virtual int OnSelectionChanged(IVsHierarchy pHierOld, uint itemidOld, IVsMultiItemSelect pMISOld, ISelectionContainer pSCOld, IVsHierarchy pHierNew, uint itemidNew, IVsMultiItemSelect pMISNew, ISelectionContainer pSCNew)
         {
+			Scope.LogDebug(">>> Entering OnSelectionChanged(pHierOld={PHierOld},itemidOld={ItemidOld},pMISOld={PMISOld},pSCOld={PSCOld},pHierNew={PHierNew},itemidNew={ItemidNew},pMISNew={PMISNew},pSCNew={PSCNew})", pHierOld, itemidOld, pMISOld, pSCOld, pHierNew, itemidNew, pMISNew, pSCNew);
+			Scope.LogDebug("<<< Exiting OnSelectionChanged(pHierOld={PHierOld},itemidOld={ItemidOld},pMISOld={PMISOld},pSCOld={PSCOld},pHierNew={PHierNew},itemidNew={ItemidNew},pMISNew={PMISNew},pSCNew={PSCNew})", pHierOld, itemidOld, pMISOld, pSCOld, pHierNew, itemidNew, pMISNew, pSCNew);
             return VSConstants.E_NOTIMPL;
         }
 
         public void Dispose()
         {
+			Scope.LogDebug(">>> Entering Dispose()");
             this.Dispose(true);
             GC.SuppressFinalize(this);
+			Scope.LogDebug("<<< Exiting Dispose()");
         }
 
         public void Init()
         {
+			Scope.LogDebug(">>> Entering Init()");
             if (this.SelectionMonitor != null)
             {
                 this.SelectionMonitor.AdviseSelectionEvents(this, out this.eventsCookie);
             }
+			Scope.LogDebug("<<< Exiting Init()");
         }
 
         /// <summary>
@@ -107,6 +124,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="disposing"></param>
         public virtual void Dispose(bool disposing)
         {
+			Scope.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
             // Everybody can go here.
             if (!this.isDisposed)
             {
@@ -122,9 +140,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         }
 
                         this.isDisposed = true;
+						Scope.LogDebug("Dispose(disposing={Disposing}): this.isDisposed → {Arg1}", disposing, this.isDisposed);
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
         }
     }
 }

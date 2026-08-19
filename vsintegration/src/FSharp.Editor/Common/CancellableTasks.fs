@@ -22,6 +22,7 @@
 
 namespace Microsoft.VisualStudio.FSharp.Editor
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 // Don't warn about the resumable code invocation
 #nowarn "3513"
 
@@ -772,7 +773,10 @@ module CancellableTasks =
                 | null -> computation
                 | _ ->
                     async {
+                    _logBlock.LogDebug(">>> Entering inline(startAsyncImmediateAsTask={StartAsyncImmediateAsTask},computation={Computation},cancellationToken=<redacted>)", startAsyncImmediateAsTask, computation)
                         do! Async.SwitchToThreadPool()
+                        _logBlock.LogDebug(">>> Entering computation()")
+                        _logBlock.LogDebug("<<< Exiting computation()")
                         return! computation
                     }
 

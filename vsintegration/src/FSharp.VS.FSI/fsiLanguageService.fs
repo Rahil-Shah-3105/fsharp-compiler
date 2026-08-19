@@ -16,7 +16,9 @@ open Microsoft.VisualStudio.Utilities
 open Util
 open System.ComponentModel
 open Microsoft.VisualStudio.FSharp.Interactive.Session
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 module internal ContentType = 
     [<Export>]
     [<Name(Guids.fsiContentTypeName)>]
@@ -161,6 +163,7 @@ type internal FsiViewFilter(mgr:CodeWindowManager,view:IVsTextView) =
 
 module internal Helpers =
     let FsiKeyword =
+        LogRiteLogging._logger.LogDebug(">>> Entering FsiKeyword()")
         { new IVsColorableItem with 
             member x.GetDefaultColors(piForeground, piBackground) =
                 piForeground.[0] <- COLORINDEX.CI_BLUE

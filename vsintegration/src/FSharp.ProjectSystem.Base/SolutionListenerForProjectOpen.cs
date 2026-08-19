@@ -22,15 +22,19 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
     internal class SolutionListenerForProjectOpen : SolutionListener
     {
         public SolutionListenerForProjectOpen(IServiceProvider serviceProvider) : base(serviceProvider)
         {
+		Scope.LogDebug(">>> Entering SolutionListenerForProjectOpen(serviceProvider={ServiceProvider})", serviceProvider);
+		Scope.LogDebug("<<< Exiting SolutionListenerForProjectOpen(serviceProvider={ServiceProvider})", serviceProvider);
         }
         
         public override int OnAfterOpenProject(IVsHierarchy hierarchy, int added)
         {
+			Scope.LogDebug(">>> Entering OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
             // If this is a new project and our project. We use here that it is only our project that will implement the "internal"  IBuildDependencyOnProjectContainer.
             if (added != 0 && hierarchy is IBuildDependencyUpdate)
             {
@@ -38,6 +42,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 Debug.Assert(uiHierarchy != null, "The ProjectNode should implement IVsUIHierarchy");
                 // Expand and select project node
                 IVsUIHierarchyWindow uiWindow = UIHierarchyUtilities.GetUIHierarchyWindow(this.ServiceProvider, HierarchyNode.SolutionExplorer);
+				Scope.LogDebug("OnAfterOpenProject(hierarchy={Hierarchy},added={Added}): uiWindow → {UiWindow}", hierarchy, added, uiWindow);
                 if (uiWindow != null)
                 {
                     __VSHIERARCHYITEMSTATE state;
@@ -49,6 +54,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                         {
                             int hr;
                             hr = uiWindow.ExpandItem(uiHierarchy, VSConstants.VSITEMID_ROOT, EXPANDFLAGS.EXPF_ExpandParentsToShowItem);
+							Scope.LogDebug("OnAfterOpenProject(hierarchy={Hierarchy},added={Added}): hr → {Hr}", hierarchy, added, hr);
                             if (ErrorHandler.Failed(hr))
                                 Trace.WriteLine("Failed to expand project node");
                             hr = uiWindow.ExpandItem(uiHierarchy, VSConstants.VSITEMID_ROOT, EXPANDFLAGS.EXPF_SelectItem);
@@ -60,6 +66,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 				    }
 				}
 			}
+			Scope.LogDebug("<<< Exiting OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
 			return VSConstants.S_OK;
 		}
 	}

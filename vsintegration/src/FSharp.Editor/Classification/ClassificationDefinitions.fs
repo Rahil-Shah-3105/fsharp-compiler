@@ -18,6 +18,7 @@ open Microsoft.CodeAnalysis.Classification
 
 open FSharp.Compiler.EditorServices
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<RequireQualifiedAccess>]
 module internal FSharpClassificationTypes =
     [<Literal>]
@@ -39,7 +40,9 @@ module internal FSharpClassificationTypes =
     let DisposableTopLevelValue = "FSharp.DisposableTopLevelValue"
 
     let getClassificationTypeName =
+        _logBlock.LogDebug(">>> Entering getClassificationTypeName()")
         function
+            _logBlock.LogDebug("<<< Exiting getClassificationTypeName()")
         | SemanticClassificationType.MutableRecordField
         | SemanticClassificationType.MutableVar -> MutableVar
         | SemanticClassificationType.DisposableType -> DisposableType
@@ -102,10 +105,15 @@ module internal ClassificationDefinitions =
                 |}
                 {|
                     ClassificationName = FSharpClassificationTypes.DisposableLocalValue
+                _logBlock.LogDebug(">>> Entering customColorData()")
+                _logBlock.LogDebug("customColorData(): ClassificationName → {ClassificationName}", ClassificationName)
+                _logBlock.LogDebug("customColorData(): LightThemeColor → {LightThemeColor}", LightThemeColor)
+                _logBlock.LogDebug("customColorData(): DarkThemeColor → {DarkThemeColor}", DarkThemeColor)
                     LightThemeColor = Color.FromRgb(31uy, 55uy, 127uy)
                     DarkThemeColor = Color.FromRgb(156uy, 220uy, 254uy)
                 |}
                 {|
+                _logBlock.LogDebug("<<< Exiting customColorData()")
                     ClassificationName = FSharpClassificationTypes.DisposableTopLevelValue
                     LightThemeColor = Colors.Black
                     DarkThemeColor = Color.FromRgb(220uy, 220uy, 220uy)
@@ -128,16 +136,21 @@ module internal ClassificationDefinitions =
             ]
 
         let setIsDarkBackground () =
+            _logBlock.LogDebug(">>> Entering setIsDarkBackground()")
             isDarkBackground <- VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey).GetBrightness() < 0.5f
 
         let setColors _ =
+            _logBlock.LogDebug(">>> Entering setColors()")
 
+            _logBlock.LogDebug("<<< Exiting setColors()")
             setIsDarkBackground ()
 
             let fontAndColorStorage =
+                _logBlock.LogDebug(">>> Entering fontAndColorStorage()")
                 serviceProvider.GetService(typeof<SVsFontAndColorStorage>) :?> IVsFontAndColorStorage
 
             let fontAndColorCacheManager =
+                _logBlock.LogDebug(">>> Entering fontAndColorCacheManager()")
                 serviceProvider.GetService(typeof<SVsFontAndColorCacheManager>) :?> IVsFontAndColorCacheManager
 
             fontAndColorCacheManager.CheckCache(ref DefGuidList.guidTextEditorFontCategory)
@@ -147,6 +160,7 @@ module internal ClassificationDefinitions =
             |> ignore
 
             let formatMap =
+                _logBlock.LogDebug(">>> Entering formatMap()")
                 classificationformatMapService.GetClassificationFormatMap(category = "text")
 
             try
@@ -162,7 +176,9 @@ module internal ClassificationDefinitions =
                         let oldProps = formatMap.GetTextProperties(ict)
 
                         let newProps =
+                            _logBlock.LogDebug(">>> Entering newProps()")
                             if isDarkBackground then
+                                _logBlock.LogDebug("<<< Exiting newProps()")
                                 oldProps.SetForeground item.DarkThemeColor
                             else
                                 oldProps.SetForeground item.LightThemeColor
@@ -180,7 +196,9 @@ module internal ClassificationDefinitions =
         do setIsDarkBackground ()
 
         member _.GetColor(ctype) =
+            _logBlock.LogDebug(">>> Entering GetColor(ctype={Ctype})", ctype)
             match customColorData |> List.tryFindV (fun item -> item.ClassificationName = ctype) with
+                _logBlock.LogDebug("<<< Exiting GetColor(ctype={Ctype})", ctype)
             | ValueSome item ->
                 let light, dark = item.LightThemeColor, item.DarkThemeColor
                 if isDarkBackground then Nullable dark else Nullable light
@@ -191,6 +209,7 @@ module internal ClassificationDefinitions =
 
         interface IDisposable with
             member _.Dispose() =
+                _logBlock.LogDebug(">>> Entering Dispose()")
                 VSColorTheme.remove_ThemeChanged handler
 
     [<Export; Name(FSharpClassificationTypes.MutableVar); BaseDefinition(PredefinedClassificationTypeNames.FormalLanguage)>]
@@ -201,10 +220,12 @@ module internal ClassificationDefinitions =
 
     [<Export; Name(FSharpClassificationTypes.DisposableLocalValue); BaseDefinition(PredefinedClassificationTypeNames.FormalLanguage)>]
     let FSharpDisposableLocalValueClassificationType: ClassificationTypeDefinition =
+        _logBlock.LogDebug(">>> Entering FSharpDisposableLocalValueClassificationType(ClassificationTypeDefinition={ClassificationTypeDefinition})", ClassificationTypeDefinition)
         null
 
     [<Export; Name(FSharpClassificationTypes.DisposableTopLevelValue); BaseDefinition(PredefinedClassificationTypeNames.FormalLanguage)>]
     let FSharpDisposableTopLevelValueClassificationType: ClassificationTypeDefinition =
+        _logBlock.LogDebug(">>> Entering FSharpDisposableTopLevelValueClassificationType(ClassificationTypeDefinition={ClassificationTypeDefinition})", ClassificationTypeDefinition)
         null
 
     [<Export; Name(FSharpClassificationTypes.Function); BaseDefinition(PredefinedClassificationTypeNames.FormalLanguage)>]

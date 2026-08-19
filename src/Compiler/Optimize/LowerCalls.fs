@@ -6,15 +6,18 @@ open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //----------------------------------------------------------------------------
 // Expansion of calls to methods with statically known arity
 
 let InterceptExpr g cont expr =
+    capturingLogger.LogDebug(">>> Entering InterceptExpr(g={G},cont={Cont},expr={Expr})", g, cont, expr)
 
     match expr with
     | Expr.Val (vref, flags, m) ->
         match vref.ValReprInfo with
         | Some arity -> Some (fst (AdjustValForExpectedValReprInfo g m vref flags arity))
+        capturingLogger.LogDebug("<<< Exiting InterceptExpr(g={G},cont={Cont},expr={Expr})", g, cont, expr)
         | None -> None
 
     // App (Val v, tys, args)
@@ -24,7 +27,9 @@ let InterceptExpr g cont expr =
         | Some(valReprInfo) ->
             let argsl = List.map cont argsl
             let f0 =
+                capturingLogger.LogDebug(">>> Entering f0()")
                 if valReprInfo.AritiesOfArgs.Length > argsl.Length
+                capturingLogger.LogDebug("<<< Exiting f0()")
                 then fst(AdjustValForExpectedValReprInfo g m vref flags valReprInfo)
                 else f0
 
@@ -41,10 +46,14 @@ let InterceptExpr g cont expr =
 /// any known arguments.  The results are later optimized by the peephole
 /// optimizer in opt.fs
 let LowerImplFile g assembly =
+    capturingLogger.LogDebug(">>> Entering LowerImplFile(g={G},assembly={Assembly})", g, assembly)
     let rwenv =
+        capturingLogger.LogDebug(">>> Entering rwenv()")
         { PreIntercept = Some(InterceptExpr g)
           PreInterceptBinding=None
           PostTransform= (fun _ -> None)
           RewriteQuotations=false
+          capturingLogger.LogDebug("rwenv(): RewriteQuotations → {RewriteQuotations}", RewriteQuotations)
+          capturingLogger.LogDebug("<<< Exiting rwenv()")
           StackGuard = StackGuard("LowerCallsRewriteStackGuardDepth") }
     assembly |> RewriteImplFile rwenv

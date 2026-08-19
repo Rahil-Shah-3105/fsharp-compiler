@@ -5,6 +5,7 @@ module internal FSharp.Compiler.XmlDocInheritance
 open System.Xml.Linq
 open System.Xml.XPath
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Bounds non-tail recursion on deep acyclic explicit-cref chains, which would otherwise raise an
 /// uncatchable StackOverflowException. Real inheritance chains are only a few levels deep.
 [<Literal>]
@@ -18,6 +19,7 @@ type InheritDocDirective =
     }
 
 let private hasInheritDoc (xmlText: string) =
+    capturingLogger.LogDebug(">>> Entering hasInheritDoc(xmlText={XmlText})", xmlText)
     xmlText.IndexOf("<inheritdoc", System.StringComparison.Ordinal) >= 0
 
 let private extractInheritDocDirectives (doc: XDocument) =
@@ -32,14 +34,17 @@ let private extractInheritDocDirectives (doc: XDocument) =
         let pathAttr = elem.Attribute(pathName)
 
         {
+        capturingLogger.LogDebug(">>> Entering extractInheritDocDirectives(doc={Doc})", doc)
             Cref =
                 match crefAttr with
                 | null -> None
                 | attr -> Some attr.Value
             Path =
                 match pathAttr with
+                    capturingLogger.LogDebug("<<< Exiting extractInheritDocDirectives(doc={Doc})", doc)
                 | null -> None
                 | attr -> Some attr.Value
+            capturingLogger.LogDebug("extractInheritDocDirectives(doc={Doc}): Element → {Element}", doc, Element)
             Element = elem
         })
     |> List.ofSeq

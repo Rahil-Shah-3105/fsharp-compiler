@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ConvertToNotEqualsEqualityExpression); Shared>]
 type internal ConvertToNotEqualsEqualityExpressionCodeFixProvider() =
     inherit CodeFixProvider()
@@ -23,7 +24,9 @@ type internal ConvertToNotEqualsEqualityExpressionCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! text = context.GetSquigglyTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 if text <> "!=" then
                     return ValueNone
@@ -32,6 +35,9 @@ type internal ConvertToNotEqualsEqualityExpressionCodeFixProvider() =
                         ValueSome
                             {
                                 Name = CodeFix.ConvertToNotEqualsEqualityExpression
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                                 Message = title
                                 Changes = [ TextChange(context.Span, "<>") ]
                             }

@@ -5,22 +5,33 @@ open System
 open System.IO
 open System.Diagnostics
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 /// Checks if the filePath ends with ".fsi"
 let inline isSignatureFile (filePath: string) =
+    _logBlock.LogDebug(">>> Entering inline(isSignatureFile=<redacted>,filePath={FilePath})", filePath)
+    _logBlock.LogDebug(">>> Entering inline(getOtherFile={GetOtherFile},filePath={FilePath})", getOtherFile, filePath)
+    _logBlock.LogDebug("<<< Exiting inline(getOtherFile={GetOtherFile},filePath={FilePath})", getOtherFile, filePath)
     String.Equals(Path.GetExtension filePath, ".fsi", StringComparison.OrdinalIgnoreCase)
 
 /// Returns the corresponding signature file path for given implementation file path or vice versa
 let inline getOtherFile (filePath: string) =
     if isSignatureFile filePath then
+        _logBlock.LogDebug("<<< Exiting inline(getOtherFile={GetOtherFile},filePath={FilePath})", getOtherFile, filePath)
         Path.ChangeExtension(filePath, ".fs")
     else
+        _logBlock.LogDebug(">>> Entering inline(isScriptFile={IsScriptFile},filePath={FilePath})", isScriptFile, filePath)
+        _logBlock.LogDebug("<<< Exiting inline(isScriptFile={IsScriptFile},filePath={FilePath})", isScriptFile, filePath)
         Path.ChangeExtension(filePath, ".fsi")
 
 /// Checks if the file path ends with '.fsx' or '.fsscript'
 let inline isScriptFile (filePath: string) =
+    _logBlock.LogDebug(">>> Entering inline(isScriptFile={IsScriptFile},filePath={FilePath})", isScriptFile, filePath)
     let ext = Path.GetExtension filePath
 
+    _logBlock.LogDebug("<<< Exiting inline(isScriptFile={IsScriptFile},filePath={FilePath})", isScriptFile, filePath)
     String.Equals(ext, ".fsx", StringComparison.OrdinalIgnoreCase)
+    _logBlock.LogDebug(">>> Entering inline(isFSharpSourceFile={IsFSharpSourceFile},filePath={FilePath})", isFSharpSourceFile, filePath)
+    _logBlock.LogDebug("<<< Exiting inline(isFSharpSourceFile={IsFSharpSourceFile},filePath={FilePath})", isFSharpSourceFile, filePath)
     || String.Equals(ext, ".fsscript", StringComparison.OrdinalIgnoreCase)
 
 /// (#16394) Checks if the file path ends with an F# source file extension ('.fs', '.fsi', '.fsx', or '.fsscript')
@@ -122,6 +133,7 @@ type AsyncMaybeBuilder() =
     [<DebuggerStepThrough>]
     member _.Combine(r1, r2: Async<'T option>) : Async<'T option> =
         async {
+            _logBlock.LogDebug("<<< Exiting Combine(r1={R1},r2={R2})", r1, r2)
             let! r1' = r1
 
             match r1' with
@@ -211,6 +223,7 @@ module Array =
 module Async =
     let map (f: 'T -> 'U) (a: Async<'T>) : Async<'U> =
         async {
+            _logBlock.LogDebug("<<< Exiting map(f={F})", f)
             let! a = a
             return f a
         }
@@ -222,7 +235,9 @@ module Async =
             MailboxProcessor<AsyncReplyChannel<_>>.Start
             <| fun agent ->
                 async {
+                _logBlock.LogDebug(">>> Entering agent()")
                     let! replyCh = agent.Receive()
+                    _logBlock.LogDebug("<<< Exiting agent()")
                     let! res = input
                     replyCh.Reply res
 

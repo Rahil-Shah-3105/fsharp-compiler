@@ -22,6 +22,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// This class handles opening, saving of file items in the hierarchy.
     /// </summary>
@@ -30,6 +31,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public FileDocumentManager(FileNode node)
             : base(node)
         {
+		Scope.LogDebug(">>> Entering FileDocumentManager(node={Node})", node);
+		Scope.LogDebug("<<< Exiting FileDocumentManager(node={Node})", node);
         }
 
         /// <summary>
@@ -42,8 +45,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int Open(ref Guid logicalView, IntPtr docDataExisting, out IVsWindowFrame windowFrame, WindowFrameShowAction windowFrameAction)
         {
+			Scope.LogDebug(">>> Entering Open(logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", logicalView, docDataExisting, windowFrameAction);
             bool newFile = false;
             bool openWith = false;
+			Scope.LogDebug("<<< Exiting Open(logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", logicalView, docDataExisting, windowFrameAction);
+			Scope.LogDebug("<<< Exiting Open(newFile={NewFile},openWith={OpenWith},windowFrameAction={WindowFrameAction})", newFile, openWith, windowFrameAction);
+			Scope.LogDebug("<<< Exiting Open(newFile={NewFile},openWith={OpenWith},logicalView={LogicalView},windowFrameAction={WindowFrameAction})", newFile, openWith, logicalView, windowFrameAction);
+			Scope.LogDebug("<<< Exiting Open(newFile={NewFile},openWith={OpenWith},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", newFile, openWith, logicalView, docDataExisting, windowFrameAction);
+			Scope.LogDebug("<<< Exiting Open(newFile={NewFile},openWith={OpenWith},editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", newFile, openWith, editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
             return this.Open(newFile, openWith, ref logicalView, docDataExisting, out windowFrame, windowFrameAction);
         }
 
@@ -60,9 +69,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>If the method succeeds, it returns S_OK. If it fails, it returns an error code.</returns>
         public override int OpenWithSpecific(uint editorFlags, ref Guid editorType, string physicalView, ref Guid logicalView, IntPtr docDataExisting, out IVsWindowFrame windowFrame, WindowFrameShowAction windowFrameAction)
         {
+			Scope.LogDebug(">>> Entering OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
             windowFrame = null;
             bool newFile = false;
+			Scope.LogDebug("OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction}): windowFrame → {WindowFrame}", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction, windowFrame);
             bool openWith = false;
+			Scope.LogDebug("<<< Exiting OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
             return this.Open(newFile, openWith, editorFlags, ref editorType, physicalView, ref logicalView, docDataExisting, out windowFrame, windowFrameAction);
         }
 

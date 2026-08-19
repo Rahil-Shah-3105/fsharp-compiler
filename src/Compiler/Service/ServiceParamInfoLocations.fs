@@ -8,6 +8,7 @@ open FSharp.Compiler.Text.Range
 open FSharp.Compiler.Syntax
 open FSharp.Compiler.SyntaxTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type TupledArgumentLocation =
     {
         IsNamedArgument: bool
@@ -30,7 +31,9 @@ type ParameterLocations
     let namedParamNames = Array.ofList namedParamNames
 
     let namedParamNames =
+        capturingLogger.LogDebug(">>> Entering namedParamNames()")
         if (tupleEndLocations.Length = namedParamNames.Length) then
+            capturingLogger.LogDebug("<<< Exiting namedParamNames()")
             namedParamNames
         else
             // in cases like    TP<   or   TP<42,   there is no 'arbitrary type' that represents the last missing static argument
@@ -60,7 +63,9 @@ type ParameterLocations
 module internal ParameterLocationsImpl =
 
     let isStaticArg (StripParenTypes synType) =
+        capturingLogger.LogDebug(">>> Entering isStaticArg(StripParenTypes={StripParenTypes})", StripParenTypes)
         match synType with
+            capturingLogger.LogDebug("<<< Exiting isStaticArg(StripParenTypes={StripParenTypes})", StripParenTypes)
         | SynType.StaticConstant _
         | SynType.StaticConstantNull _
         | SynType.StaticConstantExpr _
@@ -70,7 +75,9 @@ module internal ParameterLocationsImpl =
 
     /// Dig out an identifier from an expression that used in an application
     let rec digOutIdentFromFuncExpr synExpr =
+        capturingLogger.LogDebug(">>> Entering digOutIdentFromFuncExpr(synExpr={SynExpr})", synExpr)
         // we found it, dig out ident
+        capturingLogger.LogDebug("<<< Exiting digOutIdentFromFuncExpr(synExpr={SynExpr})", synExpr)
         match synExpr with
         | SynExpr.Ident id -> Some([ id.idText ], id.idRange)
         | SynExpr.LongIdent(_, SynLongIdent([ id ], [], [ Some _ ]), _, _) -> Some([ id.idText ], id.idRange)
@@ -89,12 +96,15 @@ module internal ParameterLocationsImpl =
         | NotFound
 
     let digOutIdentFromStaticArg (StripParenTypes synType) =
+        capturingLogger.LogDebug(">>> Entering digOutIdentFromStaticArg(StripParenTypes={StripParenTypes})", StripParenTypes)
         match synType with
+            capturingLogger.LogDebug("<<< Exiting digOutIdentFromStaticArg(StripParenTypes={StripParenTypes})", StripParenTypes)
         | SynType.StaticConstantNamed(SynType.LongIdent(SynLongIdent([ id ], _, _)), _, _) -> Some id.idText
         | SynType.LongIdent(SynLongIdent([ id ], _, _)) -> Some id.idText // NOTE: again, not a static constant, but may be a prefix of a Named in incomplete code
         | _ -> None
 
     let getNamedParamName e =
+        capturingLogger.LogDebug(">>> Entering getNamedParamName(e={E})", e)
         match e with
         // f(x=4)
         | SynExpr.App(ExprAtomicFlag.NonAtomic,
@@ -105,6 +115,7 @@ module internal ParameterLocationsImpl =
                                   SynExpr.Ident n,
                                   _range),
                       _,
+                      capturingLogger.LogDebug("<<< Exiting getNamedParamName(e={E})", e)
                       _) when op.idText = "op_Equality" -> Some n.idText
         // f(?x=4)
         | SynExpr.App(ExprAtomicFlag.NonAtomic,
@@ -119,13 +130,17 @@ module internal ParameterLocationsImpl =
         | _ -> None
 
     let getTypeName synType =
+        capturingLogger.LogDebug(">>> Entering getTypeName(synType={SynType})", synType)
         match synType with
+            capturingLogger.LogDebug("<<< Exiting getTypeName(synType={SynType})", synType)
         | SynType.LongIdent(SynLongIdent(ids, _, _)) -> ids |> pathOfLid
         | _ -> [ "" ] // TODO type name for other cases, see also unit test named "ParameterInfo.LocationOfParams.AfterQuicklyTyping.CallConstructorViaLongId.Bug94333"
 
     let handleSingleArg traverseSynExpr (pos, synExpr, parenRange, rpRangeOpt: _ option) =
+        capturingLogger.LogDebug(">>> Entering handleSingleArg(traverseSynExpr={TraverseSynExpr})", traverseSynExpr)
         let inner = traverseSynExpr synExpr
 
+        capturingLogger.LogDebug("<<< Exiting handleSingleArg(traverseSynExpr={TraverseSynExpr})", traverseSynExpr)
         match inner with
         | None ->
             if SyntaxTraversal.rangeContainsPosLeftEdgeExclusiveAndRightEdgeInclusive parenRange pos then
@@ -133,6 +148,7 @@ module internal ParameterLocationsImpl =
                     [
                         {
                             IsNamedArgument = (getNamedParamName synExpr).IsSome
+                    capturingLogger.LogDebug("<<< Exiting argRanges()")
                             ArgumentRange = synExpr.Range
                         }
                     ]
@@ -148,7 +164,9 @@ module internal ParameterLocationsImpl =
     // so that callers can avoid recomputing 'traverseSynExpr expr' if it's already been done.  This is very important for perf,
     // see bug 345385.
     let rec searchSynArgExpr traverseSynExpr pos expr =
+        capturingLogger.LogDebug(">>> Entering searchSynArgExpr(traverseSynExpr={TraverseSynExpr},pos={Pos},expr={Expr})", traverseSynExpr, pos, expr)
         match expr with
+            capturingLogger.LogDebug("<<< Exiting searchSynArgExpr(traverseSynExpr={TraverseSynExpr},pos={Pos},expr={Expr})", traverseSynExpr, pos, expr)
         | SynExprParen(SynExpr.Tuple(false, synExprList, commaRanges, _tupleRange) as synExpr, _lpRange, rpRangeOpt, parenRange) -> // tuple argument
             let inner = traverseSynExpr synExpr
 
@@ -161,12 +179,19 @@ module internal ParameterLocationsImpl =
                         |> List.map (fun e ->
                             {
                                 IsNamedArgument = (getNamedParamName e).IsSome
+                                capturingLogger.LogDebug(">>> Entering argRanges()")
+                                capturingLogger.LogDebug("<<< Exiting argRanges()")
+                                capturingLogger.LogDebug("argRanges(): IsNamedArgument → {IsNamedArgument}", IsNamedArgument)
+                                capturingLogger.LogDebug("argRanges(): ArgumentRange → {ArgumentRange}", ArgumentRange)
                                 ArgumentRange = e.Range
                             })
 
                     let commasAndCloseParen =
+                        capturingLogger.LogDebug(">>> Entering commasAndCloseParen()")
                         ((synExprList, commaRanges @ [ parenRange ])
-                         ||> List.map2 (fun e c -> c.End, getNamedParamName e))
+                         ||> List.map2 (fun e c ->
+                        capturingLogger.LogDebug("<<< Exiting commasAndCloseParen()")
+                           c.End, getNamedParamName e))
 
                     let r = Found(parenRange.Start, argRanges, commasAndCloseParen, rpRangeOpt.IsSome)
                     r, None
@@ -357,8 +382,12 @@ module internal ParameterLocationsImpl =
                                     tyArgs
                                     |> List.map (fun tyarg ->
                                         {
+                                            capturingLogger.LogDebug(">>> Entering traverseInput(pos={Pos},parseTree={ParseTree})", pos, parseTree)
                                             IsNamedArgument = false
+                                            capturingLogger.LogDebug(">>> Entering argRanges()")
+                                            capturingLogger.LogDebug("<<< Exiting traverseInput(pos={Pos},parseTree={ParseTree})", pos, parseTree)
                                             ArgumentRange = tyarg.Range
+                                        capturingLogger.LogDebug("<<< Exiting argRanges()")
                                         })
 
                                 let r =
@@ -423,12 +452,15 @@ type ParameterLocations with
         | Some nwpl as r ->
 #if DEBUG
             let ranges =
+                capturingLogger.LogDebug(">>> Entering ranges()")
                 nwpl.LongIdStartLocation
                 :: nwpl.LongIdEndLocation
                 :: nwpl.OpenParenLocation
+                capturingLogger.LogDebug("<<< Exiting ranges()")
                 :: (nwpl.TupleEndLocations |> Array.toList)
 
             let sorted =
+                capturingLogger.LogDebug(">>> Entering sorted()")
                 ranges |> List.sortWith (fun a b -> posOrder.Compare(a, b)) |> Seq.toList
 
             assert (ranges = sorted)
@@ -440,12 +472,16 @@ type ParameterLocations with
 
 module internal SynExprAppLocationsImpl =
     let rec private searchSynArgExpr traverseSynExpr expr ranges =
+        capturingLogger.LogDebug(">>> Entering searchSynArgExpr(traverseSynExpr={TraverseSynExpr},expr={Expr},ranges={Ranges})", traverseSynExpr, expr, ranges)
         match expr with
+            capturingLogger.LogDebug("<<< Exiting searchSynArgExpr(traverseSynExpr={TraverseSynExpr},expr={Expr},ranges={Ranges})", traverseSynExpr, expr, ranges)
         | SynExpr.Const(SynConst.Unit, _) -> None, None
 
         | SynExpr.Paren(SynExpr.Tuple(_, exprs, _commas, _tupRange), _, _, _parenRange) ->
             let rec loop (exprs: SynExpr list) ranges =
+                capturingLogger.LogDebug(">>> Entering loop(exprs={Exprs})", exprs)
                 match exprs with
+                    capturingLogger.LogDebug("<<< Exiting loop(exprs={Exprs})", exprs)
                 | [] -> ranges
                 | h :: t -> loop t (h.Range :: ranges)
 
@@ -466,6 +502,7 @@ module internal SynExprAppLocationsImpl =
             | _ -> None, Some inner
 
     let getAllCurriedArgsAtPosition pos parseTree =
+        capturingLogger.LogDebug(">>> Entering getAllCurriedArgsAtPosition(pos={Pos},parseTree={ParseTree})", pos, parseTree)
         SyntaxTraversal.Traverse(
             pos,
             parseTree,

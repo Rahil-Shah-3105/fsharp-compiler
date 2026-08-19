@@ -15,12 +15,15 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeRelations
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Check for TailCallAttribute via O(1) flag lookup, with fallback for user-defined shadow types.
 let private hasTailCallAttrib (g: TcGlobals) (attribs: Attribs) =
+    capturingLogger.LogDebug(">>> Entering hasTailCallAttrib(g={G})", g)
     attribsHaveValFlag g WellKnownValAttributes.TailCallAttribute attribs
     || attribs
        |> List.exists (fun (Attrib(tcref, _, _, _, _, _, _)) ->
            tcref.IsLocalRef
+           capturingLogger.LogDebug("<<< Exiting hasTailCallAttrib(g={G})", g)
            && tcref.CompiledRepresentationForNamedType.FullName = "Microsoft.FSharp.Core.TailCallAttribute")
 
 [<return: Struct>]
@@ -53,7 +56,9 @@ type TailCall =
 
     static member YesFromExpr (g: TcGlobals) (expr: Expr) =
         let yesFromTType (t: TType) =
+            capturingLogger.LogDebug(">>> Entering yesFromTType(t={T})", t)
             if isUnitTy g t then
+                capturingLogger.LogDebug("<<< Exiting yesFromTType(t={T})", t)
                 TailCall.Yes TailCallReturnType.MustReturnVoid
             else
                 TailCall.Yes TailCallReturnType.NonVoid
@@ -65,12 +70,15 @@ type TailCall =
         | _ -> TailCall.Yes TailCallReturnType.NonVoid
 
     member x.AtExprLambda =
+        capturingLogger.LogDebug(">>> Entering AtExprLambda()")
         match x with
+            capturingLogger.LogDebug("<<< Exiting AtExprLambda()")
         // Inside a lambda that is considered an expression, we must always return "unit" not "void"
         | TailCall.Yes _ -> TailCall.Yes TailCallReturnType.NonVoid
         | TailCall.No -> TailCall.No
 
 let IsValRefIsDllImport g (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering IsValRefIsDllImport(g={G},vref={Vref})", g, vref)
     ValHasWellKnownAttribute g WellKnownValAttributes.DllImportAttribute vref.Deref
 
 type cenv =
@@ -114,25 +122,33 @@ type PermitByRefExpr =
     | No
 
     member ctxt.PermitOnlyReturnable =
+        capturingLogger.LogDebug(">>> Entering PermitOnlyReturnable()")
         match ctxt with
+            capturingLogger.LogDebug("<<< Exiting PermitOnlyReturnable()")
         | PermitByRefExpr.YesReturnable
         | PermitByRefExpr.YesReturnableNonLocal -> true
         | _ -> false
 
 let mkArgsPermit n =
+    capturingLogger.LogDebug(">>> Entering mkArgsPermit(n={N})", n)
     if n = 1 then
+        capturingLogger.LogDebug("<<< Exiting mkArgsPermit(n={N})", n)
         PermitByRefExpr.Yes
     else
         PermitByRefExpr.YesTupleOfArgs n
 
 /// Work out what byref-values are allowed at input positions to named F# functions or members
 let mkArgsForAppliedVal isBaseCall (vref: ValRef) argsl =
+    capturingLogger.LogDebug(">>> Entering mkArgsForAppliedVal(isBaseCall={IsBaseCall},vref={Vref})", isBaseCall, vref)
     match vref.ValReprInfo with
+        capturingLogger.LogDebug("<<< Exiting mkArgsForAppliedVal(isBaseCall={IsBaseCall},vref={Vref})", isBaseCall, vref)
     | Some valReprInfo ->
         let argArities = valReprInfo.AritiesOfArgs
 
         let argArities =
+            capturingLogger.LogDebug(">>> Entering argArities()")
             if isBaseCall && argArities.Length >= 1 then
+                capturingLogger.LogDebug("<<< Exiting argArities()")
                 List.tail argArities
             else
                 argArities
@@ -145,21 +161,28 @@ let mkArgsForAppliedVal isBaseCall (vref: ValRef) argsl =
 
 /// Work out what byref-values are allowed at input positions to functions
 let rec mkArgsForAppliedExpr isBaseCall argsl x =
+    capturingLogger.LogDebug(">>> Entering mkArgsForAppliedExpr(isBaseCall={IsBaseCall},argsl={Argsl},x={X})", isBaseCall, argsl, x)
     match stripDebugPoints (stripExpr x) with
     // recognise val
     | Expr.Val(vref, _, _) -> mkArgsForAppliedVal isBaseCall vref argsl
     // step through instantiations
-    | Expr.App(f, _fty, _tyargs, [], _) -> mkArgsForAppliedExpr isBaseCall argsl f
+    | Expr.App(f, _fty, _tyargs, [], _) ->
+      capturingLogger.LogDebug("<<< Exiting mkArgsForAppliedExpr(isBaseCall={IsBaseCall},argsl={Argsl},x={X})", isBaseCall, argsl, x)
+      mkArgsForAppliedExpr isBaseCall argsl f
     // step through subsumption coercions
-    | Expr.Op(TOp.Coerce, _, [ f ], _) -> mkArgsForAppliedExpr isBaseCall argsl f
+    | Expr.Op(TOp.Coerce, _, [ f ], _) ->
+      capturingLogger.LogDebug("<<< Exiting rec()")
+      mkArgsForAppliedExpr isBaseCall argsl f
     | _ -> []
 
 /// Check an expression, warn if it's attributed with TailCall but our analysis concludes it's not a valid tail call
 let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
+    capturingLogger.LogDebug(">>> Entering CheckForNonTailRecCall(cenv={Cenv})", cenv)
     let g = cenv.g
     let expr = stripExpr expr
     let expr = stripDebugPoints expr
 
+    capturingLogger.LogDebug("<<< Exiting CheckForNonTailRecCall(cenv={Cenv})", cenv)
     match expr with
     | Expr.App(f, _fty, _tyargs, argsl, m) ->
 
@@ -167,7 +190,9 @@ let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
         | ValUseAtApp(vref, valUseFlags) when cenv.mustTailCall.Contains vref.Deref ->
 
             let canTailCall =
+                capturingLogger.LogDebug(">>> Entering canTailCall()")
                 match tailCall with
+                    capturingLogger.LogDebug("<<< Exiting canTailCall()")
                 | TailCall.No -> // an upper level has already decided that this is not in a tailcall position
                     false
                 | TailCall.Yes returnType ->
@@ -175,7 +200,9 @@ let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
                         let topValInfo = vref.ValReprInfo.Value
 
                         let nowArgs, laterArgs =
+                            capturingLogger.LogDebug(">>> Entering nowArgs(laterArgs={LaterArgs})", laterArgs)
                             let _, curriedArgInfos, _, _ =
+                                capturingLogger.LogDebug(">>> Entering _()")
                                 GetValReprTypeInFSharpForm cenv.g topValInfo vref.Type m
 
                             if argsl.Length >= curriedArgInfos.Length then
@@ -186,22 +213,27 @@ let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
                         let numEnclosingTypars = CountEnclosingTyparsOfActualParentOfVal vref.Deref
 
                         let _, _, _, returnTy, _ =
+                            capturingLogger.LogDebug(">>> Entering _()")
                             GetValReprTypeInCompiledForm g topValInfo numEnclosingTypars vref.Type m
 
                         let _, _, isNewObj, isSuperInit, isSelfInit, _, _, _ =
                             GetMemberCallInfo cenv.g (vref, valUseFlags)
 
                         let isCCall =
+                            capturingLogger.LogDebug(">>> Entering isCCall()")
                             match valUseFlags with
+                                capturingLogger.LogDebug("<<< Exiting isCCall()")
                             | PossibleConstrainedCall _ -> true
                             | _ -> false
 
                         let hasByrefArg = nowArgs |> List.exists (tyOfExpr cenv.g >> isByrefTy cenv.g)
 
                         let mustGenerateUnitAfterCall =
+                            capturingLogger.LogDebug(">>> Entering mustGenerateUnitAfterCall()")
                             (Option.isNone returnTy && returnType <> TailCallReturnType.MustReturnVoid)
 
                         let noTailCallBlockers =
+                            capturingLogger.LogDebug(">>> Entering noTailCallBlockers()")
                             not isNewObj
                             && not isSuperInit
                             && not isSelfInit
@@ -210,6 +242,7 @@ let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
                             && not (IsValRefIsDllImport cenv.g vref)
                             && not isCCall
                             && not hasByrefArg
+                            capturingLogger.LogDebug("<<< Exiting noTailCallBlockers()")
                             && not cenv.hasPinnedLocals
 
                         noTailCallBlockers // blockers that will prevent the IL level from emitting a tail instruction
@@ -226,13 +259,16 @@ let CheckForNonTailRecCall (cenv: cenv) expr (tailCall: TailCall) =
 
 /// Check an expression, where the expression is in a position where byrefs can be generated
 let rec CheckExprNoByrefs cenv (tailCall: TailCall) expr =
+    capturingLogger.LogDebug(">>> Entering rec()")
     CheckExpr cenv expr PermitByRefExpr.No tailCall
 
 /// Check call arguments, including the return argument.
 and CheckCall cenv args ctxts (tailCall: TailCall) =
     // detect CPS-like expressions
     let rec (|IsAppInLambdaBody|_|) e =
+        capturingLogger.LogDebug(">>> Entering rec()")
         match stripDebugPoints e with
+            capturingLogger.LogDebug("<<< Exiting rec()")
         | Expr.TyLambda(bodyExpr = bodyExpr)
         | Expr.Lambda(bodyExpr = bodyExpr) ->
             match (stripDebugPoints bodyExpr) with
@@ -257,7 +293,9 @@ and CheckCall cenv args ctxts (tailCall: TailCall) =
             |> List.tryPick (fun a ->
                 match a with
                 | IsAppInLambdaBody t -> Some t
-                | _ -> None)
+                | _ ->
+                  capturingLogger.LogDebug("<<< Exiting tailCall()")
+                  None)
             |> Option.defaultValue TailCall.No
 
     CheckExprs cenv args ctxts tailCall
@@ -269,7 +307,9 @@ and CheckCallWithReceiver cenv args ctxts =
     | receiverArg :: args ->
 
         let receiverContext, ctxts =
+            capturingLogger.LogDebug(">>> Entering receiverContext(ctxts={Ctxts})", ctxts)
             match ctxts with
+                capturingLogger.LogDebug("<<< Exiting receiverContext(ctxts={Ctxts})", ctxts)
             | [] -> PermitByRefExpr.No, []
             | ctxt :: ctxts -> ctxt, ctxts
 
@@ -287,7 +327,9 @@ and CheckExprLinear (cenv: cenv) expr (ctxt: PermitByRefExpr) (tailCall: TailCal
         let isByRef = isByrefTy cenv.g v.Type
 
         let bindingContext =
+            capturingLogger.LogDebug(">>> Entering bindingContext()")
             if isByRef then
+                capturingLogger.LogDebug("<<< Exiting bindingContext()")
                 PermitByRefExpr.YesReturnable
             else
                 PermitByRefExpr.Yes
@@ -377,7 +419,9 @@ and CheckExpr (cenv: cenv) origExpr (ctxt: PermitByRefExpr) (tailCall: TailCall)
         | Expr.App(f, _fty, _tyargs, argsl, _m) ->
             // detect expressions like List.collect
             let checkArgForLambdaWithAppOfMustTailCall e =
+                capturingLogger.LogDebug(">>> Entering checkArgForLambdaWithAppOfMustTailCall(e={E})", e)
                 match stripDebugPoints e with
+                    capturingLogger.LogDebug("<<< Exiting checkArgForLambdaWithAppOfMustTailCall(e={E})", e)
                 | Expr.TyLambda(bodyExpr = bodyExpr)
                 | Expr.Lambda(bodyExpr = bodyExpr) ->
                     match bodyExpr with
@@ -441,7 +485,9 @@ and CheckApplication cenv (f, argsl) (tailCall: TailCall) : unit =
     CheckExprNoByrefs cenv tailCall f
 
     let hasReceiver =
+        capturingLogger.LogDebug(">>> Entering hasReceiver()")
         match f with
+            capturingLogger.LogDebug("<<< Exiting hasReceiver()")
         | Expr.Val(vref, _, _) when vref.IsInstanceMember && not argsl.IsEmpty -> true
         | _ -> false
 
@@ -454,6 +500,7 @@ and CheckApplication cenv (f, argsl) (tailCall: TailCall) : unit =
 
 and CheckLambda cenv expr (argvs, m, bodyTy) (tailCall: TailCall) =
     let valReprInfo =
+        capturingLogger.LogDebug(">>> Entering valReprInfo()")
         ValReprInfo([], [ argvs |> List.map (fun _ -> ValReprInfo.unnamedTopArg1) ], ValReprInfo.unnamedRetVal)
 
     let ty = mkMultiLambdaTy cenv.g m argvs bodyTy in
@@ -484,7 +531,10 @@ and CheckMethods cenv (ty, methods) =
 and CheckMethod cenv _ty (TObjExprMethod(_, _, _tps, _vs, body, _m)) =
     let tailCall =
         match stripDebugPoints body with
-        | Expr.App _ as a -> TailCall.YesFromExpr cenv.g a
+        | Expr.App _ as a ->
+          capturingLogger.LogDebug(">>> Entering tailCall()")
+          capturingLogger.LogDebug("<<< Exiting tailCall()")
+          TailCall.YesFromExpr cenv.g a
         | _ -> TailCall.No
 
     CheckExpr cenv body PermitByRefExpr.YesReturnableNonLocal tailCall
@@ -657,6 +707,7 @@ and CheckLambdas
     | Expr.Lambda(_, _, _, _, _, m, _)
     | Expr.TyLambda(_, _, _, m, _) ->
         let _tps, _ctorThisValOpt, _baseValOpt, _vsl, body, bodyTy =
+            capturingLogger.LogDebug(">>> Entering _tps(bodyTy={BodyTy})", bodyTy)
             destLambdaWithValReprInfo g cenv.amap valReprInfo (expr, ety)
 
         // Check the body of the lambda
@@ -680,6 +731,7 @@ and CheckExprs cenv exprs ctxts (tailCall: TailCall) : unit =
     let ctxts = Array.ofList ctxts
 
     let argArity i =
+        capturingLogger.LogDebug(">>> Entering argArity(i={I})", i)
         if i < ctxts.Length then ctxts[i] else PermitByRefExpr.No
 
     exprs
@@ -744,6 +796,8 @@ and CheckBinding cenv alwaysCheckNoReraise ctxt (TBind(v, bindRhs, _) as bind) :
         if v.IsFixed then
             { cenv with hasPinnedLocals = true }
         else
+            capturingLogger.LogDebug(">>> Entering cenv()")
+            capturingLogger.LogDebug("<<< Exiting cenv()")
             cenv
 
     CheckLambdas isTop (Some v) cenv v.ShouldInline valReprInfo tailCall alwaysCheckNoReraise bindRhs v.Range v.Type ctxt
@@ -761,6 +815,7 @@ and CheckBindings cenv binds =
         CheckBinding currentCenv false PermitByRefExpr.Yes bind
 
 let CheckModuleBinding cenv (isRec: bool) (TBind _ as bind) =
+    capturingLogger.LogDebug(">>> Entering CheckModuleBinding(cenv={Cenv},isRec={IsRec},TBind={TBind})", cenv, isRec, TBind)
 
     // warn for non-rec functions which have the attribute
     if cenv.g.langVersion.SupportsFeature LanguageFeature.WarningWhenTailCallAttrOnNonRec then
@@ -772,12 +827,15 @@ let CheckModuleBinding cenv (isRec: bool) (TBind _ as bind) =
     // see test ``Warn for invalid tailcalls in seq expression because of bind`` for an example
     // see test ``Warn successfully for rec call in binding`` for an example
     // see test ``Warn for simple rec call in try-with`` for an example
+    capturingLogger.LogDebug("<<< Exiting CheckModuleBinding(cenv={Cenv},isRec={IsRec},TBind={TBind})", cenv, isRec, TBind)
     if cenv.g.langVersion.SupportsFeature LanguageFeature.WarningWhenTailRecAttributeButNonTailRecUsage then
         match bind.Expr with
         | Expr.TyLambda(bodyExpr = bodyExpr)
         | Expr.Lambda(bodyExpr = bodyExpr) ->
             let rec checkTailCall (insideSubBindingOrTry: bool) expr =
+                capturingLogger.LogDebug(">>> Entering checkTailCall(insideSubBindingOrTry={InsideSubBindingOrTry})", insideSubBindingOrTry)
                 match expr with
+                    capturingLogger.LogDebug("<<< Exiting checkTailCall(insideSubBindingOrTry={InsideSubBindingOrTry})", insideSubBindingOrTry)
                 | Expr.Val(valRef = valRef; range = m) ->
                     if isRec && insideSubBindingOrTry && cenv.mustTailCall.Contains valRef.Deref then
                         warning (Error(FSComp.SR.chkNotTailRecursive (richTextOfValName cenv.g valRef.Deref), m))
@@ -790,7 +848,9 @@ let CheckModuleBinding cenv (isRec: bool) (TBind _ as bind) =
                 | Expr.Let(binding = binding; bodyExpr = bodyExpr) ->
                     // detect continuation shapes like MakeAsync
                     let isContinuation =
+                        capturingLogger.LogDebug(">>> Entering isContinuation()")
                         match bodyExpr with
+                            capturingLogger.LogDebug("<<< Exiting isContinuation()")
                         | Expr.App(funcExpr = Expr.Val(valRef = valRef)) ->
                             match valRef.GeneralizedType with
                             | [ _ ],
@@ -802,8 +862,10 @@ let CheckModuleBinding cenv (isRec: bool) (TBind _ as bind) =
                     checkTailCall (not isContinuation) binding.Expr
 
                     let warnForBodyExpr =
+                        capturingLogger.LogDebug(">>> Entering warnForBodyExpr()")
                         insideSubBindingOrTry
                         || match stripDebugPoints bodyExpr with
+                           capturingLogger.LogDebug("<<< Exiting warnForBodyExpr()")
                            | Expr.Op _ -> true
                            | _ -> false
 
@@ -834,7 +896,9 @@ let CheckModuleBinding cenv (isRec: bool) (TBind _ as bind) =
 //--------------------------------------------------------------------------
 
 let rec CheckDefnsInModule cenv mdefs =
+    capturingLogger.LogDebug(">>> Entering CheckDefnsInModule(cenv={Cenv},mdefs={Mdefs})", cenv, mdefs)
     for mdef in mdefs do
+        capturingLogger.LogDebug("<<< Exiting CheckDefnsInModule(cenv={Cenv},mdefs={Mdefs})", cenv, mdefs)
         CheckDefnInModule cenv mdef
 
 and CheckDefnInModule cenv mdef =
@@ -845,7 +909,9 @@ and CheckDefnInModule cenv mdef =
                 let vals = allValsOfModDef mdef
 
                 let mustTailCall =
+                    capturingLogger.LogDebug(">>> Entering mustTailCall()")
                     Seq.fold
+                    capturingLogger.LogDebug("<<< Exiting mustTailCall()")
                         (fun mustTailCall (v: Val) ->
                             if hasTailCallAttrib cenv.g v.Attribs then
                                 let newSet = Zset.add v mustTailCall
@@ -866,7 +932,9 @@ and CheckDefnInModule cenv mdef =
     | TMDefOpens _ -> ()
     | TMDefDo(e, _m) ->
         let tailCall =
+            capturingLogger.LogDebug(">>> Entering tailCall()")
             match stripDebugPoints e with
+                capturingLogger.LogDebug("<<< Exiting tailCall()")
             | Expr.App(funcExpr = funcExpr) ->
                 match funcExpr with
                 | ValUseAtApp(vref, _valUseFlags) -> TailCall.YesFromVal cenv.g vref.Deref
@@ -885,7 +953,9 @@ and CheckModuleSpec cenv isRec mbind =
     | ModuleOrNamespaceBinding.Module(_mspec, rhs) -> CheckDefnInModule cenv rhs
 
 let CheckImplFile (g: TcGlobals, amap, reportErrors, implFileContents) =
+    capturingLogger.LogDebug(">>> Entering CheckImplFile(g={G},amap={Amap},reportErrors={ReportErrors},implFileContents={ImplFileContents})", g, amap, reportErrors, implFileContents)
     if
+    capturingLogger.LogDebug("<<< Exiting CheckImplFile(g={G},amap={Amap},reportErrors={ReportErrors},implFileContents={ImplFileContents})", g, amap, reportErrors, implFileContents)
         reportErrors
         && g.langVersion.SupportsFeature LanguageFeature.WarningWhenTailRecAttributeButNonTailRecUsage
     then
@@ -895,6 +965,8 @@ let CheckImplFile (g: TcGlobals, amap, reportErrors, implFileContents) =
                 stackGuard = StackGuard("CheckImplFile")
                 amap = amap
                 mustTailCall = Zset.empty valOrder
+                capturingLogger.LogDebug("cenv(): hasPinnedLocals → {HasPinnedLocals}", hasPinnedLocals)
+                capturingLogger.LogDebug("cenv(): mustTailCall → {MustTailCall}", mustTailCall)
                 hasPinnedLocals = false
             }
 

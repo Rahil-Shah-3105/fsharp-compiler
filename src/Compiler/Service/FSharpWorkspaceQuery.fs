@@ -15,6 +15,7 @@ open Internal.Utilities.Library.Extras
 open FSharpWorkspaceState
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #nowarn "57"
 
 [<Experimental("This FCS API is experimental and subject to change.")>]
@@ -38,15 +39,19 @@ type FSharpWorkspaceQuery internal (depGraph: IThreadSafeDependencyGraph<_, _>, 
     member internal _.Checker = checker
 
     member _.GetProjectSnapshot projectIdentifier =
+        capturingLogger.LogDebug(">>> Entering GetProjectSnapshot(projectIdentifier={ProjectIdentifier})", projectIdentifier)
         use _ =
+            capturingLogger.LogDebug("<<< Exiting GetProjectSnapshot(projectIdentifier={ProjectIdentifier})", projectIdentifier)
             Activity.start "GetProjectSnapshot" [ Activity.Tags.project, projectIdentifier.ToString() |> (!!) ]
 
         try
             depGraph.GetProjectSnapshot projectIdentifier |> Some
         with :? KeyNotFoundException ->
+            capturingLogger.LogError("Exception in GetProjectSnapshot(projectIdentifier={ProjectIdentifier}): {Arg1}", projectIdentifier, ex.Message)
             None
 
     member _.GetProjectSnapshotForFile(file: Uri) =
+        capturingLogger.LogDebug(">>> Entering GetProjectSnapshotForFile(file={File})", file)
         use _ =
             Activity.start "GetProjectSnapshotForFile" [ Activity.Tags.fileName, file.LocalPath ]
 
@@ -54,11 +59,13 @@ type FSharpWorkspaceQuery internal (depGraph: IThreadSafeDependencyGraph<_, _>, 
 
         // TODO: eventually we need to deal with choosing the appropriate project here
         // Hopefully we will be able to do it through receiving project context from LSP
+        capturingLogger.LogDebug("<<< Exiting GetProjectSnapshotForFile(file={File})", file)
         // Otherwise we have to keep track of which project/configuration is active
         |> Seq.tryHead // For now just get the first one
 
     member this.GetParseAndCheckResultsForFile(file: Uri) =
         async {
+        capturingLogger.LogDebug(">>> Entering GetParseAndCheckResultsForFile(file={File})", file)
 
             use _ =
                 Activity.start "GetParseAndCheckResultsForFile" [ Activity.Tags.fileName, file.LocalPath ]
@@ -79,11 +86,14 @@ type FSharpWorkspaceQuery internal (depGraph: IThreadSafeDependencyGraph<_, _>, 
         }
 
     member this.GetCheckResultsForFile(file) =
+        capturingLogger.LogDebug(">>> Entering GetCheckResultsForFile(file={File})", file)
         this.GetParseAndCheckResultsForFile file |> Async.map snd
 
     // TODO: split to parse and check diagnostics
     member this.GetDiagnosticsForFile(file: Uri) =
+        capturingLogger.LogDebug(">>> Entering GetDiagnosticsForFile(file={File})", file)
         use _ =
+            capturingLogger.LogDebug("<<< Exiting GetDiagnosticsForFile(file={File})", file)
             Activity.start "GetDiagnosticsForFile" [ Activity.Tags.fileName, file.LocalPath ]
 
         this.GetParseAndCheckResultsForFile file
@@ -97,7 +107,9 @@ type FSharpWorkspaceQuery internal (depGraph: IThreadSafeDependencyGraph<_, _>, 
             FSharpDiagnosticReport(diagnostics, getDiagnosticResultId ()))
 
     member this.GetSemanticClassification(file: Uri) =
+        capturingLogger.LogDebug(">>> Entering GetSemanticClassification(file={File})", file)
         use _ =
+            capturingLogger.LogDebug("<<< Exiting GetSemanticClassification(file={File})", file)
             Activity.start "GetSemanticClassification" [ Activity.Tags.fileName, file.LocalPath ]
 
         this.GetProjectSnapshotForFile file
@@ -107,9 +119,11 @@ type FSharpWorkspaceQuery internal (depGraph: IThreadSafeDependencyGraph<_, _>, 
 
     member _.GetSource(file: Uri) =
         task {
+        capturingLogger.LogDebug(">>> Entering GetSource(file={File})", file)
             try
                 let! source = depGraph.GetSourceFile(file.LocalPath).GetSource()
                 return Some source
             with :? KeyNotFoundException ->
+                capturingLogger.LogError("Exception in GetSource(file={File}): {Arg1}", file, _.Message)
                 return None
         }

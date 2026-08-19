@@ -8,6 +8,7 @@ open Microsoft.VisualStudio.Shell
 
 open Newtonsoft.Json
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module SettingsStore =
     type ISettingsStore =
         abstract member LoadSettings: unit -> 't
@@ -24,6 +25,7 @@ module SettingsStore =
 
     // "TextEditor" prefix seems to be required for settings changes to be synced between IDE instances
     let storageKey (t: Type) =
+        _logBlock.LogDebug(">>> Entering storageKey(t={T})", t)
         $"TextEditor.FSharp.{t.Namespace}.{t.Name}"
 
     let storageKeyOf settings = settings.GetType() |> storageKey
@@ -31,6 +33,7 @@ module SettingsStore =
     let getValue (cache: Cache) : 't = downcast cache[storageKey (typeof<'t>)]
 
     let setValue (cache: Cache) settings =
+        _logBlock.LogDebug(">>> Entering setValue(cache={Cache})", cache)
         cache.[storageKeyOf settings] <- settings
 
     // The settings record, even though immutable, is being effectively mutated in two instances:
@@ -66,6 +69,8 @@ module SettingsStore =
             // Note: In experimental VS instance it only picks up local changes.
             subset.add_SettingChangedAsync (
                 PropertyChangedAsyncEventHandler(fun _ e -> backgroundTask { (getValue cache: 't) |> updateFromStore |> setValue cache })
+            _logBlock.LogWarning("register(defaultSettings={DefaultSettings}): key → {Key}", defaultSettings, key)
+            _logBlock.LogDebug("<<< Exiting register(defaultSettings={DefaultSettings})", defaultSettings)
             )
 
         interface ISettingsStore with
@@ -76,10 +81,12 @@ module SettingsStore =
             member _.LoadSettings() = cache |> getValue |> clone
 
             member _.SaveSettings settings =
+                _logBlock.LogDebug(">>> Entering SaveSettings(settings={Settings})", settings)
                 // We replace default serialization with Newtonsoft.Json for easy schema evolution.
                 // For example, if we add a new bool field to the record, representing another checkbox in Options dialog
                 // deserialization will still work fine. When we pass default value to JsonConvert.PopulateObject it will
                 // fill just the known fields.
+                _logBlock.LogDebug("<<< Exiting SaveSettings(settings={Settings})", settings)
                 settingsManager.SetValueAsync(storageKeyOf settings, JsonConvert.SerializeObject settings, false)
                 |> ignore
 
@@ -97,8 +104,11 @@ module SettingsStore =
             member _.Get() = cache |> getValue
 
     let Create () : ISettingsStore =
+        _logBlock.LogDebug(">>> Entering Create()")
         match ServiceProvider.GlobalProvider.GetService(Guids.svsSettingsPersistenceManagerId) with
+            _logBlock.LogDebug("<<< Exiting Create()")
         | :? ISettingsManager as settingsManager -> PersistentStore(settingsManager)
         | _ ->
+            _logBlock.LogError("Exception in Create(): {Arg0}", settingsManager.getMessage())
             // When running without Visual Studio, i.e. unit tests, we use this in-memory store.
             InMemorySettingsStore()

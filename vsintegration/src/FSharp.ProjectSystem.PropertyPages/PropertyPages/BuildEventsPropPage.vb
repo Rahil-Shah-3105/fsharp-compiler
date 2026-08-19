@@ -6,6 +6,7 @@ Imports System.Runtime.InteropServices
 Imports Microsoft.VisualStudio.Shell.Interop
 Imports System.ComponentModel
 Imports VSLangProj80
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -16,6 +17,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
     Friend NotInheritable Class BuildEventsPropPage
         Inherits PropPageUserControlBase
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits System.Windows.Forms.UserControl
         ' If you want to be able to use the forms designer to edit this file,
         ' change the base class from PropPageUserControlBase to UserControl
@@ -23,6 +25,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 #Region " Windows Form Designer generated code "
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
@@ -30,16 +33,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             
             'Add any initialization after the InitializeComponent() call
             AddChangeHandlers()
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         'UserControl overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
                 End If
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
         Friend WithEvents lblPreBuildEventCommandLine As System.Windows.Forms.Label
@@ -211,6 +217,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="value"></param>
         ''' <remarks></remarks>
         Private Function RunPostBuildEventSet(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal value As Object) As Boolean
+			_logger.LogDebug(">>> Entering RunPostBuildEventSet(control={Control},prop={Prop},value={Value})", control, prop, value)
             If (Not (PropertyControlData.IsSpecialValue(value) OrElse String.IsNullOrEmpty(TryCast(value, String)))) Then
                 Me.cboRunPostBuildEvent.SelectedIndex = CType(value, Integer)
                 Return True
@@ -219,6 +226,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Me.cboRunPostBuildEvent.SelectedIndex = -1
                 Return True
             End If
+			_logger.LogDebug("<<< Exiting RunPostBuildEventSet(control={Control},prop={Prop},value={Value})", control, prop, value)
         End Function
 
         ''' <summary>
@@ -317,13 +325,16 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="Values"></param>
         ''' <remarks></remarks>        
         Friend Shared Function GetTokenValues(ByRef Values() As String, ByVal valueHelper As GetTokenValueFunc) As Boolean
+			_logger.LogDebug(">>> Entering GetTokenValues()")
             Dim i As Integer
             Values = CType(Array.CreateInstance(GetType(String), Tokens.Tokens_MAX), String())
+			_logger.LogDebug("GetTokenValues(): Values → {Values}", Values)
 
             For i = 0 To Tokens.Tokens_MAX - 1
                 Values(i) = valueHelper(m_TokenNames(i))
             Next
 
+			_logger.LogDebug("<<< Exiting GetTokenValues()")
             Return True
         End Function
 

@@ -16,6 +16,7 @@ open FSharp.Compiler.Tokenization
 open System.Threading
 open System.Windows.Forms
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpEditorFormattingService>)>]
 type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: EditorOptions) =
 
@@ -50,6 +51,7 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
             let defines = CompilerEnvironment.GetConditionalDefinesForEditing parsingOptions
 
             let tokens =
+                _logBlock.LogDebug(">>> Entering tokens()")
                 Tokenizer.tokenizeLine (
                     documentId,
                     sourceText,
@@ -57,6 +59,7 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
                     filePath,
                     defines,
                     Some parsingOptions.LangVersionText,
+                    _logBlock.LogDebug("<<< Exiting tokens()")
                     cancellationToken
                 )
 
@@ -83,9 +86,11 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
                 let! leftSpan = RoslynHelpers.TryFSharpRangeToTextSpan(sourceText, left)
 
                 let indentChars (line: TextLine) =
+                    _logBlock.LogDebug(">>> Entering indentChars(line={Line})", line)
                     line.ToString() |> Seq.takeWhile ((=) ' ') |> Seq.length
 
                 let startIndent =
+                    _logBlock.LogDebug(">>> Entering startIndent()")
                     indentChars sourceText.Lines.[sourceText.Lines.IndexOf leftSpan.Start]
 
                 let currentIndent = indentChars line
@@ -122,11 +127,16 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
             // includes this automatic indentation. When pasting, we only care about what
             // was actually in the clipboard.
             let fixedSpan =
+                _logBlock.LogDebug(">>> Entering fixedSpan()")
                 let pasteText = sourceText.GetSubText(span)
                 let pasteTextString = pasteText.ToString()
+                _logBlock.LogDebug("fixedSpan(): pasteTextString → {PasteTextString}", pasteTextString)
+                _logBlock.LogDebug("fixedSpan(): pasteText → {PasteText}", pasteText)
 
+                _logBlock.LogDebug("<<< Exiting fixedSpan()")
                 if currentClipboard.Length > 0 && pasteTextString.EndsWith currentClipboard then
                     let prepended =
+                        _logBlock.LogDebug(">>> Entering prepended()")
                         pasteTextString.[0 .. pasteTextString.Length - currentClipboard.Length - 1]
 
                     // Only strip off leading indentation if the pasted span is otherwise
@@ -140,7 +150,9 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
 
             // Calculate the indentation of the line we pasted onto
             let currentIndent =
+                _logBlock.LogDebug(">>> Entering currentIndent()")
                 let priorStartSpan =
+                    _logBlock.LogDebug(">>> Entering priorStartSpan()")
                     TextSpan(startLine.Span.Start, startLine.Span.Length - (startLine.Span.End - fixedSpan.Start))
 
                 sourceText.GetSubText(priorStartSpan).ToString()
@@ -151,9 +163,12 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
             let leadingIndentation = fixedPasteText.ToString() |> getIndentation
 
             let stripIndentation charsToRemove =
+                _logBlock.LogDebug(">>> Entering stripIndentation(charsToRemove={CharsToRemove})", charsToRemove)
                 let searchIndent = String.replicate charsToRemove " "
                 let newText = String.replicate currentIndent " "
+                _logBlock.LogDebug("stripIndentation(charsToRemove={CharsToRemove}): newText → {NewText}", charsToRemove, newText)
 
+                _logBlock.LogDebug("<<< Exiting stripIndentation(charsToRemove={CharsToRemove})", charsToRemove)
                 fixedPasteText.Lines
                 |> Seq.indexed
                 |> Seq.choose (fun (i, line) ->
@@ -161,19 +176,26 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
                         TextChange(TextSpan(line.Start + fixedSpan.Start, charsToRemove), (if i = 0 then "" else newText))
                         |> Some
                     else
+                        _logBlock.LogDebug("stripIndentation(charsToRemove={CharsToRemove}): searchIndent → {SearchIndent}", charsToRemove, searchIndent)
                         None)
 
             if leadingIndentation > 0 then
                 return stripIndentation leadingIndentation
             else
                 let nextLineShouldBeIndented =
+                    _logBlock.LogDebug(">>> Entering nextLineShouldBeIndented()")
                     FSharpIndentationService.IndentShouldFollow(documentId, sourceText, filePath, span.Start, parsingOptions)
 
                 let removeIndentation =
+                    _logBlock.LogDebug(">>> Entering removeIndentation()")
                     let nextLineIndent = fixedPasteText.Lines.[1].ToString() |> getIndentation
+                    _logBlock.LogDebug("<<< Exiting removeIndentation()")
+                    _logBlock.LogDebug("removeIndentation(): nextLineIndent → {NextLineIndent}", nextLineIndent)
 
                     let res =
+                        _logBlock.LogDebug(">>> Entering res()")
                         if nextLineShouldBeIndented then
+                            _logBlock.LogDebug("<<< Exiting res()")
                             nextLineIndent - tabSize
                         else
                             nextLineIndent
@@ -185,10 +207,12 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
 
     member _.GetFormattingChangesAsync(document: Document, position: int, cancellationToken: CancellationToken) =
         async {
+        _logBlock.LogDebug(">>> Entering GetFormattingChangesAsync(document={Document},position={Position},cancellationToken=<redacted>)", document, position)
             let! sourceText = document.GetTextAsync(cancellationToken) |> Async.AwaitTask
             let! options = document.GetOptionsAsync(cancellationToken) |> Async.AwaitTask
 
             let indentStyle =
+                _logBlock.LogDebug(">>> Entering indentStyle()")
                 options.GetOption(FormattingOptions.SmartIndent, FSharpConstants.FSharpLanguageName)
 
             let parsingOptions = document.GetFSharpQuickParsingOptions()
@@ -210,10 +234,12 @@ type internal FSharpEditorFormattingService [<ImportingConstructor>] (settings: 
 
     member _.OnPasteAsync(document: Document, span: TextSpan, currentClipboard: string, cancellationToken: CancellationToken) =
         async {
+        _logBlock.LogDebug(">>> Entering OnPasteAsync(document={Document},span={Span},currentClipboard={CurrentClipboard},cancellationToken=<redacted>)", document, span, currentClipboard)
             let! sourceText = document.GetTextAsync(cancellationToken) |> Async.AwaitTask
             let! options = document.GetOptionsAsync(cancellationToken) |> Async.AwaitTask
 
             let tabSize =
+                _logBlock.LogDebug(">>> Entering tabSize()")
                 options.GetOption<int>(FormattingOptions.TabSize, FSharpConstants.FSharpLanguageName)
 
             let parsingOptions = document.GetFSharpQuickParsingOptions()

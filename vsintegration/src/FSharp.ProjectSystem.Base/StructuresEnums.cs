@@ -33,6 +33,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [PropertyPageTypeConverterAttribute(typeof(OutputTypeConverter))]
     public enum OutputType
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         /// <summary>
         /// The output type is a windows executable.
         /// </summary>
@@ -350,7 +351,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public AfterProjectFileOpenedEventArgs(bool added)
         {
+			Scope.LogDebug(">>> Entering AfterProjectFileOpenedEventArgs(added={Added})", added);
             this.added = added;
+			Scope.LogDebug("AfterProjectFileOpenedEventArgs(added={Added}): this.added → {Arg1}", added, this.added);
+			Scope.LogDebug("<<< Exiting AfterProjectFileOpenedEventArgs(added={Added})", added);
         }
     }
 
@@ -369,7 +373,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public BeforeProjectFileClosedEventArgs(bool removed)
         {
+			Scope.LogDebug(">>> Entering BeforeProjectFileClosedEventArgs(removed={Removed})", removed);
             this.removed = removed;
+			Scope.LogDebug("BeforeProjectFileClosedEventArgs(removed={Removed}): this.removed → {Arg1}", removed, this.removed);
+			Scope.LogDebug("<<< Exiting BeforeProjectFileClosedEventArgs(removed={Removed})", removed);
         }
     }
 
@@ -382,7 +389,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public HierarchyNodeEventArgs(HierarchyNode child)
         {
+			Scope.LogDebug(">>> Entering HierarchyNodeEventArgs(child={Child})", child);
             this.child = child;
+			Scope.LogDebug("HierarchyNodeEventArgs(child={Child}): this.child → {Arg1}", child, this.child);
+			Scope.LogDebug("HierarchyNodeEventArgs(child={Child}): child → {Child1}", child, child);
+			Scope.LogDebug("<<< Exiting HierarchyNodeEventArgs(child={Child})", child);
         }
 
         public HierarchyNode Child
@@ -418,9 +429,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="id">The item id of the file that was changed on disk.</param>
         public FileChangedOnDiskEventArgs(string fileName, uint id, _VSFILECHANGEFLAGS flag)
         {
+			Scope.LogDebug(">>> Entering FileChangedOnDiskEventArgs(fileName={FileName},id={Id},flag={Flag})", fileName, id, flag);
             this.fileName = fileName;
             this.itemID = id;
+			Scope.LogDebug("FileChangedOnDiskEventArgs(fileName={FileName},id={Id},flag={Flag}): this.fileName → {Arg3}", fileName, id, flag, this.fileName);
+			Scope.LogDebug("FileChangedOnDiskEventArgs(fileName={FileName},id={Id},flag={Flag}): this.itemID → {Arg3}", fileName, id, flag, this.itemID);
             this.fileChangeFlag = flag;
+			Scope.LogDebug("<<< Exiting FileChangedOnDiskEventArgs(fileName={FileName},id={Id},flag={Flag})", fileName, id, flag);
         }
 
         /// <summary>
@@ -476,7 +491,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="hierarchy">The hierarchy that has changed its configuration.</param>
         public ActiveConfigurationChangedEventArgs(IVsHierarchy hierarchy)
         {
+			Scope.LogDebug(">>> Entering ActiveConfigurationChangedEventArgs(hierarchy={Hierarchy})", hierarchy);
             this.hierarchy = hierarchy;
+			Scope.LogDebug("ActiveConfigurationChangedEventArgs(hierarchy={Hierarchy}): this.hierarchy → {Arg1}", hierarchy, this.hierarchy);
+			Scope.LogDebug("ActiveConfigurationChangedEventArgs(hierarchy={Hierarchy}): hierarchy → {Hierarchy1}", hierarchy, hierarchy);
+			Scope.LogDebug("<<< Exiting ActiveConfigurationChangedEventArgs(hierarchy={Hierarchy})", hierarchy);
         }
 
         /// <summary>
@@ -503,9 +522,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public ProjectPropertyChangedArgs(string propertyName, string oldValue, string newValue)
         {
+			Scope.LogDebug(">>> Entering ProjectPropertyChangedArgs(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue})", propertyName, oldValue, newValue);
             this.propertyName = propertyName;
             this.oldValue = oldValue;
+			Scope.LogDebug("ProjectPropertyChangedArgs(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue}): this.propertyName → {Arg3}", propertyName, oldValue, newValue, this.propertyName);
+			Scope.LogDebug("ProjectPropertyChangedArgs(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue}): this.oldValue → {Arg3}", propertyName, oldValue, newValue, this.oldValue);
             this.newValue = newValue;
+			Scope.LogDebug("<<< Exiting ProjectPropertyChangedArgs(propertyName={PropertyName},oldValue={OldValue},newValue={NewValue})", propertyName, oldValue, newValue);
         }
 
         public string NewValue

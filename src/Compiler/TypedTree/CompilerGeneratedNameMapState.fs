@@ -2,6 +2,7 @@ module internal FSharp.Compiler.CompilerGeneratedNameMapState
 
 open System.Runtime.CompilerServices
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Minimal abstraction for compiler-generated name replay/state.
 /// Implementations can be hot-reload aware without coupling core compiler paths
 /// to a concrete synthesized-name map type.
@@ -35,17 +36,22 @@ type private NameMapHolder() =
 let private holders = ConditionalWeakTable<obj, NameMapHolder>()
 
 let private getOrCreateHolder (owner: obj) =
+    capturingLogger.LogDebug(">>> Entering getOrCreateHolder(owner={Owner})", owner)
     holders.GetValue(owner, fun _ -> NameMapHolder())
 
 /// Pure read: never inserts, so a compile that never installs a map pays a single
 /// failed weak-table lookup.
 let private tryGetHolder (owner: obj) =
+    capturingLogger.LogDebug(">>> Entering tryGetHolder(owner={Owner})", owner)
     match holders.TryGetValue owner with
+        capturingLogger.LogDebug("<<< Exiting tryGetHolder(owner={Owner})", owner)
     | true, holder -> Some holder
     | _ -> None
 
 let tryGetCompilerGeneratedNameMap (owner: obj) =
+    capturingLogger.LogDebug(">>> Entering tryGetCompilerGeneratedNameMap(owner={Owner})", owner)
     match tryGetHolder owner with
+        capturingLogger.LogDebug("<<< Exiting tryGetCompilerGeneratedNameMap(owner={Owner})", owner)
     | Some holder -> holder.TryGet()
     | None -> None
 
@@ -58,7 +64,9 @@ let tryGetCompilerGeneratedNameMap (owner: obj) =
 /// constructed, and it installs through the same owner. Pre-creating the holder means
 /// that later install mutates the object this closure captured, so the map is observed.
 let getCompilerGeneratedNameMapAccessor (owner: obj) : unit -> ICompilerGeneratedNameMap option =
+    capturingLogger.LogDebug(">>> Entering getCompilerGeneratedNameMapAccessor(owner={Owner})", owner)
     let holder = getOrCreateHolder owner
+    capturingLogger.LogDebug("<<< Exiting getCompilerGeneratedNameMapAccessor(owner={Owner})", owner)
     fun () -> holder.TryGet()
 
 let setCompilerGeneratedNameMap (owner: obj) (map: ICompilerGeneratedNameMap) = (getOrCreateHolder owner).Set(Some map)

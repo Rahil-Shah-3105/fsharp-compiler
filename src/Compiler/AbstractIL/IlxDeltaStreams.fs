@@ -8,6 +8,7 @@ open FSharp.Compiler.AbstractIL.ILBinaryWriter
 open FSharp.Compiler.AbstractIL.ILDeltaHandles
 open FSharp.Compiler.IO
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // ============================================================================
 // Pure F# Token Calculators (replaces SRM MetadataBuilder for token arithmetic)
 // ============================================================================
@@ -15,11 +16,16 @@ open FSharp.Compiler.IO
 /// Encode a user string per ECMA-335 II.24.2.4 so token sizing and heap emission
 /// cannot drift between the delta stream builder and metadata table writer.
 let encodeUserString (value: string) : byte[] =
+    capturingLogger.LogDebug(">>> Entering encodeUserString(value={Value})", value)
     let utf16Bytes = Encoding.Unicode.GetBytes(value)
+    capturingLogger.LogDebug("<<< Exiting encodeUserString(value={Value})", value)
+    capturingLogger.LogDebug("encodeUserString(value={Value}): utf16Bytes → {Utf16Bytes}", value, utf16Bytes)
     let blobLength = utf16Bytes.Length + 1 // +1 for terminal byte
 
     let lengthBytes =
+        capturingLogger.LogDebug(">>> Entering lengthBytes()")
         if blobLength <= 0x7F then 1
+        capturingLogger.LogDebug("<<< Exiting lengthBytes()")
         elif blobLength <= 0x3FFF then 2
         else 4
 
@@ -56,11 +62,14 @@ type UserStringTokenCalculator(heapStartOffset: int) =
 
     /// Get or add a user string, returning the absolute token.
     member _.GetOrAddUserString(value: string) : int =
+        capturingLogger.LogDebug(">>> Entering GetOrAddUserString(value={Value})", value)
         match cache.TryGetValue(value) with
+            capturingLogger.LogDebug("<<< Exiting GetOrAddUserString(value={Value})", value)
         | true, token -> token
         | _ ->
             let absoluteOffset = heapStartOffset + currentOffset
             let token = 0x70000000 ||| absoluteOffset
+            capturingLogger.LogWarning("GetOrAddUserString(value={Value}): token → {Token}", value, token)
             cache.[value] <- token
             let encoded = encodeUserString value
             currentOffset <- currentOffset + encoded.Length
@@ -76,7 +85,9 @@ type StandaloneSignatureTokenCalculator(baselineRowCount: int) =
 
     /// Add a standalone signature and return its token.
     member _.AddStandaloneSignature(signature: byte[]) : int =
+        capturingLogger.LogDebug(">>> Entering AddStandaloneSignature(signature=<redacted>)")
         if signature.Length = 0 then
+            capturingLogger.LogDebug("<<< Exiting AddStandaloneSignature(signature=<redacted>)")
             0
         else
             match cache.TryGetValue(signature) with
@@ -85,6 +96,7 @@ type StandaloneSignatureTokenCalculator(baselineRowCount: int) =
                 let rowId = nextRowId
                 nextRowId <- nextRowId + 1
                 let token = 0x11000000 ||| rowId
+                capturingLogger.LogWarning("AddStandaloneSignature(signature=<redacted>): token → {Token}", token)
                 cache.[Array.copy signature] <- token
                 signatures.Add((rowId, Array.copy signature))
                 token
@@ -134,6 +146,7 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
     let userStringCalculator = UserStringTokenCalculator(initialUserStringHeapSize)
 
     let standaloneSigCalculator =
+        capturingLogger.LogDebug(">>> Entering standaloneSigCalculator()")
         StandaloneSignatureTokenCalculator(initialStandAloneSigRowCount)
 
     let methodBodyStream = ByteBuffer.Create(256)
@@ -141,10 +154,13 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
     let mutable isBuilt = false
 
     let alignStream alignment =
+        capturingLogger.LogDebug(">>> Entering alignStream(alignment={Alignment})", alignment)
         // Align to N-byte boundary by padding with zeros
         let pos = methodBodyStream.Position
         let padding = (alignment - (pos % alignment)) % alignment
+        capturingLogger.LogDebug("alignStream(alignment={Alignment}): padding → {Padding}", alignment, padding)
 
+        capturingLogger.LogDebug("<<< Exiting alignStream(alignment={Alignment})", alignment)
         for _ = 1 to padding do
             methodBodyStream.EmitByte 0uy
 
@@ -177,10 +193,12 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
         let hasExceptionRegions = exceptionRegions.Length > 0
 
         let flags =
+            capturingLogger.LogDebug(">>> Entering flags()")
             int e_CorILMethod_FatFormat
             ||| (if hasExceptionRegions then
                      int e_CorILMethod_MoreSects
                  else
+                     capturingLogger.LogDebug("<<< Exiting flags()")
                      0)
             ||| (if initLocals then int e_CorILMethod_InitLocals else 0)
 
@@ -206,19 +224,25 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
             let smallSize = regions.Length * 12 + 4
 
             let canUseSmall =
+                capturingLogger.LogDebug(">>> Entering canUseSmall()")
                 smallSize <= 0xFF
                 && regions
                    |> Array.forall (fun region ->
                        region.TryOffset <= 0xFFFF
                        && region.HandlerOffset <= 0xFFFF
                        && region.TryLength <= 0xFF
+                       capturingLogger.LogDebug("<<< Exiting canUseSmall()")
                        && region.HandlerLength <= 0xFF)
 
             let encodeKind (region: IlExceptionRegion) : int * int =
+                capturingLogger.LogDebug(">>> Entering encodeKind(region={Region})", region)
                 match region.Kind with
+                    capturingLogger.LogDebug("<<< Exiting encodeKind(region={Region})", region)
                 | IlExceptionRegionKind.Catch ->
                     let token =
+                        capturingLogger.LogDebug(">>> Entering token()")
                         if region.CatchTypeToken = 0 then
+                            capturingLogger.LogDebug("<<< Exiting token()")
                             0
                         else
                             remapEntityToken region.CatchTypeToken
@@ -260,10 +284,16 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
                     methodBodyStream.EmitInt32(extra)
 
         let update =
+            capturingLogger.LogDebug(">>> Entering update()")
             {
                 MethodToken = methodToken
                 LocalSignatureToken = localSignatureToken
                 CodeOffset = offset
+                capturingLogger.LogDebug("update(): LocalSignatureToken → {LocalSignatureToken}", LocalSignatureToken)
+                capturingLogger.LogDebug("update(): CodeLength → {CodeLength}", CodeLength)
+                capturingLogger.LogDebug("update(): CodeOffset → {CodeOffset}", CodeOffset)
+                capturingLogger.LogDebug("update(): MethodToken → {MethodToken}", MethodToken)
+                capturingLogger.LogDebug("<<< Exiting update()")
                 CodeLength = ilLength
             }
 
@@ -285,7 +315,11 @@ type IlDeltaStreamBuilder(initialUserStringHeapSize: int, initialStandAloneSigRo
         isBuilt <- true
 
         {
+        capturingLogger.LogDebug(">>> Entering Build()")
+        capturingLogger.LogDebug("Build(): MethodBodies → {MethodBodies}", MethodBodies)
+        capturingLogger.LogDebug("Build(): StandaloneSignatures → {StandaloneSignatures}", StandaloneSignatures)
             IL = methodBodyStream.AsMemory().ToArray()
+            capturingLogger.LogDebug("<<< Exiting Build()")
             MethodBodies = methodBodies |> Seq.toList
             StandaloneSignatures = this.StandaloneSignatures
         }

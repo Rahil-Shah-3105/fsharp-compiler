@@ -31,14 +31,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
 
         [ComImport,System.Runtime.InteropServices.Guid("5EFC7974-14BC-11CF-9B2B-00AA00573819")]
         public class OleComponentUIManager {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         }
 
         // packing
         public static int SignedHIWORD(int n) {
+			Scope.LogDebug(">>> Entering SignedHIWORD(n={N})", n);
+			Scope.LogDebug("<<< Exiting SignedHIWORD(n={N})", n);
             return (int)(short)((n >> 16) & 0xffff);
         }
 
         public static int SignedLOWORD(int n) {
+			Scope.LogDebug(">>> Entering SignedLOWORD(n={N})", n);
+			Scope.LogDebug("<<< Exiting SignedLOWORD(n={N})", n);
             return (int)(short)(n & 0xFFFF);
         }
 
@@ -542,8 +547,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
             /// <returns>The value of the flags.</returns>
             public static OLECMDTEXTF GetFlags(IntPtr pCmdTextInt)
             {
+				Scope.LogDebug(">>> Entering GetFlags(pCmdTextInt={PCmdTextInt})", pCmdTextInt);
                 Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT pCmdText = (Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT)Marshal.PtrToStructure(pCmdTextInt, typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT));
 
+				Scope.LogDebug("GetFlags(pCmdTextInt={PCmdTextInt}): pCmdText → {PCmdText}", pCmdTextInt, pCmdText);
                 if ( (pCmdText.cmdtextf & (int)OLECMDTEXTF.OLECMDTEXTF_NAME) != 0 )
                     return OLECMDTEXTF.OLECMDTEXTF_NAME;
 
@@ -560,11 +567,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
             /// way to tell the common language runtime that there is extra data at the end of the structure.
             /// </devdoc>
             public static string GetText(IntPtr pCmdTextInt) {
+				Scope.LogDebug(">>> Entering GetText(pCmdTextInt={PCmdTextInt})", pCmdTextInt);
                 Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT  pCmdText = (Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT)Marshal.PtrToStructure(pCmdTextInt, typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT));
 
+				Scope.LogDebug("GetText(pCmdTextInt={PCmdTextInt}): pCmdText → {PCmdText}", pCmdTextInt, pCmdText);
                 // Get the offset to the rgsz param.
                 //
                 IntPtr offset = Marshal.OffsetOf(typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT), "rgwz");
+				Scope.LogDebug("GetText(pCmdTextInt={PCmdTextInt}): offset → {Offset}", pCmdTextInt, offset);
 
                 // Punt early if there is no text in the structure.
                 //
@@ -577,7 +587,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
                 Marshal.Copy((IntPtr)((long)pCmdTextInt + (long)offset), text, 0, text.Length);
 
                 StringBuilder s = new StringBuilder(text.Length);
+				Scope.LogDebug("GetText(pCmdTextInt={PCmdTextInt}): s → {S}", pCmdTextInt, s);
                 s.Append(text);
+				Scope.LogDebug("<<< Exiting GetText(pCmdTextInt={PCmdTextInt})", pCmdTextInt);
                 return s.ToString();
             }
 
@@ -593,18 +605,23 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
             /// <param name="pCmdTextInt">The integer pointer to the position where to set the text.</param>
             /// <param name="text">The text to set.</param>
             public static void SetText(IntPtr pCmdTextInt, string text) {
+				Scope.LogDebug(">>> Entering SetText(pCmdTextInt={PCmdTextInt},text={Text})", pCmdTextInt, text);
                 Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT  pCmdText = (Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT) Marshal.PtrToStructure(pCmdTextInt, typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT));
                 char[]          menuText = text.ToCharArray();
+				Scope.LogDebug("SetText(pCmdTextInt={PCmdTextInt},text={Text}): pCmdText → {PCmdText}", pCmdTextInt, text, pCmdText);
 
                 // Get the offset to the rgsz param.  This is where we will stuff our text
                 //
                 IntPtr offset = Marshal.OffsetOf(typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT), "rgwz");
+				Scope.LogDebug("SetText(pCmdTextInt={PCmdTextInt},text={Text}): offset → {Offset}", pCmdTextInt, text, offset);
                 IntPtr offsetToCwActual = Marshal.OffsetOf(typeof(Microsoft.VisualStudio.OLE.Interop.OLECMDTEXT), "cwActual");
+				Scope.LogDebug("SetText(pCmdTextInt={PCmdTextInt},text={Text}): offsetToCwActual → {OffsetToCwActual}", pCmdTextInt, text, offsetToCwActual);
 
                 // The max chars we copy is our string, or one less than the buffer size,
                 // since we need a null at the end.
                 //
                 int maxChars = Math.Min((int)pCmdText.cwBuf - 1, menuText.Length);
+				Scope.LogDebug("SetText(pCmdTextInt={PCmdTextInt},text={Text}): maxChars → {MaxChars}", pCmdTextInt, text, maxChars);
 
                 Marshal.Copy(menuText, 0, (IntPtr)((long)pCmdTextInt + (long)offset), maxChars);
 
@@ -614,6 +631,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
                 // write out the length
                 // +1 for the null char
                 Marshal.WriteInt32((IntPtr)((long)pCmdTextInt + (long)offsetToCwActual), maxChars + 1);
+				Scope.LogDebug("<<< Exiting SetText(pCmdTextInt={PCmdTextInt},text={Text})", pCmdTextInt, text);
             }
         }
 
@@ -654,9 +672,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
         /// </devdoc>
         [SuppressMessage("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         public static string GetAbsolutePath(string fileName) {
+			Scope.LogDebug(">>> Entering GetAbsolutePath(fileName={FileName})", fileName);
             System.Diagnostics.Debug.Assert(fileName != null && fileName.Length > 0, "Cannot get absolute path, fileName is not valid");
 
             Uri uri = new Uri(fileName);
+			Scope.LogDebug("GetAbsolutePath(fileName={FileName}): uri → {Uri}", fileName, uri);
+			Scope.LogDebug("<<< Exiting GetAbsolutePath(fileName={FileName})", fileName);
             return uri.LocalPath + uri.Fragment;
         }
 
@@ -666,9 +687,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
         /// we need to append the fragment to the end of the path.
         /// </devdoc>
         public static string GetLocalPath(string fileName) {
+			Scope.LogDebug(">>> Entering GetLocalPath(fileName={FileName})", fileName);
             System.Diagnostics.Debug.Assert(fileName != null && fileName.Length > 0, "Cannot get local path, fileName is not valid");
 
             Uri uri = new Uri(fileName);
+			Scope.LogDebug("GetLocalPath(fileName={FileName}): uri → {Uri}", fileName, uri);
+			Scope.LogDebug("<<< Exiting GetLocalPath(fileName={FileName})", fileName);
             return uri.LocalPath + uri.Fragment;
         }
 
@@ -677,6 +701,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
         /// </devdoc>
                 public static bool IsSamePath(string file1, string file2)
                 {
+						Scope.LogDebug(">>> Entering IsSamePath(file1={File1},file2={File2})", file1, file2);
                         if (file1 == null || file1.Length == 0)
                         {
                                 return (file2 == null || file2.Length == 0);
@@ -704,6 +729,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem {
                                 Trace.WriteLine("Exception " + e.Message);
                         }
 
+						Scope.LogDebug("<<< Exiting IsSamePath(file1={File1},file2={File2})", file1, file2);
                         return false;
                 }
 

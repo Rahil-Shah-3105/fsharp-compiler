@@ -15,6 +15,7 @@ open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Text
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module FSharpFindUsagesService =
 
     let onSymbolFound
@@ -40,7 +41,9 @@ module FSharpFindUsagesService =
                 match textSpan with
                 | Tokenizer.FixedSpan sourceText symbolName fixedSpan ->
                     let definitionItem =
+                        _logBlock.LogDebug(">>> Entering definitionItem()")
                         if isExternal then
+                            _logBlock.LogDebug("<<< Exiting definitionItem()")
                             externalDefinitionItem
                         else
                             definitionItems
@@ -49,6 +52,7 @@ module FSharpFindUsagesService =
                             |> Option.defaultValue externalDefinitionItem
 
                     let referenceItem =
+                        _logBlock.LogDebug(">>> Entering referenceItem()")
                         FSharpSourceReferenceItem(definitionItem, FSharpDocumentSpan(doc, fixedSpan))
                     // REVIEW: OnReferenceFoundAsync is throwing inside Roslyn, putting a try/with so find-all refs doesn't fail.
                     try
@@ -64,13 +68,17 @@ module FSharpFindUsagesService =
             CancellableTask.singleton [||]
         else
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering rangeToDocumentSpans(solution={Solution},range={Range},symbolName={SymbolName})", solution, range, symbolName)
                 let documentIds = solution.GetDocumentIdsWithFilePath(range.FileName)
+                _logBlock.LogDebug("<<< Exiting rangeToDocumentSpans(solution={Solution},range={Range},symbolName={SymbolName})", solution, range, symbolName)
+                _logBlock.LogDebug("rangeToDocumentSpans(solution={Solution},range={Range},symbolName={SymbolName}): documentIds → {DocumentIds}", solution, range, symbolName, documentIds)
 
                 let! spans =
                     seq {
                         for documentId in documentIds do
                             cancellableTask {
                                 let doc = solution.GetDocument(documentId)
+                            _logBlock.LogDebug("rangeToDocumentSpans(solution={Solution},range={Range},symbolName={SymbolName}): doc → {Doc}", solution, range, symbolName, doc)
                                 let! cancellationToken = CancellableTask.getCancellationToken ()
                                 let! sourceText = doc.GetTextAsync(cancellationToken)
 
@@ -100,9 +108,11 @@ module FSharpFindUsagesService =
                 let! _, checkFileResults = document.GetFSharpParseAndCheckResultsAsync(userOp)
 
                 let symbolUse =
+                    _logBlock.LogDebug(">>> Entering symbolUse()")
                     checkFileResults.GetSymbolUseAtLocation(lineNumber, symbol.Ident.idRange.EndColumn, textLine, symbol.FullIsland)
 
                 let declaration =
+                    _logBlock.LogDebug(">>> Entering declaration()")
                     checkFileResults.GetDeclarationLocation(lineNumber, symbol.Ident.idRange.EndColumn, textLine, symbol.FullIsland, false)
 
                 match symbolUse with
@@ -110,10 +120,13 @@ module FSharpFindUsagesService =
                 | Some symbolUse ->
 
                     let tags =
+                        _logBlock.LogDebug(">>> Entering tags()")
                         FSharpGlyphTags.GetTags(Tokenizer.GetGlyphForSymbol(symbolUse.Symbol, symbol.Kind))
 
                     let declarationRange =
+                        _logBlock.LogDebug(">>> Entering declarationRange()")
                         match declaration with
+                            _logBlock.LogDebug("<<< Exiting declarationRange()")
                         | FindDeclResult.DeclFound range -> Some range
                         | _ -> None
 
@@ -123,22 +136,29 @@ module FSharpFindUsagesService =
                         | None -> CancellableTask.singleton [||]
 
                     let declarationSpans =
+                        _logBlock.LogDebug(">>> Entering declarationSpans()")
                         declarationSpans
+                        _logBlock.LogDebug("<<< Exiting declarationSpans()")
                         |> Array.distinctBy (fun x -> x.Document.FilePath, x.Document.Project.FilePath)
 
                     let isExternal = Array.isEmpty declarationSpans
 
                     let displayParts =
+                        _logBlock.LogDebug(">>> Entering displayParts()")
                         ImmutableArray.Create(Microsoft.CodeAnalysis.TaggedText(TextTags.Text, symbol.Ident.idText))
 
                     let originationParts =
+                        _logBlock.LogDebug(">>> Entering originationParts()")
                         ImmutableArray.Create(Microsoft.CodeAnalysis.TaggedText(TextTags.Assembly, symbolUse.Symbol.Assembly.SimpleName))
 
                     let externalDefinitionItem =
+                        _logBlock.LogDebug(">>> Entering externalDefinitionItem()")
                         FSharpDefinitionItem.CreateNonNavigableItem(tags, displayParts, originationParts)
 
                     let definitionItems =
+                        _logBlock.LogDebug(">>> Entering definitionItems()")
                         declarationSpans
+                        _logBlock.LogDebug("<<< Exiting definitionItems()")
                         |> Array.map (fun span -> FSharpDefinitionItem.Create(tags, displayParts, span), span.Document.Project.FilePath)
 
                     do!
@@ -150,7 +170,9 @@ module FSharpFindUsagesService =
                         do! context.OnDefinitionFoundAsync(externalDefinitionItem)
 
                     let onFound =
+                        _logBlock.LogDebug(">>> Entering onFound()")
                         onSymbolFound
+                        _logBlock.LogDebug("<<< Exiting onFound()")
                             allReferences
                             declarationRange
                             externalDefinitionItem
@@ -168,9 +190,13 @@ open FSharpFindUsagesService
 type internal FSharpFindUsagesService [<ImportingConstructor>] () =
     interface IFSharpFindUsagesService with
         member _.FindReferencesAsync(document, position, context) =
+            _logBlock.LogDebug(">>> Entering FindReferencesAsync(document={Document},position={Position},context={Context})", document, position, context)
             findReferencedSymbolsAsync (document, position, context, true, nameof (FSharpFindUsagesService))
+            _logBlock.LogDebug("<<< Exiting FindReferencesAsync(document={Document},position={Position},context={Context})", document, position, context)
             |> CancellableTask.startAsTask context.CancellationToken
 
         member _.FindImplementationsAsync(document, position, context) =
+            _logBlock.LogDebug(">>> Entering FindImplementationsAsync(document={Document},position={Position},context={Context})", document, position, context)
             findReferencedSymbolsAsync (document, position, context, false, nameof (FSharpFindUsagesService))
+            _logBlock.LogDebug("<<< Exiting FindImplementationsAsync(document={Document},position={Position},context={Context})", document, position, context)
             |> CancellableTask.startAsTask context.CancellationToken

@@ -6,6 +6,7 @@
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService
     open Microsoft.VisualStudio.Shell.Interop
+    let logger = new Microsoft.Build.Logging.ConsoleLogger(Microsoft.Build.Framework.LoggerVerbosity.Diagnostic,
 
     type internal IFSharpLibraryManager =
           abstract RegisterHierarchy : hierarchy:IVsHierarchy  -> unit 
@@ -64,8 +65,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         // TODO: if we want to pick this location from registry?
         let FSharpReferenceAssembliesLocation =
+            logger.LogDebug(">>> Entering FSharpReferenceAssembliesLocation()")
             let root =
+                logger.LogDebug(">>> Entering root()")
                 let candidate = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+                logger.LogDebug("<<< Exiting root()")
+                logger.LogDebug("root(): candidate → {Candidate}", candidate)
                 if String.IsNullOrEmpty candidate then Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
                 else candidate
             Path.Combine (root, @"Reference Assemblies\Microsoft\FSharp")
@@ -75,14 +80,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             let root = DirectoryInfo(path)
             if not root.Exists then Seq.empty else
             seq {
+            logger.LogDebug(">>> Entering listReferenceFoldersForPlatform(platform={Platform})", platform)
                 for di in root.GetDirectories() do
                     let ok, _ = Version.TryParse di.Name
+                    logger.LogDebug("<<< Exiting listReferenceFoldersForPlatform(platform={Platform})", platform)
                     if ok then yield di.FullName
             }
         
         let ListAllReferenceFolders() = 
             seq {
+            logger.LogDebug(">>> Entering ListAllReferenceFolders()")
                 yield! listReferenceFoldersForPlatform (Path.Combine(NETFramework, v20))
+                logger.LogDebug("<<< Exiting ListAllReferenceFolders()")
                 yield! listReferenceFoldersForPlatform (Path.Combine(NETFramework, v40))
                 yield! listReferenceFoldersForPlatform (Path.Combine(NETFramework, v45))
                 yield! listReferenceFoldersForPlatform NETCore
@@ -91,9 +100,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
     module internal Helpers =
         let GetOutputExtension(outputType) = 
+            logger.LogDebug(">>> Entering GetOutputExtension(outputType={OutputType})", outputType)
             if (outputType = OutputType.Library) then ".dll" else ".exe"
 
         let ParseEnum<'a> (s:string) = 
+            logger.LogDebug(">>> Entering ParseEnum(s={S})", s)
             Enum.Parse(typeof<'a>, s, true (*ignorecase*)) |> unbox<'a>
 
         /// A helper to get ther service 'service at interface 'intf from the given service provider

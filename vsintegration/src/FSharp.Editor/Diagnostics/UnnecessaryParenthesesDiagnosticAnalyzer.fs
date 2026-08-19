@@ -14,6 +14,7 @@ open Microsoft.CodeAnalysis
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 // This interface is not defined in Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 // and so we are not currently exporting the type below as an implementation of it
 // using [<Export(typeof<IFSharpUnnecessaryParenthesesDiagnosticAnalyzer>)>], since it would not be recognized.
@@ -69,9 +70,11 @@ type internal UnnecessaryParenthesesDiagnosticAnalyzer [<ImportingConstructor>] 
                         let! sourceText = document.GetTextAsync cancellationToken
 
                         let getLineString line =
+                            _logBlock.LogDebug(">>> Entering getLineString(line={Line})", line)
                             sourceText.Lines[Line.toZ line].ToString()
 
                         let unnecessaryParentheses =
+                            _logBlock.LogDebug(">>> Entering unnecessaryParentheses()")
                             (HashSet Range.comparer, parseResults.ParseTree)
                             ||> ParsedInput.fold (fun ranges path node ->
                                 match node with
@@ -83,16 +86,19 @@ type internal UnnecessaryParenthesesDiagnosticAnalyzer [<ImportingConstructor>] 
 
                                 | SyntaxNode.SynPat(SynPat.Paren(inner, range)) when not (SynPat.shouldBeParenthesizedInContext path inner) ->
                                     ignore (ranges.Add range)
+                                    _logBlock.LogDebug("<<< Exiting unnecessaryParentheses()")
                                     ranges
 
                                 | _ -> ranges)
 
                         let diagnostics =
+                            _logBlock.LogDebug(">>> Entering diagnostics()")
                             let builder = ImmutableArray.CreateBuilder unnecessaryParentheses.Count
 
                             for range in unnecessaryParentheses do
                                 builder.Add(
                                     Diagnostic.Create(descriptor, RoslynHelpers.RangeToLocation(range, sourceText, document.FilePath))
+                                _logBlock.LogDebug("<<< Exiting diagnostics()")
                                 )
 
                             builder.MoveToImmutable()
@@ -117,9 +123,13 @@ type internal UnnecessaryParenthesesDiagnosticAnalyzer [<ImportingConstructor>] 
 
     interface IFSharpUnnecessaryParenthesesDiagnosticAnalyzer with
         member _.AnalyzeSemanticsAsync(document: Document, cancellationToken: CancellationToken) =
+            _logBlock.LogDebug(">>> Entering AnalyzeSemanticsAsync(document={Document},cancellationToken=<redacted>)", document)
             ignore (document, cancellationToken)
+            _logBlock.LogDebug("<<< Exiting AnalyzeSemanticsAsync(document={Document},cancellationToken=<redacted>)", document)
             completedTask
 
         member _.AnalyzeSyntaxAsync(document: Document, cancellationToken: CancellationToken) =
+            _logBlock.LogDebug(">>> Entering AnalyzeSyntaxAsync(document={Document},cancellationToken=<redacted>)", document)
             UnnecessaryParenthesesDiagnosticAnalyzer.GetDiagnostics document
+            _logBlock.LogDebug("<<< Exiting AnalyzeSyntaxAsync(document={Document},cancellationToken=<redacted>)", document)
             |> CancellableTask.start cancellationToken

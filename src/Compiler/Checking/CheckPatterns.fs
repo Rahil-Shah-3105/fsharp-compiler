@@ -29,6 +29,7 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.CheckExpressionsOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type cenv = TcFileState
 
 //-------------------------------------------------------------------------
@@ -44,14 +45,18 @@ let mkConsListPat (g: TcGlobals) ty ph pt = TPat_unioncase(g.cons_ucref, [ty], [
 let UnifyRefTupleType contextInfo (cenv: cenv) denv m ty ps =
     let g = cenv.g
     let ptys =
+        capturingLogger.LogDebug(">>> Entering ptys()")
         if isRefTupleTy g ty then
+            capturingLogger.LogDebug("<<< Exiting ptys()")
             let ptys = destRefTupleTy g ty
             if List.length ps = List.length ptys then ptys
             else NewInferenceTypes g ps
         else NewInferenceTypes g ps
 
     let contextInfo =
+        capturingLogger.LogDebug(">>> Entering contextInfo()")
         match contextInfo with
+            capturingLogger.LogDebug("<<< Exiting contextInfo()")
         | ContextInfo.RecordFields -> ContextInfo.TupleInRecordFields
         | _ -> contextInfo
 
@@ -59,9 +64,12 @@ let UnifyRefTupleType contextInfo (cenv: cenv) denv m ty ps =
     ptys
 
 let rec TryAdjustHiddenVarNameToCompGenName (cenv: cenv) env (id: Ident) altNameRefCellOpt =
+    capturingLogger.LogDebug(">>> Entering TryAdjustHiddenVarNameToCompGenName(cenv={Cenv})", cenv)
     match altNameRefCellOpt with
+        capturingLogger.LogDebug("<<< Exiting TryAdjustHiddenVarNameToCompGenName(cenv={Cenv})", cenv)
     | Some ({contents = SynSimplePatAlternativeIdInfo.Undecided altId } as altNameRefCell) ->
         let supportsWarnOnUpperIdentifiersInPatterns = cenv.g.langVersion.SupportsFeature(LanguageFeature.DontWarnOnUppercaseIdentifiersInBindingPatterns)
+        capturingLogger.LogDebug("TryAdjustHiddenVarNameToCompGenName(cenv={Cenv}): supportsWarnOnUpperIdentifiersInPatterns → {SupportsWarnOnUpperIdentifiersInPatterns}", cenv, supportsWarnOnUpperIdentifiersInPatterns)
         let warnOnUpperFlag = if supportsWarnOnUpperIdentifiersInPatterns then WarnOnUpperVariablePatterns else AllIdsOK
         match ResolvePatternLongIdent cenv.tcSink cenv.nameResolver warnOnUpperFlag false id.idRange env.eAccessRights env.eNameResEnv TypeNameResolutionInfo.Default [id] ExtraDotAfterIdentifier.No with
         | Item.NewDef _ ->
@@ -130,11 +138,15 @@ and TcSimplePat optionalArgsOK checkConstraints (cenv: cenv) ty env patEnv p (at
 and ValidateOptArgOrder (synSimplePats: SynSimplePats) =
 
     let rec getPats synSimplePats =
+        capturingLogger.LogDebug(">>> Entering getPats(synSimplePats={SynSimplePats})", synSimplePats)
         match synSimplePats with
+            capturingLogger.LogDebug("<<< Exiting getPats(synSimplePats={SynSimplePats})", synSimplePats)
         | SynSimplePats.SimplePats(p, _, m) -> p, m
 
     let rec isOptArg pat =
+        capturingLogger.LogDebug(">>> Entering isOptArg(pat={Pat})", pat)
         match pat with
+            capturingLogger.LogDebug("<<< Exiting isOptArg(pat={Pat})", pat)
         | SynSimplePat.Id (_, _, _, _, isOpt, _) -> isOpt
         | SynSimplePat.Typed (p, _, _) -> isOptArg p
         | SynSimplePat.Attrib (p, _, _) -> isOptArg p
@@ -150,7 +162,9 @@ and ValidateOptArgOrder (synSimplePats: SynSimplePats) =
 and TcSimplePats (cenv: cenv) optionalArgsOK checkConstraints ty env patEnv synSimplePats (parsedPatterns: SynPat list * bool) =
 
     let rec collectBoundIdTextsFromPat (acc: string list) (p: SynPat) : string list =
+        capturingLogger.LogDebug(">>> Entering collectBoundIdTextsFromPat(acc={Acc})", acc)
         match p with
+            capturingLogger.LogDebug("<<< Exiting collectBoundIdTextsFromPat(acc={Acc})", acc)
         | SynPat.FromParseError(p, _)
         | SynPat.Paren(p, _) -> collectBoundIdTextsFromPat acc p
         | SynPat.Tuple(_, ps, _, _)
@@ -168,7 +182,9 @@ and TcSimplePats (cenv: cenv) optionalArgsOK checkConstraints ty env patEnv synS
         | _ -> acc
 
     let augmentTakenNamesFromFirstGroup (parsedData: SynPat list * bool) (patEnvOut: TcPatLinearEnv) : TcPatLinearEnv =
+        capturingLogger.LogDebug(">>> Entering augmentTakenNamesFromFirstGroup(parsedData={ParsedData})", parsedData)
         match parsedData, patEnvOut with
+            capturingLogger.LogDebug("<<< Exiting augmentTakenNamesFromFirstGroup(parsedData={ParsedData})", parsedData)
         | (pats ,true), TcPatLinearEnv(tpenvR, namesR, takenNamesR) ->
             match pats with
             | pat :: _ ->
@@ -178,8 +194,10 @@ and TcSimplePats (cenv: cenv) optionalArgsOK checkConstraints ty env patEnv synS
         | _ -> patEnvOut
 
     let bindCurriedGroup (synSimplePats: SynSimplePats) : string list * TcPatLinearEnv =
+        capturingLogger.LogDebug(">>> Entering bindCurriedGroup(synSimplePats={SynSimplePats})", synSimplePats)
         let g = cenv.g
         let (TcPatLinearEnv(tpenv, names, takenNames)) = patEnv
+        capturingLogger.LogDebug("<<< Exiting bindCurriedGroup(synSimplePats={SynSimplePats})", synSimplePats)
         match synSimplePats with
         | SynSimplePats.SimplePats ([], _, m) ->
             // Unit "()" patterns in argument position become SynSimplePats.SimplePats([], _) in the
@@ -191,8 +209,10 @@ and TcSimplePats (cenv: cenv) optionalArgsOK checkConstraints ty env patEnv synS
             // uniform with the process where we give names to other (more complex)
             // patterns used in argument position, e.g. "let f (D(x)) = ..."
             let id = ident("unitVar" + string takenNames.Count, m)
+            capturingLogger.LogDebug("bindCurriedGroup(synSimplePats={SynSimplePats}): id → {Id}", synSimplePats, id)
             UnifyTypes cenv env m ty g.unit_ty
             let vFlags = TcPatValFlags (ValInline.Optional, permitInferTypars, noArgOrRetAttribs, false, None, true)
+            capturingLogger.LogDebug("bindCurriedGroup(synSimplePats={SynSimplePats}): vFlags → {VFlags}", synSimplePats, vFlags)
             let _, namesR, takenNamesR = TcPatBindingName cenv env id ty false None None vFlags (names, takenNames)
             [ id.idText ], TcPatLinearEnv(tpenv, namesR, takenNamesR)
         | SynSimplePats.SimplePats ([sp], _, _) ->
@@ -203,7 +223,9 @@ and TcSimplePats (cenv: cenv) optionalArgsOK checkConstraints ty env patEnv synS
             // Multiple parameters: treat a domain type as a ref-tuple and map each simple pat
             let ptys = UnifyRefTupleType env.eContextInfo cenv env.DisplayEnv m ty ps
             let namesOut, patEnvR =
+                capturingLogger.LogDebug(">>> Entering namesOut(patEnvR={PatEnvR})", patEnvR)
                 (patEnv, List.zip ptys ps)
+                capturingLogger.LogDebug("<<< Exiting namesOut(patEnvR={PatEnvR})", patEnvR)
                 ||> List.mapFold (fun penv (pty, sp) -> TcSimplePat optionalArgsOK checkConstraints cenv pty env penv sp [])
             namesOut, patEnvR
 
@@ -239,8 +261,12 @@ and TcPatBindingName cenv env id ty isMemberThis vis1 valReprInfo (vFlags: TcPat
     let takenNames = Set.add id.idText takenNames
 
     let phase2 (TcPatPhase2Input (values, isLeftMost)) =
+        capturingLogger.LogDebug(">>> Entering phase2(TcPatPhase2Input={TcPatPhase2Input})", TcPatPhase2Input)
         let vspec, typeScheme =
+            capturingLogger.LogDebug(">>> Entering vspec(typeScheme={TypeScheme})", typeScheme)
             let name = id.idText
+            capturingLogger.LogDebug("<<< Exiting vspec(typeScheme={TypeScheme})", typeScheme)
+            capturingLogger.LogDebug("vspec(typeScheme={TypeScheme}): name → {Name}", typeScheme, name)
             match values.TryGetValue name with
             | true, value ->
                 if not (String.IsNullOrEmpty name) && not (String.isLeadingIdentifierCharacterUpperCase name) then
@@ -408,7 +434,9 @@ and TcPatUnnamedAs warnOnUpper cenv env vFlags patEnv ty pat1 pat2 m =
 
     // For pat2 (the binding variable like UppercaseIdentifier as Foo), suppress uppercase warnings if the feature is enabled
     let warnOnUpperForPat2 =
+        capturingLogger.LogDebug(">>> Entering warnOnUpperForPat2()")
         if cenv.g.langVersion.SupportsFeature(LanguageFeature.DontWarnOnUppercaseIdentifiersInBindingPatterns) then
+            capturingLogger.LogDebug("<<< Exiting warnOnUpperForPat2()")
             AllIdsOK
         else
             warnOnUpper

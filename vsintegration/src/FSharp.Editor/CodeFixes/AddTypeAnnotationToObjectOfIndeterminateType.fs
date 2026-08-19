@@ -14,6 +14,7 @@ open FSharp.Compiler.Symbols
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddTypeAnnotationToObjectOfIndeterminateType); Shared>]
 type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -27,7 +28,9 @@ type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<Importin
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let document = context.Document
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let position = context.Span.Start
 
                 let! lexerSymbolOpt =
@@ -48,11 +51,13 @@ type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<Importin
                         document.GetFSharpParseAndCheckResultsAsync(nameof AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider)
 
                     let decl =
+                        _logBlock.LogDebug(">>> Entering decl()")
                         checkFileResults.GetDeclarationLocation(
                             fcsTextLineNumber,
                             lexerSymbol.Ident.idRange.EndColumn,
                             textLine.ToString(),
                             lexerSymbol.FullIsland,
+                            _logBlock.LogDebug("<<< Exiting decl()")
                             false
                         )
 
@@ -63,10 +68,12 @@ type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<Importin
                         let declTextLine = sourceText.Lines.GetLineFromPosition declSpan.Start
 
                         let symbolUseOpt =
+                            _logBlock.LogDebug(">>> Entering symbolUseOpt()")
                             checkFileResults.GetSymbolUseAtLocation(
                                 declRange.StartLine,
                                 declRange.EndColumn,
                                 declTextLine.ToString(),
+                                _logBlock.LogDebug("<<< Exiting symbolUseOpt()")
                                 lexerSymbol.FullIsland
                             )
 
@@ -78,14 +85,19 @@ type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<Importin
                                 let typeString = mfv.FullType.FormatWithConstraints symbolUse.DisplayContext
 
                                 let alreadyWrappedInParens =
+                                    _logBlock.LogDebug(">>> Entering alreadyWrappedInParens()")
                                     let rec leftLoop ch pos =
+                                        _logBlock.LogDebug(">>> Entering leftLoop(ch={Ch},pos={Pos})", ch, pos)
                                         if not (Char.IsWhiteSpace(ch)) then
+                                            _logBlock.LogDebug("<<< Exiting leftLoop(ch={Ch},pos={Pos})", ch, pos)
                                             ch = '('
                                         else
                                             leftLoop sourceText[pos - 1] (pos - 1)
 
                                     let rec rightLoop ch pos =
+                                        _logBlock.LogDebug(">>> Entering rightLoop(ch={Ch},pos={Pos})", ch, pos)
                                         if not (Char.IsWhiteSpace(ch)) then
+                                            _logBlock.LogDebug("<<< Exiting rightLoop(ch={Ch},pos={Pos})", ch, pos)
                                             ch = ')'
                                         else
                                             rightLoop sourceText[pos + 1] (pos + 1)
@@ -95,11 +107,13 @@ type internal AddTypeAnnotationToObjectOfIndeterminateTypeFixProvider [<Importin
                                     hasLeftParen && hasRightParen
 
                                 let changes =
+                                    _logBlock.LogDebug(">>> Entering changes()")
                                     [
                                         if alreadyWrappedInParens then
                                             TextChange(TextSpan(declSpan.End, 0), ": " + typeString)
                                         else
                                             TextChange(TextSpan(declSpan.Start, 0), "(")
+                                            _logBlock.LogDebug("<<< Exiting changes()")
                                             TextChange(TextSpan(declSpan.End, 0), ": " + typeString + ")")
                                     ]
 

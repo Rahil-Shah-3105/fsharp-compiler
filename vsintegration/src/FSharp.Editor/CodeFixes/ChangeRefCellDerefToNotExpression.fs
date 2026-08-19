@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ChangeRefCellDerefToNotExpression); Shared>]
 type internal ChangeRefCellDerefToNotExpressionCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -23,7 +24,9 @@ type internal ChangeRefCellDerefToNotExpressionCodeFixProvider [<ImportingConstr
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof ChangeRefCellDerefToNotExpressionCodeFixProvider)
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! sourceText = context.GetSourceTextAsync()
                 let! errorRange = context.GetErrorRangeAsync()
@@ -35,6 +38,9 @@ type internal ChangeRefCellDerefToNotExpressionCodeFixProvider [<ImportingConstr
                     |> ValueOption.map (fun span ->
                         {
                             Name = CodeFix.ChangeRefCellDerefToNotExpression
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                             Message = title
                             Changes = [ TextChange(span, "not ") ]
                         })

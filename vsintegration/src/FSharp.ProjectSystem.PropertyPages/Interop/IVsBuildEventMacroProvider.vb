@@ -2,6 +2,8 @@
 
 Imports System
 Imports System.Runtime.InteropServices
+Imports Microsoft.Extensions.Logging
+Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
 Namespace Microsoft.VisualStudio.Editors.Interop
 
@@ -10,6 +12,7 @@ Namespace Microsoft.VisualStudio.Editors.Interop
     CLSCompliant(False)> _
     Friend Interface IVsBuildEventMacroProvider
         Function GetCount() as Integer
+		_logger.LogDebug(">>> Entering GetCount()")
 		Sub GetExpandedMacro(<InAttribute>ByVal Index As Integer, _
 					<OutAttribute,MarshalAs(UnmanagedType.BStr)>ByRef MacroName As String, _
 					<OutAttribute,MarshalAs(UnmanagedType.BStr)>ByRef MacroValue as String)

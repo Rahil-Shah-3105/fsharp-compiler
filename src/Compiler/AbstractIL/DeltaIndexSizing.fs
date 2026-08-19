@@ -14,6 +14,7 @@ open FSharp.Compiler.AbstractIL.ILDeltaHandles
 open FSharp.Compiler.AbstractIL.ILMetadataHeaps
 open FSharp.Compiler.AbstractIL.DeltaMetadataEncoding
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Holds computed "bigness" flags for all coded index types.
 /// When true, the index requires 4 bytes; when false, 2 bytes suffice.
 type CodedIndexSizes =
@@ -40,18 +41,24 @@ type CodedIndexSizes =
 let private tableSize (tableRowCounts: int[]) (table: int) = tableRowCounts.[table]
 
 let private totalRowCount (tableRowCounts: int[]) (externalRowCounts: int[]) (table: int) =
+    capturingLogger.LogDebug(">>> Entering totalRowCount(tableRowCounts={TableRowCounts})", tableRowCounts)
     let index = table
+    capturingLogger.LogDebug("<<< Exiting totalRowCount(tableRowCounts={TableRowCounts})", tableRowCounts)
 
     let external =
         if externalRowCounts.Length = tableRowCounts.Length then
             externalRowCounts.[index]
         else
+            capturingLogger.LogDebug(">>> Entering external()")
+            capturingLogger.LogDebug("<<< Exiting external()")
             0
 
     tableRowCounts.[index] + external
 
 let private referenceExceedsLimit (tableRowCounts: int[]) (externalRowCounts: int[]) (maxValueExclusive: int) (tables: int[]) =
+    capturingLogger.LogDebug(">>> Entering referenceExceedsLimit(tableRowCounts={TableRowCounts})", tableRowCounts)
     tables
+    capturingLogger.LogDebug("<<< Exiting referenceExceedsLimit(tableRowCounts={TableRowCounts})", tableRowCounts)
     |> Array.exists (fun table -> totalRowCount tableRowCounts externalRowCounts table >= maxValueExclusive)
 
 /// Determines if a coded index requires 4 bytes (big) or 2 bytes (small).
@@ -59,19 +66,26 @@ let private referenceExceedsLimit (tableRowCounts: int[]) (externalRowCounts: in
 /// For compressed metadata, size depends on whether any referenced table
 /// has enough rows to overflow the available bits after the tag.
 let private codedBigness (tagBits: int) (tableRowCounts: int[]) (externalRowCounts: int[]) (isCompressed: bool) (tables: int[]) =
+    capturingLogger.LogDebug(">>> Entering codedBigness(tagBits={TagBits})", tagBits)
     if not isCompressed then
+        capturingLogger.LogDebug("<<< Exiting codedBigness(tagBits={TagBits})", tagBits)
         // EnC deltas always use 4-byte indices
         true
     else
         let limit = pown 2 (16 - tagBits)
+        capturingLogger.LogDebug("codedBigness(tagBits={TagBits}): limit → {Limit}", tagBits, limit)
         referenceExceedsLimit tableRowCounts externalRowCounts limit tables
 
 let private isSimpleIndexBig (tableRowCounts: int[]) (externalRowCounts: int[]) (isCompressed: bool) (tableIndex: int) =
+    capturingLogger.LogDebug(">>> Entering isSimpleIndexBig(tableRowCounts={TableRowCounts})", tableRowCounts)
     if not isCompressed then
+        capturingLogger.LogDebug("<<< Exiting isSimpleIndexBig(tableRowCounts={TableRowCounts})", tableRowCounts)
         true
     else
         let local =
+            capturingLogger.LogDebug(">>> Entering local()")
             if tableIndex < tableRowCounts.Length then
+                capturingLogger.LogDebug("<<< Exiting local()")
                 tableRowCounts.[tableIndex]
             else
                 0
@@ -87,20 +101,27 @@ let private isSimpleIndexBig (tableRowCounts: int[]) (externalRowCounts: int[]) 
 /// Compute coded index sizes for all index types.
 /// This determines the byte width of each reference type in the metadata tables.
 let compute (tableRowCounts: int[]) (externalRowCounts: int[]) (heapSizes: MetadataHeapSizes) (isEncDelta: bool) : CodedIndexSizes =
+    capturingLogger.LogDebug(">>> Entering compute(tableRowCounts={TableRowCounts})", tableRowCounts)
 
     let isCompressed = not isEncDelta
 
     // Heap indices: 4 bytes if uncompressed or heap >= 64KB
     let stringsBig = (not isCompressed) || heapSizes.StringHeapSize >= 0x10000
+    capturingLogger.LogDebug("compute(tableRowCounts={TableRowCounts}): stringsBig → {StringsBig}", tableRowCounts, stringsBig)
     let blobsBig = (not isCompressed) || heapSizes.BlobHeapSize >= 0x10000
+    capturingLogger.LogDebug("compute(tableRowCounts={TableRowCounts}): blobsBig → {BlobsBig}", tableRowCounts, blobsBig)
     let guidsBig = (not isCompressed) || heapSizes.GuidHeapSize >= 0x10000
+    capturingLogger.LogDebug("compute(tableRowCounts={TableRowCounts}): guidsBig → {GuidsBig}", tableRowCounts, guidsBig)
 
+    capturingLogger.LogDebug("<<< Exiting compute(tableRowCounts={TableRowCounts})", tableRowCounts)
     // Simple table indices
     let simpleIndexBig =
+        capturingLogger.LogDebug(">>> Entering simpleIndexBig()")
         Array.init DeltaTokens.TableCount (fun i -> isSimpleIndexBig tableRowCounts externalRowCounts isCompressed i)
 
     // Helper to compute coded index bigness for a set of tables
     let coded tag tables =
+        capturingLogger.LogDebug(">>> Entering coded(tag={Tag},tables={Tables})", tag, tables)
         codedBigness tag tableRowCounts externalRowCounts isCompressed tables
 
     // -------------------------------------------------------------------------
@@ -112,47 +133,58 @@ let compute (tableRowCounts: int[]) (externalRowCounts: int[]) (heapSizes: Metad
 
     // TypeDefOrRef: TypeDef(0), TypeRef(1), TypeSpec(2) - 2-bit tag
     let typeDefOrRefBig =
+        capturingLogger.LogDebug(">>> Entering typeDefOrRefBig()")
         coded CodedIndices.TypeDefOrRef.TagBits CodedIndices.TypeDefOrRef.Tables
 
     // TypeOrMethodDef: TypeDef(0), MethodDef(1) - 1-bit tag
     let typeOrMethodDefBig =
+        capturingLogger.LogDebug(">>> Entering typeOrMethodDefBig()")
         coded CodedIndices.TypeOrMethodDef.TagBits CodedIndices.TypeOrMethodDef.Tables
 
     // HasConstant: Field(0), Param(1), Property(2) - 2-bit tag
     let hasConstantBig =
+        capturingLogger.LogDebug(">>> Entering hasConstantBig()")
         coded CodedIndices.HasConstant.TagBits CodedIndices.HasConstant.Tables
 
     // HasCustomAttribute: 22 possible parent types - 5-bit tag
     // This is the largest coded index, covering most metadata entities
     let hasCustomAttributeBig =
+        capturingLogger.LogDebug(">>> Entering hasCustomAttributeBig()")
         coded CodedIndices.HasCustomAttribute.TagBits CodedIndices.HasCustomAttribute.Tables
 
     // HasFieldMarshal: Field(0), Param(1) - 1-bit tag
     let hasFieldMarshalBig =
+        capturingLogger.LogDebug(">>> Entering hasFieldMarshalBig()")
         coded CodedIndices.HasFieldMarshal.TagBits CodedIndices.HasFieldMarshal.Tables
 
     // HasDeclSecurity: TypeDef(0), MethodDef(1), Assembly(2) - 2-bit tag
     let hasDeclSecurityBig =
+        capturingLogger.LogDebug(">>> Entering hasDeclSecurityBig()")
         coded CodedIndices.HasDeclSecurity.TagBits CodedIndices.HasDeclSecurity.Tables
 
     // MemberRefParent: TypeDef(0), TypeRef(1), ModuleRef(2), MethodDef(3), TypeSpec(4) - 3-bit tag
     let memberRefParentBig =
+        capturingLogger.LogDebug(">>> Entering memberRefParentBig()")
         coded CodedIndices.MemberRefParent.TagBits CodedIndices.MemberRefParent.Tables
 
     // HasSemantics: Event(0), Property(1) - 1-bit tag
     let hasSemanticsBig =
+        capturingLogger.LogDebug(">>> Entering hasSemanticsBig()")
         coded CodedIndices.HasSemantics.TagBits CodedIndices.HasSemantics.Tables
 
     // MethodDefOrRef: MethodDef(0), MemberRef(1) - 1-bit tag
     let methodDefOrRefBig =
+        capturingLogger.LogDebug(">>> Entering methodDefOrRefBig()")
         coded CodedIndices.MethodDefOrRef.TagBits CodedIndices.MethodDefOrRef.Tables
 
     // MemberForwarded: Field(0), MethodDef(1) - 1-bit tag
     let memberForwardedBig =
+        capturingLogger.LogDebug(">>> Entering memberForwardedBig()")
         coded CodedIndices.MemberForwarded.TagBits CodedIndices.MemberForwarded.Tables
 
     // Implementation: File(0), AssemblyRef(1), ExportedType(2) - 2-bit tag
     let implementationBig =
+        capturingLogger.LogDebug(">>> Entering implementationBig()")
         coded CodedIndices.Implementation.TagBits CodedIndices.Implementation.Tables
 
     // CustomAttributeType: MethodDef(2), MemberRef(3) - 3-bit tag
@@ -165,7 +197,9 @@ let compute (tableRowCounts: int[]) (externalRowCounts: int[]) (heapSizes: Metad
         coded CodedIndices.ResolutionScope.TagBits CodedIndices.ResolutionScope.Tables
 
     {
+    capturingLogger.LogDebug(">>> Entering resolutionScopeBig()")
         StringsBig = stringsBig
+        capturingLogger.LogDebug(">>> Entering customAttributeTypeBig()")
         GuidsBig = guidsBig
         BlobsBig = blobsBig
         SimpleIndexBig = simpleIndexBig

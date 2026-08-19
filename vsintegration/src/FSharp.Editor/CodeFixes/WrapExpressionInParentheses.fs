@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.Text
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddParentheses); Shared>]
 type internal WrapExpressionInParenthesesCodeFixProvider() =
     inherit CodeFixProvider()
@@ -22,7 +23,9 @@ type internal WrapExpressionInParenthesesCodeFixProvider() =
 
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
             let codeFix =
+                _logBlock.LogDebug(">>> Entering codeFix()")
                 {
                     Name = CodeFix.AddParentheses
                     Message = title
@@ -30,6 +33,9 @@ type internal WrapExpressionInParenthesesCodeFixProvider() =
                         [
                             TextChange(TextSpan(context.Span.Start, 0), "(")
                             TextChange(TextSpan(context.Span.End, 0), ")")
+                        _logBlock.LogDebug("codeFix(): Name → {Name}", Name)
+                        _logBlock.LogDebug("codeFix(): Message → {Message}", Message)
+                        _logBlock.LogDebug("<<< Exiting codeFix()")
                         ]
                 }
 

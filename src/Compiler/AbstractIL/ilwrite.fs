@@ -19,6 +19,7 @@ open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.IO
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //---------------------------------------------------------------------
 // Byte, byte array fragments and other concrete representations
 // manipulations.
@@ -72,7 +73,9 @@ type ByteBuffer with
 
     /// Emit int32 as compressed unsigned integer
     member buf.EmitZ32 n =
+        capturingLogger.LogDebug(">>> Entering EmitZ32(n={N})", n)
         if n >= 0 && n <= 0x7F then
+            capturingLogger.LogDebug("<<< Exiting EmitZ32(n={N})", n)
             buf.EmitIntAsByte n
         elif n >= 0x80 && n <= 0x3FFF then
             buf.EmitIntAsByte (0x80 ||| (n >>> 8))
@@ -84,12 +87,16 @@ type ByteBuffer with
             buf.EmitIntAsByte (n &&& 0xFF)
 
     member buf.EmitPadding n =
+        capturingLogger.LogDebug(">>> Entering EmitPadding(n={N})", n)
         for i = 0 to n-1 do
+            capturingLogger.LogDebug("<<< Exiting EmitPadding(n={N})", n)
             buf.EmitByte 0x0uy
 
     // Emit compressed untagged integer
     member buf.EmitZUntaggedIndex big idx =
+        capturingLogger.LogDebug(">>> Entering EmitZUntaggedIndex(big={Big},idx={Idx})", big, idx)
         if big then buf.EmitInt32 idx
+        capturingLogger.LogDebug("<<< Exiting EmitZUntaggedIndex(big={Big},idx={Idx})", big, idx)
         else
             // Note, we can have idx=0x10000 generated for method table idx + 1 for just beyond last index of method table.
             // This indicates that a MethodList, FieldList, PropertyList or EventList has zero entries
@@ -101,7 +108,10 @@ type ByteBuffer with
 
     // Emit compressed tagged integer
     member buf.EmitZTaggedIndex tag nbits big idx =
+        capturingLogger.LogDebug(">>> Entering EmitZTaggedIndex(tag={Tag},nbits={Nbits},big={Big},idx={Idx})", tag, nbits, big, idx)
         let idx2 = (idx <<< nbits) ||| tag
+        capturingLogger.LogDebug("<<< Exiting EmitZTaggedIndex(tag={Tag},nbits={Nbits},big={Big},idx={Idx})", tag, nbits, big, idx)
+        capturingLogger.LogDebug("EmitZTaggedIndex(tag={Tag},nbits={Nbits},big={Big},idx={Idx}): idx2 → {Idx2}", tag, nbits, big, idx, idx2)
         if big then buf.EmitInt32 idx2
         else buf.EmitInt32AsUInt16 idx2
 
@@ -116,8 +126,10 @@ let getUncodedToken (tab: TableName) idx = ((tab.Index <<< 24) ||| idx)
 // The code below follows the latter. We've raised the issue with both teams. See Dev10 bug 850073 for details.
 
 let markerForUnicodeBytes (b: byte[]) =
+    capturingLogger.LogDebug(">>> Entering markerForUnicodeBytes(b={B})", b)
     let len = b.Length
     let rec scan i =
+        capturingLogger.LogDebug(">>> Entering scan(i={I})", i)
         i < len/2 &&
         (let b1 = Bytes.get b (i*2)
          let b2 = Bytes.get b (i*2+1)
@@ -127,6 +139,8 @@ let markerForUnicodeBytes (b: byte[]) =
          || (b1 = 0x27)                  // as per ECMA and C#
          || (b1 = 0x2D)                  // as per ECMA and C#
          || (b1 > 0x7F)                  // as per C# (but ECMA omits this)
+         capturingLogger.LogDebug("scan(i={I}): b2 → {B2}", i, b2)
+         capturingLogger.LogDebug("<<< Exiting scan(i={I})", i)
          || scan (i+1))
     let marker = if scan 0 then 0x01 else 0x00
     marker
@@ -139,15 +153,19 @@ let markerForUnicodeBytes (b: byte[]) =
 /// Check that the data held at a fixup is some special magic value, as a sanity check
 /// to ensure the fixup is being placed at a ood location.
 let checkFixup32 (data: byte[]) offset exp =
+    capturingLogger.LogDebug(">>> Entering checkFixup32(data={Data})", data)
     if data[offset + 3] <> b3 exp then failwith "fixup sanity check failed"
     if data[offset + 2] <> b2 exp then failwith "fixup sanity check failed"
     if data[offset + 1] <> b1 exp then failwith "fixup sanity check failed"
+    capturingLogger.LogDebug("<<< Exiting checkFixup32(data={Data})", data)
     if data[offset] <> b0 exp then failwith "fixup sanity check failed"
 
 let applyFixup32 (data: byte[]) offset v =
+    capturingLogger.LogDebug(">>> Entering applyFixup32(data={Data})", data)
     data[offset] <- b0 v
     data[offset+1] <- b1 v
     data[offset+2] <- b2 v
+    capturingLogger.LogDebug("<<< Exiting applyFixup32(data={Data})", data)
     data[offset+3] <- b3 v
 
 //---------------------------------------------------------------------
@@ -282,18 +300,22 @@ let StringIndex (x: StringIndex) : int = x
 let inline combineHash x2 acc = 37 * acc + x2 // (acc <<< 6 + acc >>> 2 + x2 + 0x9e3779b9)
 
 let hashRow (elems: RowElement[]) =
+    capturingLogger.LogDebug(">>> Entering hashRow(elems={Elems})", elems)
     let mutable acc = 0
     for i in 0 .. elems.Length - 1 do
+        capturingLogger.LogDebug("<<< Exiting hashRow(elems={Elems})", elems)
         acc <- (acc <<< 1) + elems[i].Tag + elems[i].Val + 631
     acc
 
 let equalRows (elems: RowElement[]) (elems2: RowElement[]) =
+    capturingLogger.LogDebug(">>> Entering equalRows(elems={Elems})", elems)
     if elems.Length <> elems2.Length then false else
     let mutable ok = true
     let n = elems.Length
     let mutable i = 0
     while ok && i < n do
         if elems[i].Tag <> elems2[i].Tag || elems[i].Val <> elems2[i].Val then ok <- false
+        capturingLogger.LogDebug("<<< Exiting equalRows(elems={Elems})", elems)
         i <- i + 1
     ok
 
@@ -318,14 +340,19 @@ let SharedRow(elems: RowElement[]) = SharedRow(elems, hashRow elems)
 
 /// Special representation : Note, only hashing by name
 let AssemblyRefRow(s1, s2, s3, s4, l1, b1, nameIdx, str2, b2) =
+    capturingLogger.LogDebug(">>> Entering AssemblyRefRow(s1={S1},s2={S2},s3={S3},s4={S4},l1={L1},b1={B1},nameIdx={NameIdx},str2={Str2},b2={B2})", s1, s2, s3, s4, l1, b1, nameIdx, str2, b2)
     let hashCode = hash nameIdx
     let genericRow = [| UShort s1; UShort s2; UShort s3; UShort s4; ULong l1; Blob b1; StringE nameIdx; StringE str2; Blob b2 |]
+    capturingLogger.LogDebug("<<< Exiting AssemblyRefRow(s1={S1},s2={S2},s3={S3},s4={S4},l1={L1},b1={B1},nameIdx={NameIdx},str2={Str2},b2={B2})", s1, s2, s3, s4, l1, b1, nameIdx, str2, b2)
     new SharedRow(genericRow, hashCode)
 
 /// Special representation the computes the hash more efficiently
 let MemberRefRow(mrp: RowElement, nmIdx: StringIndex, blobIdx: BlobIndex) =
+    capturingLogger.LogDebug(">>> Entering MemberRefRow(mrp={Mrp},nmIdx={NmIdx},blobIdx={BlobIdx})", mrp, nmIdx, blobIdx)
     let hashCode = combineHash (hash blobIdx) (combineHash (hash nmIdx) (hash mrp))
     let genericRow = [| mrp; StringE nmIdx; Blob blobIdx |]
+    capturingLogger.LogDebug("<<< Exiting MemberRefRow(mrp={Mrp},nmIdx={NmIdx},blobIdx={BlobIdx})", mrp, nmIdx, blobIdx)
+    capturingLogger.LogDebug("MemberRefRow(mrp={Mrp},nmIdx={NmIdx},blobIdx={BlobIdx}): hashCode → {HashCode}", mrp, nmIdx, blobIdx, hashCode)
     new SharedRow(genericRow, hashCode)
 
 /// Unshared rows are used for definitional tables where elements do not need to be made unique
@@ -1647,8 +1674,15 @@ type CodeBuffer =
           let doc = (cenv.documents.FindOrAddSharedEntry m.Document) - 1
           codebuf.seqpoints.Add
             { Document=doc
+            capturingLogger.LogDebug(">>> Entering EmitSeqPoint(cenv={Cenv},m={M})", cenv, m)
+            capturingLogger.LogDebug("EmitSeqPoint(cenv={Cenv},m={M}): Offset → {Offset}", cenv, m, Offset)
+            capturingLogger.LogDebug("EmitSeqPoint(cenv={Cenv},m={M}): Line → {Line}", cenv, m, Line)
+            capturingLogger.LogDebug("EmitSeqPoint(cenv={Cenv},m={M}): Column → {Column}", cenv, m, Column)
+            capturingLogger.LogDebug("EmitSeqPoint(cenv={Cenv},m={M}): EndLine → {EndLine}", cenv, m, EndLine)
+            capturingLogger.LogDebug("EmitSeqPoint(cenv={Cenv},m={M}): EndColumn → {EndColumn}", cenv, m, EndColumn)
               Offset= codebuf.code.Position
               Line=m.Line
+              capturingLogger.LogDebug("<<< Exiting EmitSeqPoint(cenv={Cenv},m={M})", cenv, m)
               Column=m.Column
               EndLine=m.EndLine
               EndColumn=m.EndColumn }
@@ -2194,6 +2228,7 @@ module Codebuf =
                            { Name=x.LocalName
                              Signature= (try localSigs[x.LocalIndex] with _ -> failwith ("local variable index "+string x.LocalIndex+"in debug info does not reference a valid local"))
                              Index= x.LocalIndex } |]
+              capturingLogger.LogDebug("<<< Exiting mkScopeNode(cenv={Cenv},importScope={ImportScope},localSigs={LocalSigs})", cenv, importScope, localSigs)
               Imports = importScope
             } ]
 
@@ -2679,7 +2714,9 @@ let GenMethodDefAsRow cenv env midx (mdef: ILMethodDef) =
           if cenv.generatePdb then
             cenv.pdbinfo.Add
               { MethToken=getUncodedToken TableNames.Method midx
+              capturingLogger.LogDebug(">>> Entering codeAddr()")
                 MethName=mdef.Name
+                capturingLogger.LogDebug("<<< Exiting codeAddr()")
                 LocalSignatureToken=localToken
                 Params= [| |] (* REVIEW *)
                 RootScope = Some rootScope
@@ -3132,7 +3169,9 @@ let generateIL (
         match referenceAssemblyAttribOpt with
         | Some referenceAssemblyAttrib when referenceAssemblyOnly ->
             { m with
+                capturingLogger.LogDebug(">>> Entering m()")
                 CustomAttrsStored =
+                    capturingLogger.LogDebug("<<< Exiting m()")
                     mkILCustomAttrsReader (fun _ -> Array.append [|referenceAssemblyAttrib|] (m.CustomAttrs.AsArray())) }
         | _ ->
             m

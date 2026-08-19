@@ -11,9 +11,11 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService
 {
+private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
     internal class NativeHelpers
     {
@@ -21,10 +23,16 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal static void RaiseComError(int hr)
         {
+			_logger.LogDebug(">>> Entering RaiseComError(hr={Hr})", hr);
+			_logger.LogWarning("Throwing COMException from RaiseComError(hr={Hr})", hr);
+			_logger.LogDebug("<<< Exiting RaiseComError(hr={Hr})", hr);
             throw new COMException("", (int)hr);
         }
         internal static void RaiseComError(int hr, string message)
         {
+			_logger.LogDebug(">>> Entering RaiseComError(hr={Hr},message={Message})", hr, message);
+			_logger.LogWarning("Throwing COMException from RaiseComError(hr={Hr},message={Message})", hr, message);
+			_logger.LogDebug("<<< Exiting RaiseComError(hr={Hr},message={Message})", hr, message);
             throw new COMException(message, (int)hr);
         }
     }
@@ -37,21 +45,29 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// <devdoc>Returns true if the first span starts after the start of the second span.</devdoc>
         internal static bool StartsAfterStartOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering StartsAfterStartOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting StartsAfterStartOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iStartLine > span2.iStartLine || (span1.iStartLine == span2.iStartLine && span1.iStartIndex >= span2.iStartIndex));
         }
         /// <devdoc>Returns true if the first span starts after the end of the second span.</devdoc>
         internal static bool StartsAfterEndOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering StartsAfterEndOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting StartsAfterEndOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iStartLine > span2.iEndLine || (span1.iStartLine == span2.iEndLine && span1.iStartIndex >= span2.iEndIndex));
         }
         /// <devdoc>Returns true if the first span starts before the start of the second span.</devdoc>
         internal static bool StartsBeforeStartOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering StartsBeforeStartOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting StartsBeforeStartOf(span1={Span1},span2={Span2})", span1, span2);
             return !StartsAfterStartOf(span1, span2);
         }
         /// <devdoc>Returns true if the first span starts before the end of the second span.</devdoc>
         internal static bool StartsBeforeEndOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering StartsBeforeEndOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting StartsBeforeEndOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iStartLine < span2.iEndLine ||
                 (span1.iStartLine == span2.iEndLine && span1.iStartIndex < span2.iEndIndex));
         }
@@ -59,32 +75,44 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// <devdoc>Returns true if the first span ends before the start of the second span.</devdoc>
         internal static bool EndsBeforeStartOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering EndsBeforeStartOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting EndsBeforeStartOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iEndLine < span2.iStartLine || (span1.iEndLine == span2.iStartLine && span1.iEndIndex <= span2.iStartIndex));
         }
         /// <devdoc>Returns true if the first span starts before the end of the second span.</devdoc>
         internal static bool EndsBeforeEndOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering EndsBeforeEndOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting EndsBeforeEndOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iEndLine < span2.iEndLine || (span1.iEndLine == span2.iEndLine && span1.iEndIndex <= span2.iEndIndex));
         }
         /// <devdoc>Returns true if the first span ends after the start of the second span.</devdoc>
         internal static bool EndsAfterStartOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering EndsAfterStartOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting EndsAfterStartOf(span1={Span1},span2={Span2})", span1, span2);
             return (span1.iEndLine > span2.iStartLine ||
                 (span1.iEndLine == span2.iStartLine && span1.iEndIndex > span2.iStartIndex));
         }
         /// <devdoc>Returns true if the first span starts after the end of the second span.</devdoc>
         internal static bool EndsAfterEndOf(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering EndsAfterEndOf(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting EndsAfterEndOf(span1={Span1},span2={Span2})", span1, span2);
             return !EndsBeforeEndOf(span1, span2);
         }
 
         internal static TextSpan Merge(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering Merge(span1={Span1},span2={Span2})", span1, span2);
             TextSpan span = new TextSpan();
 
+			_logger.LogDebug("Merge(span1={Span1},span2={Span2}): span → {Span}", span1, span2, span);
             if (StartsAfterStartOf(span1, span2))
             {
                 span.iStartLine = span2.iStartLine;
+				_logger.LogDebug("Merge(span1={Span1},span2={Span2}): span.iStartLine → {Arg2}", span1, span2, span.iStartLine);
+				_logger.LogDebug("Merge(span1={Span1},span2={Span2}): span.iStartIndex → {Arg2}", span1, span2, span.iStartIndex);
                 span.iStartIndex = span2.iStartIndex;
             }
             else
@@ -96,6 +124,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             if (EndsBeforeEndOf(span1, span2))
             {
                 span.iEndLine = span2.iEndLine;
+				_logger.LogDebug("Merge(span1={Span1},span2={Span2}): span.iEndLine → {Arg2}", span1, span2, span.iEndLine);
+				_logger.LogDebug("Merge(span1={Span1},span2={Span2}): span.iEndIndex → {Arg2}", span1, span2, span.iEndIndex);
                 span.iEndIndex = span2.iEndIndex;
             }
             else
@@ -104,41 +134,58 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 span.iEndIndex = span1.iEndIndex;
             }
 
+			_logger.LogDebug("<<< Exiting Merge(span1={Span1},span2={Span2})", span1, span2);
             return span;
         }
         internal static bool IsPositive(TextSpan span)
         {
+			_logger.LogDebug(">>> Entering IsPositive(span={Span})", span);
+			_logger.LogDebug("<<< Exiting IsPositive(span={Span})", span);
             return (span.iStartLine < span.iEndLine || (span.iStartLine == span.iEndLine && span.iStartIndex <= span.iEndIndex));
         }
         internal static void Clear(ref TextSpan span)
         {
+			_logger.LogDebug(">>> Entering Clear(span={Span})", span);
             span.iStartLine = span.iEndLine = 0;
             span.iStartIndex = span.iEndIndex = 0;
+			_logger.LogDebug("Clear(span={Span}): span.iStartLine → {Arg1}", span, span.iStartLine);
+			_logger.LogDebug("Clear(span={Span}): span.iStartIndex → {Arg1}", span, span.iStartIndex);
+			_logger.LogDebug("<<< Exiting Clear(span={Span})", span);
         }
         internal static bool IsEmpty(TextSpan span)
         {
+			_logger.LogDebug("<<< Exiting IsEmpty(span={Span})", span);
             return (span.iStartLine == span.iEndLine) && (span.iStartIndex == span.iEndIndex);
         }
         internal static void MakePositive(ref TextSpan span)
         {
+			_logger.LogDebug(">>> Entering MakePositive(span={Span})", span);
             if (!IsPositive(span))
             {
                 int line;
                 int idx;
 
                 line = span.iStartLine;
+				_logger.LogDebug("MakePositive(span={Span}): line → {Line}", span, line);
+				_logger.LogDebug("MakePositive(span={Span}): span.iStartLine → {Arg1}", span, span.iStartLine);
+				_logger.LogDebug("MakePositive(span={Span}): span.iStartIndex → {Arg1}", span, span.iStartIndex);
+				_logger.LogDebug("MakePositive(span={Span}): span.iEndLine → {Arg1}", span, span.iEndLine);
+				_logger.LogDebug("MakePositive(span={Span}): span.iEndIndex → {Arg1}", span, span.iEndIndex);
                 idx = span.iStartIndex;
+				_logger.LogDebug("MakePositive(span={Span}): idx → {Idx}", span, idx);
                 span.iStartLine = span.iEndLine;
                 span.iStartIndex = span.iEndIndex;
                 span.iEndLine = line;
                 span.iEndIndex = idx;
             }
 
+			_logger.LogDebug("<<< Exiting MakePositive(span={Span})", span);
             return;
         }
         /// <devdoc>Pins the text span to valid line bounds returned from IVsTextLines.</devdoc>
         internal static void Normalize(ref  TextSpan span, IVsTextLines textLines)
         {
+			_logger.LogDebug(">>> Entering Normalize(span={Span},textLines={TextLines})", span, textLines);
             MakePositive(ref span);
             if (textLines == null) return;
             //adjust max. lines
@@ -150,6 +197,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             if (!IsPositive(span))
             {
                 span.iStartLine = span.iEndLine;
+				_logger.LogDebug("Normalize(span={Span},textLines={TextLines}): span.iStartLine → {Arg2}", span, textLines, span.iStartLine);
+				_logger.LogDebug("Normalize(span={Span},textLines={TextLines}): span.iStartIndex → {Arg2}", span, textLines, span.iStartIndex);
                 span.iStartIndex = span.iEndIndex;
             }
             //adjust for line length
@@ -160,18 +209,23 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             if (NativeMethods.Failed(textLines.GetLengthOfLine(span.iEndLine, out lineLength)))
                 return;
             span.iEndIndex = Math.Min(span.iEndIndex, lineLength);
+			_logger.LogDebug("<<< Exiting Normalize(span={Span},textLines={TextLines})", span, textLines);
         }
 
         internal static bool IsSameSpan(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering IsSameSpan(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting IsSameSpan(span1={Span1},span2={Span2})", span1, span2);
             return span1.iStartLine == span2.iStartLine && span1.iStartIndex == span2.iStartIndex && span1.iEndLine == span2.iEndLine && span1.iEndIndex == span2.iEndIndex;
         }
 
         // Returns true if the given position is to left of textspan.
         internal static bool IsBeforeStartOf(TextSpan span, int line, int col)
         {
+			_logger.LogDebug(">>> Entering IsBeforeStartOf(span={Span},line={Line},col={Col})", span, line, col);
             if (line < span.iStartLine || (line == span.iStartLine && col < span.iStartIndex))
             {
+			_logger.LogDebug("<<< Exiting IsBeforeStartOf(span={Span},line={Line},col={Col})", span, line, col);
                 return true;
             }
             return false;
@@ -180,8 +234,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         // Returns true if the given position is to right of textspan.
         internal static bool IsAfterEndOf(TextSpan span, int line, int col)
         {
+			_logger.LogDebug(">>> Entering IsAfterEndOf(span={Span},line={Line},col={Col})", span, line, col);
             if (line > span.iEndLine || (line == span.iEndLine && col > span.iEndIndex))
             {
+			_logger.LogDebug("<<< Exiting IsAfterEndOf(span={Span},line={Line},col={Col})", span, line, col);
                 return true;
             }
             return false;
@@ -190,6 +246,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         // Returns true if the given position is at the edge or inside the span.
         internal static bool ContainsInclusive(TextSpan span, int line, int col)
         {
+			_logger.LogDebug(">>> Entering ContainsInclusive(span={Span},line={Line},col={Col})", span, line, col);
             if (line > span.iStartLine && line < span.iEndLine)
                 return true;
 
@@ -200,6 +257,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             }
             if (line == span.iEndLine)
             {
+			_logger.LogDebug("<<< Exiting ContainsInclusive(span={Span},line={Line},col={Col})", span, line, col);
                 return col <= span.iEndIndex;
             }
             return false;
@@ -208,6 +266,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         // Returns true if the given position is purely inside the span.
         internal static bool ContainsExclusive(TextSpan span, int line, int col)
         {
+			_logger.LogDebug(">>> Entering ContainsExclusive(span={Span},line={Line},col={Col})", span, line, col);
             if (line > span.iStartLine && line < span.iEndLine)
                 return true;
 
@@ -218,6 +277,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             }
             if (line == span.iEndLine)
             {
+			_logger.LogDebug("<<< Exiting ContainsExclusive(span={Span},line={Line},col={Col})", span, line, col);
                 return col < span.iEndIndex;
             }
             return false;
@@ -226,6 +286,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         //returns true is span1 is Embedded in span2
         internal static bool IsEmbedded(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering IsEmbedded(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting IsEmbedded(span1={Span1},span2={Span2})", span1, span2);
             return (!TextSpanHelper.IsSameSpan(span1, span2) &&
                 TextSpanHelper.StartsAfterStartOf(span1, span2) &&
                     TextSpanHelper.EndsBeforeEndOf(span1, span2));
@@ -233,6 +295,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal static bool Intersects(TextSpan span1, TextSpan span2)
         {
+			_logger.LogDebug(">>> Entering Intersects(span1={Span1},span2={Span2})", span1, span2);
+			_logger.LogDebug("<<< Exiting Intersects(span1={Span1},span2={Span2})", span1, span2);
             return TextSpanHelper.StartsBeforeEndOf(span1, span2) &&
                 TextSpanHelper.EndsAfterStartOf(span1, span2);
         }
@@ -241,6 +305,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         // errors in managed code before they go to the native debug assert.
         internal static bool ValidSpan(ISource src, TextSpan span)
         {
+			_logger.LogDebug(">>> Entering ValidSpan(src={Src},span={Span})", src, span);
             if (!ValidCoord(src, span.iStartLine, span.iStartIndex))
                 return false;
 
@@ -256,6 +321,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal static bool ValidCoord(ISource src, int line, int pos)
         {
+			_logger.LogDebug(">>> Entering ValidCoord(src={Src},line={Line},pos={Pos})", src, line, pos);
             // validate line
             if (line < 0)
             {
@@ -273,6 +339,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             if (src != null)
             {
                 int lineCount = src.GetLineCount();
+				_logger.LogDebug("ValidCoord(src={Src},line={Line},pos={Pos}): lineCount → {LineCount}", src, line, pos, lineCount);
                 if (line >= lineCount)
                 {
                     Debug.Assert(false, "line > linecount");
@@ -280,6 +347,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 }
 
                 int lineLength = src.GetLineLength(line);
+				_logger.LogDebug("ValidCoord(src={Src},line={Line},pos={Pos}): lineLength → {LineLength}", src, line, pos, lineLength);
                 if (pos > lineLength)
                 {
                     Debug.Assert(false, "pos > linelength");
@@ -287,6 +355,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 }
 
             }
+			_logger.LogDebug("<<< Exiting ValidCoord(src={Src},line={Line},pos={Pos})", src, line, pos);
             return true;
         }
     }
@@ -375,6 +444,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal static Variant ToVariant(IntPtr ptr)
         {
+			_logger.LogDebug(">>> Entering ToVariant(ptr={Ptr})", ptr);
             // Marshal.GetObjectForNativeVariant is doing way too much work.
             // it is safer and more efficient to map only those things we 
             // care about.
@@ -382,6 +452,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             try
             {
                 Variant v = (Variant)Marshal.PtrToStructure(ptr, typeof(Variant));
+				_logger.LogDebug("ToVariant(ptr={Ptr}): v → {V}", ptr, v);
+			_logger.LogError("Exception in ToVariant(ptr={Ptr}): {Arg1}", ptr, e.Message);
+			_logger.LogError("Exception in ToVariant(ptr={Ptr}): {Arg1}", ptr, ArgumentException.getMessage());
+			_logger.LogDebug("<<< Exiting ToVariant(ptr={Ptr})", ptr);
                 return v;
 #if DEBUG
             }
@@ -397,9 +471,11 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal char ToChar()
         {
+			_logger.LogDebug(">>> Entering ToChar()");
             if (this.Vt == VariantType.VT_UI2)
             {
                 ushort cv = (ushort)(this.value & 0xffff);
+			_logger.LogDebug("<<< Exiting ToChar()");
                 return Convert.ToChar(cv);
             }
             return '\0';
@@ -416,11 +492,15 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// <returns>The path of the text buffer.</returns>
         internal static string GetFilePath(IVsTextLines textLines)
         {
+			_logger.LogDebug(">>> Entering GetFilePath(textLines={TextLines})", textLines);
             if (textLines == null)
             {
+				_logger.LogWarning("Throwing ArgumentNullException from GetFilePath(textLines={TextLines})", textLines);
+			_logger.LogDebug("<<< Exiting GetFilePath(textLines={TextLines})", textLines);
                 throw new ArgumentNullException("textLines");
             }
 
+			_logger.LogDebug("<<< Exiting GetFilePath(unknown={Unknown})", unknown);
             return GetFilePathInternal(textLines);
         }
 
@@ -441,13 +521,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         internal static string GetFilePathInternal(object obj)
         {
+			_logger.LogDebug(">>> Entering GetFilePathInternal(obj={Obj})", obj);
             string fname = null;
             int hr = 0;
+			_logger.LogDebug("GetFilePathInternal(obj={Obj}): hr → {Hr}", obj, hr);
+			_logger.LogDebug("GetFilePathInternal(obj={Obj}): fname → {Fname}", obj, fname);
             IVsUserData ud = obj as IVsUserData;
             if (ud != null)
             {
                 object oname;
                 Guid GUID_VsBufferMoniker = typeof(IVsUserData).GUID;
+				_logger.LogDebug("GetFilePathInternal(obj={Obj}): GUID_VsBufferMoniker → {GUID_VsBufferMoniker}", obj, GUID_VsBufferMoniker);
                 hr = ud.GetData(ref GUID_VsBufferMoniker, out oname);
                 if ( Microsoft.VisualStudio.ErrorHandler.Succeeded(hr) && oname != null)
                     fname = oname.ToString();
@@ -464,14 +548,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             if (!string.IsNullOrEmpty(fname))
             {
                 Microsoft.VisualStudio.Shell.Url url = new Microsoft.VisualStudio.Shell.Url(fname);
+				_logger.LogDebug("GetFilePathInternal(obj={Obj}): url → {Url}", obj, url);
                 if (!url.Uri.IsAbsoluteUri)
                 {
                     // make the file name absolute using app startup path...
                     Microsoft.VisualStudio.Shell.Url baseUrl = new Microsoft.VisualStudio.Shell.Url(Application.StartupPath + Path.DirectorySeparatorChar);
+					_logger.LogDebug("GetFilePathInternal(obj={Obj}): baseUrl → {BaseUrl}", obj, baseUrl);
                     url = new Microsoft.VisualStudio.Shell.Url (baseUrl, fname);
                     fname = url.AbsoluteUrl;
                 }
             }
+			_logger.LogDebug("<<< Exiting GetFilePathInternal(obj={Obj})", obj);
             return fname;
         }
 
@@ -480,8 +567,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// interop if we get a badly formed BSTR</summary>
         internal static string GetFileExtension(string moniker)
         {
+			_logger.LogDebug(">>> Entering GetFileExtension(moniker={Moniker})", moniker);
             string ext = Path.GetExtension(moniker) ?? string.Empty;
             ext = ext.Trim();
+			_logger.LogDebug("GetFileExtension(moniker={Moniker}): ext → {Ext}", moniker, ext);
             int i = 0;
             for (i = ext.Length - 1; i >= 0; i--)
             {
@@ -489,6 +578,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             }
             i++;
             if (i >= 0 && i < ext.Length) ext = ext.Substring(0, i);
+			_logger.LogDebug("<<< Exiting GetFileExtension(moniker={Moniker})", moniker);
             return ext;
         }
     }
@@ -513,9 +603,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
     {
         public MatchResult(MatchResultType type, bool caseSensitive, int? camelCaseWeight)
         {
+			_logger.LogDebug(">>> Entering MatchResult(type={Type},caseSensitive={CaseSensitive},camelCaseWeight={CamelCaseWeight})", type, caseSensitive, camelCaseWeight);
             this.ResultType = type;
             this.CaseSensitive = caseSensitive;
+			_logger.LogDebug("MatchResult(type={Type},caseSensitive={CaseSensitive},camelCaseWeight={CamelCaseWeight}): this.ResultType → {Arg3}", type, caseSensitive, camelCaseWeight, this.ResultType);
+			_logger.LogDebug("MatchResult(type={Type},caseSensitive={CaseSensitive},camelCaseWeight={CamelCaseWeight}): this.CaseSensitive → {Arg3}", type, caseSensitive, camelCaseWeight, this.CaseSensitive);
             this.CamelCaseWeight = camelCaseWeight;
+			_logger.LogDebug("<<< Exiting MatchResult(type={Type},caseSensitive={CaseSensitive},camelCaseWeight={CamelCaseWeight})", type, caseSensitive, camelCaseWeight);
         }
         public int? CamelCaseWeight { get; private set; }
         public bool CaseSensitive { get; private set; }
@@ -539,17 +633,23 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         public AbstractPatternMatcher(bool caseSensitive)
         {
+			_logger.LogDebug(">>> Entering AbstractPatternMatcher(caseSensitive={CaseSensitive})", caseSensitive);
             this.caseSensitive = caseSensitive;
+			_logger.LogDebug("AbstractPatternMatcher(caseSensitive={CaseSensitive}): this.caseSensitive → {Arg1}", caseSensitive, this.caseSensitive);
+			_logger.LogDebug("<<< Exiting AbstractPatternMatcher(caseSensitive={CaseSensitive})", caseSensitive);
         }
 
         private List<string> GetOrAdd(Dictionary<string, List<string>> d, string candidate, Func<string, List<string>> f)
         {
+			_logger.LogDebug(">>> Entering GetOrAdd(d={D},candidate={Candidate},f={F})", d, candidate, f);
             List<string> items;
             if (!d.TryGetValue(candidate, out items))
             {
                 items = f(candidate);
                 d.Add(candidate, items);
+				_logger.LogDebug("GetOrAdd(d={D},candidate={Candidate},f={F}): items → {Items}", d, candidate, f, items);
             }
+			_logger.LogDebug("<<< Exiting GetOrAdd(d={D},candidate={Candidate},f={F})", d, candidate, f);
             return items;
         }
 
@@ -561,9 +661,12 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// Camel-Cased patterns.</param>
         public MatchResult MatchSingleWordPattern(string candidate, string pattern)
         {
+			_logger.LogDebug(">>> Entering MatchSingleWordPattern(candidate={Candidate},pattern={Pattern})", candidate, pattern);
             lock (stringToWordParts)
             {
+				_logger.LogDebug("<<< Exiting MatchSingleWordPattern(candidate={Candidate},pattern={Pattern})", candidate, pattern);
                 return MatchSingleWordPattern(candidate, pattern, caseSensitive);
+			_logger.LogDebug("<<< Exiting MatchSingleWordPattern(candidate={Candidate},pattern={Pattern},preferCaseSensitive={PreferCaseSensitive})", candidate, pattern, preferCaseSensitive);
             }
         }
 
@@ -638,6 +741,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// </summary>
         private static List<string> BreakIntoCharacterParts(string identifier)
         {
+			_logger.LogDebug(">>> Entering BreakIntoCharacterParts(identifier={Identifier})", identifier);
+			_logger.LogDebug("<<< Exiting BreakIntoCharacterParts(identifier={Identifier})", identifier);
             return BreakIntoParts(identifier, word: false);
         }
 
@@ -647,21 +752,30 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         /// </summary>
         private static List<string> BreakIntoWordParts(string identifier)
         {
+			_logger.LogDebug(">>> Entering BreakIntoWordParts(identifier={Identifier})", identifier);
+			_logger.LogDebug("<<< Exiting BreakIntoWordParts(identifier={Identifier})", identifier);
             return BreakIntoParts(identifier, word: true);
         }
 
         private static List<string> BreakIntoParts(string identifier, bool word)
         {
+			_logger.LogDebug(">>> Entering BreakIntoParts(identifier={Identifier},word={Word})", identifier, word);
             var result = new List<string>();
 
+			_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): result → {Result}", identifier, word, result);
             int wordStart = 0;
+			_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): wordStart → {WordStart}", identifier, word, wordStart);
             for (int i = 1; i < identifier.Length; i++)
             {
                 var lastIsDigit = char.IsDigit(identifier[i - 1]);
+				_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): lastIsDigit → {LastIsDigit}", identifier, word, lastIsDigit);
                 var currentIsDigit = char.IsDigit(identifier[i]);
+				_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): currentIsDigit → {CurrentIsDigit}", identifier, word, currentIsDigit);
 
                 var case1 = TransitionFromLowerToUpper(identifier, word, i);
+				_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): case1 → {Case1}", identifier, word, case1);
                 var case2 = TransitionFromUpperToLower(identifier, word, i, wordStart);
+				_logger.LogDebug("BreakIntoParts(identifier={Identifier},word={Word}): case2 → {Case2}", identifier, word, case2);
 
                 if (identifier[i - 1] == '_' ||
                     identifier[i] == '_' ||
@@ -677,11 +791,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             }
 
             result.Add(identifier.Substring(wordStart));
+			_logger.LogDebug("<<< Exiting BreakIntoParts(identifier={Identifier},word={Word})", identifier, word);
             return result;
         }
 
         private static bool TransitionFromUpperToLower(string identifier, bool word, int index, int wordStart)
         {
+			_logger.LogDebug(">>> Entering TransitionFromUpperToLower(identifier={Identifier},word={Word},index={Index},wordStart={WordStart})", identifier, word, index, wordStart);
             if (word)
             {
                 // Cases this supports:
@@ -694,7 +810,9 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                     index + 1 < identifier.Length)
                 {
                     var currentIsUpper = char.IsUpper(identifier[index]);
+					_logger.LogDebug("TransitionFromUpperToLower(identifier={Identifier},word={Word},index={Index},wordStart={WordStart}): currentIsUpper → {CurrentIsUpper}", identifier, word, index, wordStart, currentIsUpper);
                     var nextIsLower = char.IsLower(identifier[index + 1]);
+					_logger.LogDebug("TransitionFromUpperToLower(identifier={Identifier},word={Word},index={Index},wordStart={WordStart}): nextIsLower → {NextIsLower}", identifier, word, index, wordStart, nextIsLower);
                     if (currentIsUpper && nextIsLower)
                     {
                         // We have a transition from an upper to a lower letter here.  But we only
@@ -718,13 +836,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 }
             }
 
+			_logger.LogDebug("<<< Exiting TransitionFromUpperToLower(identifier={Identifier},word={Word},index={Index},wordStart={WordStart})", identifier, word, index, wordStart);
             return false;
         }
 
         private static bool TransitionFromLowerToUpper(string identifier, bool word, int index)
         {
+			_logger.LogDebug(">>> Entering TransitionFromLowerToUpper(identifier={Identifier},word={Word},index={Index})", identifier, word, index);
             var lastIsUpper = char.IsUpper(identifier[index - 1]);
             var currentIsUpper = char.IsUpper(identifier[index]);
+			_logger.LogDebug("TransitionFromLowerToUpper(identifier={Identifier},word={Word},index={Index}): currentIsUpper → {CurrentIsUpper}", identifier, word, index, currentIsUpper);
+			_logger.LogDebug("TransitionFromLowerToUpper(identifier={Identifier},word={Word},index={Index}): lastIsUpper → {LastIsUpper}", identifier, word, index, lastIsUpper);
 
             // See if the casing indicates we're starting a new word. Note: if we're breaking on
             // words, then just seeing an upper case character isn't enough.  Instead, it has to
@@ -742,11 +864,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             var transition = word
                 ? (currentIsUpper && !lastIsUpper)
                 : currentIsUpper;
+			_logger.LogDebug("<<< Exiting TransitionFromLowerToUpper(identifier={Identifier},word={Word},index={Index})", identifier, word, index);
             return transition;
         }
 
         protected static int? TryCamelCaseMatch(IList<string> candidateParts, IList<string> patternParts, StringComparison stringComparison)
         {
+			_logger.LogDebug(">>> Entering TryCamelCaseMatch(candidateParts={CandidateParts},patternParts={PatternParts},stringComparison={StringComparison})", candidateParts, patternParts, stringComparison);
             // We must have at least as many 
             if (candidateParts.Count < patternParts.Count)
             {
@@ -794,6 +918,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 {
                     firstMatch = firstMatch.GetValueOrDefault(candidateCurrent);
                     lastMatch = candidateCurrent;
+					_logger.LogDebug("TryCamelCaseMatch(candidateParts={CandidateParts},patternParts={PatternParts},stringComparison={StringComparison}): firstMatch → {FirstMatch}", candidateParts, patternParts, stringComparison, firstMatch);
+					_logger.LogDebug("TryCamelCaseMatch(candidateParts={CandidateParts},patternParts={PatternParts},stringComparison={StringComparison}): lastMatch → {LastMatch}", candidateParts, patternParts, stringComparison, lastMatch);
                     candidateCurrent++;
                     patternCurrent++;
                 }
@@ -803,6 +929,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                     candidateCurrent++;
                 }
             }
+			_logger.LogDebug("<<< Exiting TryCamelCaseMatch(candidateParts={CandidateParts},patternParts={PatternParts},stringComparison={StringComparison})", candidateParts, patternParts, stringComparison);
         }
     }
 }

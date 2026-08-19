@@ -13,6 +13,7 @@ Imports System
 Imports System.Diagnostics
 Imports System.Runtime.InteropServices
 Imports VB = Microsoft.VisualBasic
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -24,6 +25,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Implements OLE.Interop.IPropertyNotifySink
         Implements Interop.ILangInactiveCfgPropertyNotifySink
         Implements IDisposable
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private m_CookieActiveCfg As NativeMethods.ConnectionPointCookie 'The connection cookie for IPropertyNotifySink
         Private m_CookieInactiveCfg As NativeMethods.ConnectionPointCookie 'The connection cookie for ILangInactiveCfgPropertyNotifySink
@@ -62,6 +64,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns>If it succeeds, a valid listener is created.  If it fails, Nothing is returned.</returns>
         ''' <remarks></remarks>
         Public Shared Function TryCreate(ByVal PropPage As PropPageUserControlBase, ByVal EventSource As Object, ByVal DebugSourceName As String, ByVal ProjectHierarchy As IVsHierarchy, ByVal ListenToInactiveConfigs As Boolean) As PropertyListener
+			_logger.LogDebug(">>> Entering TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs})", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs)
             Debug.Assert(ProjectHierarchy IsNot Nothing)
             Common.Switches.TracePDProperties(TraceLevel.Info, "Attempting to hook up IPropertyNotifySink to object '" & DebugSourceName & "' of type " & VB.TypeName(EventSource))
 
@@ -72,6 +75,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Dim VsCfgProviderObject As Object = Nothing
                 If VSErrorHandler.Succeeded(ProjectHierarchy.GetProperty(VSITEMID.ROOT, __VSHPROPID.VSHPROPID_ConfigurationProvider, VsCfgProviderObject)) AndAlso VsCfgProviderObject IsNot Nothing Then
                     Dim VsExtensibleObject As IVsExtensibleObject = TryCast(VsCfgProviderObject, IVsExtensibleObject)
+					_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): VsExtensibleObject → {VsExtensibleObject}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, VsExtensibleObject)
                     Debug.Assert(VsExtensibleObject IsNot Nothing, "Expected IVsCfgProvider object to implement IVsExtensibleObject")
                     If VsExtensibleObject IsNot Nothing Then
                         Dim Dispatch As Object = Nothing
@@ -82,6 +86,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                             VsExtensibleObject.GetAutomationObject(ConfigFullName, Dispatch)
                             Debug.Assert(Dispatch IsNot Nothing, "Couldn't get automation object for configuration")
                             Dim ConfigProperties As VSLangProj.ProjectConfigurationProperties = TryCast(Dispatch, VSLangProj.ProjectConfigurationProperties)
+							_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): ConfigProperties → {ConfigProperties}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, ConfigProperties)
                             Debug.Assert(ConfigProperties IsNot Nothing, "Couldn't get ProjectConfigurationProperties from config")
                             If ConfigProperties IsNot Nothing Then
                                 EventSource = ConfigProperties
@@ -101,6 +106,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Dim Listener As New PropertyListener(PropPage, EventSource, DebugSourceName)
 
                     CookieActiveCfg = New NativeMethods.ConnectionPointCookie(EventSource, Listener, GetType(OLE.Interop.IPropertyNotifySink))
+					_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): CookieActiveCfg → {CookieActiveCfg}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, CookieActiveCfg)
+					_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): Listener.m_CookieActiveCfg → {Arg5}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, Listener.m_CookieActiveCfg)
                     Listener.m_CookieActiveCfg = CookieActiveCfg
                     CookieActiveCfg = Nothing
                     Common.Switches.TracePDProperties(TraceLevel.Info, "... Succeeded for the active configuration (or for common properties)")
@@ -108,10 +115,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     If ListenToInactiveConfigs Then
                         Try
                             CookieInactiveCfg = New NativeMethods.ConnectionPointCookie(EventSource, Listener, GetType(Interop.ILangInactiveCfgPropertyNotifySink))
+							_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): CookieInactiveCfg → {CookieInactiveCfg}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, CookieInactiveCfg)
+							_logger.LogDebug("TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): Listener.m_CookieInactiveCfg → {Arg5}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, Listener.m_CookieInactiveCfg)
                             Listener.m_CookieInactiveCfg = CookieInactiveCfg
                             CookieInactiveCfg = Nothing
                             Common.Switches.TracePDProperties(TraceLevel.Info, "... Succeeded for inactive configurations")
                         Catch ex As Exception
+							_logger.LogError("Exception in TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs}): {Arg5}", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs, ex.getMessage())
                             Common.RethrowIfUnrecoverable(ex)
                             Debug.Fail("Unable to get connection point cookie for ILangInactiveCfgPropertyNotifySink")
                             'We ignore if this happens
@@ -135,6 +145,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Common.Switches.TracePDProperties(TraceLevel.Info, "...  Not supported")
             End If
 
+			_logger.LogDebug("<<< Exiting TryCreate(PropPage={PropPage},EventSource={EventSource},DebugSourceName={DebugSourceName},ProjectHierarchy={ProjectHierarchy},ListenToInactiveConfigs={ListenToInactiveConfigs})", PropPage, EventSource, DebugSourceName, ProjectHierarchy, ListenToInactiveConfigs)
             Return Nothing
         End Function
 
@@ -218,9 +229,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   in the future. Such semantics are not part of this interface.
         ''' </remarks>
         Private Sub OnChanged(ByVal DISPID As Integer) Implements OLE.Interop.IPropertyNotifySink.OnChanged
+			_logger.LogDebug(">>> Entering OnChanged(DISPID={DISPID})", DISPID)
+			_logger.LogDebug("<<< Exiting OnChanged(DISPID={DISPID})", DISPID)
             Dim DebugSourceName As String = Nothing
 #If DEBUG Then
             DebugSourceName = m_DebugSourceName
+			_logger.LogDebug("OnChanged(DISPID={DISPID}): DebugSourceName → {DebugSourceName}", DISPID, DebugSourceName)
 #End If
             Debug.Assert(m_PropPage IsNot Nothing)
             m_PropPage.OnExternalPropertyChanged(DISPID, DebugSourceName)
@@ -248,9 +262,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   a read-only state on a property.
         ''' </remarks>
         Private Sub OnRequestEdit(ByVal DISPID As Integer) Implements OLE.Interop.IPropertyNotifySink.OnRequestEdit
+			_logger.LogDebug(">>> Entering OnRequestEdit(DISPID={DISPID})", DISPID)
+			_logger.LogDebug("<<< Exiting OnRequestEdit(DISPID={DISPID})", DISPID)
             Dim DebugSourceName As String = Nothing
 #If DEBUG Then
             DebugSourceName = m_DebugSourceName
+			_logger.LogDebug("OnRequestEdit(DISPID={DISPID}): DebugSourceName → {DebugSourceName}", DISPID, DebugSourceName)
 #End If
             m_PropPage.OnExternalPropertyRequestEdit(DISPID, DebugSourceName)
         End Sub

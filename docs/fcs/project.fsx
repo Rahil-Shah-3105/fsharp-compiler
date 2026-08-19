@@ -37,7 +37,9 @@ open System.Collections.Generic
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 // Create an interactive checker instance
 let checker = FSharpChecker.Create()
 
@@ -56,6 +58,7 @@ module Inputs =
     let projFileName = Path.ChangeExtension(base2, ".fsproj")
 
     let fileSource1 =
+        LogRiteLogging._logger.LogDebug(">>> Entering fileSource1()")
         """
 module M
 
@@ -69,6 +72,7 @@ let fff () = xxx + xxx
     File.WriteAllText(fileName1, fileSource1)
 
     let fileSource2 =
+        LogRiteLogging._logger.LogDebug(">>> Entering fileSource2()")
         """
 module N
 
@@ -92,8 +96,11 @@ We use `GetProjectOptionsFromCommandLineArgs` to treat two files as a project:
 *)
 
 let projectOptions =
+    LogRiteLogging._logger.LogDebug(">>> Entering projectOptions()")
     let sysLib nm =
+        LogRiteLogging._logger.LogDebug(">>> Entering sysLib(nm={Nm})", nm)
         if System.Environment.OSVersion.Platform = System.PlatformID.Win32NT then
+            LogRiteLogging._logger.LogDebug("<<< Exiting sysLib(nm={Nm})", nm)
             // file references only valid on Windows
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFilesX86)
             + @"\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.0\"
@@ -101,13 +108,16 @@ let projectOptions =
             + ".dll"
         else
             let sysDir =
+                LogRiteLogging._logger.LogDebug(">>> Entering sysDir()")
                 System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()
 
             let (++) a b = System.IO.Path.Combine(a, b)
             sysDir ++ nm + ".dll"
 
     let fsCore4300 () =
+        LogRiteLogging._logger.LogDebug(">>> Entering fsCore4300()")
         if System.Environment.OSVersion.Platform = System.PlatformID.Win32NT then
+            LogRiteLogging._logger.LogDebug("<<< Exiting fsCore4300()")
             // file references only valid on Windows
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFilesX86)
             + @"\Reference Assemblies\Microsoft\FSharp\.NETFramework\v4.0\4.3.0.0\FSharp.Core.dll"
@@ -144,7 +154,9 @@ Now check the entire project (using the files saved on disk):
 *)
 
 let wholeProjectResults =
+    LogRiteLogging._logger.LogDebug(">>> Entering wholeProjectResults()")
     checker.ParseAndCheckProject(projectOptions)
+    LogRiteLogging._logger.LogDebug("<<< Exiting wholeProjectResults()")
     |> Async.RunSynchronously
 
 (**
@@ -181,6 +193,7 @@ Now look at the inferred signature for the project:
 You can also get all symbols in the project:
 *)
 let rec allSymbolsInEntities (entities: IList<FSharpEntity>) =
+    LogRiteLogging._logger.LogDebug(">>> Entering allSymbolsInEntities(entities={Entities})", entities)
     [ for e in entities do
           yield (e :> FSharpSymbol)
 
@@ -191,11 +204,13 @@ let rec allSymbolsInEntities (entities: IList<FSharpEntity>) =
               yield (x :> FSharpSymbol)
 
           for x in e.FSharpFields do
+              LogRiteLogging._logger.LogDebug("<<< Exiting allSymbolsInEntities(entities={Entities})", entities)
               yield (x :> FSharpSymbol)
 
           yield! allSymbolsInEntities e.NestedEntities ]
 
 let allSymbols =
+    LogRiteLogging._logger.LogDebug(">>> Entering allSymbols()")
     allSymbolsInEntities wholeProjectResults.AssemblySignature.Entities
 (**
 After checking the whole project, you can access the background results for individual files
@@ -203,7 +218,9 @@ in the project. This will be fast and will not involve any additional checking.
 *)
 
 let backgroundParseResults1, backgroundTypedParse1 =
+    LogRiteLogging._logger.LogDebug(">>> Entering backgroundParseResults1(backgroundTypedParse1={BackgroundTypedParse1})", backgroundTypedParse1)
     checker.GetBackgroundCheckResultsForFileInProject(Inputs.fileName1, projectOptions)
+    LogRiteLogging._logger.LogDebug("<<< Exiting backgroundParseResults1(backgroundTypedParse1={BackgroundTypedParse1})", backgroundTypedParse1)
     |> Async.RunSynchronously
 
 
@@ -212,6 +229,7 @@ You can now resolve symbols in each file:
 *)
 
 let xSymbolUseOpt =
+    LogRiteLogging._logger.LogDebug(">>> Entering xSymbolUseOpt()")
     backgroundTypedParse1.GetSymbolUseAtLocation(9, 9, "", [ "xxx" ])
 
 let xSymbolUse = xSymbolUseOpt.Value
@@ -223,29 +241,38 @@ You can find out more about a symbol by doing type checks on various symbol kind
 *)
 
 let xSymbolAsValue =
+    LogRiteLogging._logger.LogDebug(">>> Entering xSymbolAsValue()")
     match xSymbol with
+      LogRiteLogging._logger.LogDebug("<<< Exiting xSymbolAsValue()")
     | :? FSharpMemberOrFunctionOrValue as xSymbolAsVal -> xSymbolAsVal
-    | _ -> failwith "we expected this to be a member, function or value"
+    | _ ->
+      LogRiteLogging._logger.LogError("Exception in xSymbolAsValue(): {Arg0}", xSymbolAsVal.getMessage())
+      failwith "we expected this to be a member, function or value"
 
 
 (**
 For each symbol, you can look up the references to that symbol:
 *)
 let usesOfXSymbol =
+    LogRiteLogging._logger.LogDebug(">>> Entering usesOfXSymbol()")
     wholeProjectResults.GetUsesOfSymbol(xSymbol)
 
 (**
 You can iterate all the defined symbols in the inferred signature and find where they are used:
 *)
 let allUsesOfAllSignatureSymbols =
+    LogRiteLogging._logger.LogDebug(">>> Entering allUsesOfAllSignatureSymbols()")
     [ for s in allSymbols do
           let uses = wholeProjectResults.GetUsesOfSymbol(s)
+          LogRiteLogging._logger.LogDebug("allUsesOfAllSignatureSymbols(): uses → {Uses}", uses)
+          LogRiteLogging._logger.LogDebug("<<< Exiting allUsesOfAllSignatureSymbols()")
           yield s.ToString(), uses ]
 
 (**
 You can also look at all the symbols uses in the whole project (including uses of symbols with local scope)
 *)
 let allUsesOfAllSymbols =
+    LogRiteLogging._logger.LogDebug(">>> Entering allUsesOfAllSymbols()")
     wholeProjectResults.GetAllUsesOfAllSymbols()
 
 (**
@@ -255,20 +282,28 @@ in the project are still read from disk, unless you are using the [FileSystem AP
 *)
 
 let parseResults1, checkAnswer1 =
+    LogRiteLogging._logger.LogDebug(">>> Entering parseResults1(checkAnswer1={CheckAnswer1})", checkAnswer1)
     checker.ParseAndCheckFileInProject(Inputs.fileName1, 0, SourceText.ofString Inputs.fileSource1, projectOptions)
+    LogRiteLogging._logger.LogDebug("<<< Exiting parseResults1(checkAnswer1={CheckAnswer1})", checkAnswer1)
     |> Async.RunSynchronously
 
 let checkResults1 =
+    LogRiteLogging._logger.LogDebug(">>> Entering checkResults1()")
     match checkAnswer1 with
+      LogRiteLogging._logger.LogDebug("<<< Exiting checkResults1()")
     | FSharpCheckFileAnswer.Succeeded x -> x
     | _ -> failwith "unexpected aborted"
 
 let parseResults2, checkAnswer2 =
+    LogRiteLogging._logger.LogDebug(">>> Entering parseResults2(checkAnswer2={CheckAnswer2})", checkAnswer2)
     checker.ParseAndCheckFileInProject(Inputs.fileName2, 0, SourceText.ofString Inputs.fileSource2, projectOptions)
+    LogRiteLogging._logger.LogDebug("<<< Exiting parseResults2(checkAnswer2={CheckAnswer2})", checkAnswer2)
     |> Async.RunSynchronously
 
 let checkResults2 =
+    LogRiteLogging._logger.LogDebug(">>> Entering checkResults2()")
     match checkAnswer2 with
+      LogRiteLogging._logger.LogDebug("<<< Exiting checkResults2()")
     | FSharpCheckFileAnswer.Succeeded x -> x
     | _ -> failwith "unexpected aborted"
 
@@ -277,6 +312,7 @@ Again, you can resolve symbols and ask for references:
 *)
 
 let xSymbolUse2Opt =
+    LogRiteLogging._logger.LogDebug(">>> Entering xSymbolUse2Opt()")
     checkResults1.GetSymbolUseAtLocation(9, 9, "", [ "xxx" ])
 
 let xSymbolUse2 = xSymbolUse2Opt.Value
@@ -284,21 +320,25 @@ let xSymbolUse2 = xSymbolUse2Opt.Value
 let xSymbol2 = xSymbolUse2.Symbol
 
 let usesOfXSymbol2 =
+    LogRiteLogging._logger.LogDebug(">>> Entering usesOfXSymbol2()")
     wholeProjectResults.GetUsesOfSymbol(xSymbol2)
 
 (**
 Or ask for all the symbols uses in the file (including uses of symbols with local scope)
 *)
 let allUsesOfAllSymbolsInFile1 =
+    LogRiteLogging._logger.LogDebug(">>> Entering allUsesOfAllSymbolsInFile1()")
     checkResults1.GetAllUsesOfAllSymbolsInFile()
 
 (**
 Or ask for all the uses of one symbol in one file:
 *)
 let allUsesOfXSymbolInFile1 =
+    LogRiteLogging._logger.LogDebug(">>> Entering allUsesOfXSymbolInFile1()")
     checkResults1.GetUsesOfSymbolInFile(xSymbol2)
 
 let allUsesOfXSymbolInFile2 =
+    LogRiteLogging._logger.LogDebug(">>> Entering allUsesOfXSymbolInFile2()")
     checkResults2.GetUsesOfSymbolInFile(xSymbol2)
 
 (**

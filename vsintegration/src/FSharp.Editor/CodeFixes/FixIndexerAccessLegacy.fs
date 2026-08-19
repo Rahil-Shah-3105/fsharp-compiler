@@ -11,6 +11,7 @@ open FSharp.Compiler.Diagnostics
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.FixIndexerAccess); Shared>]
 type internal LegacyFixAddDotToIndexerAccessCodeFixProvider() =
     inherit CodeFixProvider()
@@ -24,14 +25,21 @@ type internal LegacyFixAddDotToIndexerAccessCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let span, replacement =
+                    _logBlock.LogDebug(">>> Entering span(replacement={Replacement})", replacement)
                     try
+                        _logBlock.LogDebug("<<< Exiting span(replacement={Replacement})", replacement)
                         let mutable span = context.Span
 
                         let notStartOfBracket (span: TextSpan) =
+                            _logBlock.LogDebug(">>> Entering notStartOfBracket(span={Span})", span)
                             let t = sourceText.GetSubText(TextSpan(span.Start, span.Length + 1))
+                            _logBlock.LogDebug("<<< Exiting notStartOfBracket(span={Span})", span)
+                            _logBlock.LogDebug("notStartOfBracket(span={Span}): t → {T}", span, t)
                             t[t.Length - 1] <> '['
 
                         // skip all braces and blanks until we find [

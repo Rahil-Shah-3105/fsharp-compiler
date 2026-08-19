@@ -25,6 +25,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeBasics
 open Internal.Utilities
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let internal DummyFileNameForRangesWithoutASpecificLocation = startupFileName
 let private envRange = rangeN DummyFileNameForRangesWithoutASpecificLocation 0
 
@@ -202,9 +203,11 @@ type TcGlobals(
   let v_langFeatureNullness = langVersion.SupportsFeature LanguageFeature.NullnessChecking
 
   let v_knownWithNull =
+      capturingLogger.LogDebug(">>> Entering v_knownWithNull()")
       if v_langFeatureNullness then KnownWithNull else KnownAmbivalentToNull
 
   let v_knownWithoutNull =
+      capturingLogger.LogDebug(">>> Entering v_knownWithoutNull()")
       if v_langFeatureNullness then KnownWithoutNull else KnownAmbivalentToNull
 
   let mkNonGenericTy tcref = TType_app(tcref, [], v_knownWithoutNull)
@@ -291,47 +294,65 @@ type TcGlobals(
   // the type actually be dereferenced
   let findSysTypeCcu path typeName =
       match tryFindSysTypeCcu path typeName with
-      | None -> CcuThunk.CreateDelayed(dummyAssemblyNameCarryingUsefulErrorInformation path typeName)
+      | None ->
+        capturingLogger.LogDebug("<<< Exiting findSysTypeCcu(path={Path},typeName={TypeName})", path, typeName)
+        CcuThunk.CreateDelayed(dummyAssemblyNameCarryingUsefulErrorInformation path typeName)
       | Some ccu -> ccu
 
   let tryFindSysTyconRef path nm =
+      capturingLogger.LogDebug(">>> Entering tryFindSysTyconRef(path={Path},nm={Nm})", path, nm)
       match tryFindSysTypeCcu path nm with
+        capturingLogger.LogDebug("<<< Exiting tryFindSysTyconRef(path={Path},nm={Nm})", path, nm)
       | Some ccu -> Some (mkNonLocalTyconRef2 ccu (Array.ofList path) nm)
       | None -> None
 
   let findSysTyconRef path nm =
+      capturingLogger.LogDebug(">>> Entering findSysTyconRef(path={Path},nm={Nm})", path, nm)
       let ccu = findSysTypeCcu path nm
+      capturingLogger.LogDebug("<<< Exiting findSysTyconRef(path={Path},nm={Nm})", path, nm)
       mkNonLocalTyconRef2 ccu (Array.ofList path) nm
 
   let findSysILTypeRef nm =
+      capturingLogger.LogDebug(">>> Entering findSysILTypeRef(nm={Nm})", nm)
       let path, typeName = splitILTypeName nm
       let scoref =
+          capturingLogger.LogDebug(">>> Entering scoref()")
           match tryFindSysTypeCcu path typeName with
+            capturingLogger.LogDebug("<<< Exiting scoref()")
           | None -> ILScopeRef.Assembly (mkSimpleAssemblyRef (dummyAssemblyNameCarryingUsefulErrorInformation path typeName))
           | Some ccu -> ccu.ILScopeRef
       mkILTyRef (scoref, nm)
 
   let tryFindSysILTypeRef nm =
+      capturingLogger.LogDebug(">>> Entering tryFindSysILTypeRef(nm={Nm})", nm)
       let path, typeName = splitILTypeName nm
+      capturingLogger.LogDebug("<<< Exiting tryFindSysILTypeRef(nm={Nm})", nm)
       tryFindSysTypeCcu path typeName |> Option.map (fun ccu -> mkILTyRef (ccu.ILScopeRef, nm))
 
   let findSysAttrib nm =
+      capturingLogger.LogDebug(">>> Entering findSysAttrib(nm={Nm})", nm)
       let tref = findSysILTypeRef nm
       let path, typeName = splitILTypeName nm
+      capturingLogger.LogDebug("<<< Exiting findSysAttrib(nm={Nm})", nm)
       AttribInfo(tref, findSysTyconRef path typeName)
 
   let tryFindSysAttrib nm =
+      capturingLogger.LogDebug(">>> Entering tryFindSysAttrib(nm={Nm})", nm)
       let path, typeName = splitILTypeName nm
 
       // System Attributes must be public types.
+      capturingLogger.LogDebug("<<< Exiting tryFindSysAttrib(nm={Nm})", nm)
       match tryFindSysTypeCcu path typeName with
       | Some _ -> Some (findSysAttrib nm)
       | None -> None
 
   let findPublicSysAttrib nm =
+      capturingLogger.LogDebug(">>> Entering findPublicSysAttrib(nm={Nm})", nm)
       let path, typeName = splitILTypeName nm
       let scoref, ccu =
+            capturingLogger.LogDebug(">>> Entering scoref(ccu={Ccu})", ccu)
             match tryFindPublicSysTypeCcu path typeName with
+              capturingLogger.LogDebug("<<< Exiting scoref(ccu={Ccu})", ccu)
             | None ->
                 ILScopeRef.Assembly (mkSimpleAssemblyRef (dummyAssemblyNameCarryingUsefulErrorInformation path typeName)),
                 CcuThunk.CreateDelayed(dummyAssemblyNameCarryingUsefulErrorInformation path typeName)
@@ -355,15 +376,19 @@ type TcGlobals(
       | _ -> false
 
   let findOrEmbedSysPublicType nm =
+      capturingLogger.LogDebug(">>> Entering findOrEmbedSysPublicType(nm={Nm})", nm)
 
       assert (isInEmbeddableKnownSet nm)                        //Ensure that the named type is in known set of embedded types
 
       let sysAttrib = findPublicSysAttrib nm
+      capturingLogger.LogDebug("<<< Exiting findOrEmbedSysPublicType(nm={Nm})", nm)
       if sysAttrib.TyconRef.CanDeref then
           sysAttrib
       else
           let attrRef = ILTypeRef.Create(ILScopeRef.Local, [], nm)
+          capturingLogger.LogDebug("findOrEmbedSysPublicType(nm={Nm}): attrRef → {AttrRef}", nm, attrRef)
           let attrTycon =
+             capturingLogger.LogDebug(">>> Entering attrTycon()")
              Construct.NewTycon(
                  Some (CompPath(ILScopeRef.Local, SyntaxAccess.Internal, [])),
                  attrRef.Name,
@@ -376,6 +401,7 @@ type TcGlobals(
                   false,
                   false,
                   false,
+                  capturingLogger.LogDebug("<<< Exiting attrTycon()")
                   MaybeLazy.Strict(Construct.NewEmptyModuleOrNamespaceType ModuleOrType)
               )
           AttribInfo(attrRef, mkLocalTyconRef attrTycon)
@@ -413,6 +439,7 @@ type TcGlobals(
   let v_linqExpression_tcr     = findSysTyconRef ["System";"Linq";"Expressions"] "Expression`1"
 
   let v_il_arr_tcr_map =
+      capturingLogger.LogDebug(">>> Entering v_il_arr_tcr_map()")
       Array.init 32 (fun idx ->
           let type_sig =
               let rank = idx + 1
@@ -613,9 +640,11 @@ type TcGlobals(
       mk_MFCore_tcref fslibCcu "Ref`1";
       mk_MFCore_tcref fslibCcu "FSharpTypeFunc";
       mk_MFCore_tcref fslibCcu "FSharpFunc`2";
+      capturingLogger.LogDebug("<<< Exiting v_suppressed_types()")
       mk_MFCore_tcref fslibCcu "Unit" ]
 
   let v_knownFSharpCoreModules =
+     capturingLogger.LogDebug(">>> Entering v_knownFSharpCoreModules()")
      dict [ for nleref in [ fslib_MFLanguagePrimitives_nleref
                             fslib_MFIntrinsicOperators_nleref
                             fslib_MFIntrinsicFunctions_nleref
@@ -645,9 +674,11 @@ type TcGlobals(
                             fslib_MFStateMachineHelpers_nleref 
                             fslib_MFRuntimeHelpers_nleref ] do
 
+                              capturingLogger.LogDebug("<<< Exiting v_knownFSharpCoreModules()")
                     yield nleref.LastItemMangledName, ERefNonLocal nleref  ]
 
   let v_FSharpCoreForceInlineModules =
+     capturingLogger.LogDebug(">>> Entering v_FSharpCoreForceInlineModules()")
      dict [ for nleref in [ fslib_MFIntrinsicFunctions_nleref
                             fslib_MFIntrinsicOperators_nleref
                             fslib_MFLanguagePrimitives_nleref
@@ -658,10 +689,13 @@ type TcGlobals(
                             fslib_MFNativePtrModule_nleref
                             fslib_MFAsyncBuilder_nleref  ] do
 
+                              capturingLogger.LogDebug("<<< Exiting v_FSharpCoreForceInlineModules()")
                     yield nleref.LastItemMangledName, ERefNonLocal nleref  ]
 
   let tryDecodeTupleTy tupInfo l =
+      capturingLogger.LogDebug(">>> Entering tryDecodeTupleTy(tupInfo=<redacted>,l={L})", l)
       match l with
+        capturingLogger.LogDebug("<<< Exiting tryDecodeTupleTy(tupInfo=<redacted>,l={L})", l)
       | [t1;t2;t3;t4;t5;t6;t7;markerTy] ->
           match markerTy with
           | TType_app(tcref, [t8], _) when tyconRefEq tcref v_ref_tuple1_tcr -> mkRawRefTupleTy [t1;t2;t3;t4;t5;t6;t7;t8] |> Some
@@ -673,33 +707,43 @@ type TcGlobals(
       | _ -> TType_tuple (tupInfo, l)  |> Some
 
   let decodeTupleTyAndNullness tupInfo tinst _nullness =
+      capturingLogger.LogDebug(">>> Entering decodeTupleTyAndNullness(tupInfo=<redacted>,tinst={Tinst},_nullness={_nullness})", tinst, _nullness)
       match tryDecodeTupleTy tupInfo tinst with
+        capturingLogger.LogDebug("<<< Exiting decodeTupleTyAndNullness(tupInfo=<redacted>,tinst={Tinst},_nullness={_nullness})", tinst, _nullness)
       | Some ty -> ty
       | None -> failwith "couldn't decode tuple ty"
 
   let decodeTupleTyAndNullnessIfPossible tcref tupInfo tinst nullness =
+      capturingLogger.LogDebug(">>> Entering decodeTupleTyAndNullnessIfPossible(tcref={Tcref},tupInfo=<redacted>,tinst={Tinst},nullness={Nullness})", tcref, tinst, nullness)
       match tryDecodeTupleTy tupInfo tinst with
+        capturingLogger.LogDebug("<<< Exiting decodeTupleTyAndNullnessIfPossible(tcref={Tcref},tupInfo=<redacted>,tinst={Tinst},nullness={Nullness})", tcref, tinst, nullness)
       | Some ty -> ty
       | None -> TType_app(tcref, tinst, nullness)
 
   let decodeTupleTy tupInfo tinst = 
+      capturingLogger.LogDebug(">>> Entering decodeTupleTy(tupInfo=<redacted>,tinst={Tinst})", tinst)
       decodeTupleTyAndNullness tupInfo tinst v_knownWithoutNull
 
   let mk_MFCore_attrib nm : BuiltinAttribInfo =
+      capturingLogger.LogDebug(">>> Entering mk_MFCore_attrib(nm={Nm},BuiltinAttribInfo={BuiltinAttribInfo})", nm, BuiltinAttribInfo)
       AttribInfo(mkILTyRef(ilg.fsharpCoreAssemblyScopeRef, Core + "." + nm), mk_MFCore_tcref fslibCcu nm)
 
   let mk_MFCompilerServices_attrib nm : BuiltinAttribInfo =
+      capturingLogger.LogDebug(">>> Entering mk_MFCompilerServices_attrib(nm={Nm},BuiltinAttribInfo={BuiltinAttribInfo})", nm, BuiltinAttribInfo)
       AttribInfo(mkILTyRef(ilg.fsharpCoreAssemblyScopeRef, Core + "." + nm), mk_MFCompilerServices_tcref fslibCcu nm)
 
   let mkSourceDoc fileName = ILSourceDocument.Create(language=None, vendor=None, documentType=None, file=fileName)
 
   let compute i =
+      capturingLogger.LogDebug(">>> Entering compute(i={I})", i)
       let path = fileOfFileIndex i
       let fullPath = FileSystem.GetFullFilePathInDirectoryShim directoryToResolveRelativePaths path
+      capturingLogger.LogDebug("<<< Exiting compute(i={I})", i)
       mkSourceDoc fullPath
 
   // Build the memoization table for files
   let v_memoize_file =
+      capturingLogger.LogDebug(">>> Entering v_memoize_file()")
       MemoizationTable<int, ILSourceDocument>("v_memoize_file", compute, keyComparer = HashIdentity.Structural)
 
   let v_addrof_info =                makeIntrinsicValRef(fslib_MFIntrinsicOperators_nleref,                    CompileOpName "~&"                     , None                 , None          , [vara],     ([[varaTy]], mkByrefTy varaTy))
@@ -1003,10 +1047,13 @@ type TcGlobals(
                 nm, findSysTyconRef qualifier nm, (fun typars nullness ->
                     match typars, nullness with
                     | [], Nullness.Known NullnessInfo.WithoutNull -> ty
-                    | [], nullness -> mkNonGenericTyWithNullness tcr nullness
+                    | [], nullness ->
+                      capturingLogger.LogDebug("<<< Exiting betterTyconEntries()")
+                      mkNonGenericTyWithNullness tcr nullness
                     | _ -> TType_app(tcr, typars, nullness)))
 
   let decompileTyconEntries =
+        capturingLogger.LogDebug(">>> Entering decompileTyconEntries()")
         [|
             "FSharpFunc`2" ,       v_fastFunc_tcr      , (fun tinst -> mkFunTyWithNullness (List.item 0 tinst) (List.item 1 tinst))
             "Tuple`2"      ,       v_ref_tuple2_tcr    , decodeTupleTyAndNullness tupInfoRef
@@ -1296,7 +1343,9 @@ type TcGlobals(
   member val SupportsWhenTEnum_tcr = mk_MFCompilerServices_tcref fslibCcu "SupportsWhenTEnum"
 
   member _.TryEmbedILType(tref: ILTypeRef, mkEmbeddableType: unit -> ILTypeDef) =
+    capturingLogger.LogDebug(">>> Entering TryEmbedILType(tref={Tref},mkEmbeddableType={MkEmbeddableType})", tref, mkEmbeddableType)
     if tref.Scope = ILScopeRef.Local && not(embeddedILTypeDefs.ContainsKey(tref.Name)) then
+        capturingLogger.LogDebug("<<< Exiting TryEmbedILType(tref={Tref},mkEmbeddableType={MkEmbeddableType})", tref, mkEmbeddableType)
         embeddedILTypeDefs.TryAdd(tref.Name, mkEmbeddableType()) |> ignore
 
   member g.mk_GeneratedSequenceBase_ty seqElemTy = TType_app(g.seq_base_tcr,[seqElemTy], v_knownWithoutNull)

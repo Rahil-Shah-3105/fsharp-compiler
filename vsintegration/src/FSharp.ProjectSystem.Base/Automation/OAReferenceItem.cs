@@ -23,9 +23,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAReferenceItem : OAProjectItem<ReferenceNode>
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAReferenceItem(OAProject project, ReferenceNode node)
             : base(project, node)
         {
+		Scope.LogDebug(">>> Entering OAReferenceItem(project={Project},node={Node})", project, node);
+		Scope.LogDebug("<<< Exiting OAReferenceItem(project={Project},node={Node})", project, node);
         }
 
         /// <summary>
@@ -33,6 +36,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>    
         public override void Delete()
         {
+			Scope.LogDebug(">>> Entering Delete()");
+			Scope.LogWarning("Throwing InvalidOperationException from Delete()");
+			Scope.LogDebug("<<< Exiting Delete()");
             throw new InvalidOperationException();
         }
 
@@ -44,6 +50,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns></returns>
         public override EnvDTE.Window Open(string viewKind)
         {
+			Scope.LogDebug(">>> Entering Open(viewKind={ViewKind})", viewKind);
+			Scope.LogWarning("Throwing InvalidOperationException from Open(viewKind={ViewKind})", viewKind);
+			Scope.LogDebug("<<< Exiting Open(viewKind={ViewKind})", viewKind);
             throw new InvalidOperationException();
         }
 

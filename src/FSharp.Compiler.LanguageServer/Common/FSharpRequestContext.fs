@@ -34,10 +34,14 @@ module TokenTypes =
 
     // Tokenizes the source code and returns a list of token ranges and their SemanticTokenTypes
     let GetSyntacticTokenTypes (source: FSharp.Compiler.Text.ISourceText) (fileName: string) =
+        logger.LogDebug(">>> Entering GetSyntacticTokenTypes(source={Source})", source)
         let mutable tokRangesAndTypes = []
+        logger.LogDebug("<<< Exiting GetSyntacticTokenTypes(source={Source})", source)
 
         let tokenCallback =
+            logger.LogDebug(">>> Entering tokenCallback()")
             fun (tok: FSharpToken) ->
+                logger.LogDebug("<<< Exiting tokenCallback()")
                 match tok with
                 | LexicalClassification tokType -> tokRangesAndTypes <- (tok.Range, tokType) :: tokRangesAndTypes
                 | _ -> ()
@@ -55,7 +59,9 @@ module TokenTypes =
         tokRangesAndTypes
 
     let FSharpTokenTypeToLSP (fst: SemanticClassificationType) =
+        logger.LogDebug(">>> Entering FSharpTokenTypeToLSP(fst={Fst})", fst)
         // XXX kinda arbitrary mapping
+        logger.LogDebug("<<< Exiting FSharpTokenTypeToLSP(fst={Fst})", fst)
         match fst with
         | SemanticClassificationType.ReferenceType -> SemanticTokenTypes.Class
         | SemanticClassificationType.ValueType -> SemanticTokenTypes.Struct
@@ -81,6 +87,7 @@ module TokenTypes =
         | _ -> SemanticTokenTypes.Comment
 
     let toIndex (x: string) =
+        logger.LogDebug(">>> Entering toIndex(x={X})", x)
         SemanticTokenTypes.AllTypes |> Seq.findIndex (fun y -> y = x)
 
 type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspace: FSharpWorkspace) =
@@ -90,6 +97,7 @@ type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspa
 
     member this.GetSemanticTokensForFile(file) =
         task {
+        logger.LogDebug(">>> Entering GetSemanticTokensForFile(file={File})", file)
             let! scv = this.Workspace.Query.GetSemanticClassification file
             let! source = this.Workspace.Query.GetSource file
 
@@ -97,6 +105,7 @@ type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspa
             | Some view, Some source ->
 
                 let tokens = ResizeArray()
+                logger.LogDebug("GetSemanticTokensForFile(file={File}): tokens → {Tokens}", file, tokens)
 
                 view.ForEach(fun item ->
                     let range = item.Range
@@ -104,7 +113,9 @@ type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspa
                     tokens.Add(range, tokenType))
 
                 let syntacticClassifications =
+                    logger.LogDebug(">>> Entering syntacticClassifications()")
                     TokenTypes.GetSyntacticTokenTypes source file.LocalPath
+                    logger.LogDebug("<<< Exiting syntacticClassifications()")
                     |> Seq.map (fun (r, t) -> (r, TokenTypes.toIndex t))
 
                 let allTokens = Seq.append tokens syntacticClassifications
@@ -116,10 +127,15 @@ type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspa
 
                         {|
                             startLine = r.StartLine - 1
+                        logger.LogDebug(">>> Entering lspFormatTokens()")
+                        logger.LogDebug("lspFormatTokens(): startLine → {StartLine}", startLine)
+                        logger.LogDebug("lspFormatTokens(): startCol → {StartCol}", startCol)
                             startCol = r.StartColumn
                             length = length
                             tokType = tokType
+                            logger.LogDebug("lspFormatTokens(): tokMods → {TokMods}", tokMods)
                             tokMods = 0
+                        logger.LogDebug("<<< Exiting lspFormatTokens()")
                         |})
                     //(startLine, startCol, length, tokType, tokMods))
                     |> Seq.sortWith (fun x1 x2 ->
@@ -132,9 +148,16 @@ type FSharpRequestContext(lspServices: ILspServices, logger: ILspLogger, workspa
                         [|
                             {|
                                 startLine = 0
+                        logger.LogDebug(">>> Entering tokensRelative()")
+                        logger.LogDebug("tokensRelative(): startLine → {StartLine}", startLine)
+                        logger.LogDebug("tokensRelative(): startCol → {StartCol}", startCol)
+                        logger.LogDebug("tokensRelative(): tokType → {TokType}", tokType)
+                        logger.LogDebug("tokensRelative(): tokMods → {TokMods}", tokMods)
                                 startCol = 0
                                 length = 0
+                                logger.LogDebug("<<< Exiting tokensRelative()")
                                 tokType = 0
+                                logger.LogDebug("tokensRelative(): length → {Length}", length)
                                 tokMods = 0
                             |}
                         |]

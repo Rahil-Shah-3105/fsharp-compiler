@@ -15,6 +15,7 @@ open FSharp.Compiler.Syntax
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ReplaceWithSuggestion); Shared>]
 type internal ReplaceWithSuggestionCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -30,23 +31,30 @@ type internal ReplaceWithSuggestionCodeFixProvider [<ImportingConstructor>] () =
     interface IFSharpMultiCodeFixProvider with
         member _.GetCodeFixesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixesAsync(context={Context})", context)
                 let! parseFileResults, checkFileResults =
+                    _logBlock.LogDebug("<<< Exiting GetCodeFixesAsync(context={Context})", context)
                     context.Document.GetFSharpParseAndCheckResultsAsync(nameof ReplaceWithSuggestionCodeFixProvider)
 
                 let! sourceText = context.GetSourceTextAsync()
                 let! unresolvedIdentifierText = context.GetSquigglyTextAsync()
                 let pos = context.Span.End
                 let caretLinePos = sourceText.Lines.GetLinePosition(pos)
+                _logBlock.LogDebug("GetCodeFixesAsync(context={Context}): caretLinePos → {CaretLinePos}", context, caretLinePos)
                 let! fcsCaretLineNumber, lineText = context.GetLineNumberAndText pos
 
                 let partialName =
+                    _logBlock.LogDebug(">>> Entering partialName()")
                     QuickParse.GetPartialLongNameEx(lineText, caretLinePos.Character - 1)
 
                 let declInfo =
+                    _logBlock.LogDebug(">>> Entering declInfo()")
                     checkFileResults.GetDeclarationListInfo(Some parseFileResults, fcsCaretLineNumber, lineText, partialName)
 
                 let addNames addToBuffer =
                     for item in declInfo.Items do
+                        _logBlock.LogDebug(">>> Entering addNames(addToBuffer={AddToBuffer})", addToBuffer)
+                        _logBlock.LogDebug("<<< Exiting addNames(addToBuffer={AddToBuffer})", addToBuffer)
                         addToBuffer item.NameInList
 
                 return

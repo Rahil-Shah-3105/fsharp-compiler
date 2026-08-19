@@ -12,6 +12,7 @@ open FSharp.Compiler.Diagnostics
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.RemoveIndexerDotBeforeBracket); Shared>]
 type internal RemoveDotFromIndexerAccessOptInCodeFixProvider() =
     inherit CodeFixProvider()
@@ -30,7 +31,12 @@ type internal RemoveDotFromIndexerAccessOptInCodeFixProvider() =
             CancellableTask.singleton (
                 ValueSome
                     {
+                    _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
+                    _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                    _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                    _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                         Name = CodeFix.RemoveIndexerDotBeforeBracket
+                        _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                         Message = title
                         Changes = [ TextChange(context.Span, "") ]
                     }

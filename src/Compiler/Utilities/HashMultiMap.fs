@@ -5,6 +5,7 @@ namespace Internal.Utilities.Collections
 open System.Collections.Generic
 open System.Collections.Concurrent
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // Each entry in the HashMultiMap dictionary has at least one entry. Under normal usage each entry has _only_
 // one entry. So use two hash tables: one for the main entries and one for the overflow.
 [<Sealed>]
@@ -13,13 +14,17 @@ type internal HashMultiMap<'Key, 'Value when 'Key: not null>(size: int, comparer
     let comparer = comparer
 
     let firstEntries: IDictionary<_, _> =
+        capturingLogger.LogDebug(">>> Entering firstEntries()")
         if defaultArg useConcurrentDictionary false then
+            capturingLogger.LogDebug("<<< Exiting firstEntries()")
             ConcurrentDictionary<_, _>(comparer)
         else
             Dictionary<_, _>(size, comparer)
 
     let rest: IDictionary<_, _> =
+        capturingLogger.LogDebug(">>> Entering rest()")
         if defaultArg useConcurrentDictionary false then
+            capturingLogger.LogDebug("<<< Exiting rest()")
             ConcurrentDictionary<_, _>(comparer)
         else
             Dictionary<_, _>(3, comparer)

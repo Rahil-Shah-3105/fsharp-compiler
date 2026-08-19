@@ -1,7 +1,10 @@
 let digits = set { '0' .. '9' }
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 let rec intStringEndIndex i s =
+    capturingLogger.LogDebug(">>> Entering intStringEndIndex(i={I},s={S})", i, s)
     if i >= String.length s then
+        capturingLogger.LogDebug("<<< Exiting intStringEndIndex(i={I},s={S})", i, s)
         String.length s - 1
     elif Set.contains s[i] digits then
         intStringEndIndex (i + 1) s

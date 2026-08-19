@@ -13,9 +13,12 @@ open FSharp.Compiler.EditorServices
 open FSharp.Compiler.EditorServices.Structure
 open FSharp.Compiler.Syntax
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module internal BlockStructure =
     let scopeToBlockType =
+        _logBlock.LogDebug(">>> Entering scopeToBlockType()")
         function
+            _logBlock.LogDebug("<<< Exiting scopeToBlockType()")
         | Scope.Open -> FSharpBlockTypes.Imports
         | Scope.Namespace
         | Scope.Module -> FSharpBlockTypes.Namespace
@@ -65,7 +68,9 @@ module internal BlockStructure =
         | Scope.XmlDocComment -> FSharpBlockTypes.Comment
 
     let isAutoCollapsible =
+        _logBlock.LogDebug(">>> Entering isAutoCollapsible()")
         function
+            _logBlock.LogDebug("<<< Exiting isAutoCollapsible()")
         | Scope.New
         | Scope.Attribute
         | Scope.Member
@@ -119,8 +124,10 @@ module internal BlockStructure =
     let ellipsis = "..."
 
     let createBlockSpans isBlockStructureEnabled (sourceText: SourceText) (parsedInput: ParsedInput) =
+        _logBlock.LogDebug(">>> Entering createBlockSpans(isBlockStructureEnabled={IsBlockStructureEnabled},sourceText={SourceText},parsedInput={ParsedInput})", isBlockStructureEnabled, sourceText, parsedInput)
         let linetext = sourceText.Lines |> Seq.map (fun x -> x.ToString()) |> Seq.toArray
 
+        _logBlock.LogDebug("<<< Exiting createBlockSpans(isBlockStructureEnabled={IsBlockStructureEnabled},sourceText={SourceText},parsedInput={ParsedInput})", isBlockStructureEnabled, sourceText, parsedInput)
         Structure.getOutliningRanges linetext parsedInput
         |> Seq.distinctBy (fun x -> x.Range.StartLine)
         |> Seq.chooseV (fun scopeRange ->
@@ -162,6 +169,7 @@ type internal FSharpBlockStructureService [<ImportingConstructor>] () =
 
         member _.GetBlockStructureAsync(document, cancellationToken) : Task<FSharpBlockStructure> =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetBlockStructureAsync(document={Document},cancellationToken=<redacted>)", document)
                 let! cancellationToken = CancellableTask.getCancellationToken ()
 
                 let! sourceText = document.GetTextAsync(cancellationToken)

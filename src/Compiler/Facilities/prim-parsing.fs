@@ -10,6 +10,7 @@ open Internal.Utilities.Library
 open System
 open System.Buffers
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 exception RecoverableParseError
 exception Accept of obj
 
@@ -19,6 +20,7 @@ type internal IParseState
     member _.LexBuffer = lexbuf
 
     member _.InputRange index =
+        capturingLogger.LogDebug(">>> Entering InputRange(index={Index})", index)
         ruleStartPoss[index - 1], ruleEndPoss[index - 1]
 
     member _.InputStartPosition index = ruleStartPoss[index - 1]
@@ -103,8 +105,10 @@ type Stack<'a>(n) =
     let mutable count = 0
 
     member buf.Ensure newSize =
+        capturingLogger.LogDebug(">>> Entering Ensure(newSize={NewSize})", newSize)
         let oldSize = contents.Length
 
+        capturingLogger.LogDebug("<<< Exiting Ensure(newSize={NewSize})", newSize)
         if newSize > oldSize then
             let old = contents
             contents <- Array.zeroCreate (max newSize (oldSize * 2))
@@ -115,17 +119,22 @@ type Stack<'a>(n) =
     member buf.Peep() = contents[count - 1]
 
     member buf.Top(n) =
+        capturingLogger.LogDebug(">>> Entering Top(n={N})", n)
         [ for x in contents[max 0 (count - n) .. count - 1] -> x ] |> List.rev
 
     member buf.Push(x) =
+        capturingLogger.LogDebug(">>> Entering Push(x={X})", x)
         buf.Ensure(count + 1)
         contents[count] <- x
+        capturingLogger.LogDebug("<<< Exiting Push(x={X})", x)
         count <- count + 1
 
     member buf.IsEmpty = (count = 0)
 
     member buf.PrintStack() =
+        capturingLogger.LogDebug(">>> Entering PrintStack()")
         for i = 0 to (count - 1) do
+            capturingLogger.LogDebug("<<< Exiting PrintStack()")
             Console.Write("{0}{1}", contents[i] :> objnull, (if i = count - 1 then ":" else "-"))
 
 module Flags =
@@ -158,9 +167,12 @@ module internal Implementation =
         let cacheSize = cache.Length / 2
 
         member t.ReadAssoc(minElemNum, maxElemNum, defaultValueOfAssoc, keyToFind) =
+            capturingLogger.LogDebug(">>> Entering ReadAssoc(minElemNum={MinElemNum},maxElemNum={MaxElemNum},defaultValueOfAssoc={DefaultValueOfAssoc},keyToFind={KeyToFind})", minElemNum, maxElemNum, defaultValueOfAssoc, keyToFind)
             // do a binary chop on the table
             let elemNumber: int = (minElemNum + maxElemNum) / 2
+            capturingLogger.LogDebug("ReadAssoc(minElemNum={MinElemNum},maxElemNum={MaxElemNum},defaultValueOfAssoc={DefaultValueOfAssoc},keyToFind={KeyToFind}): elemNumber → {ElemNumber}", minElemNum, maxElemNum, defaultValueOfAssoc, keyToFind, elemNumber)
 
+            capturingLogger.LogDebug("<<< Exiting ReadAssoc(minElemNum={MinElemNum},maxElemNum={MaxElemNum},defaultValueOfAssoc={DefaultValueOfAssoc},keyToFind={KeyToFind})", minElemNum, maxElemNum, defaultValueOfAssoc, keyToFind)
             if elemNumber = maxElemNum then
                 defaultValueOfAssoc
             else
@@ -174,6 +186,7 @@ module internal Implementation =
                     t.ReadAssoc(elemNumber + 1, maxElemNum, defaultValueOfAssoc, keyToFind)
 
         member t.Read(rowNumber, keyToFind) =
+            capturingLogger.LogDebug(">>> Entering Read(rowNumber={RowNumber},keyToFind={KeyToFind})", rowNumber, keyToFind)
 
             // First check the sparse lookaside table
             // Performance note: without this lookaside table the binary chop in ReadAssoc
@@ -185,10 +198,13 @@ module internal Implementation =
             assert (rowNumber < 0x10000)
             assert (keyToFind < 0x10000)
             let cacheKey = (rowNumber <<< 16) ||| keyToFind
+            capturingLogger.LogDebug("Read(rowNumber={RowNumber},keyToFind={KeyToFind}): cacheKey → {CacheKey}", rowNumber, keyToFind, cacheKey)
             let cacheIdx = (int32 (uint32 cacheKey % uint32 cacheSize)) * 2
+            capturingLogger.LogDebug("Read(rowNumber={RowNumber},keyToFind={KeyToFind}): cacheIdx → {CacheIdx}", rowNumber, keyToFind, cacheIdx)
             let cacheKey2 = cache[cacheIdx]
             let v = cache[cacheIdx + 1]
 
+            capturingLogger.LogDebug("<<< Exiting Read(rowNumber={RowNumber},keyToFind={KeyToFind})", rowNumber, keyToFind)
             if cacheKey = cacheKey2 then
                 v
             else
@@ -198,6 +214,7 @@ module internal Implementation =
                 let defaultValueOfAssoc = int elemTab[headOfTable * 2 + 1]
 
                 let res =
+                    capturingLogger.LogDebug(">>> Entering res()")
                     t.ReadAssoc(firstElemNumber, firstElemNumber + numberOfElementsInAssoc, defaultValueOfAssoc, keyToFind)
 
                 cache[cacheIdx] <- cacheKey
@@ -207,6 +224,7 @@ module internal Implementation =
         // Read all entries in the association table
         // Used during error recovery to find all valid entries in the table
         member _.ReadAll(n) =
+            capturingLogger.LogDebug(">>> Entering ReadAll(n={N})", n)
             let headOfTable = int offsetTab[n]
             let firstElemNumber = headOfTable + 1
             let numberOfElementsInAssoc = int32 elemTab[headOfTable * 2]
@@ -215,6 +233,7 @@ module internal Implementation =
             [
                 for i in firstElemNumber .. (firstElemNumber + numberOfElementsInAssoc - 1) -> (int elemTab[i * 2], int elemTab[i * 2 + 1])
             ],
+            capturingLogger.LogDebug("<<< Exiting ReadAll(n={N})", n)
             defaultValueOfAssoc
 
     type IdxToIdxListTable(elemTab: uint16[], offsetTab: uint16[]) =
@@ -567,12 +586,15 @@ module internal Implementation =
                           errorSuppressionCountDown <- 3
 
                           if Flags.debug then
+                              capturingLogger.LogDebug(">>> Entering interpret(tables={Tables})", tables)
+                              capturingLogger.LogDebug("<<< Exiting interpret(tables={Tables})", tables)
                               Console.WriteLine("generated syntax error and shifted error token, haveLookahead = {0}\n", haveLookahead)))
                 elif kind = acceptFlag then
                     finished <- true
                 else if Flags.debug then
                     Console.WriteLine("ALARM!!! drop through case in parser")
         // OK, we're done - read off the overall generated value
+        capturingLogger.LogDebug(">>> Entering Interpret(lexer={Lexer},lexbuf={Lexbuf},initialState={InitialState})", lexer, lexbuf, initialState)
         !!valueStack.Peep().value
 
 type internal Tables<'Token> with

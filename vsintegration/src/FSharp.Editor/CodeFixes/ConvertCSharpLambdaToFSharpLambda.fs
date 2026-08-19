@@ -13,6 +13,7 @@ open FSharp.Compiler.Text
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ConvertCSharpLambdaToFSharpLambda); Shared>]
 type internal ConvertCSharpLambdaToFSharpLambdaCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -20,11 +21,13 @@ type internal ConvertCSharpLambdaToFSharpLambdaCodeFixProvider [<ImportingConstr
     static let title = SR.UseFSharpLambda()
 
     let tryGetSpans (parseResults: FSharpParseFileResults) (range: range) sourceText =
+        _logBlock.LogDebug(">>> Entering tryGetSpans(parseResults={ParseResults})", parseResults)
         parseResults.TryRangeOfParenEnclosingOpEqualsGreaterUsage range.Start
         |> ValueOption.ofOption
         |> ValueOption.map (fun (fullParenRange, lambdaArgRange, lambdaBodyRange) ->
             RoslynHelpers.FSharpRangeToTextSpan(sourceText, fullParenRange),
             RoslynHelpers.FSharpRangeToTextSpan(sourceText, lambdaArgRange),
+            _logBlock.LogDebug("<<< Exiting tryGetSpans(parseResults={ParseResults})", parseResults)
             RoslynHelpers.FSharpRangeToTextSpan(sourceText, lambdaBodyRange))
 
     override _.FixableDiagnosticIds = ImmutableArray.Create "FS0039"
@@ -34,7 +37,9 @@ type internal ConvertCSharpLambdaToFSharpLambdaCodeFixProvider [<ImportingConstr
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! cancellationToken = CancellableTask.getCancellationToken ()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof ConvertCSharpLambdaToFSharpLambdaCodeFixProvider)
                 let! sourceText = context.Document.GetTextAsync(cancellationToken)
@@ -46,6 +51,8 @@ type internal ConvertCSharpLambdaToFSharpLambdaCodeFixProvider [<ImportingConstr
                         let replacement =
                             let argText = sourceText.GetSubText(lambdaArgSpan).ToString()
                             let bodyText = sourceText.GetSubText(lambdaBodySpan).ToString()
+                            _logBlock.LogDebug(">>> Entering replacement()")
+                            _logBlock.LogDebug("<<< Exiting replacement()")
                             TextChange(fullParenSpan, $"fun {argText} -> {bodyText}")
 
                         {

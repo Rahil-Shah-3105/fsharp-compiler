@@ -8,12 +8,16 @@ open Microsoft.FSharp.Collections
 open Microsoft.FSharp.Reflection
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module internal SR =
     let private resources =
+        capturingLogger.LogDebug(">>> Entering resources()")
         lazy System.Resources.ResourceManager("fsstrings", System.Reflection.Assembly.GetExecutingAssembly())
 
     let GetString (name: string) =
+        capturingLogger.LogDebug(">>> Entering GetString(name={Name})", name)
         let s =
+            capturingLogger.LogDebug(">>> Entering s()")
             resources.Force().GetString(name, System.Globalization.CultureInfo.CurrentUICulture)
 #if DEBUG
         if isNull s then
@@ -26,20 +30,26 @@ module internal DiagnosticMessage =
     open Microsoft.FSharp.Core.LanguagePrimitives.IntrinsicOperators
 
     let mkFunctionValue (tys: System.Type[]) (impl: objnull -> objnull) =
+        capturingLogger.LogDebug(">>> Entering mkFunctionValue(tys={Tys})", tys)
         FSharpValue.MakeFunction(FSharpType.MakeFunctionType(tys[0], tys[1]), impl)
 
     let funTyC = typeof<obj -> obj>.GetGenericTypeDefinition()
 
     let isNamedType (ty: System.Type) =
+        capturingLogger.LogDebug(">>> Entering isNamedType(ty={Ty})", ty)
         not (ty.IsArray || ty.IsByRef || ty.IsPointer)
 
     let isFunctionType (ty1: System.Type) =
+        capturingLogger.LogDebug(">>> Entering isFunctionType(ty1={Ty1})", ty1)
         isNamedType ty1
         && ty1.IsGenericType
+        capturingLogger.LogDebug("<<< Exiting isFunctionType(ty1={Ty1})", ty1)
         && System.Type.op_Equality (ty1.GetGenericTypeDefinition(), funTyC)
 
     let rec destFunTy (ty: System.Type) =
+        capturingLogger.LogDebug(">>> Entering destFunTy(ty={Ty})", ty)
         if isFunctionType ty then
+            capturingLogger.LogDebug("<<< Exiting destFunTy(ty={Ty})", ty)
             ty, ty.GetGenericArguments()
         else
             match ty.BaseType with
@@ -47,13 +57,17 @@ module internal DiagnosticMessage =
             | b -> destFunTy b
 
     let buildFunctionForOneArgPat (ty: System.Type) impl =
+        capturingLogger.LogDebug(">>> Entering buildFunctionForOneArgPat(ty={Ty})", ty)
         let _, tys = destFunTy ty
         let rty = tys[1]
         // PERF: this technique is a bit slow (e.g. in simple cases, like 'sprintf "%x"')
+        capturingLogger.LogDebug("<<< Exiting buildFunctionForOneArgPat(ty={Ty})", ty)
         mkFunctionValue tys (fun inp -> impl rty inp)
 
     let capture1 (fmt: string) i args ty (go: objnull list -> System.Type -> int -> obj) : obj =
+        capturingLogger.LogDebug(">>> Entering capture1(fmt={Fmt})", fmt)
         match fmt[i] with
+            capturingLogger.LogDebug("<<< Exiting capture1(fmt={Fmt})", fmt)
         | '%' -> go args ty (i + 1)
         | 'd'
         | 'f'
@@ -63,6 +77,7 @@ module internal DiagnosticMessage =
     // newlines and tabs get converted to strings when read from a resource file
     // this will preserve their original intention
     let postProcessString (s: string) =
+        capturingLogger.LogDebug(">>> Entering postProcessString(s={S})", s)
         s.Replace("\\n", "\n").Replace("\\t", "\t")
 
     let createMessageString (messageString: string) (fmt: Printf.StringFormat<'T>) : 'T =

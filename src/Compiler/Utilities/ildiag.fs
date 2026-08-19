@@ -4,24 +4,31 @@
 
 module internal FSharp.Compiler.AbstractIL.Diagnostics
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let mutable diagnosticsLog = Some stdout
 
 let setDiagnosticsChannel s = diagnosticsLog <- s
 
 let dflushn () =
+    capturingLogger.LogDebug(">>> Entering dflushn()")
     match diagnosticsLog with
+        capturingLogger.LogDebug("<<< Exiting dflushn()")
     | None -> ()
     | Some d ->
         d.WriteLine()
         d.Flush()
 
 let dflush () =
+    capturingLogger.LogDebug(">>> Entering dflush()")
     match diagnosticsLog with
+        capturingLogger.LogDebug("<<< Exiting dflush()")
     | None -> ()
     | Some d -> d.Flush()
 
 let dprintn (s: string) =
+    capturingLogger.LogDebug(">>> Entering dprintn(s={S})", s)
     match diagnosticsLog with
+        capturingLogger.LogDebug("<<< Exiting dprintn(s={S})", s)
     | None -> ()
     | Some d ->
         d.Write s
@@ -29,7 +36,9 @@ let dprintn (s: string) =
         dflush ()
 
 let dprintf (fmt: Format<_, _, _, _>) =
+    capturingLogger.LogDebug(">>> Entering dprintf(fmt={Fmt})", fmt)
     Printf.kfprintf
+    capturingLogger.LogDebug("<<< Exiting dprintf(fmt={Fmt})", fmt)
         dflush
         (match diagnosticsLog with
          | None -> System.IO.TextWriter.Null
@@ -37,7 +46,9 @@ let dprintf (fmt: Format<_, _, _, _>) =
         fmt
 
 let dprintfn (fmt: Format<_, _, _, _>) =
+    capturingLogger.LogDebug(">>> Entering dprintfn(fmt={Fmt})", fmt)
     Printf.kfprintf
+    capturingLogger.LogDebug("<<< Exiting dprintfn(fmt={Fmt})", fmt)
         dflushn
         (match diagnosticsLog with
          | None -> System.IO.TextWriter.Null

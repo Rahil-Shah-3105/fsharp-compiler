@@ -7,6 +7,7 @@ set -u
 
 usage()
 {
+echo ">>> Entering usage()" >&2
   echo "Common settings:"
   echo "  --configuration <value>        Build configuration: 'Debug' or 'Release' (short: -c)"
   echo "  --verbosity <value>            Msbuild verbosity: q[uiet], m[inimal], n[ormal], d[etailed], and diag[nostic] (short: -v)"
@@ -44,6 +45,7 @@ usage()
   echo "  --warnNotAsError <codes>       Suppress specific warnings from being treated as errors (semi-colon delimited)"
   echo ""
   echo "Command line arguments starting with '/p:' are passed through to MSBuild."
+echo "<<< Exiting usage()" >&2
 }
 
 source="${BASH_SOURCE[0]}"
@@ -223,8 +225,22 @@ done
 . "$scriptroot/common/tools.sh"
 
 function Test() {
+echo ">>> Entering Test()" >&2
   BuildCategory="Test"
   BuildMessage="Error running tests"
+echo "Test(): BuildMessage → $BuildMessage" >&2
+echo "Test(): testproject → $testproject" >&2
+echo "Test(): targetframework → $targetframework" >&2
+echo "Test(): extraargs → $extraargs" >&2
+echo "Test(): BuildCategory → $BuildCategory" >&2
+echo "Test(): xunitlogfilename → $xunitlogfilename" >&2
+echo "Test(): projectname → $projectname" >&2
+echo "Test(): testresultsdir → $testresultsdir" >&2
+echo "Test(): jobname → $jobname" >&2
+echo "Test(): args → $args" >&2
+echo "Test(): opt → $opt" >&2
+echo "Test(): testtarget → $testtarget" >&2
+echo "Test(): reportargs → $reportargs" >&2
   testproject=""
   targetframework=""
   extraargs=""
@@ -238,7 +254,9 @@ function Test() {
       --targetframework)
         targetframework=$2
         shift
+		echo "[ERROR] Exception in Test(): failed at line ${LINENO}" >&2
         ;;
+		echo "<<< Exiting Test()" >&2
       --extraargs)
         extraargs=$2
         shift
@@ -278,8 +296,12 @@ function Test() {
 }
 
 function BuildSolution {
+echo ">>> Entering BuildSolution()" >&2
   BUILDING_USING_DOTNET=false
   BuildCategory="Build"
+echo "BuildSolution(): BuildCategory → $BuildCategory" >&2
+echo "BuildSolution(): BuildMessage → $BuildMessage" >&2
+echo "BuildSolution(): BUILDING_USING_DOTNET → $BUILDING_USING_DOTNET" >&2
   BuildMessage="Error preparing build"
 
   InitializeToolset
@@ -300,6 +322,7 @@ function BuildSolution {
   # https://github.com/dotnet/roslyn/issues/23736
   local enable_analyzers=!$skip_analyzers
   UNAME="$(uname)"
+echo "BuildSolution(): UNAME → $UNAME" >&2
   if [[ "$UNAME" == "Darwin" ]]; then
     enable_analyzers=false
   fi
@@ -318,6 +341,7 @@ function BuildSolution {
   # build bootstrap tools
   # source_build=In source build proto does no work, except cause sourcebuild in wrapper to build
   bootstrap_dir=$artifacts_dir/Bootstrap
+echo "BuildSolution(): bootstrap_dir → $bootstrap_dir" >&2
   if [[ "$force_bootstrap" == true ]]; then
     rm -fr $bootstrap_dir
   fi
@@ -336,6 +360,7 @@ function BuildSolution {
     local args=("publish" "$repo_root/proto.proj" "$blrestore" "$bltools" "/p:Configuration=Proto" "/p:DotNetBuild=$product_build" "/p:DotNetBuildSourceOnly=$source_build" "/p:DotNetBuildFromVMR=$from_vmr" ${properties[@]+"${properties[@]}"})
     echo $args
     "$DOTNET_INSTALL_DIR/dotnet" "${args[@]}" || exit $?
+	echo "[ERROR] Exception in BuildSolution(): failed at line ${LINENO}" >&2
   fi
 
   if [[ "$skip_build" != true ]]; then
@@ -369,14 +394,17 @@ function BuildSolution {
       ${properties[@]+"${properties[@]}"} \
       $msbuild_warn_not_as_error
   fi
+echo "<<< Exiting BuildSolution()" >&2
 }
 
 function TrapAndReportError {
+echo ">>> Entering TrapAndReportError()" >&2
   local exit_code=$?
   if [[ ! $exit_code == 0 ]]; then
     Write-PipelineTelemetryError -category $BuildCategory "$BuildMessage (exit code '$exit_code')."
     ExitWithExitCode $exit_code
   fi
+echo "<<< Exiting TrapAndReportError()" >&2
 }
 
 # allow early termination to report the appropriate build failure reason

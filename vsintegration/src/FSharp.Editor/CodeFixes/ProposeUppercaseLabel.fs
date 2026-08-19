@@ -13,6 +13,7 @@ open FSharp.Compiler.Diagnostics
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ProposeUppercaseLabel); Shared>]
 type internal ProposeUppercaseLabelCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -24,7 +25,9 @@ type internal ProposeUppercaseLabelCodeFixProvider [<ImportingConstructor>] () =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! errorText = context.GetSquigglyTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 // probably not the 100% robust way to do that
                 // but actually we could also just implement the code fix for this case as well
@@ -34,6 +37,7 @@ type internal ProposeUppercaseLabelCodeFixProvider [<ImportingConstructor>] () =
                     let upperCased = string (Char.ToUpper errorText[0]) + errorText.Substring(1)
 
                     let title =
+                        _logBlock.LogDebug(">>> Entering title()")
                         CompilerDiagnostics.GetErrorMessage(FSharpDiagnosticKind.ReplaceWithSuggestion upperCased)
 
                     return

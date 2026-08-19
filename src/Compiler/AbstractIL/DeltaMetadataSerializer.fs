@@ -11,13 +11,17 @@ open FSharp.Compiler.AbstractIL.DeltaMetadataTables
 open FSharp.Compiler.AbstractIL.DeltaMetadataTypes
 open FSharp.Compiler.AbstractIL.DeltaTableLayout
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module Encoding = FSharp.Compiler.AbstractIL.DeltaMetadataEncoding
 
 let private padTo4 (bytes: byte[]) =
+    capturingLogger.LogDebug(">>> Entering padTo4(bytes={Bytes})", bytes)
     if bytes.Length % 4 = 0 then
+        capturingLogger.LogDebug("<<< Exiting padTo4(bytes={Bytes})", bytes)
         bytes
     else
         let padded = Array.zeroCreate<byte> (bytes.Length + (4 - (bytes.Length % 4)))
+        capturingLogger.LogDebug("padTo4(bytes={Bytes}): padded → {Padded}", bytes, padded)
         Array.Copy(bytes, padded, bytes.Length)
         padded
 
@@ -35,6 +39,7 @@ type DeltaHeapStreams =
     }
 
 let buildHeapStreams (mirror: DeltaMetadataTables) : DeltaHeapStreams =
+    capturingLogger.LogDebug(">>> Entering buildHeapStreams(mirror={Mirror})", mirror)
     let stringBytes = mirror.StringHeapBytes
     let blobBytes = mirror.BlobHeapBytes
     let guidBytes = mirror.GuidHeapBytes
@@ -51,8 +56,17 @@ let buildHeapStreams (mirror: DeltaMetadataTables) : DeltaHeapStreams =
     let paddedGuids = padTo4 guidBytes
     let paddedUserStrings = padTo4 userStringBytes
 
+    capturingLogger.LogDebug("<<< Exiting buildHeapStreams(mirror={Mirror})", mirror)
     {
         Strings = paddedStrings
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): Strings → {Strings}", mirror, Strings)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): StringsLength → {StringsLength}", mirror, StringsLength)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): Blobs → {Blobs}", mirror, Blobs)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): BlobsLength → {BlobsLength}", mirror, BlobsLength)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): Guids → {Guids}", mirror, Guids)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): GuidsLength → {GuidsLength}", mirror, GuidsLength)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): UserStrings → {UserStrings}", mirror, UserStrings)
+    capturingLogger.LogDebug("buildHeapStreams(mirror={Mirror}): UserStringsLength → {UserStringsLength}", mirror, UserStringsLength)
         StringsLength = paddedStrings.Length // Stream header uses padded size
         Blobs = paddedBlobs
         BlobsLength = paddedBlobs.Length // Stream header uses padded size
@@ -83,8 +97,11 @@ type DeltaMetadataSizes =
 /// Compute sizing information needed for delta serialization.
 /// This determines index widths, heap sizes, and bit masks for the #~ stream header.
 let computeMetadataSizes (tableMirror: DeltaMetadataTables) (externalRowCounts: int[]) : DeltaMetadataSizes =
+    capturingLogger.LogDebug(">>> Entering computeMetadataSizes(tableMirror={TableMirror})", tableMirror)
     let normalizedExternal =
+        capturingLogger.LogDebug(">>> Entering normalizedExternal()")
         if externalRowCounts.Length = DeltaTokens.TableCount then
+            capturingLogger.LogDebug("<<< Exiting normalizedExternal()")
             externalRowCounts
         else
             Array.zeroCreate DeltaTokens.TableCount
@@ -93,6 +110,7 @@ let computeMetadataSizes (tableMirror: DeltaMetadataTables) (externalRowCounts: 
     let heapSizes = tableMirror.HeapSizes
     // A delta is an EnC delta if it contains EncLog or EncMap entries
     let isEncDelta =
+        capturingLogger.LogDebug(">>> Entering isEncDelta()")
         rowCounts[TableNames.ENCLog.Index] > 0 || rowCounts[TableNames.ENCMap.Index] > 0
 
     let bitMasks = DeltaTableLayout.computeBitMasks rowCounts isEncDelta
@@ -101,6 +119,7 @@ let computeMetadataSizes (tableMirror: DeltaMetadataTables) (externalRowCounts: 
         DeltaIndexSizing.compute rowCounts normalizedExternal heapSizes isEncDelta
 
     {
+    capturingLogger.LogDebug(">>> Entering indexSizes()")
         RowCounts = rowCounts
         HeapSizes = heapSizes
         BitMasks = bitMasks
@@ -125,14 +144,19 @@ let private writeUInt16 (writer: BinaryWriter) (value: int) = writer.Write(uint1
 let private writeUInt32 (writer: BinaryWriter) (value: int) = writer.Write(value)
 
 let private writeHeapIndex (writer: BinaryWriter) (isBig: bool) (value: int) =
+    capturingLogger.LogDebug(">>> Entering writeHeapIndex(writer={Writer})", writer)
     if isBig then
+        capturingLogger.LogDebug("<<< Exiting writeHeapIndex(writer={Writer})", writer)
         writeUInt32 writer value
     else
         writeUInt16 writer value
 
 let private writeTaggedIndex (writer: BinaryWriter) (nbits: int) (isBig: bool) (tag: int) (value: int) =
+    capturingLogger.LogDebug(">>> Entering writeTaggedIndex(writer={Writer})", writer)
     let encoded = (value <<< nbits) ||| tag
 
+    capturingLogger.LogDebug("<<< Exiting writeTaggedIndex(writer={Writer})", writer)
+    capturingLogger.LogDebug("writeTaggedIndex(writer={Writer}): encoded → {Encoded}", writer, encoded)
     if isBig then
         writeUInt32 writer encoded
     else
@@ -141,6 +165,7 @@ let private writeTaggedIndex (writer: BinaryWriter) (nbits: int) (isBig: bool) (
 /// Maps TableRows to an array indexed by ECMA-335 table number.
 /// Uses TableNames from BinaryConstants for proper table indices.
 let private tableRowsByIndex (tables: TableRows) =
+    capturingLogger.LogDebug(">>> Entering tableRowsByIndex(tables={Tables})", tables)
     let rows = Array.create DeltaTokens.TableCount Array.empty
     rows[TableNames.Module.Index] <- tables.Module
     rows[TableNames.TypeDef.Index] <- tables.TypeDef
@@ -167,10 +192,13 @@ let private tableRowsByIndex (tables: TableRows) =
     rows[TableNames.MethodSemantics.Index] <- tables.MethodSemantics
     rows[TableNames.ENCLog.Index] <- tables.EncLog
     rows[TableNames.ENCMap.Index] <- tables.EncMap
+    capturingLogger.LogDebug("<<< Exiting tableRowsByIndex(tables={Tables})", tables)
     rows
 
 let private isTablePresent (bitmaskLow: int) (bitmaskHigh: int) (index: int) =
+    capturingLogger.LogDebug(">>> Entering isTablePresent(bitmaskLow={BitmaskLow})", bitmaskLow)
     if index < 32 then
+        capturingLogger.LogDebug("<<< Exiting isTablePresent(bitmaskLow={BitmaskLow})", bitmaskLow)
         ((bitmaskLow >>> index) &&& 1) <> 0
     else
         ((bitmaskHigh >>> (index - 32)) &&& 1) <> 0
@@ -190,7 +218,9 @@ let private writeRowElement
         writeUInt32 writer value
     elif tag = Encoding.RowElementTags.String then
         let offset =
+            capturingLogger.LogDebug(">>> Entering offset()")
             if element.IsAbsolute then
+                capturingLogger.LogDebug("<<< Exiting offset()")
                 value
             elif value = 0 then
                 0
@@ -216,7 +246,9 @@ let private writeRowElement
         // Encode GUID columns as 1-based indexes into the cumulative GUID heap.
         // Absolute handles are already cumulative indexes and are written verbatim.
         let adjusted =
+            capturingLogger.LogDebug(">>> Entering adjusted()")
             if element.IsAbsolute then
+                capturingLogger.LogDebug("<<< Exiting adjusted()")
                 value
             elif value = 0 then
                 0
@@ -324,22 +356,30 @@ let private writeRowElement
 let private align4 value = (value + 3) &&& ~~~3
 
 let buildTableStream (input: DeltaTableSerializerInput) : DeltaTableStream =
+    capturingLogger.LogDebug(">>> Entering buildTableStream(input={Input})", input)
     let sizes = input.MetadataSizes
     let bitMasks = sizes.BitMasks
     let indexSizes = sizes.IndexSizes
     use ms = new MemoryStream()
+    capturingLogger.LogDebug("buildTableStream(input={Input}): ms → {Ms}", input, ms)
+    capturingLogger.LogDebug("buildTableStream(input={Input}): writer → {Writer}", input, writer)
     use writer = new BinaryWriter(ms)
 
     writer.Write(0u)
     writer.Write(byte 2)
+    capturingLogger.LogDebug("<<< Exiting buildTableStream(input={Input})", input)
     writer.Write(byte 0)
 
     let heapFlags =
+        capturingLogger.LogDebug(">>> Entering heapFlags()")
         // #~ stream header HeapSizes byte (ECMA-335 II.24.2.6): low bits mark wide heaps;
+        capturingLogger.LogDebug("<<< Exiting heapFlags()")
         // EnC deltas additionally set 0x20|0x80, mirroring Roslyn MetadataSizes for EmitDifference.
         let baseFlags =
+            capturingLogger.LogDebug(">>> Entering baseFlags()")
             (if indexSizes.StringsBig then 0x01 else 0)
             ||| (if indexSizes.GuidsBig then 0x02 else 0)
+            capturingLogger.LogDebug("<<< Exiting baseFlags()")
             ||| (if indexSizes.BlobsBig then 0x04 else 0)
 
         let encFlags = if sizes.IsEncDelta then (0x20 ||| 0x80) else 0
@@ -398,31 +438,43 @@ type private StreamDescriptor =
 let private versionString = "v4.0.30319"
 
 let private encodeName (writer: BinaryWriter) (name: string) =
+    capturingLogger.LogDebug(">>> Entering encodeName(writer={Writer})", writer)
     let bytes = Text.Encoding.UTF8.GetBytes(name)
     writer.Write(bytes)
+    capturingLogger.LogDebug("encodeName(writer={Writer}): bytes → {Bytes}", writer, bytes)
     writer.Write(byte 0)
 
+    capturingLogger.LogDebug("<<< Exiting encodeName(writer={Writer})", writer)
     while writer.BaseStream.Position % 4L <> 0L do
         writer.Write(byte 0)
 
 let private streamHeaderSize (name: string) =
+    capturingLogger.LogDebug(">>> Entering streamHeaderSize(name={Name})", name)
     let nameLength = Text.Encoding.UTF8.GetByteCount(name) + 1
+    capturingLogger.LogDebug("<<< Exiting streamHeaderSize(name={Name})", name)
+    capturingLogger.LogDebug("streamHeaderSize(name={Name}): nameLength → {NameLength}", name, nameLength)
     8 + align4 nameLength
 
 let serializeMetadataRoot (input: DeltaTableSerializerInput) (heaps: DeltaHeapStreams) (tableStream: DeltaTableStream) : byte[] =
+    capturingLogger.LogDebug(">>> Entering serializeMetadataRoot(input={Input})", input)
     let includeJtd = input.MetadataSizes.IsEncDelta
+    capturingLogger.LogDebug("<<< Exiting serializeMetadataRoot(input={Input})", input)
 
     let baseStreams =
+        capturingLogger.LogDebug(">>> Entering baseStreams()")
         [
             "#-", tableStream.PaddedSize, tableStream.Bytes
             "#Strings", heaps.StringsLength, heaps.Strings
             "#US", heaps.UserStringsLength, heaps.UserStrings
             "#GUID", heaps.GuidsLength, heaps.Guids
+            capturingLogger.LogDebug("<<< Exiting baseStreams()")
             "#Blob", heaps.BlobsLength, heaps.Blobs
         ]
 
     let streams =
+        capturingLogger.LogDebug(">>> Entering streams()")
         if includeJtd then
+            capturingLogger.LogDebug("<<< Exiting streams()")
             baseStreams @ [ "#JTD", 0, Array.empty ]
         else
             baseStreams
@@ -434,6 +486,7 @@ let serializeMetadataRoot (input: DeltaTableSerializerInput) (heaps: DeltaHeapSt
     let headerBaseSize = 4 + 2 + 2 + 4 + 4 + versionLength + 2 + 2
 
     let streamsHeaderSize =
+        capturingLogger.LogDebug(">>> Entering streamsHeaderSize()")
         streams |> List.sumBy (fun (name, _, _) -> streamHeaderSize name)
 
     let headerSize = headerBaseSize + streamsHeaderSize
@@ -441,6 +494,7 @@ let serializeMetadataRoot (input: DeltaTableSerializerInput) (heaps: DeltaHeapSt
     let mutable offset = headerSize
 
     let descriptors =
+        capturingLogger.LogDebug(">>> Entering descriptors()")
         streams
         |> List.map (fun (name, size, bytes) ->
             let descriptor =

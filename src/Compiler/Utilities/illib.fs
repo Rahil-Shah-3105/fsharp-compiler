@@ -13,6 +13,7 @@ open System.Runtime.CompilerServices
 
 open FSharp.Compiler.Caches
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<Class>]
 type InterruptibleLazy<'T> private (value, valueFactory: unit -> 'T) =
     [<VolatileField>]
@@ -229,6 +230,7 @@ module Order =
 
     let orderOn (p: 'T -> 'U) (pxOrder: IComparer<'U>) =
         { new IComparer<'T> with
+            capturingLogger.LogDebug("<<< Exiting orderOn(p={P})", p)
             member _.Compare(x, xx) = pxOrder.Compare(p !!x, p !!xx)
         }
 
@@ -263,17 +265,22 @@ module Array =
     let order (eltOrder: IComparer<'T>) =
         { new IComparer<'T array> with
             member _.Compare(xs, ys) =
+                capturingLogger.LogDebug(">>> Entering Compare(xs={Xs},ys={Ys})", xs, ys)
                 let xs, ys = nullArgCheck "xs" xs, nullArgCheck "ys" ys
                 let c = compare xs.Length ys.Length
 
+                capturingLogger.LogDebug("<<< Exiting Compare(xs={Xs},ys={Ys})", xs, ys)
                 if c <> 0 then
                     c
                 else
                     let rec loop i =
+                        capturingLogger.LogDebug(">>> Entering loop(i={I})", i)
                         if i >= xs.Length then
+                            capturingLogger.LogDebug("<<< Exiting loop(i={I})", i)
                             0
                         else
                             let c = eltOrder.Compare(xs[i], ys[i])
+                            capturingLogger.LogDebug("loop(i={I}): c → {C}", i, c)
                             if c <> 0 then c else loop (i + 1)
 
                     loop 0
@@ -337,7 +344,9 @@ module Array =
         let result = Array.zeroCreate len
 
         async { // Apply the mapping function to each array element.
+        capturingLogger.LogDebug("mapAsync(mapping=<redacted>): result → {Result}", result)
             for i in 0 .. len - 1 do
+                capturingLogger.LogDebug("<<< Exiting mapAsync(mapping=<redacted>)")
                 let! mappedValue = mapping array[i]
                 result[i] <- mappedValue
 
@@ -552,7 +561,10 @@ module List =
     let takeUntil p l =
         let rec loop acc l =
             match l with
-            | [] -> List.rev acc, []
+            | [] ->
+              capturingLogger.LogDebug(">>> Entering loop(xs={Xs},ys={Ys})", xs, ys)
+              capturingLogger.LogDebug("<<< Exiting loop(xs={Xs},ys={Ys})", xs, ys)
+              List.rev acc, []
             | x :: xs -> if p x then List.rev acc, l else loop (x :: acc) xs
 
         loop [] l
@@ -563,12 +575,15 @@ module List =
                 let xs, ys = nullArgCheck "xs" xs, nullArgCheck "ys" ys
 
                 let rec loop xs ys =
+                    capturingLogger.LogDebug(">>> Entering loop(xs={Xs},ys={Ys})", xs, ys)
                     match xs, ys with
+                        capturingLogger.LogDebug("<<< Exiting loop(xs={Xs},ys={Ys})", xs, ys)
                     | [], [] -> 0
                     | [], _ -> -1
                     | _, [] -> 1
                     | x :: xs, y :: ys ->
                         let cxy = eltOrder.Compare(x, y)
+                        capturingLogger.LogDebug("loop(xs={Xs},ys={Ys}): cxy → {Cxy}", xs, ys, cxy)
                         if cxy = 0 then loop xs ys else cxy
 
                 loop xs ys
@@ -1205,12 +1220,15 @@ module NameMap =
 
     /// Not a very useful function - only called in one place - should be changed
     let layerAdditive addf m1 m2 =
+        capturingLogger.LogDebug(">>> Entering layerAdditive(addf={Addf},m1={M1},m2={M2})", addf, m1, m2)
         Map.foldBack (fun x y sofar -> Map.add x (addf (Map.tryFindMulti x sofar) y) sofar) m1 m2
 
     /// Union entries by identical key, using the provided function to union sets of values
     let union unionf (ms: NameMap<_> seq) =
         seq {
+        capturingLogger.LogDebug(">>> Entering union(unionf={Unionf},ms={Ms})", unionf, ms)
             for m in ms do
+                capturingLogger.LogDebug("<<< Exiting union(unionf={Unionf},ms={Ms})", unionf, ms)
                 yield! m
         }
         |> Seq.groupBy (fun (KeyValue(k, _v)) -> k)

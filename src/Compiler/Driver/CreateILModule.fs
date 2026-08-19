@@ -26,12 +26,15 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TcGlobals
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Helpers for finding attributes
 module AttributeHelpers =
 
     /// Try to find an attribute that takes a string argument
     let TryFindStringAttribute (g: TcGlobals) attrib attribs =
+        capturingLogger.LogDebug(">>> Entering TryFindStringAttribute(g={G})", g)
         match g.TryFindSysAttrib attrib with
+            capturingLogger.LogDebug("<<< Exiting TryFindStringAttribute(g={G})", g)
         | None -> None
         | Some attribRef ->
             match TryFindFSharpAttribute g attribRef attribs with
@@ -39,7 +42,9 @@ module AttributeHelpers =
             | _ -> None
 
     let TryFindIntAttribute (g: TcGlobals) attrib attribs =
+        capturingLogger.LogDebug(">>> Entering TryFindIntAttribute(g={G})", g)
         match g.TryFindSysAttrib attrib with
+            capturingLogger.LogDebug("<<< Exiting TryFindIntAttribute(g={G})", g)
         | None -> None
         | Some attribRef ->
             match TryFindFSharpAttribute g attribRef attribs with
@@ -47,7 +52,9 @@ module AttributeHelpers =
             | _ -> None
 
     let TryFindBoolAttribute (g: TcGlobals) attrib attribs =
+        capturingLogger.LogDebug(">>> Entering TryFindBoolAttribute(g={G})", g)
         match g.TryFindSysAttrib attrib with
+            capturingLogger.LogDebug("<<< Exiting TryFindBoolAttribute(g={G})", g)
         | None -> None
         | Some attribRef ->
             match TryFindFSharpAttribute g attribRef attribs with
@@ -70,22 +77,29 @@ type StrongNameSigningInfo =
     | StrongNameSigningInfo of delaysign: bool * publicsign: bool * signer: byte array option * container: string option
 
 let GetStrongNameSigningInfo (delaysign, publicsign, signer, container) =
+    capturingLogger.LogDebug(">>> Entering GetStrongNameSigningInfo(delaysign={Delaysign},publicsign={Publicsign},signer={Signer},container={Container})", delaysign, publicsign, signer, container)
     StrongNameSigningInfo(delaysign, publicsign, signer, container)
 
 /// Validate the attributes and configuration settings used to perform strong-name signing
 let ValidateKeySigningAttributes (tcConfig: TcConfig, tcGlobals, topAttrs) =
+    capturingLogger.LogDebug(">>> Entering ValidateKeySigningAttributes(tcConfig={TcConfig},tcGlobals={TcGlobals},topAttrs={TopAttrs})", tcConfig, tcGlobals, topAttrs)
     let delaySignAttrib =
+        capturingLogger.LogDebug(">>> Entering delaySignAttrib()")
         AttributeHelpers.TryFindBoolAttribute tcGlobals "System.Reflection.AssemblyDelaySignAttribute" topAttrs.assemblyAttrs
 
     let signerAttrib =
+        capturingLogger.LogDebug(">>> Entering signerAttrib()")
         AttributeHelpers.TryFindStringAttribute tcGlobals "System.Reflection.AssemblyKeyFileAttribute" topAttrs.assemblyAttrs
 
     let containerAttrib =
+        capturingLogger.LogDebug(">>> Entering containerAttrib()")
         AttributeHelpers.TryFindStringAttribute tcGlobals "System.Reflection.AssemblyKeyNameAttribute" topAttrs.assemblyAttrs
 
     // if delaySign is set via an attribute, validate that it wasn't set via an option
     let delaysign =
+        capturingLogger.LogDebug(">>> Entering delaysign()")
         match delaySignAttrib with
+            capturingLogger.LogDebug("<<< Exiting delaysign()")
         | Some delaysign ->
             if tcConfig.delaysign then
                 warning (Error(FSComp.SR.fscDelaySignWarning (), rangeCmdArgs))
@@ -96,8 +110,11 @@ let ValidateKeySigningAttributes (tcConfig: TcConfig, tcGlobals, topAttrs) =
 
     // if signer is set via an attribute, validate that it wasn't set via an option
     let signer =
+        capturingLogger.LogDebug(">>> Entering signer()")
         let signerFile =
+            capturingLogger.LogDebug(">>> Entering signerFile()")
             match signerAttrib with
+                capturingLogger.LogDebug("<<< Exiting signerFile()")
             | Some signer ->
                 if tcConfig.signer.IsSome && tcConfig.signer <> Some signer then
                     warning (Error(FSComp.SR.fscKeyFileWarning (), rangeCmdArgs))
@@ -119,7 +136,9 @@ let ValidateKeySigningAttributes (tcConfig: TcConfig, tcGlobals, topAttrs) =
     // if keyfile was set, use that instead (silently)
     // REVIEW: This is C# behavior, but it seems kind of sketchy that we fail silently
     let container =
+        capturingLogger.LogDebug(">>> Entering container()")
         match containerAttrib with
+            capturingLogger.LogDebug("<<< Exiting container()")
         | Some container ->
             if not FSharpEnvironment.isRunningOnCoreClr then
                 warning (Error(FSComp.SR.containerDeprecated (), rangeCmdArgs))
@@ -135,8 +154,10 @@ let ValidateKeySigningAttributes (tcConfig: TcConfig, tcGlobals, topAttrs) =
 
 /// Get the object used to perform strong-name signing
 let GetStrongNameSigner signingInfo =
+    capturingLogger.LogDebug(">>> Entering GetStrongNameSigner(signingInfo={SigningInfo})", signingInfo)
     let (StrongNameSigningInfo(delaysign, publicsign, signer, container)) = signingInfo
     // REVIEW: favor the container over the key file - C# appears to do this
+    capturingLogger.LogDebug("<<< Exiting GetStrongNameSigner(signingInfo={SigningInfo})", signingInfo)
     match container with
     | Some container -> Some(ILStrongNameSigner.OpenKeyContainer container)
     | None ->
@@ -155,7 +176,9 @@ let GetStrongNameSigner signingInfo =
 module MainModuleBuilder =
 
     let injectedCompatTypes =
+        capturingLogger.LogDebug(">>> Entering injectedCompatTypes()")
         set
+        capturingLogger.LogDebug("<<< Exiting injectedCompatTypes()")
             [
                 "System.Tuple`1"
                 "System.Tuple`2"
@@ -172,7 +195,9 @@ module MainModuleBuilder =
             ]
 
     let typesForwardedToMscorlib =
+        capturingLogger.LogDebug(">>> Entering typesForwardedToMscorlib()")
         set
+        capturingLogger.LogDebug("<<< Exiting typesForwardedToMscorlib()")
             [
                 "System.AggregateException"
                 "System.Threading.CancellationTokenRegistration"

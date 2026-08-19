@@ -3,6 +3,7 @@ namespace FSharp.Compiler
 open System
 open System.Threading
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 // This code provides two methods for handling cancellation in synchronous code:
 // 1. Explicitly, by calling Cancellable.CheckAndThrow().
 // 2. Implicitly, by wrapping the code in a cancellable computation.
@@ -70,37 +71,48 @@ type Cancellable<'T> = Cancellable of (CancellationToken -> ValueOrCancelled<'T>
 module Cancellable =
 
     let inline run (ct: CancellationToken) (Cancellable oper) =
+        capturingLogger.LogDebug(">>> Entering inline(run={Run},ct={Ct},Cancellable={Cancellable})", run, ct, Cancellable)
         if ct.IsCancellationRequested then
+            capturingLogger.LogDebug("<<< Exiting inline(run={Run},ct={Ct},Cancellable={Cancellable})", run, ct, Cancellable)
             ValueOrCancelled.Cancelled(OperationCanceledException ct)
         else
             try
                 oper ct
             with
-            | :? OperationCanceledException as e when ct.IsCancellationRequested -> ValueOrCancelled.Cancelled e
+            | :? OperationCanceledException as e when ct.IsCancellationRequested ->
+              capturingLogger.LogError("Exception in inline(run={Run},ct={Ct},Cancellable={Cancellable}): {Arg3}", run, ct, Cancellable, e.Message)
+              capturingLogger.LogError("Exception in inline(run={Run},ct={Ct},Cancellable={Cancellable}): {Arg3}", run, ct, Cancellable, ValueNone.Message)
+              ValueOrCancelled.Cancelled e
             | :? OperationCanceledException as e -> InvalidOperationException("Wrong cancellation token", e) |> raise
 
     let fold f acc seq =
+        capturingLogger.LogDebug(">>> Entering fold(f={F},acc={Acc},seq={Seq})", f, acc, seq)
         Cancellable(fun ct ->
             let mutable acc = ValueOrCancelled.Value acc
 
             for x in seq do
                 match acc with
                 | ValueOrCancelled.Value accv -> acc <- run ct (f accv x)
+                capturingLogger.LogDebug("<<< Exiting fold(f={F},acc={Acc},seq={Seq})", f, acc, seq)
                 | ValueOrCancelled.Cancelled _ -> ()
 
             acc)
 
     let runWithoutCancellation comp =
+        capturingLogger.LogDebug(">>> Entering runWithoutCancellation(comp={Comp})", comp)
         use _ = Cancellable.UsingToken CancellationToken.None
         let res = run CancellationToken.None comp
 
+        capturingLogger.LogDebug("<<< Exiting runWithoutCancellation(comp={Comp})", comp)
         match res with
         | ValueOrCancelled.Cancelled _ -> failwith "unexpected cancellation"
         | ValueOrCancelled.Value r -> r
 
     let toAsync c =
         async {
+        capturingLogger.LogDebug(">>> Entering toAsync(c={C})", c)
             use! _holder = Cancellable.UseToken()
+            capturingLogger.LogDebug("<<< Exiting toAsync(c={C})", c)
 
             let! ct = Async.CancellationToken
 

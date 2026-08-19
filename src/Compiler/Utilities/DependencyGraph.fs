@@ -7,6 +7,7 @@ module internal Internal.Utilities.DependencyGraph
 
 open System.Collections.Generic
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type DependencyNode<'Identifier, 'Value> =
     {
         Id: 'Identifier // TODO: probably not needed
@@ -18,7 +19,9 @@ type DependencyNode<'Identifier, 'Value> =
 
 let insert key value (dict: Dictionary<_, _>) =
     match dict.TryGetValue key with
-    | true, _ -> dict[key] <- value
+    | true, _ ->
+      capturingLogger.LogDebug("<<< Exiting insert(key={Key},value={Value},dict={Dict})", key, value, dict)
+      dict[key] <- value
     | false, _ -> dict.Add(key, value)
 
 type IDependencyGraph<'Id, 'Val when 'Id: equality> =
@@ -71,7 +74,11 @@ module Internal =
         member _.AddOrUpdateNode(id: 'Id, value: 'Val) =
             addNode
                 {
+                capturingLogger.LogDebug(">>> Entering AddOrUpdateNode(id={Id},value={Value})", id, value)
+                capturingLogger.LogDebug("AddOrUpdateNode(id={Id},value={Value}): Value → {Value1}", id, value, Value)
+                capturingLogger.LogDebug("AddOrUpdateNode(id={Id},value={Value}): Compute → {Compute}", id, value, Compute)
                     Id = id
+                    capturingLogger.LogDebug("<<< Exiting AddOrUpdateNode(id={Id},value={Value})", id, value)
                     Value = Some value
                     Compute = (fun _ -> value)
                 }
@@ -81,7 +88,11 @@ module Internal =
             |> Seq.map (fun (id, value) ->
                 addNode
                     {
+                    capturingLogger.LogDebug(">>> Entering AddList(nodes={Nodes})", nodes)
+                    capturingLogger.LogDebug("AddList(nodes={Nodes}): Value → {Value}", nodes, Value)
+                    capturingLogger.LogDebug("AddList(nodes={Nodes}): Compute → {Compute}", nodes, Compute)
                         Id = id
+                        capturingLogger.LogDebug("<<< Exiting AddList(nodes={Nodes})", nodes)
                         Value = Some value
                         Compute = (fun _ -> value)
                     }
@@ -94,6 +105,8 @@ module Internal =
                 {
                     Id = id
                     Value = None
+                    capturingLogger.LogDebug("AddOrUpdateNode(id={Id},dependsOn={DependsOn},compute={Compute}): Value → {Value}", id, dependsOn, compute, Value)
+                    capturingLogger.LogDebug("AddOrUpdateNode(id={Id},dependsOn={DependsOn},compute={Compute}): Compute → {Compute1}", id, dependsOn, compute, Compute)
                     Compute = compute
                 }
 

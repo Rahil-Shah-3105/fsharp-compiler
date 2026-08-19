@@ -9,6 +9,7 @@ Imports System.Windows.Forms.Design
 Imports System.ComponentModel
 Imports System.ComponentModel.Design
 Imports System.Runtime.InteropServices
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
@@ -20,6 +21,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     '**************************************************************************
     ' This class is converted from <DD>\wizard\vsdesigner\designer\microsoft\vsdesigner\VSDMessageBox.cs.
     Friend Class DesignerMessageBox
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Const MaxErrorMessageLength As Integer = 600
 
@@ -38,6 +40,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
                 Optional ByVal DefaultButton As MessageBoxDefaultButton = MessageBoxDefaultButton.Button1, _
                 Optional ByVal HelpLink As String = Nothing _
         ) As DialogResult
+			_logger.LogDebug("<<< Exiting Show(ServiceProvider={ServiceProvider},Message={Message},ex={Ex},_={_},HelpLink={HelpLink})", ServiceProvider, Message, ex, _, HelpLink)
             Return Show(DirectCast(RootDesigner, IServiceProvider), Message, Caption, Buttons, Icon, DefaultButton, HelpLink)
         End Function 'Show
 
@@ -53,6 +56,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         Friend Shared Sub Show(ByVal ServiceProvider As IServiceProvider, ByVal ex As Exception, _
                 ByVal Caption As String, Optional ByVal HelpLink As String = Nothing)
             Show(ServiceProvider, Nothing, ex, Caption, HelpLink)
+			_logger.LogDebug(">>> Entering Show(ServiceProvider={ServiceProvider},Message={Message},ex={Ex},_={_},HelpLink={HelpLink})", ServiceProvider, Message, ex, _, HelpLink)
         End Sub
 
 

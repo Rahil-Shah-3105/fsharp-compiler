@@ -7,6 +7,7 @@ open System.Windows.Controls
 open Microsoft.VisualStudio.Shell
 open Microsoft.VisualStudio.ComponentModelHost
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module internal OptionsUIHelpers =
     open System
 
@@ -21,9 +22,12 @@ module internal OptionsUIHelpers =
         let view = lazy this.CreateView()
 
         let optionService =
+            _logBlock.LogDebug(">>> Entering optionService()")
             // lazy, so GetService is called from UI thread
+            _logBlock.LogDebug("<<< Exiting optionService()")
             lazy
                 let scm = this.Site.GetService(typeof<SComponentModel>) :?> IComponentModel
+                _logBlock.LogDebug("optionService(): scm → {Scm}", scm)
                 scm.GetService<SettingsStore.ISettingsStore>()
 
         abstract CreateView: unit -> FrameworkElement
@@ -59,11 +63,15 @@ module internal OptionsUIHelpers =
             needsLoadOnNextActivate <- true
 
         member this.GetService<'T when 'T: not struct>() =
+            _logBlock.LogDebug(">>> Entering GetService(when={When},not={Not})", when, not)
             let scm = this.Site.GetService(typeof<SComponentModel>) :?> IComponentModel
+            _logBlock.LogDebug("<<< Exiting GetService(when={When},not={Not})", when, not)
+            _logBlock.LogDebug("GetService(when={When},not={Not}): scm → {Scm}", when, not, scm)
             scm.GetService<'T>()
 
     //data binding helpers
     let radioButtonConverter =
+        _logBlock.LogDebug(">>> Entering radioButtonConverter()")
         { new IValueConverter with
             member _.Convert(value, _, parameter, _) = upcast value.Equals(parameter)
 
@@ -72,16 +80,20 @@ module internal OptionsUIHelpers =
         }
 
     let bindRadioButton (radioButton: RadioButton) path value =
+        _logBlock.LogDebug(">>> Entering bindRadioButton(radioButton={RadioButton})", radioButton)
         let binding =
             Binding(path, Converter = radioButtonConverter, ConverterParameter = value)
 
         radioButton.SetBinding(RadioButton.IsCheckedProperty, binding) |> ignore
 
     let bindCheckBox (checkBox: CheckBox) (path: string) =
+        _logBlock.LogDebug(">>> Entering bindCheckBox(checkBox={CheckBox})", checkBox)
         checkBox.SetBinding(CheckBox.IsCheckedProperty, path) |> ignore
 
     let bindDescriptionWidthTextBox (tb: TextBox) path =
+        _logBlock.LogDebug(">>> Entering bindDescriptionWidthTextBox(tb={Tb})", tb)
         let intOptionConverter =
+            _logBlock.LogDebug(">>> Entering intOptionConverter()")
             { new IValueConverter with
                 member _.Convert(value, _, _, _) =
                     try
@@ -100,6 +112,7 @@ module internal OptionsUIHelpers =
             }
 
         let binding =
+            _logBlock.LogDebug(">>> Entering binding()")
             Binding(path, Converter = intOptionConverter, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged)
 
         binding.ValidationRules.Add(

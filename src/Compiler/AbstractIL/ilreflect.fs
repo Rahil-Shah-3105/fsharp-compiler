@@ -19,11 +19,14 @@ open FSharp.Compiler.IO
 open FSharp.Compiler.Text.Range
 open FSharp.Core.Printf
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let codeLabelOrder = ComparisonIdentity.Structural<ILCodeLabel>
 
 let richTextOfILTypeRef (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering richTextOfILTypeRef(tref={Tref})", tref)
     tref.Enclosing @ [ tref.Name ]
     |> List.map RichText.ofQualifiedTypeName
+    capturingLogger.LogDebug("<<< Exiting richTextOfILTypeRef(tref={Tref})", tref)
     |> RichText.concatWith (RichText.mkPunctuation "+")
 
 // Convert the output of convCustomAttr
@@ -38,7 +41,9 @@ let logRefEmitCalls = false
 type AssemblyBuilder with
 
     member this.DefineDynamicModuleAndLog(assemblyName) =
+        capturingLogger.LogDebug(">>> Entering DefineDynamicModuleAndLog(assemblyName={AssemblyName})", assemblyName)
         let modB = this.DefineDynamicModule assemblyName
+        capturingLogger.LogDebug("<<< Exiting DefineDynamicModuleAndLog(assemblyName={AssemblyName})", assemblyName)
         modB
 
     member this.SetCustomAttributeAndLog(cinfo, bytes) =
@@ -48,7 +53,9 @@ type AssemblyBuilder with
         wrapCustomAttr this.SetCustomAttribute (cinfo, bytes)
 
     member asmB.SetCustomAttributeAndLog cab =
+        capturingLogger.LogDebug(">>> Entering SetCustomAttributeAndLog(cab={Cab})", cab)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting SetCustomAttributeAndLog(cab={Cab})", cab)
             printfn "assemblyBuilder%d.SetCustomAttribute(%A)" (abs <| hash asmB) cab
 
         asmB.SetCustomAttribute cab
@@ -56,26 +63,33 @@ type AssemblyBuilder with
 type ModuleBuilder with
 
     member modB.GetArrayMethodAndLog(arrayTy, nm, flags, retTy, argTys) =
+        capturingLogger.LogDebug(">>> Entering GetArrayMethodAndLog(arrayTy={ArrayTy},nm={Nm},flags={Flags},retTy={RetTy},argTys={ArgTys})", arrayTy, nm, flags, retTy, argTys)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting GetArrayMethodAndLog(arrayTy={ArrayTy},nm={Nm},flags={Flags},retTy={RetTy},argTys={ArgTys})", arrayTy, nm, flags, retTy, argTys)
             printfn "moduleBuilder%d.GetArrayMethod(%A, %A, %A, %A, %A)" (abs <| hash modB) arrayTy nm flags retTy argTys
 
         modB.GetArrayMethod(arrayTy, nm, flags, retTy, argTys)
 
     member modB.GetTypeAndLog(nameInModule, flag1, flag2) =
+        capturingLogger.LogDebug(">>> Entering GetTypeAndLog(nameInModule={NameInModule},flag1={Flag1},flag2={Flag2})", nameInModule, flag1, flag2)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting GetTypeAndLog(nameInModule={NameInModule},flag1={Flag1},flag2={Flag2})", nameInModule, flag1, flag2)
             printfn "moduleBuilder%d.GetType(%A, %A, %A) |> ignore" (abs <| hash modB) nameInModule flag1 flag2
 
         modB.GetType(nameInModule, flag1, flag2)
 
     member modB.DefineTypeAndLog(name, attrs) =
+        capturingLogger.LogDebug(">>> Entering DefineTypeAndLog(name={Name},attrs={Attrs})", name, attrs)
         let typB = modB.DefineType(name, attrs)
 
+        capturingLogger.LogDebug("DefineTypeAndLog(name={Name},attrs={Attrs}): typB → {TypB}", name, attrs, typB)
         if logRefEmitCalls then
             printfn
                 "let typeBuilder%d = moduleBuilder%d.DefineType(%A, enum %d)"
                 (abs <| hash typB)
                 (abs <| hash modB)
                 name
+                capturingLogger.LogDebug("<<< Exiting DefineTypeAndLog(name={Name},attrs={Attrs})", name, attrs)
                 (LanguagePrimitives.EnumToValue attrs)
 
         typB
@@ -89,21 +103,28 @@ type ModuleBuilder with
 type ConstructorBuilder with
 
     member consB.SetImplementationFlagsAndLog attrs =
+        capturingLogger.LogDebug(">>> Entering SetImplementationFlagsAndLog(attrs={Attrs})", attrs)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting SetImplementationFlagsAndLog(attrs={Attrs})", attrs)
             printfn "constructorBuilder%d.SetImplementationFlags(enum %d)" (abs <| hash consB) (LanguagePrimitives.EnumToValue attrs)
 
         consB.SetImplementationFlags attrs
 
     member consB.DefineParameterAndLog(n, attr, nm) =
+        capturingLogger.LogDebug(">>> Entering DefineParameterAndLog(n={N},attr={Attr},nm={Nm})", n, attr, nm)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting DefineParameterAndLog(n={N},attr={Attr},nm={Nm})", n, attr, nm)
             printfn "constructorBuilder%d.DefineParameter(%d, enum %d, %A)" (abs <| hash consB) n (LanguagePrimitives.EnumToValue attr) nm
 
         consB.DefineParameter(n, attr, nm)
 
     member consB.GetILGeneratorAndLog() =
+        capturingLogger.LogDebug(">>> Entering GetILGeneratorAndLog()")
         let ilG = consB.GetILGenerator()
 
+        capturingLogger.LogDebug("GetILGeneratorAndLog(): ilG → {IlG}", ilG)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting GetILGeneratorAndLog()")
             printfn "let ilg%d = constructorBuilder%d.GetILGenerator()" (abs <| hash ilG) (abs <| hash consB)
 
         ilG
@@ -144,7 +165,9 @@ type MethodBuilder with
         methB.DefineParameter(n, attr, nm)
 
     member methB.DefineGenericParametersAndLog gps =
+        capturingLogger.LogDebug(">>> Entering DefineGenericParametersAndLog(gps={Gps})", gps)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting DefineGenericParametersAndLog(gps={Gps})", gps)
             printfn "let gps%d = methodBuilder%d.DefineGenericParameters(%A)" (abs <| hash methB) (abs <| hash methB) gps
 
         methB.DefineGenericParameters gps
@@ -166,7 +189,9 @@ type MethodBuilder with
 type TypeBuilder with
 
     member typB.CreateTypeAndLog() =
+        capturingLogger.LogDebug(">>> Entering CreateTypeAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting CreateTypeAndLog()")
             printfn "typeBuilder%d.CreateType()" (abs <| hash typB)
 
         //Buggy annotation in ns20, will not be fixed.
@@ -177,21 +202,26 @@ type TypeBuilder with
 #endif
 
     member typB.DefineNestedTypeAndLog(name, attrs) =
+        capturingLogger.LogDebug(">>> Entering DefineNestedTypeAndLog(name={Name},attrs={Attrs})", name, attrs)
         let res = typB.DefineNestedType(name, attrs)
 
+        capturingLogger.LogDebug("DefineNestedTypeAndLog(name={Name},attrs={Attrs}): res → {Res}", name, attrs, res)
         if logRefEmitCalls then
             printfn
                 "let typeBuilder%d = typeBuilder%d.DefineNestedType(\"%s\", enum %d)"
                 (abs <| hash res)
                 (abs <| hash typB)
                 name
+                capturingLogger.LogDebug("<<< Exiting DefineNestedTypeAndLog(name={Name},attrs={Attrs})", name, attrs)
                 (LanguagePrimitives.EnumToValue attrs)
 
         res
 
     member typB.DefineMethodAndLog(name, attrs, cconv) =
+        capturingLogger.LogDebug(">>> Entering DefineMethodAndLog(name={Name},attrs={Attrs},cconv={Cconv})", name, attrs, cconv)
         let methB = typB.DefineMethod(name, attrs, cconv)
 
+        capturingLogger.LogDebug("DefineMethodAndLog(name={Name},attrs={Attrs},cconv={Cconv}): methB → {MethB}", name, attrs, cconv, methB)
         if logRefEmitCalls then
             printfn
                 "let methodBuilder%d = typeBuilder%d.DefineMethod(\"%s\", enum %d, enum %d)"
@@ -199,6 +229,7 @@ type TypeBuilder with
                 (abs <| hash typB)
                 name
                 (LanguagePrimitives.EnumToValue attrs)
+                capturingLogger.LogDebug("<<< Exiting DefineMethodAndLog(name={Name},attrs={Attrs},cconv={Cconv})", name, attrs, cconv)
                 (LanguagePrimitives.EnumToValue cconv)
 
         methB
@@ -210,8 +241,10 @@ type TypeBuilder with
         typB.DefineGenericParameters gps
 
     member typB.DefineConstructorAndLog(attrs, cconv, params_) =
+        capturingLogger.LogDebug(">>> Entering DefineConstructorAndLog(attrs={Attrs},cconv={Cconv},params_={Params_})", attrs, cconv, params_)
         let consB = typB.DefineConstructor(attrs, cconv, params_)
 
+        capturingLogger.LogDebug("DefineConstructorAndLog(attrs={Attrs},cconv={Cconv},params_={Params_}): consB → {ConsB}", attrs, cconv, params_, consB)
         if logRefEmitCalls then
             printfn
                 "let constructorBuilder%d = typeBuilder%d.DefineConstructor(enum %d, CallingConventions.%A, %A)"
@@ -219,13 +252,16 @@ type TypeBuilder with
                 (abs <| hash typB)
                 (LanguagePrimitives.EnumToValue attrs)
                 cconv
+                capturingLogger.LogDebug("<<< Exiting DefineConstructorAndLog(attrs={Attrs},cconv={Cconv},params_={Params_})", attrs, cconv, params_)
                 params_
 
         consB
 
     member typB.DefineFieldAndLog(nm, ty: Type, attrs) =
+        capturingLogger.LogDebug(">>> Entering DefineFieldAndLog(nm={Nm},ty={Ty},attrs={Attrs})", nm, ty, attrs)
         let fieldB = typB.DefineField(nm, ty, attrs)
 
+        capturingLogger.LogDebug("DefineFieldAndLog(nm={Nm},ty={Ty},attrs={Attrs}): fieldB → {FieldB}", nm, ty, attrs, fieldB)
         if logRefEmitCalls then
             printfn
                 "let fieldBuilder%d = typeBuilder%d.DefineField(\"%s\", typeof<%s>, enum %d)"
@@ -233,11 +269,13 @@ type TypeBuilder with
                 (abs <| hash typB)
                 nm
                 ty.FullName
+                capturingLogger.LogDebug("<<< Exiting DefineFieldAndLog(nm={Nm},ty={Ty},attrs={Attrs})", nm, ty, attrs)
                 (LanguagePrimitives.EnumToValue attrs)
 
         fieldB
 
     member typB.DefinePropertyAndLog(nm, attrs, ty: Type, args) =
+        capturingLogger.LogDebug(">>> Entering DefinePropertyAndLog(nm={Nm},attrs={Attrs},ty={Ty},args={Args})", nm, attrs, ty, args)
         if logRefEmitCalls then
             printfn
                 "typeBuilder%d.DefineProperty(\"%A\", enum %d, typeof<%s>, %A)"
@@ -245,38 +283,50 @@ type TypeBuilder with
                 nm
                 (LanguagePrimitives.EnumToValue attrs)
                 ty.FullName
+                capturingLogger.LogDebug("<<< Exiting DefinePropertyAndLog(nm={Nm},attrs={Attrs},ty={Ty},args={Args})", nm, attrs, ty, args)
                 args
 
         typB.DefineProperty(nm, attrs, ty, args)
 
     member typB.DefineEventAndLog(nm, attrs, ty: Type) =
+        capturingLogger.LogDebug(">>> Entering DefineEventAndLog(nm={Nm},attrs={Attrs},ty={Ty})", nm, attrs, ty)
         if logRefEmitCalls then
             printfn
                 "typeBuilder%d.DefineEvent(\"%A\", enum %d, typeof<%A>)"
                 (abs <| hash typB)
                 nm
                 (LanguagePrimitives.EnumToValue attrs)
+                capturingLogger.LogDebug("<<< Exiting DefineEventAndLog(nm={Nm},attrs={Attrs},ty={Ty})", nm, attrs, ty)
                 ty.FullName
 
         typB.DefineEvent(nm, attrs, ty)
 
     member typB.SetParentAndLog(ty: Type) =
+        capturingLogger.LogDebug(">>> Entering SetParentAndLog(ty={Ty})", ty)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting SetParentAndLog(ty={Ty})", ty)
             printfn "typeBuilder%d.SetParent(typeof<%s>)" (abs <| hash typB) ty.FullName
 
         typB.SetParent ty
 
     member typB.AddInterfaceImplementationAndLog ty =
+        capturingLogger.LogDebug(">>> Entering AddInterfaceImplementationAndLog(ty={Ty})", ty)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting AddInterfaceImplementationAndLog(ty={Ty})", ty)
             printfn "typeBuilder%d.AddInterfaceImplementation(%A)" (abs <| hash typB) ty
 
         typB.AddInterfaceImplementation ty
 
     member typB.InvokeMemberAndLog(nm, _flags, args) =
+        capturingLogger.LogDebug(">>> Entering InvokeMemberAndLog(nm={Nm},_flags={_flags},args={Args})", nm, _flags, args)
         let t = typB.CreateTypeAndLog()
+        capturingLogger.LogDebug("<<< Exiting InvokeMemberAndLog(nm={Nm},_flags={_flags},args={Args})", nm, _flags, args)
+        capturingLogger.LogDebug("InvokeMemberAndLog(nm={Nm},_flags={_flags},args={Args}): t → {T}", nm, _flags, args, t)
 
         let m =
+            capturingLogger.LogDebug(">>> Entering m()")
             if not (isNull (box t)) then
+                capturingLogger.LogDebug("<<< Exiting m()")
                 t.GetMethod(nm, (args |> Seq.map (fun x -> x.GetType()) |> Seq.toArray))
             else
                 null
@@ -294,70 +344,93 @@ type TypeBuilder with
 type OpCode with
 
     member opcode.RefEmitName =
+        capturingLogger.LogDebug(">>> Entering RefEmitName()")
         match opcode.Name with
+            capturingLogger.LogDebug("<<< Exiting RefEmitName()")
         | null -> ""
         | name -> (string (Char.ToUpper(name[0])) + name[1..]).Replace(".", "_").Replace("_i4", "_I4")
 
 type ILGenerator with
 
     member ilG.DeclareLocalAndLog(ty: Type, isPinned) =
+        capturingLogger.LogDebug(">>> Entering DeclareLocalAndLog(ty={Ty},isPinned=<redacted>)", ty)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting DeclareLocalAndLog(ty={Ty},isPinned=<redacted>)", ty)
             printfn "ilg%d.DeclareLocal(typeof<%s>, %b)" (abs <| hash ilG) ty.FullName isPinned
 
         ilG.DeclareLocal(ty, isPinned)
 
     member ilG.MarkLabelAndLog lab =
+        capturingLogger.LogDebug(">>> Entering MarkLabelAndLog(lab={Lab})", lab)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting MarkLabelAndLog(lab={Lab})", lab)
             printfn "ilg%d.MarkLabel(label%d_%d)" (abs <| hash ilG) (abs <| hash ilG) (abs <| hash lab)
 
         ilG.MarkLabel lab
 
     member ilG.BeginExceptionBlockAndLog() =
+        capturingLogger.LogDebug(">>> Entering BeginExceptionBlockAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting BeginExceptionBlockAndLog()")
             printfn "ilg%d.BeginExceptionBlock()" (abs <| hash ilG)
 
         ilG.BeginExceptionBlock()
 
     member ilG.EndExceptionBlockAndLog() =
+        capturingLogger.LogDebug(">>> Entering EndExceptionBlockAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting EndExceptionBlockAndLog()")
             printfn "ilg%d.EndExceptionBlock()" (abs <| hash ilG)
 
         ilG.EndExceptionBlock()
 
     member ilG.BeginFinallyBlockAndLog() =
+        capturingLogger.LogDebug(">>> Entering BeginFinallyBlockAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting BeginFinallyBlockAndLog()")
             printfn "ilg%d.BeginFinallyBlock()" (abs <| hash ilG)
 
         ilG.BeginFinallyBlock()
 
     member ilG.BeginCatchBlockAndLog(ty: Type) =
+        capturingLogger.LogDebug(">>> Entering BeginCatchBlockAndLog(ty={Ty})", ty)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting BeginCatchBlockAndLog(ty={Ty})", ty)
             printfn "ilg%d.BeginCatchBlock(%A)" (abs <| hash ilG) ty
 
         ilG.BeginCatchBlock ty
 
     member ilG.BeginExceptFilterBlockAndLog() =
+        capturingLogger.LogDebug(">>> Entering BeginExceptFilterBlockAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting BeginExceptFilterBlockAndLog()")
             printfn "ilg%d.BeginExceptFilterBlock()" (abs <| hash ilG)
 
         ilG.BeginExceptFilterBlock()
 
     member ilG.BeginFaultBlockAndLog() =
+        capturingLogger.LogDebug(">>> Entering BeginFaultBlockAndLog()")
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting BeginFaultBlockAndLog()")
             printfn "ilg%d.BeginFaultBlock()" (abs <| hash ilG)
 
         ilG.BeginFaultBlock()
 
     member ilG.DefineLabelAndLog() =
+        capturingLogger.LogDebug(">>> Entering DefineLabelAndLog()")
         let lab = ilG.DefineLabel()
 
+        capturingLogger.LogDebug("DefineLabelAndLog(): lab → {Lab}", lab)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting DefineLabelAndLog()")
             printfn "let label%d_%d = ilg%d.DefineLabel()" (abs <| hash ilG) (abs <| hash lab) (abs <| hash ilG)
 
         lab
 
     member x.EmitAndLog(op: OpCode) =
+        capturingLogger.LogDebug(">>> Entering EmitAndLog(op={Op})", op)
         if logRefEmitCalls then
+            capturingLogger.LogDebug("<<< Exiting EmitAndLog(op={Op})", op)
             printfn "ilg%d.Emit(OpCodes.%s)" (abs <| hash x) op.RefEmitName
 
         x.Emit op
@@ -418,29 +491,38 @@ let inline flagsIf b x = if b then x else enum 0
 
 module Zmap =
     let force x m str =
+        capturingLogger.LogDebug(">>> Entering force(x={X},m={M},str={Str})", x, m, str)
         match Zmap.tryFind x m with
+            capturingLogger.LogDebug("<<< Exiting force(x={X},m={M},str={Str})", x, m, str)
         | Some y -> y
         | None -> failwithf "Zmap.force: %s: x = %+A" str x
 
 let equalTypes (s: Type) (t: Type) = Type.op_Equality (s, t)
 
 let equalTypeLists (tys1: Type list) (tys2: Type list) =
+    capturingLogger.LogDebug(">>> Entering equalTypeLists(tys1={Tys1})", tys1)
     List.lengthsEqAndForall2 equalTypes tys1 tys2
 
 let getGenericArgumentsOfType (typT: Type) =
+    capturingLogger.LogDebug(">>> Entering getGenericArgumentsOfType(typT={TypT})", typT)
     if typT.IsGenericType then
+        capturingLogger.LogDebug("<<< Exiting getGenericArgumentsOfType(typT={TypT})", typT)
         typT.GetGenericArguments()
     else
         [||]
 
 let getGenericArgumentsOfMethod (methI: MethodInfo) =
+    capturingLogger.LogDebug(">>> Entering getGenericArgumentsOfMethod(methI={MethI})", methI)
     if methI.IsGenericMethod then
+        capturingLogger.LogDebug("<<< Exiting getGenericArgumentsOfMethod(methI={MethI})", methI)
         methI.GetGenericArguments()
     else
         [||]
 
 let getTypeConstructor (ty: Type) =
+    capturingLogger.LogDebug(">>> Entering getTypeConstructor(ty={Ty})", ty)
     if ty.IsGenericType then
+        capturingLogger.LogDebug("<<< Exiting getTypeConstructor(ty={Ty})", ty)
         ty.GetGenericTypeDefinition()
     else
         ty
@@ -450,15 +532,19 @@ let getTypeConstructor (ty: Type) =
 //----------------------------------------------------------------------------
 
 let convAssemblyRef (aref: ILAssemblyRef) =
+    capturingLogger.LogDebug(">>> Entering convAssemblyRef(aref={Aref})", aref)
     let asmName = AssemblyName()
     asmName.Name <- aref.Name
+    capturingLogger.LogDebug("convAssemblyRef(aref={Aref}): asmName → {AsmName}", aref, asmName)
 
+    capturingLogger.LogDebug("<<< Exiting convAssemblyRef(aref={Aref})", aref)
     (match aref.PublicKey with
      | None -> ()
      | Some(PublicKey bytes) -> asmName.SetPublicKey bytes
      | Some(PublicKeyToken bytes) -> asmName.SetPublicKeyToken bytes)
 
     let setVersion (version: ILVersionInfo) =
+        capturingLogger.LogDebug(">>> Entering setVersion(version={Version})", version)
         asmName.Version <- Version(int32 version.Major, int32 version.Minor, int32 version.Build, int32 version.Revision)
 
     Option.iter setVersion aref.Version
@@ -480,8 +566,11 @@ type cenv =
     override x.ToString() = "<cenv>"
 
 let convResolveAssemblyRef (cenv: cenv) (asmref: ILAssemblyRef) (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering convResolveAssemblyRef(cenv={Cenv})", cenv)
     let assembly =
+        capturingLogger.LogDebug(">>> Entering assembly()")
         match cenv.resolveAssemblyRef asmref with
+            capturingLogger.LogDebug("<<< Exiting assembly()")
         | Some(Choice1Of2 path) ->
             // asmRef is a path but the runtime is smarter with assembly names so make one
             let asmName = AssemblyName.GetAssemblyName(path)
@@ -516,7 +605,9 @@ let convResolveAssemblyRef (cenv: cenv) (asmref: ILAssemblyRef) (tref: ILTypeRef
 // [ns]            , name -> ns+name
 // [ns;typeA;typeB], name -> ns+typeA+typeB+name
 let convTypeRefAux (cenv: cenv) (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering convTypeRefAux(cenv={Cenv})", cenv)
     match tref.Scope with
+        capturingLogger.LogDebug("<<< Exiting convTypeRefAux(cenv={Cenv})", cenv)
     | ILScopeRef.Assembly asmref -> convResolveAssemblyRef cenv asmref tref
     | ILScopeRef.Module _
     | ILScopeRef.Local ->
@@ -560,6 +651,7 @@ let orderILFieldRef = ComparisonIdentity.Structural<ILFieldRef>
 let orderILPropertyRef = ComparisonIdentity.Structural<ILPropertyRef>
 
 let emEnv0 =
+    capturingLogger.LogDebug(">>> Entering emEnv0()")
     {
         emTypMap = Zmap.empty orderILTypeRef
         emConsMap = Zmap.empty orderILMethodRef
@@ -570,6 +662,17 @@ let emEnv0 =
         emLabels = Zmap.empty codeLabelOrder
         emTyvars = []
         emEntryPts = []
+        capturingLogger.LogDebug("emEnv0(): emPropMap → {EmPropMap}", emPropMap)
+        capturingLogger.LogDebug("emEnv0(): delayedFieldInits → {DelayedFieldInits}", delayedFieldInits)
+        capturingLogger.LogDebug("emEnv0(): emFieldMap → {EmFieldMap}", emFieldMap)
+        capturingLogger.LogDebug("emEnv0(): emTypMap → {EmTypMap}", emTypMap)
+        capturingLogger.LogDebug("emEnv0(): emLocals → {EmLocals}", emLocals)
+        capturingLogger.LogDebug("emEnv0(): emMethMap → {EmMethMap}", emMethMap)
+        capturingLogger.LogDebug("emEnv0(): emConsMap → {EmConsMap}", emConsMap)
+        capturingLogger.LogDebug("emEnv0(): emLabels → {EmLabels}", emLabels)
+        capturingLogger.LogDebug("emEnv0(): emTyvars → {EmTyvars}", emTyvars)
+        capturingLogger.LogDebug("emEnv0(): emEntryPts → {EmEntryPts}", emEntryPts)
+        capturingLogger.LogDebug("<<< Exiting emEnv0()")
         delayedFieldInits = []
     }
 
@@ -578,6 +681,7 @@ let envBindTypeRef emEnv (tref: ILTypeRef) (typT: Type | null, typB, typeDef) =
     | Null -> failwithf "binding null type in envBindTypeRef: %s\n" tref.Name
     | NonNull typT ->
         { emEnv with
+            capturingLogger.LogDebug("<<< Exiting envBindTypeRef(emEnv={EmEnv},tref={Tref},typT={TypT})", emEnv, tref, typT)
             emTypMap = Zmap.add tref (typT, typB, typeDef, None) emEnv.emTypMap
         }
 
@@ -586,13 +690,16 @@ let envUpdateCreatedTypeRef emEnv (tref: ILTypeRef) =
     // Update the tables to include this created type (the typT held prior to this is (i think) actually (TypeBuilder :> Type).
     // The (TypeBuilder :> Type) does not implement all the methods that a Type proper does.
     let typT, typB, typeDef, _createdTypOpt =
+        capturingLogger.LogDebug(">>> Entering typT(_createdTypOpt={_createdTypOpt})", _createdTypOpt)
         Zmap.force tref emEnv.emTypMap "envGetTypeDef: failed"
 
     if typB.IsCreated() then
         let ty = typB.CreateTypeAndLog()
 
         { emEnv with
+            capturingLogger.LogDebug(">>> Entering typT(_createdTypOpt={_createdTypOpt})", _createdTypOpt)
             emTypMap = Zmap.add tref (typT, typB, typeDef, Some ty) emEnv.emTypMap
+        capturingLogger.LogDebug("<<< Exiting envUpdateCreatedTypeRef(emEnv={EmEnv},tref={Tref})", emEnv, tref)
         }
     else
 #if DEBUG
@@ -601,7 +708,9 @@ let envUpdateCreatedTypeRef emEnv (tref: ILTypeRef) =
         emEnv
 
 let convTypeRef cenv emEnv preferCreated (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering convTypeRef(cenv={Cenv},emEnv={EmEnv},preferCreated={PreferCreated},tref={Tref})", cenv, emEnv, preferCreated, tref)
     match Zmap.tryFind tref emEnv.emTypMap with
+        capturingLogger.LogDebug("<<< Exiting convTypeRef(cenv={Cenv},emEnv={EmEnv},preferCreated={PreferCreated},tref={Tref})", cenv, emEnv, preferCreated, tref)
     | Some(_typT, _typB, _typeDef, Some createdTy) when preferCreated -> createdTy
     | Some(typT, _typB, _typeDef, _) -> typT
     | None -> convTypeRefAux cenv tref
@@ -624,10 +733,12 @@ let envGetMethB emEnv (mref: ILMethodRef) =
 
 let envBindFieldRef emEnv fref fieldB =
     { emEnv with
+        capturingLogger.LogDebug("<<< Exiting envBindFieldRef(emEnv={EmEnv},fref={Fref},fieldB={FieldB})", emEnv, fref, fieldB)
         emFieldMap = Zmap.add fref fieldB emEnv.emFieldMap
     }
 
 let envGetFieldB emEnv fref =
+    capturingLogger.LogDebug(">>> Entering envGetFieldB(emEnv={EmEnv},fref={Fref})", emEnv, fref)
     Zmap.force fref emEnv.emFieldMap "- envGetMethB: failed"
 
 let envBindPropRef emEnv (pref: ILPropertyRef) propB =
@@ -636,10 +747,13 @@ let envBindPropRef emEnv (pref: ILPropertyRef) propB =
     }
 
 let envGetPropB emEnv pref =
+    capturingLogger.LogDebug(">>> Entering envGetPropB(emEnv={EmEnv},pref={Pref})", emEnv, pref)
     Zmap.force pref emEnv.emPropMap "- envGetPropB: failed"
 
 let envGetTypB emEnv (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering envGetTypB(emEnv={EmEnv},tref={Tref})", emEnv, tref)
     Zmap.force tref emEnv.emTypMap "envGetTypB: failed"
+    capturingLogger.LogDebug("<<< Exiting envGetTypB(emEnv={EmEnv},tref={Tref})", emEnv, tref)
     |> (fun (_typT, typB, _typeDef, _createdTypOpt) -> typB)
 
 let envGetTypeDef emEnv (tref: ILTypeRef) =
@@ -654,23 +768,34 @@ let envSetLabel emEnv name lab =
     assert (not (Zmap.mem name emEnv.emLabels))
 
     { emEnv with
+        capturingLogger.LogDebug(">>> Entering envSetLabel(emEnv={EmEnv},name={Name},lab={Lab})", emEnv, name, lab)
+        capturingLogger.LogDebug("envSetLabel(emEnv={EmEnv},name={Name},lab={Lab}): emLabels → {EmLabels}", emEnv, name, lab, emLabels)
+        capturingLogger.LogDebug("<<< Exiting envSetLabel(emEnv={EmEnv},name={Name},lab={Lab})", emEnv, name, lab)
         emLabels = Zmap.add name lab emEnv.emLabels
     }
 
 let envGetLabel emEnv name = Zmap.find name emEnv.emLabels
 
 let envPushTyvars emEnv tys =
+    capturingLogger.LogDebug(">>> Entering envPushTyvars(emEnv={EmEnv},tys={Tys})", emEnv, tys)
     { emEnv with
+        capturingLogger.LogDebug("envPushTyvars(emEnv={EmEnv},tys={Tys}): emTyvars → {EmTyvars}", emEnv, tys, emTyvars)
+        capturingLogger.LogDebug("<<< Exiting envPushTyvars(emEnv={EmEnv},tys={Tys})", emEnv, tys)
         emTyvars = tys :: emEnv.emTyvars
     }
 
 let envPopTyvars emEnv =
+    capturingLogger.LogDebug(">>> Entering envPopTyvars(emEnv={EmEnv})", emEnv)
     { emEnv with
+        capturingLogger.LogDebug("envPopTyvars(emEnv={EmEnv}): emTyvars → {EmTyvars}", emEnv, emTyvars)
+        capturingLogger.LogDebug("<<< Exiting envPopTyvars(emEnv={EmEnv})", emEnv)
         emTyvars = List.tail emEnv.emTyvars
     }
 
 let envGetTyvar emEnv u16 =
+    capturingLogger.LogDebug(">>> Entering envGetTyvar(emEnv={EmEnv},u16={U16})", emEnv, u16)
     match emEnv.emTyvars with
+        capturingLogger.LogDebug("<<< Exiting envGetTyvar(emEnv={EmEnv},u16={U16})", emEnv, u16)
     | [] -> failwith "envGetTyvar: not scope of type vars"
     | tvs :: _ ->
         let i = int32 u16
@@ -683,11 +808,15 @@ let envGetTyvar emEnv u16 =
 let isEmittedTypeRef emEnv tref = Zmap.mem tref emEnv.emTypMap
 
 let envAddEntryPt emEnv mref =
+    capturingLogger.LogDebug(">>> Entering envAddEntryPt(emEnv={EmEnv},mref={Mref})", emEnv, mref)
     { emEnv with
+        capturingLogger.LogDebug("envAddEntryPt(emEnv={EmEnv},mref={Mref}): emEntryPts → {EmEntryPts}", emEnv, mref, emEntryPts)
+        capturingLogger.LogDebug("<<< Exiting envAddEntryPt(emEnv={EmEnv},mref={Mref})", emEnv, mref)
         emEntryPts = mref :: emEnv.emEntryPts
     }
 
 let envPopEntryPts emEnv =
+    capturingLogger.LogDebug(">>> Entering envPopEntryPts(emEnv={EmEnv})", emEnv)
     { emEnv with emEntryPts = [] }, emEnv.emEntryPts
 
 //----------------------------------------------------------------------------
@@ -695,14 +824,19 @@ let envPopEntryPts emEnv =
 //----------------------------------------------------------------------------
 
 let convCallConv (callConv: ILCallingConv) =
+    capturingLogger.LogDebug(">>> Entering convCallConv(callConv={CallConv})", callConv)
     let ccA =
+        capturingLogger.LogDebug(">>> Entering ccA()")
         match callConv.ThisConv with
+            capturingLogger.LogDebug("<<< Exiting ccA()")
         | ILThisConvention.Static -> CallingConventions.Standard
         | ILThisConvention.InstanceExplicit -> CallingConventions.ExplicitThis
         | ILThisConvention.Instance -> CallingConventions.HasThis
 
     let ccB =
+        capturingLogger.LogDebug(">>> Entering ccB()")
         match callConv.BasicConv with
+            capturingLogger.LogDebug("<<< Exiting ccB()")
         | ILArgConvention.Default -> enum 0
         | ILArgConvention.CDecl -> enum 0
         | ILArgConvention.StdCall -> enum 0
@@ -717,11 +851,16 @@ let convCallConv (callConv: ILCallingConv) =
 //----------------------------------------------------------------------------
 
 let rec convTypeSpec cenv emEnv preferCreated (tspec: ILTypeSpec) =
+    capturingLogger.LogDebug(">>> Entering convTypeSpec(cenv={Cenv},emEnv={EmEnv},preferCreated={PreferCreated},tspec={Tspec})", cenv, emEnv, preferCreated, tspec)
     let typT = convTypeRef cenv emEnv preferCreated tspec.TypeRef
+    capturingLogger.LogDebug("<<< Exiting convTypeSpec(cenv={Cenv},emEnv={EmEnv},preferCreated={PreferCreated},tspec={Tspec})", cenv, emEnv, preferCreated, tspec)
     let tyargs = List.map (convTypeAux cenv emEnv preferCreated) tspec.GenericArgs
+    capturingLogger.LogDebug("convTypeSpec(cenv={Cenv},emEnv={EmEnv},preferCreated={PreferCreated},tspec={Tspec}): tyargs → {Tyargs}", cenv, emEnv, preferCreated, tspec, tyargs)
 
     let res: Type | null =
+        capturingLogger.LogDebug(">>> Entering res(Type={Type},null={Null})", Type, null)
         match isNil tyargs, typT.IsGenericType with
+            capturingLogger.LogDebug("<<< Exiting res(Type={Type},null={Null})", Type, null)
         | _, true -> typT.MakeGenericType(List.toArray tyargs)
         | true, false -> typT
         | _, false -> null
@@ -791,7 +930,9 @@ let convType cenv emEnv ty = convTypeAux cenv emEnv false ty
 
 // Used for ldtoken
 let convTypeOrTypeDef cenv emEnv ty =
+    capturingLogger.LogDebug(">>> Entering convTypeOrTypeDef(cenv={Cenv},emEnv={EmEnv},ty={Ty})", cenv, emEnv, ty)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting convTypeOrTypeDef(cenv={Cenv},emEnv={EmEnv},ty={Ty})", cenv, emEnv, ty)
     // represents an uninstantiated "TypeDef" or "TypeRef"
     | ILType.Boxed tspec when tspec.GenericArgs.IsEmpty -> convTypeRef cenv emEnv false tspec.TypeRef
     | _ -> convType cenv emEnv ty
@@ -799,6 +940,7 @@ let convTypeOrTypeDef cenv emEnv ty =
 let convTypes cenv emEnv (tys: ILTypes) = List.map (convType cenv emEnv) tys
 
 let convTypesToArray cenv emEnv (tys: ILTypes) =
+    capturingLogger.LogDebug(">>> Entering convTypesToArray(cenv={Cenv},emEnv={EmEnv},tys={Tys})", cenv, emEnv, tys)
     convTypes cenv emEnv tys |> List.toArray
 
 /// Uses the .CreateType() for emitted type if available.
@@ -806,25 +948,35 @@ let convCreatedType cenv emEnv ty = convTypeAux cenv emEnv true ty
 let convCreatedTypeRef cenv emEnv ty = convTypeRef cenv emEnv true ty
 
 let rec convParamModifiersOfType cenv emEnv (paramTy: ILType) =
+    capturingLogger.LogDebug(">>> Entering convParamModifiersOfType(cenv={Cenv},emEnv={EmEnv},paramTy={ParamTy})", cenv, emEnv, paramTy)
     [|
         match paramTy with
         | ILType.Modified(modreq, ty, modifiedTy) ->
             yield (modreq, convTypeRef cenv emEnv false ty)
             yield! convParamModifiersOfType cenv emEnv modifiedTy
-        | _ -> ()
+        | _ ->
+          capturingLogger.LogDebug("<<< Exiting convParamModifiersOfType(cenv={Cenv},emEnv={EmEnv},paramTy={ParamTy})", cenv, emEnv, paramTy)
+          ()
     |]
 
 let splitModifiers mods =
+    capturingLogger.LogDebug(">>> Entering splitModifiers(mods={Mods})", mods)
     let reqd =
+        capturingLogger.LogDebug(">>> Entering reqd()")
         mods
         |> Array.choose (function
-            | true, ty -> Some ty
+            | true, ty ->
+              capturingLogger.LogDebug("<<< Exiting reqd()")
+              Some ty
             | _ -> None)
 
     let optional =
+        capturingLogger.LogDebug(">>> Entering optional()")
         mods
         |> Array.choose (function
-            | false, ty -> Some ty
+            | false, ty ->
+              capturingLogger.LogDebug("<<< Exiting optional()")
+              Some ty
             | _ -> None)
 
     reqd, optional
@@ -834,7 +986,9 @@ let convParamModifiers cenv emEnv (p: ILParameter) =
     splitModifiers mods
 
 let convReturnModifiers cenv emEnv (p: ILReturn) =
+    capturingLogger.LogDebug(">>> Entering convReturnModifiers(cenv={Cenv},emEnv={EmEnv},p={P})", cenv, emEnv, p)
     let mods = convParamModifiersOfType cenv emEnv p.Type
+    capturingLogger.LogDebug("<<< Exiting convReturnModifiers(cenv={Cenv},emEnv={EmEnv},p={P})", cenv, emEnv, p)
     splitModifiers mods
 
 //----------------------------------------------------------------------------
@@ -845,13 +999,18 @@ let convReturnModifiers cenv emEnv (p: ILReturn) =
 // have to use alternative means for various Method/Field/Constructor lookups. However since
 // it isn't we resort to this technique...
 let TypeBuilderInstantiationT =
+    capturingLogger.LogDebug(">>> Entering TypeBuilderInstantiationT()")
     let ty = Type.GetType("System.Reflection.Emit.TypeBuilderInstantiation")
 
+    capturingLogger.LogDebug("TypeBuilderInstantiationT(): ty → {Ty}", ty)
     assert (not (isNull ty))
+    capturingLogger.LogDebug("<<< Exiting TypeBuilderInstantiationT()")
     ty
 
 let typeIsNotQueryable (ty: Type) =
+    capturingLogger.LogDebug(">>> Entering typeIsNotQueryable(ty={Ty})", ty)
     (ty :? TypeBuilder)
+    capturingLogger.LogDebug("<<< Exiting typeIsNotQueryable(ty={Ty})", ty)
     || Type.op_Equality (ty.GetType(), TypeBuilderInstantiationT)
 
 let queryableTypeGetField _emEnv (parentT: Type) (fref: ILFieldRef) =
@@ -880,16 +1039,20 @@ let queryableTypeGetField _emEnv (parentT: Type) (fref: ILFieldRef) =
     | NonNull res -> res
 
 let nonQueryableTypeGetField (parentTI: Type) (fieldInfo: FieldInfo) : FieldInfo =
+    capturingLogger.LogDebug(">>> Entering nonQueryableTypeGetField(parentTI={ParentTI})", parentTI)
     if parentTI.IsGenericType then
+        capturingLogger.LogDebug("<<< Exiting nonQueryableTypeGetField(parentTI={ParentTI})", parentTI)
         TypeBuilder.GetField(parentTI, fieldInfo)
     else
         fieldInfo
 
 let convFieldSpec cenv emEnv fspec =
+    capturingLogger.LogDebug(">>> Entering convFieldSpec(cenv={Cenv},emEnv={EmEnv},fspec={Fspec})", cenv, emEnv, fspec)
     let fref = fspec.FieldRef
     let tref = fref.DeclaringTypeRef
     let parentTI = convType cenv emEnv fspec.DeclaringType
 
+    capturingLogger.LogDebug("<<< Exiting convFieldSpec(cenv={Cenv},emEnv={EmEnv},fspec={Fspec})", cenv, emEnv, fspec)
     if isEmittedTypeRef emEnv tref then
         // NOTE: if "convType becomes convCreatedType", then handle queryable types here too. [bug 4063] (necessary? what repro?)
         let fieldB = envGetFieldB emEnv fref
@@ -908,16 +1071,22 @@ let convFieldSpec cenv emEnv fspec =
 // convMethodRef
 //----------------------------------------------------------------------------
 let queryableTypeGetMethodBySearch cenv emEnv parentT (mref: ILMethodRef) =
+    capturingLogger.LogDebug(">>> Entering queryableTypeGetMethodBySearch(cenv={Cenv},emEnv={EmEnv},parentT={ParentT},mref={Mref})", cenv, emEnv, parentT, mref)
     assert (not (typeIsNotQueryable parentT))
+    capturingLogger.LogDebug("<<< Exiting queryableTypeGetMethodBySearch(cenv={Cenv},emEnv={EmEnv},parentT={ParentT},mref={Mref})", cenv, emEnv, parentT, mref)
 
     let cconv =
+        capturingLogger.LogDebug(">>> Entering cconv()")
         (if mref.CallingConv.IsStatic then
              BindingFlags.Static
          else
+             capturingLogger.LogDebug("<<< Exiting cconv()")
              BindingFlags.Instance)
 
     let methInfos =
+        capturingLogger.LogDebug(">>> Entering methInfos()")
         parentT.GetMethods(cconv ||| BindingFlags.Public ||| BindingFlags.NonPublic)
+        capturingLogger.LogDebug("<<< Exiting methInfos()")
         |> Array.toList
     (* First, filter on name, if unique, then binding "done" *)
     let tyargTs = getGenericArgumentsOfType parentT
@@ -929,7 +1098,9 @@ let queryableTypeGetMethodBySearch cenv emEnv parentT (mref: ILMethodRef) =
         (* Second, type match. Note type erased (non-generic) F# code would not type match but they have unique names *)
 
         let satisfiesParameter (a: Type option) (p: Type) =
+            capturingLogger.LogDebug(">>> Entering satisfiesParameter(a={A})", a)
             match a with
+                capturingLogger.LogDebug("<<< Exiting satisfiesParameter(a={A})", a)
             | None -> true
             | Some a ->
                 if
@@ -948,21 +1119,26 @@ let queryableTypeGetMethodBySearch cenv emEnv parentT (mref: ILMethodRef) =
                     false
 
         let satisfiesAllParameters (args: Type option array) (ps: Type array) =
+            capturingLogger.LogDebug(">>> Entering satisfiesAllParameters(args={Args})", args)
             if Array.length args <> Array.length ps then
+                capturingLogger.LogDebug("<<< Exiting satisfiesAllParameters(args={Args})", args)
                 false
             else
                 Array.forall2 satisfiesParameter args ps
 
         let select (methInfo: MethodInfo) =
+            capturingLogger.LogDebug(">>> Entering select(methInfo={MethInfo})", methInfo)
             // mref implied Types
             let mtyargTIs = getGenericArgumentsOfMethod methInfo
 
+            capturingLogger.LogDebug("<<< Exiting select(methInfo={MethInfo})", methInfo)
             if mtyargTIs.Length <> mref.GenericArity then
                 false (* method generic arity mismatch *)
             else
 
                 // methInfo implied Types
                 let methodParameters = methInfo.GetParameters()
+                capturingLogger.LogDebug("select(methInfo={MethInfo}): methodParameters → {MethodParameters}", methInfo, methodParameters)
                 let argTypes = mref.ArgTypes |> List.toArray
 
                 if argTypes.Length <> methodParameters.Length then
@@ -970,13 +1146,16 @@ let queryableTypeGetMethodBySearch cenv emEnv parentT (mref: ILMethodRef) =
                 else
 
                     let haveArgTs = methodParameters |> Array.map (fun param -> param.ParameterType)
+                    capturingLogger.LogDebug("select(methInfo={MethInfo}): haveArgTs → {HaveArgTs}", methInfo, haveArgTs)
 
                     let mrefParameterTypes =
+                        capturingLogger.LogDebug(">>> Entering mrefParameterTypes()")
                         argTypes
                         |> Array.map (fun t ->
                             if t.IsNominal then
                                 Some(convTypeRefAux cenv t.TypeRef)
                             else
+                                capturingLogger.LogDebug("<<< Exiting mrefParameterTypes()")
                                 None)
 
                     // we should reject methods which don't satisfy parameter types by also checking
@@ -989,9 +1168,12 @@ let queryableTypeGetMethodBySearch cenv emEnv parentT (mref: ILMethodRef) =
                     else
 
                         let argTs, resT =
+                            capturingLogger.LogDebug(">>> Entering argTs(resT={ResT})", resT)
                             let emEnv = envPushTyvars emEnv (Array.append tyargTs mtyargTIs)
                             let argTs = convTypes cenv emEnv mref.ArgTypes
+                            capturingLogger.LogDebug("argTs(resT={ResT}): emEnv → {EmEnv}", resT, emEnv)
                             let resT = convType cenv emEnv mref.ReturnType
+                            capturingLogger.LogDebug("<<< Exiting argTs(resT={ResT})", resT)
                             argTs, resT
 
                         let haveResT = methInfo.ReturnType
@@ -1968,6 +2150,8 @@ let rec buildMethodPass3 cenv tref modB (typB: TypeBuilder) emEnv (mdef: ILMetho
         let methB = envGetMethB emEnv mref
 
         let emEnv =
+            capturingLogger.LogDebug("<<< Exiting emEnv()")
+            capturingLogger.LogDebug("emEnv(): delayedFieldInits → {DelayedFieldInits}", delayedFieldInits)
             envPushTyvars emEnv (Array.append (getGenericArgumentsOfType typB) (getGenericArgumentsOfMethod methB))
 
         if not (Array.isEmpty (mdef.Return.CustomAttrs.AsArray())) then
@@ -2019,6 +2203,7 @@ let buildFieldPass2 cenv tref (typB: TypeBuilder) emEnv (fdef: ILFieldDef) =
                 // => here we cannot detect if underlying type is already set so as a conservative solution we delay initialization of fields
                 // to the end of pass2 (types and members are already created but method bodies are yet not emitted)
                 { emEnv with
+                    capturingLogger.LogDebug("<<< Exiting emEnv()")
                     delayedFieldInits = (fun () -> fieldB.SetConstant(initial.AsObject())) :: emEnv.delayedFieldInits
                 }
 

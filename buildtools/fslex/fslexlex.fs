@@ -9,9 +9,13 @@ open FsLexYacc.FsLex.Parser
 open FSharp.Text
 open FSharp.Text.Lexing
 open System.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let escape c = 
+  LogRiteLogging._logger.LogDebug(">>> Entering escape(c={C})", c)
   match c with
+    LogRiteLogging._logger.LogDebug("<<< Exiting escape(c={C})", c)
   | '\\' -> '\\'
   | '\'' -> '\''
   | 'n' -> '\n'
@@ -24,32 +28,43 @@ let lexeme (lexbuf : LexBuffer<char>) = new System.String(lexbuf.Lexeme)
 let newline (lexbuf:LexBuffer<_>) = lexbuf.EndPos <- lexbuf.EndPos.NextLine
 
 let unexpected_char lexbuf =
+      LogRiteLogging._logger.LogDebug(">>> Entering unexpected_char(lexbuf={Lexbuf})", lexbuf)
       failwith ("Unexpected character '"+(lexeme lexbuf)+"'")
 
 let digit d = 
+      LogRiteLogging._logger.LogDebug(">>> Entering digit(d={D})", d)
       if d >= '0' && d <= '9' then int32 d - int32 '0'   
+      LogRiteLogging._logger.LogDebug("<<< Exiting digit(d={D})", d)
       else failwith "digit" 
 
 let hexdigit d = 
+      LogRiteLogging._logger.LogDebug(">>> Entering hexdigit(d={D})", d)
       if d >= '0' && d <= '9' then digit d 
+      LogRiteLogging._logger.LogDebug("<<< Exiting hexdigit(d={D})", d)
       else if d >= 'a' && d <= 'f' then int32 d - int32 'a' + 10
       else if d >= 'A' && d <= 'F' then int32 d - int32 'A' + 10
       else failwithf "bad hexdigit: %c" d 
 
 let trigraph c1 c2 c3 =
+      LogRiteLogging._logger.LogDebug(">>> Entering trigraph(c1={C1},c2={C2},c3={C3})", c1, c2, c3)
       char (digit c1 * 100 + digit c2 * 10 + digit c3)
 
 let hexgraph c1 c2 =
+      LogRiteLogging._logger.LogDebug(">>> Entering hexgraph(c1={C1},c2={C2})", c1, c2)
       char (hexdigit c1 * 16 + hexdigit c2)
 
 let unicodegraph_short (s:string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering unicodegraph_short(s={S})", s)
     if s.Length <> 4 then failwith "unicodegraph";
+    LogRiteLogging._logger.LogDebug("<<< Exiting unicodegraph_short(s={S})", s)
     char(hexdigit s.[0] * 4096 + hexdigit s.[1] * 256 + hexdigit s.[2] * 16 + hexdigit s.[3])
 
 let unicodegraph_long (s:string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering unicodegraph_long(s={S})", s)
     if s.Length <> 8 then failwith "unicodegraph_long";
     let high = hexdigit s.[0] * 4096 + hexdigit s.[1] * 256 + hexdigit s.[2] * 16 + hexdigit s.[3] in 
     let low = hexdigit s.[4] * 4096 + hexdigit s.[5] * 256 + hexdigit s.[6] * 16 + hexdigit s.[7] in 
+    LogRiteLogging._logger.LogDebug("<<< Exiting unicodegraph_long(s={S})", s)
     if high = 0 then None, char low 
     else 
       (* A surrogate pair - see http://www.unicode.org/unicode/uni2book/ch03.pdf, section 3.7 *)

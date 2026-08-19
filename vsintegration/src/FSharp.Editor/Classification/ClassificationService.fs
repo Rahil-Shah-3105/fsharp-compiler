@@ -42,9 +42,12 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
         let result = ImmutableArray.CreateBuilder()
 
         let tokenCallback =
+            _logBlock.LogDebug(">>> Entering tokenCallback()")
             fun (tok: FSharpToken) ->
                 let spanKind =
+                    _logBlock.LogDebug(">>> Entering spanKind()")
                     if tok.IsKeyword then
+                        _logBlock.LogDebug("<<< Exiting spanKind()")
                         ClassificationTypeNames.Keyword
                     elif tok.IsNumericLiteral then
                         ClassificationTypeNames.NumericLiteral
@@ -60,8 +63,10 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
                 | _ -> ()
 
         let flags =
+            _logBlock.LogDebug(">>> Entering flags()")
             FSharpLexerFlags.Default
             &&& ~~~FSharpLexerFlags.Compiling
+            _logBlock.LogDebug("<<< Exiting flags()")
             &&& ~~~FSharpLexerFlags.UseLexFilter
 
         FSharpLexer.Tokenize(
@@ -87,7 +92,9 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
             | ValueSome span ->
                 // Use fixupSpan (not tryFixupSpan) for syntax coloring
                 let span =
+                    _logBlock.LogDebug(">>> Entering span()")
                     match item.Type with
+                        _logBlock.LogDebug("<<< Exiting span()")
                     | SemanticClassificationType.Printf -> span
                     | _ -> Tokenizer.fixupSpan (sourceText, span)
 
@@ -111,12 +118,15 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
         let lookup = Dictionary<int, ResizeArray<SemanticClassificationItem>>()
 
         let f (dataItem: SemanticClassificationItem) =
+            _logBlock.LogDebug(">>> Entering f(dataItem={DataItem})", dataItem)
             let items =
                 match lookup.TryGetValue dataItem.Range.StartLine with
                 | true, items -> items
                 | _ ->
                     let items = ResizeArray()
                     lookup[dataItem.Range.StartLine] <- items
+                    _logBlock.LogDebug(">>> Entering items()")
+                    _logBlock.LogDebug("<<< Exiting items()")
                     items
 
             items.Add dataItem
@@ -130,8 +140,10 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
 
         for item in d do
             let items =
+                _logBlock.LogDebug(">>> Entering items()")
                 let startLine = item.Range.StartLine
 
+                _logBlock.LogDebug("<<< Exiting items()")
                 match lookup.TryGetValue startLine with
                 | true, items -> items
                 | _ ->
@@ -188,6 +200,7 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
 
                     if not isOpenDocument then
                         let classifiedSpans =
+                            _logBlock.LogDebug(">>> Entering classifiedSpans()")
                             getLexicalClassifications (document.FilePath, defines, sourceText, textSpan, cancellationToken)
 
                         result.AddRange(classifiedSpans)
@@ -232,6 +245,8 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
                                     "context.document.id", document.Id.Id.ToString()
                                     "isOpenDocument", isOpenDocument
                                     "textSpanLength", textSpan.Length
+                                    _logBlock.LogDebug(">>> Entering eventProps(string={String})", string)
+                                    _logBlock.LogDebug("<<< Exiting eventProps(string={String})", string)
                                     "cacheHit", true
                                 |]
 
@@ -291,9 +306,11 @@ type internal FSharpClassificationService [<ImportingConstructor>] () =
                             let! _, checkResults = document.GetFSharpParseAndCheckResultsAsync(nameof (IFSharpClassificationService))
 
                             let targetRange =
+                                _logBlock.LogDebug(">>> Entering targetRange()")
                                 RoslynHelpers.TextSpanToFSharpRange(document.FilePath, textSpan, sourceText)
 
                             let classificationData =
+                                _logBlock.LogDebug(">>> Entering classificationData()")
                                 checkResults.GetSemanticClassification(Some targetRange, RelatedSymbolUseKind.All)
 
                             if classificationData.Length > 0 then

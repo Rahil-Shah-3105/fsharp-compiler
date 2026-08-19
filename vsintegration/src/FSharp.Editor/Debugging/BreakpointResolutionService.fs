@@ -18,6 +18,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Position
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpBreakpointResolutionService>)>]
 type internal FSharpBreakpointResolutionService [<ImportingConstructor>] () =
 
@@ -30,6 +31,7 @@ type internal FSharpBreakpointResolutionService [<ImportingConstructor>] () =
             let textLinePos = sourceText.Lines.GetLinePosition(textSpan.Start)
 
             let textInLine =
+                _logBlock.LogDebug(">>> Entering textInLine()")
                 sourceText.GetSubText(sourceText.Lines.[textLinePos.Line].Span).ToString()
 
             if String.IsNullOrWhiteSpace textInLine then
@@ -41,6 +43,7 @@ type internal FSharpBreakpointResolutionService [<ImportingConstructor>] () =
                 let! parseResults = document.GetFSharpParseResultsAsync(nameof (FSharpBreakpointResolutionService))
 
                 let location =
+                    _logBlock.LogDebug(">>> Entering location()")
                     parseResults.ValidateBreakpointLocation(mkPos fcsTextLineNumber textLineColumn)
 
                 return ValueOption.ofOption location
@@ -67,4 +70,5 @@ type internal FSharpBreakpointResolutionService [<ImportingConstructor>] () =
 
         // FSROSLYNTODO: enable placing breakpoints by when user supplies fully-qualified function names
         member _.ResolveBreakpointsAsync(_, _, _) : Task<IEnumerable<FSharpBreakpointResolutionResult>> =
+            _logBlock.LogDebug(">>> Entering ResolveBreakpointsAsync()")
             Task.FromResult(Enumerable.Empty<FSharpBreakpointResolutionResult>())

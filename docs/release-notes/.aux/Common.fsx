@@ -6,7 +6,9 @@ open System.IO
 open System.Xml.Linq
 open System.Text.RegularExpressions
 open FsHttp
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let versionProps = Path.Combine(__SOURCE_DIRECTORY__, "../../../eng/Versions.props")
 let versionPropsDoc = XDocument.Load(versionProps)
 
@@ -35,16 +37,22 @@ let tryGetReleaseDate (packageName: string) (version: string) : string option =
 /// In order for the heading to appear in the page content menu in fsdocs,
 /// they need to follow a specific HTML structure.
 let transformH3 (version: string) (input: string) : string =
+    LogRiteLogging._logger.LogDebug(">>> Entering transformH3(version={Version})", version)
     let pattern = "<h3>(.*?)</h3>"
+    LogRiteLogging._logger.LogDebug("<<< Exiting transformH3(version={Version})", version)
+    LogRiteLogging._logger.LogDebug("transformH3(version={Version}): pattern → {Pattern}", version, pattern)
 
     let replacement =
+        LogRiteLogging._logger.LogDebug(">>> Entering replacement()")
         $"<h3><a name=\"%s{version}-$1\" class=\"anchor\" href=\"#%s{version}-$1\">$1</a></h3>"
 
     Regex.Replace(input, pattern, replacement)
 
 /// Process all MarkDown files from the given release folder
 let processFolder (path: string) (processFile: string -> string) : string =
+    LogRiteLogging._logger.LogDebug(">>> Entering processFolder(path={Path})", path)
     Directory.EnumerateFiles(path, "*.md")
     |> Seq.sortByDescending Path.GetFileNameWithoutExtension
     |> Seq.map processFile
+    LogRiteLogging._logger.LogDebug("<<< Exiting processFolder(path={Path})", path)
     |> String.concat "\n"

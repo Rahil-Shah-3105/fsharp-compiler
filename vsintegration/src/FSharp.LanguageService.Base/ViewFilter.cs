@@ -18,6 +18,7 @@ using VsCommands2K = Microsoft.VisualStudio.VSConstants.VSStd2KCmdID;
 using VsShell = Microsoft.VisualStudio.Shell.VsShellUtilities;
 using Microsoft.VisualStudio.FSharp.LanguageService.Resources;
 using Microsoft.VisualStudio.FSharp.LanguageService; 
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService {
     /// <summary>
@@ -42,6 +43,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
     [CLSCompliant(false)]
     [System.Runtime.InteropServices.ComVisible(true)]
     public class ViewFilter : IVsTextViewFilter, IVsTextViewEvents, IOleCommandTarget, IDisposable, IVsExpansionEvents {
+		private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         private CodeWindowManager mgr;
         private NativeMethods.ConnectionPointCookie textViewEvents;
         private LanguageService_DEPRECATED service;
@@ -78,38 +80,59 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         private Microsoft.VisualStudio.Shell.Package GetProjectSystemPackage()
         {
+			_logger.LogDebug(">>> Entering GetProjectSystemPackage()");
             // Ideally the FsiToolWindow would be a part of the language service, but right now its code lives in the
             // project system, and it would require setup authoring changes to update it.  So for now, we just force-load the
             // project system when FSI commands are first used, which is good enough.
             if (this.projectSystemPackage == null)
             {
                 IVsShell shell = this.service.Site.GetService(typeof(SVsShell)) as IVsShell;
+				_logger.LogDebug("GetProjectSystemPackage(): shell → {Shell}", shell);
                 Guid PackageToBeLoadedGuid = new Guid("{91a04a73-4f2c-4e7c-ad38-c1a68e7da05c}");  // FSharp ProjectSystem guid
+				_logger.LogDebug("GetProjectSystemPackage(): PackageToBeLoadedGuid → {PackageToBeLoadedGuid}", PackageToBeLoadedGuid);
                 Microsoft.VisualStudio.Shell.Interop.IVsPackage pkg;
                 shell.LoadPackage(ref PackageToBeLoadedGuid, out pkg);
                 this.projectSystemPackage = (Microsoft.VisualStudio.Shell.Package)pkg; // we know our object is an instance of this type
+				_logger.LogDebug("GetProjectSystemPackage(): projectSystemPackage → {ProjectSystemPackage}", projectSystemPackage);
             }
+			_logger.LogDebug("<<< Exiting GetProjectSystemPackage()");
             return this.projectSystemPackage;
         }
 
         internal ViewFilter(CodeWindowManager mgr, IVsTextView view) {
+			_logger.LogDebug(">>> Entering ViewFilter(mgr={Mgr},view={View})", mgr, view);
             this.pvaChar = IntPtr.Zero;
             this.mgr = mgr;
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.pvaChar → {Arg2}", mgr, view, this.pvaChar);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): mgr → {Mgr1}", mgr, view, mgr);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.mgr → {Arg2}", mgr, view, this.mgr);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): pvaChar → {PvaChar}", mgr, view, pvaChar);
             this.service = mgr.LanguageService;
             this.source = mgr.Source;
             this.commentSupported = this.service.Preferences.EnableCommenting;
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): service → {Service}", mgr, view, service);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.service → {Arg2}", mgr, view, this.service);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): source → {Source}", mgr, view, source);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.source → {Arg2}", mgr, view, this.source);
+			_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.commentSupported → {Arg2}", mgr, view, this.commentSupported);
             this.textView = view;
             NativeMethods.ThrowOnFailure(view.AddCommandFilter(this, out nextTarget));
             this.textViewEvents = new NativeMethods.ConnectionPointCookie(view, this, typeof(IVsTextViewEvents));
             if (this.service != null) {
                 IVsExpansionManager emgr = this.service.Site.GetService(typeof(SVsExpansionManager)) as IVsExpansionManager;
+				_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): emgr → {Emgr}", mgr, view, emgr);
                 if (emgr != null) {
                     int fBound;
+					_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): textView → {TextView}", mgr, view, textView);
+					_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): this.textView → {Arg2}", mgr, view, this.textView);
+					_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): textViewEvents → {TextViewEvents}", mgr, view, textViewEvents);
                     emgr.GetSnippetShortCutKeybindingState(out fBound);
                     this.snippetBound = fBound == 0 ? false : true;
                     this.expansionEvents = new NativeMethods.ConnectionPointCookie(emgr, this, typeof(IVsExpansionEvents));
+					_logger.LogDebug("ViewFilter(mgr={Mgr},view={View}): expansionEvents → {ExpansionEvents}", mgr, view, expansionEvents);
                 }
             }
+			_logger.LogDebug("<<< Exiting ViewFilter(mgr={Mgr},view={View})", mgr, view);
         }
 
         ~ViewFilter() {
@@ -120,29 +143,44 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public virtual void Dispose() {
+			_logger.LogDebug(">>> Entering Dispose()");
             this.textView = null;
             this.service = null;
+			_logger.LogDebug("Dispose(): this.textView → {Arg0}", this.textView);
+			_logger.LogDebug("Dispose(): service → {Service}", service);
+			_logger.LogDebug("Dispose(): this.service → {Arg0}", this.service);
+			_logger.LogDebug("Dispose(): mgr → {Mgr}", mgr);
+			_logger.LogDebug("Dispose(): this.mgr → {Arg0}", this.mgr);
+			_logger.LogDebug("Dispose(): pvaChar → {PvaChar}", pvaChar);
             this.nextTarget = null;
             this.textTipData = null;
             this.mgr = null;
+			_logger.LogDebug("Dispose(): nextTarget → {NextTarget}", nextTarget);
+			_logger.LogDebug("Dispose(): this.nextTarget → {Arg0}", this.nextTarget);
+			_logger.LogDebug("Dispose(): textTipData → {TextTipData}", textTipData);
+			_logger.LogDebug("Dispose(): this.textTipData → {Arg0}", this.textTipData);
             if (this.pvaChar != IntPtr.Zero) {
                 Marshal.FreeCoTaskMem(pvaChar);
                 pvaChar = IntPtr.Zero;
             }
             GC.SuppressFinalize(this); // REVIEW: Why this?
+			_logger.LogDebug("<<< Exiting Dispose()");
         }
 
         public virtual void Close() {
+		_logger.LogDebug(">>> Entering Close()");
 #if LANGTRACE
             Trace.WriteLine("ViewFilter::Close");
 #endif
             if (this.expansionEvents != null) {
                 expansionEvents.Dispose();
                 expansionEvents = null;
+				_logger.LogDebug("Close(): expansionEvents → {ExpansionEvents}", expansionEvents);
             }
             if (textViewEvents != null) {
                 textViewEvents.Dispose();
                 textViewEvents = null;
+				_logger.LogDebug("Close(): textViewEvents → {TextViewEvents}", textViewEvents);
             }
 
             if (textView == this.service.LastActiveTextView)
@@ -152,18 +190,28 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             if (textTipData != null) {
                 textTipData.Close(textView);
                 textTipData = null;
+				_logger.LogDebug("Close(): textTipData → {TextTipData}", textTipData);
             }
 
             Dispose();
+			_logger.LogDebug("<<< Exiting Close()");
         }
         const int SizeOfVariant = 16;
 
         public virtual int OnAfterSnippetsKeyBindingChange(uint dwCmdGuid, uint dwCmdId, int fBound) {
+			_logger.LogDebug(">>> Entering OnAfterSnippetsKeyBindingChange(dwCmdGuid={DwCmdGuid},dwCmdId={DwCmdId},fBound={FBound})", dwCmdGuid, dwCmdId, fBound);
             this.snippetBound = fBound == 0 ? false : true;
+			_logger.LogDebug("<<< Exiting OnAfterSnippetsKeyBindingChange(dwCmdGuid={DwCmdGuid},dwCmdId={DwCmdId},fBound={FBound})", dwCmdGuid, dwCmdId, fBound);
             return Microsoft.VisualStudio.VSConstants.S_OK;
         }
 
         public virtual int OnAfterSnippetsUpdate() {
+			_logger.LogDebug(">>> Entering OnAfterSnippetsUpdate()");
+			_logger.LogDebug(">>> Entering Update(textValue={TextValue},pos={Pos},len={Len},textView={TextView})", textValue, pos, len, textView);
+			_logger.LogDebug("Update(textValue={TextValue},pos={Pos},len={Len},textView={TextView}): pos → {Pos1}", textValue, pos, len, textView, pos);
+			_logger.LogDebug("Update(textValue={TextValue},pos={Pos},len={Len},textView={TextView}): len → {Len1}", textValue, pos, len, textView, len);
+			_logger.LogDebug("<<< Exiting Update(textValue={TextValue},pos={Pos},len={Len},textView={TextView})", textValue, pos, len, textView);
+			_logger.LogDebug("<<< Exiting OnAfterSnippetsUpdate()");
             return Microsoft.VisualStudio.VSConstants.S_OK;
         }
 
@@ -205,6 +253,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         /// <summary>Returns the result of Source.GetWordExtent.</summary>
         public virtual int GetWordExtent(int line, int index, uint flags, TextSpan[] span) {
+			_logger.LogDebug(">>> Entering GetWordExtent(line={Line},index={Index},flags={Flags},span={Span})", line, index, flags, span);
             Debug.Assert(line >= 0 && index >= 0);
             if (span == null) NativeHelpers.RaiseComError(NativeMethods.E_INVALIDARG);
             else
@@ -222,6 +271,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             span[0].iStartIndex = start;
             span[0].iEndIndex = end;
             TextSpanHelper.MakePositive(ref span[0]);
+			_logger.LogDebug("<<< Exiting GetWordExtent(line={Line},index={Index},flags={Flags},span={Span})", line, index, flags, span);
             return NativeMethods.S_OK;
         }
 
@@ -233,8 +283,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// GetFullDataTipText is called to pop up the tip.
         /// </summary>
         public virtual int GetDataTipText(TextSpan[] aspan, out string textValue) {
+			_logger.LogDebug(">>> Entering GetDataTipText(aspan={Aspan})", aspan);
             textValue = null;
 
+			_logger.LogDebug("GetDataTipText(aspan={Aspan}): textValue → {TextValue}", aspan, textValue);
             TextSpan span = aspan[0];
 
             if (!service.Preferences.EnableQuickInfo) {
@@ -248,17 +300,25 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 }
 
                 this.quickInfoRequestLine = -1;
+				_logger.LogDebug("GetDataTipText(aspan={Aspan}): quickInfoRequestLine → {QuickInfoRequestLine}", aspan, quickInfoRequestLine);
+				_logger.LogDebug("GetDataTipText(aspan={Aspan}): this.quickInfoRequestLine → {Arg1}", aspan, this.quickInfoRequestLine);
                 int hr = this.GetFullDataTipText(this.quickInfoText, quickInfoSpan, out textValue);
+				_logger.LogDebug("GetDataTipText(aspan={Aspan}): hr → {Hr}", aspan, hr);
                 aspan[0] = this.quickInfoSpan;
                 if (hr != NativeMethods.S_OK)
                     return hr;
             } else {
                 // kick off the background parse to get this information...
                 this.quickInfoText = null;
+				_logger.LogDebug("GetDataTipText(aspan={Aspan}): this.quickInfoText → {Arg1}", aspan, this.quickInfoText);
                 this.gotQuickInfo = false;
                 this.quickInfoRequestLine = span.iEndLine;
+				_logger.LogDebug("GetDataTipText(aspan={Aspan}): this.gotQuickInfo → {Arg1}", aspan, this.gotQuickInfo);
                 this.quickInfoRequestCol = span.iEndIndex;
                 this.source.BeginBackgroundRequest(span.iEndLine, span.iEndIndex, new TokenInfo(), BackgroundRequestReason.QuickInfo, this.textView, RequireFreshResults.No, new BackgroundRequestResultHandler(GetDataTipResponse));
+			_logger.LogDebug("GetDataTipText(aspan={Aspan}): quickInfoRequestCol → {QuickInfoRequestCol}", aspan, quickInfoRequestCol);
+			_logger.LogDebug("GetDataTipText(aspan={Aspan}): this.quickInfoRequestCol → {Arg1}", aspan, this.quickInfoRequestCol);
+			_logger.LogDebug("<<< Exiting GetDataTipText(aspan={Aspan})", aspan);
                 return (int)NativeMethods.E_PENDING;
             }
             // This return code means that regardless of whether we found any tooltip or not
@@ -269,45 +329,61 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         internal void GetDataTipResponse(BackgroundRequest_DEPRECATED req)
         {
+			_logger.LogDebug(">>> Entering GetDataTipResponse(req={Req})", req);
             if (req == null || req.Source == null || req.Source.IsClosed) return;
 
             if ((req.ResultQuickInfoText != null) && TextSpanHelper.ContainsInclusive(req.ResultQuickInfoSpan, this.quickInfoRequestLine, this.quickInfoRequestCol))
             {
                 this.quickInfoText = req.ResultQuickInfoText;
+				_logger.LogDebug("GetDataTipResponse(req={Req}): this.quickInfoText → {Arg1}", req, this.quickInfoText);
                 this.gotQuickInfo = true;
                 this.quickInfoSpan = req.ResultQuickInfoSpan;
+				_logger.LogDebug("GetDataTipResponse(req={Req}): this.gotQuickInfo → {Arg1}", req, this.gotQuickInfo);
+				_logger.LogDebug("GetDataTipResponse(req={Req}): quickInfoSpan → {QuickInfoSpan}", req, quickInfoSpan);
+				_logger.LogDebug("GetDataTipResponse(req={Req}): this.quickInfoSpan → {Arg1}", req, this.quickInfoSpan);
 
             }
+			_logger.LogDebug("<<< Exiting GetDataTipResponse(req={Req})", req);
         }
 
         public virtual int GetPairExtents(int line, int index, TextSpan[] span) {
+			_logger.LogDebug(">>> Entering GetPairExtents(line={Line},index={Index},span={Span})", line, index, span);
             Debug.Assert(line >= 0 && index >= 0);
             // This call from VS does not support returning E_PENDING.
             if (span == null) return NativeMethods.E_INVALIDARG;
 
             this.source.GetPairExtents(this.textView, line, index, out span[0]);
             TextSpanHelper.MakePositive(ref span[0]);
+			_logger.LogDebug("<<< Exiting GetPairExtents(line={Line},index={Index},span={Span})", line, index, span);
             return NativeMethods.S_OK;
         }
 
         public virtual void OnChangeCaretLine(IVsTextView view, int line, int col) {
+		_logger.LogDebug(">>> Entering OnChangeCaretLine(view={View},line={Line},col={Col})", view, line, col);
         }
 
         public virtual void OnChangeScrollInfo(IVsTextView view, int iBar, int iMinUnit, int iMaxUnits, int iVisibleUnits, int iFirstVisibleUnit) {
+		_logger.LogDebug(">>> Entering OnChangeScrollInfo(view={View},iBar={IBar},iMinUnit={IMinUnit},iMaxUnits={IMaxUnits},iVisibleUnits={IVisibleUnits},iFirstVisibleUnit={IFirstVisibleUnit})", view, iBar, iMinUnit, iMaxUnits, iVisibleUnits, iFirstVisibleUnit);
         }
 
         public virtual void OnKillFocus(IVsTextView view) {
+			_logger.LogDebug(">>> Entering OnKillFocus(view={View})", view);
             this.service.OnActiveViewLostFocus(view);
             this.mgr.OnKillFocus(view);
+			_logger.LogDebug("<<< Exiting OnKillFocus(view={View})", view);
         }
 
         public virtual void OnSetBuffer(IVsTextView view, IVsTextLines buffer) {
+			_logger.LogDebug(">>> Entering OnSetBuffer(view={View},buffer={Buffer})", view, buffer);
             Debug.Assert(buffer == this.mgr.Source.GetTextLines());
+			_logger.LogDebug("<<< Exiting OnSetBuffer(view={View},buffer={Buffer})", view, buffer);
         }
 
         public virtual void OnSetFocus(IVsTextView view) {
+			_logger.LogDebug(">>> Entering OnSetFocus(view={View})", view);
             this.service.OnActiveViewChanged(view);
             if (this.mgr != null) this.mgr.OnSetFocus(view); // is null during shutdown.
+			_logger.LogDebug("<<< Exiting OnSetFocus(view={View})", view);
         }
 
         /// <summary>
@@ -321,6 +397,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// </returns>
         protected virtual int QueryCommandStatus(ref Guid guidCmdGroup, uint nCmdId)
         {
+			_logger.LogDebug(">>> Entering QueryCommandStatus(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId})", guidCmdGroup, nCmdId);
             ExpansionProvider ep = GetExpansionProvider();
             if (ep != null && ep.InTemplateEditingMode)
             {
@@ -331,6 +408,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             if (guidCmdGroup == typeof(VsCommands).GUID)
             {
                 VsCommands cmd = (VsCommands)nCmdId;
+				_logger.LogDebug("QueryCommandStatus(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId}): cmd → {Cmd}", guidCmdGroup, nCmdId, cmd);
 
                 switch (cmd)
                 {
@@ -417,6 +495,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 if (nCmdId == cmdIDDebugSelection)
                 {
                     var dbgState = Interactive.Hooks.GetDebuggerState(GetProjectSystemPackage());
+					_logger.LogDebug("QueryCommandStatus(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId}): dbgState → {DbgState}", guidCmdGroup, nCmdId, dbgState);
 
                     if (dbgState == Interactive.FsiDebuggerState.AttachedNotToFSI)
                         return (int)OLECMDF.OLECMDF_INVISIBLE;
@@ -425,6 +504,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 }
             }
 
+			_logger.LogDebug("<<< Exiting QueryCommandStatus(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId})", guidCmdGroup, nCmdId);
             return (int)NativeMethods.E_FAIL; // delegate to next command target.
         }
 
@@ -439,6 +519,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// </summary>
         /// <returns>Usually returns 0 if ok, or OLECMDERR_E_NOTSUPPORTED</returns>
         protected virtual int QueryParameterList(ref Guid guidCmdGroup, uint nCmdId, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut) {
+		_logger.LogDebug(">>> Entering QueryParameterList(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
 #if LANGTRACE
             Trace.WriteLine(String.Format("QueryParameterList({0},{1})", guidCmdGroup.ToString(), nCmdId));
 #endif
@@ -452,22 +533,30 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                         return Microsoft.VisualStudio.VSConstants.S_OK;
                 }
             }
+			_logger.LogDebug("<<< Exiting QueryParameterList(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
             return (int)OleConstants.OLECMDERR_E_NOTSUPPORTED;
         }
 
         public virtual bool HandlePreExec(ref Guid guidCmdGroup, uint nCmdId, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut) {
+			_logger.LogDebug(">>> Entering HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
             
             this.wasCompletionActive = this.Source.IsCompletorActive;
+			_logger.LogDebug("HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): this.wasCompletionActive → {Arg5}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, this.wasCompletionActive);
             this.gotEnterKey = false;
 
+			_logger.LogDebug("HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): gotEnterKey → {GotEnterKey}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, gotEnterKey);
+			_logger.LogDebug("HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): this.gotEnterKey → {Arg5}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, this.gotEnterKey);
             int line;
             int col;
             var hr = textView.GetCaretPos(out line, out col);
+			_logger.LogDebug("HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): hr → {Hr}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, hr);
             if (NativeMethods.Failed(hr))
                 return false;
 
             if (guidCmdGroup == typeof(VsCommands).GUID) {
                 VsCommands cmd = (VsCommands)nCmdId;
+			_logger.LogDebug("<<< Exiting HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
+				_logger.LogDebug("HandlePreExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): cmd → {Cmd}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, cmd);
 #if TRACE_EXEC
                 if (cmd != VsCommands.SolutionCfg && cmd != VsCommands.SearchCombo) {
                     Trace.WriteLine(String.Format("ExecCommand: {0}", cmd.ToString()));
@@ -566,12 +655,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         /// <summary>This method hooks up HandleSmartIndent and Source.OnCommand.  </summary>
         public virtual void HandlePostExec(ref Guid guidCmdGroup, uint nCmdId, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut, bool bufferWasChanged) {
+		_logger.LogDebug(">>> Entering HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged);
 
             if (guidCmdGroup == typeof(VsCommands2K).GUID) {
                 Microsoft.VisualStudio.VSConstants.VSStd2KCmdID cmd = (VsCommands2K)nCmdId;
+				_logger.LogDebug("HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged}): cmd → {Cmd}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged, cmd);
                 char ch = '\0';
+				_logger.LogDebug("HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged}): ch → {Ch}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged, ch);
                 if (cmd == VsCommands2K.TYPECHAR && pvaIn != IntPtr.Zero) {
                     Variant v = Variant.ToVariant(pvaIn);
+					_logger.LogDebug("HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged}): v → {V}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged, v);
+		_logger.LogDebug("<<< Exiting HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged);
                     ch = v.ToChar();
 
 #if TRACE_EXEC
@@ -582,6 +676,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 switch (cmd) {
                     case Microsoft.VisualStudio.VSConstants.VSStd2KCmdID.RETURN:
                         gotEnterKey = true;
+						_logger.LogDebug("HandlePostExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut},bufferWasChanged={BufferWasChanged}): gotEnterKey → {GotEnterKey}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged, gotEnterKey);
                         // Handle smart-indentation after core text editor has
                         // actually performed the newline operation.
                         if (bufferWasChanged && !this.wasCompletionActive && this.service.Preferences.IndentStyle == IndentingStyle.Smart) {
@@ -646,15 +741,19 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// </summary>
         /// <returns>Usually returns 0 if ok, or OLECMDERR_E_NOTSUPPORTED</returns>
         protected virtual int ExecCommand(ref Guid guidCmdGroup, uint nCmdId, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut) {
+		_logger.LogDebug(">>> Entering ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
 
             this.autoCompleted = false;
+			_logger.LogDebug("ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): this.autoCompleted → {Arg5}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, this.autoCompleted);
             int rc = 0;
+			_logger.LogDebug("ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): rc → {Rc}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, rc);
             if (this.IsExpansionUIActive) {
                 // Pass it along to the expansion UI picker.
                 return this.InnerExec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
             }
 
             ExpansionProvider ep = GetExpansionProvider();
+			_logger.LogDebug("ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): ep → {Ep}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, ep);
             if (ep != null && ep.InTemplateEditingMode ) {
                 if (ep.HandlePreExec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut))
                     return rc;
@@ -665,6 +764,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
                 // Pass it along the chain.
                 int count = this.source.ChangeCount;
+				_logger.LogDebug("ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): count → {Count}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, count);
                 rc = this.InnerExec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
                 if (!Microsoft.VisualStudio.ErrorHandler.Succeeded(rc))
                     return rc;
@@ -683,6 +783,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                             // but selected nothing from the list.  In this case the ENTER key was gobbled up
                             // by the CompletionSet, and we want the ENTER key inserted into the buffer instead.
                             this.wasCompletionActive = false;
+							_logger.LogDebug("ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut}): this.wasCompletionActive → {Arg5}", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, this.wasCompletionActive);
                             this.InnerExec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
                         }
                     }
@@ -698,19 +799,26 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 }
                 HandlePostExec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut, bufferWasChanged);
             }
+			_logger.LogDebug("<<< Exiting ExecCommand(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
             return rc;
         }
 
         protected virtual int InnerExec(ref Guid guidCmdGroup, uint nCmdId, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut) {
+			_logger.LogDebug(">>> Entering InnerExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
+			_logger.LogDebug("<<< Exiting InnerExec(guidCmdGroup={GuidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
             return this.nextTarget.Exec(ref guidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut);
         }
 
         public virtual void OnAutoComplete() {
+			_logger.LogDebug(">>> Entering OnAutoComplete()");
             this.autoCompletedNothing = false;
             this.autoCompleteTypeChar = false;
+			_logger.LogDebug("OnAutoComplete(): this.autoCompletedNothing → {Arg0}", this.autoCompletedNothing);
+			_logger.LogDebug("OnAutoComplete(): this.autoCompleteTypeChar → {Arg0}", this.autoCompleteTypeChar);
             CompletionSet cset = this.source.CompletionSet;
             if (cset != null) {
                 char ch = cset.OnAutoComplete();
+				_logger.LogDebug("OnAutoComplete(): ch → {Ch}", ch);
                 if (ch != '\0') {
                     this.autoCompleteTypeChar = true;
                     bool wca = this.wasCompletionActive;
@@ -724,13 +832,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             // ExecCommand and we do not want to do the autoCompleted block until after
             // this method returns.
             this.autoCompleted = true;
+			_logger.LogDebug("OnAutoComplete(): this.autoCompleted → {Arg0}", this.autoCompleted);
+			_logger.LogDebug("<<< Exiting OnAutoComplete()");
         }
 
         // Executes a VsCommands2K.TYPECHAR command on the current command chain.
         public int TypeChar(char ch) {
+		_logger.LogDebug(">>> Entering TypeChar(ch={Ch})", ch);
 
             if (this.pvaChar == IntPtr.Zero) {
                 this.pvaChar = Marshal.AllocCoTaskMem(SizeOfVariant);
+				_logger.LogDebug("TypeChar(ch={Ch}): pvaChar → {PvaChar}", ch, pvaChar);
             }
             if (pvaChar == IntPtr.Zero)
                 return NativeMethods.E_OUTOFMEMORY;
@@ -738,12 +850,15 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             VariantInit(pvaChar);
             Marshal.GetNativeVariantForObject(ch, pvaChar);
             int rc = 0;
+			_logger.LogDebug("TypeChar(ch={Ch}): rc → {Rc}", ch, rc);
             try {
 				Guid cmdGroup = typeof(VsCommands2K).GUID;
+				_logger.LogDebug("TypeChar(ch={Ch}): cmdGroup → {CmdGroup}", ch, cmdGroup);
                 rc = ExecCommand(ref cmdGroup, (uint)VsCommands2K.TYPECHAR, 0, pvaChar, IntPtr.Zero);
             } finally {
                 VariantClear(pvaChar);
             }
+			_logger.LogDebug("<<< Exiting TypeChar(ch={Ch})", ch);
             return rc;
         }
 
@@ -751,6 +866,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// This will only be called if Preferences.Indenting == IndentingStyle.Smart which is
         /// only available if you set your language service registry key ShowSmartIndent to 1.
         public virtual bool HandleSmartIndent() {
+			_logger.LogDebug(">>> Entering HandleSmartIndent()");
+			_logger.LogDebug("<<< Exiting HandleSmartIndent()");
             return false;
         }
 
@@ -816,9 +933,11 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         /// <summary>This method is called to handle the VsCommands2K.QUICKINFO command.</summary>
         public virtual void HandleQuickInfo(int line, int col) {
+			_logger.LogDebug(">>> Entering HandleQuickInfo(line={Line},col={Col})", line, col);
             // Get the tip text at that location. 
             this.source.BeginBackgroundRequest(line, col, new TokenInfo(), BackgroundRequestReason.QuickInfo, this.textView, RequireFreshResults.No, 
                 new BackgroundRequestResultHandler(HandleQuickInfoResponse));
+				_logger.LogDebug("<<< Exiting HandleQuickInfo(line={Line},col={Col})", line, col);
         }
 
         void HandleQuickInfoResponse(BackgroundRequest_DEPRECATED req){
@@ -869,14 +988,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// calls it to get additional information about the current token and returns a combined result.
         /// You can return an HRESULT here like TipSuccesses2.TIP_S_NODEFAULTTIP.</summary>
         public virtual int GetFullDataTipText(string textValue, TextSpan ts, out string fullTipText) {
+			_logger.LogDebug(">>> Entering GetFullDataTipText(textValue={TextValue},ts={Ts})", textValue, ts);
             IVsTextLines textLines;
             fullTipText = textValue;
 
+			_logger.LogDebug("GetFullDataTipText(textValue={TextValue},ts={Ts}): fullTipText → {FullTipText}", textValue, ts, fullTipText);
             NativeMethods.ThrowOnFailure(this.textView.GetBuffer(out textLines));
 
             // Now, check if the debugger is running and has anything to offer
             try {
                 Microsoft.VisualStudio.Shell.Interop.IVsDebugger debugger = this.service.GetIVsDebugger();
+				_logger.LogDebug("GetFullDataTipText(textValue={TextValue},ts={Ts}): debugger → {Debugger}", textValue, ts, debugger);
                 if (debugger != null && this.mgr.LanguageService.IsDebugging) {
                     TextSpan[] tsdeb = new TextSpan[1] { new TextSpan() };
                     if (!TextSpanHelper.IsEmpty(ts)) {
@@ -894,7 +1016,9 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                     string debugTextTip = null;
 
                     var expressionIsland = this.source.GetExpressionAtPosition(ts.iStartLine, ts.iStartIndex);
+					_logger.LogDebug("GetFullDataTipText(textValue={TextValue},ts={Ts}): expressionIsland → {ExpressionIsland}", textValue, ts, expressionIsland);
                     int hr = debugger.GetDataTipValue(textLines, tsdeb, expressionIsland, out debugTextTip);
+					_logger.LogDebug("GetFullDataTipText(textValue={TextValue},ts={Ts}): hr → {Hr}", textValue, ts, hr);
 
                     fullTipText = debugTextTip;
                     if (hr == (int)TipSuccesses2.TIP_S_NODEFAULTTIP) {
@@ -909,6 +1033,8 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                             fullTipText = textValue + spacer + debugTextTip.Substring(i);
                         }
                     }
+			_logger.LogError("Exception in GetFullDataTipText(textValue={TextValue},ts={Ts}): {Arg2}", textValue, ts, COMException.getMessage());
+			_logger.LogDebug("<<< Exiting GetFullDataTipText(textValue={TextValue},ts={Ts})", textValue, ts);
                 }
 #if LANGTRACE
             } catch (COMException e) {
@@ -926,7 +1052,11 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         /// <summary>Creates the TextTipData object and returns it</summary>
         public virtual TextTipData CreateTextTipData() {
+			_logger.LogDebug(">>> Entering CreateTextTipData()");
             // create it 
+			_logger.LogDebug(">>> Entering TextTipData(site={Site})", site);
+			_logger.LogDebug("<<< Exiting CreateTextTipData()");
+			_logger.LogDebug("<<< Exiting TextTipData(site={Site})", site);
             return new TextTipData(this.service.Site);
 
         }
@@ -935,11 +1065,15 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         /// calling OnSyncGoto on the Source object and opening the text editor on the resulting
         /// URL, then scrolling to the resulting span.</summary>
         public virtual void HandleGoto(VsCommands cmd, int line, int col) {
+		_logger.LogDebug(">>> Entering HandleGoto(cmd={Cmd},line={Line},col={Col})", cmd, line, col);
 
             // Get the tip text at that location. 
             this.gotoCmd = cmd;
+			_logger.LogDebug("HandleGoto(cmd={Cmd},line={Line},col={Col}): gotoCmd → {GotoCmd}", cmd, line, col, gotoCmd);
             this.source.BeginBackgroundRequest(line, col, new TokenInfo(), BackgroundRequestReason.Goto, this.textView, RequireFreshResults.No, 
                 new BackgroundRequestResultHandler(HandleGotoResponse));
+				_logger.LogDebug("HandleGoto(cmd={Cmd},line={Line},col={Col}): this.gotoCmd → {Arg3}", cmd, line, col, this.gotoCmd);
+				_logger.LogDebug("<<< Exiting HandleGoto(cmd={Cmd},line={Line},col={Col})", cmd, line, col);
         }
 
         void HandleGotoResponse(BackgroundRequest_DEPRECATED req) {
@@ -989,8 +1123,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         private void ShowErrorMessageBox(string message)
         {
+			_logger.LogDebug(">>> Entering ShowErrorMessageBox(message={Message})", message);
             var uiManager = this.service.Site.GetService(typeof(SOleComponentUIManager)) as IOleComponentUIManager;
 
+			_logger.LogDebug("ShowErrorMessageBox(message={Message}): uiManager → {UiManager}", message, uiManager);
             if (uiManager == null)
                 NativeHelpers.RaiseComError(NativeMethods.E_FAIL);
 
@@ -1011,79 +1147,101 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                 out dialogResult);
 
             NativeMethods.ThrowOnFailure(hr);
+			_logger.LogDebug("<<< Exiting ShowErrorMessageBox(message={Message})", message);
         }
 
         public virtual ExpansionProvider GetExpansionProvider() {
+			_logger.LogDebug(">>> Entering GetExpansionProvider()");
+			_logger.LogDebug("<<< Exiting GetExpansionProvider()");
             return this.source.GetExpansionProvider();
         }
 
         public virtual void ShowContextMenu(int menuId, Guid groupGuid, IOleCommandTarget target) {
+			_logger.LogDebug(">>> Entering ShowContextMenu(menuId={MenuId},groupGuid={GroupGuid},target={Target})", menuId, groupGuid, target);
             IVsUIShell uiShell = this.service.GetService(typeof(SVsUIShell)) as IVsUIShell;
             if (uiShell != null && !this.service.IsMacroRecordingOn()) { // disable context menu while recording macros.
+				_logger.LogDebug("ShowContextMenu(menuId={MenuId},groupGuid={GroupGuid},target={Target}): uiShell → {UiShell}", menuId, groupGuid, target, uiShell);
                 System.Drawing.Point pt = System.Windows.Forms.Cursor.Position;
                 POINTS[] pnts = new POINTS[1];
                 pnts[0].x = (short)pt.X;
                 pnts[0].y = (short)pt.Y;
                 int hr = uiShell.ShowContextMenu(0, ref groupGuid, menuId, pnts, target);
+				_logger.LogDebug("ShowContextMenu(menuId={MenuId},groupGuid={GroupGuid},target={Target}): hr → {Hr}", menuId, groupGuid, target, hr);
                 if (!NativeMethods.Succeeded(hr)) {
                     Debug.Assert(false, "uiShell.ShowContextMenu returned " + hr);
                 }
             }
             uiShell = null;
+			_logger.LogDebug("<<< Exiting ShowContextMenu(menuId={MenuId},groupGuid={GroupGuid},target={Target})", menuId, groupGuid, target);
         }
 
         // Special View filter command handling.
         public virtual void CommentSelection() {
+			_logger.LogDebug(">>> Entering CommentSelection()");
             if (this.service == null) return;
 
             TextSpan span = GetSelection();
+			_logger.LogDebug("CommentSelection(): span → {Span}", span);
             span = this.source.CommentSpan(span);
 
             NativeMethods.ThrowOnFailure(this.textView.SetSelection(span.iStartLine, span.iStartIndex, span.iEndLine, span.iEndIndex));
+			_logger.LogDebug("<<< Exiting CommentSelection()");
         }
 
         /// <summary>Returns the current selection, adjusted to become a positive text span</summary>
         public TextSpan GetSelection() {
+			_logger.LogDebug(">>> Entering GetSelection()");
             //get text range
             TextSpan[] aspan = new TextSpan[1];
             NativeMethods.ThrowOnFailure(this.textView.GetSelectionSpan(aspan));
             if (!TextSpanHelper.IsPositive(aspan[0])) {
                 TextSpanHelper.MakePositive(ref aspan[0]);
             }
+			_logger.LogDebug("<<< Exiting GetSelection()");
             return aspan[0];
         }
 
         public virtual void UncommentSelection() {
+			_logger.LogDebug(">>> Entering UncommentSelection()");
             //get text range
             TextSpan span = GetSelection();
+			_logger.LogDebug("UncommentSelection(): span → {Span}", span);
             
             span = this.source.UncommentSpan(span);
 
+			_logger.LogDebug("<<< Exiting UncommentSelection()");
             NativeMethods.ThrowOnFailure(textView.SetSelection(span.iStartLine, span.iStartIndex, span.iEndLine, span.iEndIndex));
 
         }
 
         public virtual void ReformatDocument() {
+			_logger.LogDebug(">>> Entering ReformatDocument()");
             if (this.CanReformat()) {
                 Debug.Assert(this.source != null);
                 if (this.source != null) {
                     TextSpan span = this.source.GetDocumentSpan();
+					_logger.LogDebug("ReformatDocument(): span → {Span}", span);
                     using (EditArray mgr = new EditArray(this.source, this.TextView, true, SR.GetString(SR.FormatSpan))) {
                         this.source.ReformatSpan(mgr, span);
                         mgr.ApplyEdits();
                     }
                 }
             }
+			_logger.LogDebug("<<< Exiting ReformatDocument()");
         }
 
         public virtual void ReformatSelection() {
+			_logger.LogDebug(">>> Entering ReformatSelection()");
             if (this.CanReformat()) {
                 Debug.Assert(this.source != null);
                 if (this.source != null) {
                     TextSpan ts = GetSelection();
+					_logger.LogDebug("ReformatSelection(): ts → {Ts}", ts);
                     if (TextSpanHelper.IsEmpty(ts)) {
                         // format just this current line.
                         ts.iStartIndex = 0;
+						_logger.LogDebug("ReformatSelection(): ts.iStartIndex → {Arg0}", ts.iStartIndex);
+						_logger.LogDebug("ReformatSelection(): ts.iEndLine → {Arg0}", ts.iEndLine);
                         ts.iEndLine = ts.iStartLine;
                         ts.iEndIndex = this.source.GetLineLength(ts.iStartLine);
                     }
@@ -1093,14 +1251,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
                     }
                 }
             }
+			_logger.LogDebug("<<< Exiting ReformatSelection()");
         }
 
         /// <summary>This method returns true if the FormatDocument and FormatSelection commands
         /// are to be enabled.  Default returns false if debugging, otherwise it returns
         /// the result for Preferences.EnableFormatSelection.</summary>
         public virtual bool CanReformat() {
+			_logger.LogDebug(">>> Entering CanReformat()");
             if (this.service == null) return false;
             if (this.service.IsDebugging) return false;
+			_logger.LogDebug("<<< Exiting CanReformat()");
             return this.service.Preferences.EnableFormatSelection;
         }
     }
@@ -1138,12 +1299,16 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
         }
 
         public void Close(IVsTextView textView) {
+			_logger.LogDebug(">>> Entering Close(textView={TextView})", textView);
             if (this.textTipWindow != null) {
                 if (this.isWindowUp)
                     NativeMethods.ThrowOnFailure(textView.UpdateTipWindow(this.textTipWindow, (uint)TipWindowFlags.UTW_DISMISS));
 
                 this.textTipWindow = null;
+				_logger.LogDebug("Close(textView={TextView}): textTipWindow → {TextTipWindow}", textView, textTipWindow);
+				_logger.LogDebug("Close(textView={TextView}): this.textTipWindow → {Arg1}", textView, this.textTipWindow);
             }
+			_logger.LogDebug("<<< Exiting Close(textView={TextView})", textView);
         }
 
         public bool IsActive() { return this.isWindowUp; }
@@ -1164,11 +1329,13 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
 
         public void CheckCaretPosition(IVsTextView textView)
         {
+			_logger.LogDebug(">>> Entering CheckCaretPosition(textView={TextView})", textView);
             if (textView == null) return;
 
             int line, col, pos, space;
 
             var hr = textView.GetCaretPos(out line, out col);
+			_logger.LogDebug("CheckCaretPosition(textView={TextView}): hr → {Hr}", textView, hr);
             if (NativeMethods.Failed(hr))
                 return;
 
@@ -1177,34 +1344,47 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService {
             {
                 NativeMethods.ThrowOnFailure(textView.UpdateTipWindow(this.textTipWindow, (uint)TipWindowFlags.UTW_DISMISS));
             }
+			_logger.LogDebug("<<< Exiting CheckCaretPosition(textView={TextView})", textView);
         }
 
         ////////////////////////////////////////////////////////////////////////////////
         public virtual int GetTipText(string[] pbstrText, out int pfFontData) {
+			_logger.LogDebug(">>> Entering GetTipText(pbstrText={PbstrText})", pbstrText);
             pfFontData = 0; // TODO: Do whatever formatting we might want...
             if (pbstrText == null || pbstrText.Length == 0)
                 return NativeMethods.E_INVALIDARG;
 
             pfFontData = 0; // TODO: Do whatever formatting we might want...
             pbstrText[0] = this.text;
+			_logger.LogDebug("<<< Exiting GetTipText(pbstrText={PbstrText})", pbstrText);
             return NativeMethods.S_OK;
         }
 
         public virtual int GetTipFontInfo(int iChars, uint[] pdwFontInfo) {
+			_logger.LogDebug(">>> Entering GetTipFontInfo(iChars={IChars},pdwFontInfo={PdwFontInfo})", iChars, pdwFontInfo);
+			_logger.LogDebug("<<< Exiting GetTipFontInfo(iChars={IChars},pdwFontInfo={PdwFontInfo})", iChars, pdwFontInfo);
             return NativeMethods.E_NOTIMPL;
         }
 
         public virtual int GetContextStream(out int piPos, out int piLen) {
+			_logger.LogDebug(">>> Entering GetContextStream()");
             piPos = this.pos;
             piLen = this.len;
+			_logger.LogDebug("GetContextStream(): piLen → {PiLen}", piLen);
+			_logger.LogDebug("GetContextStream(): piPos → {PiPos}", piPos);
+			_logger.LogDebug("<<< Exiting GetContextStream()");
             return NativeMethods.S_OK;
         }
 
         public virtual void OnDismiss() {
+			_logger.LogDebug(">>> Entering OnDismiss()");
             this.isWindowUp = false;
+			_logger.LogDebug("OnDismiss(): this.isWindowUp → {Arg0}", this.isWindowUp);
+			_logger.LogDebug("<<< Exiting OnDismiss()");
         }
 
         public virtual void UpdateView() {
+		_logger.LogDebug(">>> Entering UpdateView()");
         }
     }
 }

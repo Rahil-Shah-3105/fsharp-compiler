@@ -6,7 +6,9 @@ open System
 open System.IO
 open Microsoft.Build.Framework
 open Microsoft.Build.Utilities
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 type SubstituteText() =
     inherit Task()
 
@@ -37,10 +39,16 @@ type SubstituteText() =
                     if not (String.IsNullOrWhiteSpace(sourcePath)) then
                         try
                             let getTargetPathFrom key =
+                                LogRiteLogging._logger.LogDebug(">>> Entering getTargetPathFrom(key={Key})", key)
                                 let md = item.GetMetadata(key)
                                 let path = Path.GetDirectoryName(md)
+                                LogRiteLogging._logger.LogDebug("getTargetPathFrom(key={Key}): path → {Path}", key, path)
+                                LogRiteLogging._logger.LogDebug("getTargetPathFrom(key={Key}): md → {Md}", key, md)
                                 let fileName = Path.GetFileName(md)
+                                LogRiteLogging._logger.LogDebug("getTargetPathFrom(key={Key}): fileName → {FileName}", key, fileName)
                                 let target = Path.Combine(path, @"..\resources", fileName)
+                                LogRiteLogging._logger.LogDebug("<<< Exiting getTargetPathFrom(key={Key})", key)
+                                LogRiteLogging._logger.LogDebug("getTargetPathFrom(key={Key}): target → {Target}", key, target)
                                 target
 
                             // Copy from the location specified in Identity
@@ -48,12 +56,18 @@ type SubstituteText() =
 
                             // Copy to the location specified in TargetPath unless no TargetPath is provided, then use Identity
                             let targetPath =
+                                LogRiteLogging._logger.LogDebug(">>> Entering targetPath()")
                                 let identityPath = getTargetPathFrom "Identity"
                                 let intermediateTargetPath = item.GetMetadata("IntermediateTargetPath")
+                                LogRiteLogging._logger.LogDebug("targetPath(): intermediateTargetPath → {IntermediateTargetPath}", intermediateTargetPath)
+                                LogRiteLogging._logger.LogDebug("targetPath(): identityPath → {IdentityPath}", identityPath)
 
+                                LogRiteLogging._logger.LogDebug("<<< Exiting targetPath()")
                                 if not (String.IsNullOrWhiteSpace(intermediateTargetPath)) then
                                     let fileName = Path.GetFileName(identityPath)
+                                    LogRiteLogging._logger.LogDebug("targetPath(): fileName → {FileName}", fileName)
                                     let target = Path.Combine(intermediateTargetPath, fileName)
+                                    LogRiteLogging._logger.LogDebug("targetPath(): target → {Target}", target)
                                     target
                                 else
                                     identityPath

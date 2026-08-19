@@ -4,6 +4,7 @@ set -e
 
 usage()
 {
+	echo ">>> Entering usage()" >&2
     echo "Usage: $0 [BuildArch] [CodeName] [lldbx.y] [llvmx[.y]] [--skipunmount] --rootfsdir <directory>]"
     echo "BuildArch can be: arm(default), arm64, loongarch64, ppc64le, riscv64, s390x, x64, x86"
     echo "CodeName - optional, Code name for Linux, can be: xenial(default), zesty, bionic, alpine"
@@ -23,6 +24,7 @@ usage()
     echo "--alpine-repo <url> - optional, override the Alpine Linux repository base URL."
     echo "--jobs N (or --use-jobs N) - optional, restrict to N jobs."
     exit 1
+	echo "<<< Exiting usage()" >&2
 }
 
 __CodeName=xenial
@@ -509,6 +511,9 @@ mkdir -p "$__RootfsDir"
 __RootfsDir="$( cd "$__RootfsDir" && pwd )"
 
 __hasWget=
+echo ">>> Entering ensureDownloadTool()" >&2
+echo "ensureDownloadTool(): __hasWget → $__hasWget" >&2
+echo "<<< Exiting ensureDownloadTool()" >&2
 ensureDownloadTool()
 {
     if command -v wget &> /dev/null; then

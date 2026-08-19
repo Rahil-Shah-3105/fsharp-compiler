@@ -15,15 +15,20 @@ open Microsoft.VisualStudio.Shell
 open Microsoft.VisualStudio.Shell.Interop
 open Microsoft.VisualStudio.FSharp.Interactive
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FsiCommandFilter(serviceProvider: System.IServiceProvider) =
 
     let loadPackage (guidString: string) =
+        _logBlock.LogDebug(">>> Entering loadPackage(guidString={GuidString})", guidString)
         lazy
+        _logBlock.LogDebug("<<< Exiting loadPackage(guidString={GuidString})", guidString)
             (let shell = serviceProvider.GetService(typeof<SVsShell>) :?> IVsShell
              let packageToBeLoadedGuid = ref (Guid(guidString))
 
              match shell.LoadPackage packageToBeLoadedGuid with
-             | VSConstants.S_OK, pkg -> pkg :?> Package
+             | VSConstants.S_OK, pkg ->
+               _logBlock.LogDebug("loadPackage(guidString={GuidString}): packageToBeLoadedGuid → {PackageToBeLoadedGuid}", guidString, packageToBeLoadedGuid)
+               pkg :?> Package
              | _ -> null)
 
     let fsiPackage = loadPackage FSharpConstants.fsiPackageGuidString
@@ -31,13 +36,17 @@ type internal FsiCommandFilter(serviceProvider: System.IServiceProvider) =
     let mutable nextTarget = null
 
     member x.AttachToViewAdapter(viewAdapter: IVsTextView) =
+        _logBlock.LogDebug(">>> Entering AttachToViewAdapter(viewAdapter={ViewAdapter})", viewAdapter)
         match viewAdapter.AddCommandFilter x with
+            _logBlock.LogDebug("<<< Exiting AttachToViewAdapter(viewAdapter={ViewAdapter})", viewAdapter)
         | VSConstants.S_OK, next -> nextTarget <- next
         | errorCode, _ -> ErrorHandler.ThrowOnFailure errorCode |> ignore
 
     interface IOleCommandTarget with
         member x.Exec(pguidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut) =
+            _logBlock.LogDebug(">>> Entering Exec(pguidCmdGroup={PguidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", pguidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut)
             if
+            _logBlock.LogDebug("<<< Exiting Exec(pguidCmdGroup={PguidCmdGroup},nCmdId={NCmdId},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", pguidCmdGroup, nCmdId, nCmdexecopt, pvaIn, pvaOut)
                 pguidCmdGroup = VSConstants.VsStd11
                 && nCmdId = uint32 VSConstants.VSStd11CmdID.ExecuteSelectionInInteractive
             then
@@ -61,7 +70,9 @@ type internal FsiCommandFilter(serviceProvider: System.IServiceProvider) =
                 VSConstants.E_FAIL
 
         member x.QueryStatus(pguidCmdGroup, cCmds, prgCmds, pCmdText) =
+            _logBlock.LogDebug(">>> Entering QueryStatus(pguidCmdGroup={PguidCmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText})", pguidCmdGroup, cCmds, prgCmds, pCmdText)
             if pguidCmdGroup = VSConstants.VsStd11 then
+                _logBlock.LogDebug("<<< Exiting QueryStatus(pguidCmdGroup={PguidCmdGroup},cCmds={CCmds},prgCmds={PrgCmds},pCmdText={PCmdText})", pguidCmdGroup, cCmds, prgCmds, pCmdText)
                 for i = 0 to int cCmds - 1 do
                     if prgCmds.[i].cmdID = uint32 VSConstants.VSStd11CmdID.ExecuteSelectionInInteractive then
                         prgCmds.[i].cmdf <- uint32 (OLECMDF.OLECMDF_SUPPORTED ||| OLECMDF.OLECMDF_ENABLED)
@@ -98,7 +109,9 @@ type internal FsiCommandFilterProvider
     ([<Import(typeof<SVsServiceProvider>)>] serviceProvider: System.IServiceProvider, editorFactory: IVsEditorAdaptersFactoryService) =
     interface IWpfTextViewCreationListener with
         member _.TextViewCreated(textView) =
+            _logBlock.LogDebug(">>> Entering TextViewCreated(textView={TextView})", textView)
             match editorFactory.GetViewAdapter(textView) with
+                _logBlock.LogDebug("<<< Exiting TextViewCreated(textView={TextView})", textView)
             | null -> ()
             | textViewAdapter ->
                 let commandFilter = FsiCommandFilter serviceProvider

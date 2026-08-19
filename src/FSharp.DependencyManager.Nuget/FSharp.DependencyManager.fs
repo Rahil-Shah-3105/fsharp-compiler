@@ -13,20 +13,25 @@ open FSharp.DependencyManager.Nuget.Utilities
 open FSharp.DependencyManager.Nuget.ProjectFile
 open FSDependencyManager
 open Internal.Utilities.FSharpEnvironment
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 module FSharpDependencyManager =
 
     [<assembly: DependencyManager>]
     do ()
 
     let private concat (s: string) (v: string) : string =
+        LogRiteLogging._logger.LogDebug(">>> Entering concat(s={S})", s)
         match String.IsNullOrEmpty(s), String.IsNullOrEmpty(v) with
+            LogRiteLogging._logger.LogDebug("<<< Exiting concat(s={S})", s)
         | false, false -> s + ";" + v
         | false, true -> s
         | true, false -> v
         | _ -> ""
 
     let validateAndFormatRestoreSources (sources: string) =
+        LogRiteLogging._logger.LogDebug(">>> Entering validateAndFormatRestoreSources(sources={Sources})", sources)
         [|
             let items = sources.Split(';')
 
@@ -48,12 +53,22 @@ module FSharpDependencyManager =
                     yield
                         sprintf
                             """  <PropertyGroup><RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);%s</RestoreAdditionalProjectSources></PropertyGroup>"""
+                            LogRiteLogging._logger.LogDebug("validateAndFormatRestoreSources(sources={Sources}): items → {Items}", sources, items)
+                            LogRiteLogging._logger.LogDebug("validateAndFormatRestoreSources(sources={Sources}): uri → {Uri}", sources, uri)
+                            LogRiteLogging._logger.LogDebug("<<< Exiting validateAndFormatRestoreSources(sources={Sources})", sources)
                             uri.OriginalString
         |]
 
     let formatPackageReference p =
         let {
+        LogRiteLogging._logger.LogDebug(">>> Entering formatPackageReference(p={P})", p)
+        LogRiteLogging._logger.LogDebug("formatPackageReference(p={P}): Include → {Include}", p, Include)
+        LogRiteLogging._logger.LogDebug("formatPackageReference(p={P}): Version → {Version}", p, Version)
+        LogRiteLogging._logger.LogDebug("formatPackageReference(p={P}): RestoreSources → {RestoreSources}", p, RestoreSources)
+        LogRiteLogging._logger.LogDebug("formatPackageReference(p={P}): Script → {Script}", p, Script)
+        LogRiteLogging._logger.LogDebug("formatPackageReference(p={P}): UsePackageTargets → {UsePackageTargets}", p, UsePackageTargets)
                 Include = inc
+                LogRiteLogging._logger.LogDebug("<<< Exiting formatPackageReference(p={P})", p)
                 Version = ver
                 RestoreSources = src
                 Script = script
@@ -67,7 +82,9 @@ module FSharpDependencyManager =
             | true -> ""
 
         seq {
+        LogRiteLogging._logger.LogDebug(">>> Entering usePackageTargets()")
             match not (String.IsNullOrEmpty(inc)), not (String.IsNullOrEmpty(ver)), not (String.IsNullOrEmpty(script)) with
+                LogRiteLogging._logger.LogDebug("<<< Exiting usePackageTargets()")
             | true, true, false ->
                 yield sprintf @"  <ItemGroup><PackageReference Include='%s' Version='%s' %s /></ItemGroup>" inc ver usePackageTargets
             | true, true, true ->
@@ -95,7 +112,9 @@ module FSharpDependencyManager =
         (line: string)
         =
         let validatePackageName package packageName =
+            LogRiteLogging._logger.LogDebug(">>> Entering validatePackageName(package={Package},packageName={PackageName})", package, packageName)
             if String.Compare(packageName, package, StringComparison.OrdinalIgnoreCase) = 0 then
+                LogRiteLogging._logger.LogDebug("<<< Exiting validatePackageName(package={Package},packageName={PackageName})", package, packageName)
                 raise (ArgumentException(SR.cantReferenceSystemPackage (packageName)))
 
         let rec parsePackageReferenceOption'
@@ -108,7 +127,14 @@ module FSharpDependencyManager =
                 | Some p -> p
                 | None ->
                     {
+                    LogRiteLogging._logger.LogDebug(">>> Entering current()")
+                    LogRiteLogging._logger.LogDebug("current(): Include → {Include}", Include)
+                    LogRiteLogging._logger.LogDebug("current(): Version → {Version}", Version)
+                    LogRiteLogging._logger.LogDebug("current(): RestoreSources → {RestoreSources}", RestoreSources)
+                    LogRiteLogging._logger.LogDebug("current(): Script → {Script}", Script)
+                    LogRiteLogging._logger.LogDebug("current(): UsePackageTargets → {UsePackageTargets}", UsePackageTargets)
                         Include = ""
+                        LogRiteLogging._logger.LogDebug("<<< Exiting current()")
                         Version = "*"
                         RestoreSources = ""
                         Script = ""
@@ -119,6 +145,7 @@ module FSharpDependencyManager =
             | [] -> packageReference
             | opt :: rest ->
                 let addInclude v =
+                    LogRiteLogging._logger.LogDebug(">>> Entering addInclude(v={V})", v)
                     validatePackageName v "mscorlib"
 
                     if scriptExt = fsxExt then
@@ -127,6 +154,7 @@ module FSharpDependencyManager =
                     validatePackageName v "System.ValueTuple"
                     validatePackageName v "NETStandard.Library"
                     validatePackageName v "Microsoft.NETFramework.ReferenceAssemblies"
+                    LogRiteLogging._logger.LogDebug("<<< Exiting addInclude(v={V})", v)
                     Some { current with Include = v }
 
                 let setVersion v = Some { current with Version = v }
@@ -203,18 +231,22 @@ module FSharpDependencyManager =
         parsePackageReferenceOption' options 0 None
 
     let parsePackageReference scriptExt (lines: string list) =
+        LogRiteLogging._logger.LogDebug(">>> Entering parsePackageReference(scriptExt={ScriptExt},lines={Lines})", scriptExt, lines)
         let mutable binLogPath = None
         let mutable timeout = None
 
+        LogRiteLogging._logger.LogDebug("<<< Exiting parsePackageReference(scriptExt={ScriptExt},lines={Lines})", scriptExt, lines)
         lines
         |> List.choose (fun line -> parsePackageReferenceOption scriptExt (fun p -> binLogPath <- p) (fun t -> timeout <- t) line)
         |> List.distinct
         |> (fun l -> l, binLogPath, timeout)
 
     let parsePackageDirective scriptExt (lines: (string * string) list) =
+        LogRiteLogging._logger.LogDebug(">>> Entering parsePackageDirective(scriptExt={ScriptExt},lines={Lines},list={List})", scriptExt, lines, list)
         let mutable binLogPath = None
         let mutable timeout = None
 
+        LogRiteLogging._logger.LogDebug("<<< Exiting parsePackageDirective(scriptExt={ScriptExt},lines={Lines},list={List})", scriptExt, lines, list)
         lines
         |> List.map (fun (directive, line) ->
             match directive with
@@ -229,18 +261,29 @@ module FSharpDependencyManager =
         : string option =
 
         let packageReferences, _, _ =
+            LogRiteLogging._logger.LogDebug(">>> Entering packageReferences()")
+            LogRiteLogging._logger.LogDebug(">>> Entering packageReferences(package_timeout={Package_timeout})", package_timeout)
+            LogRiteLogging._logger.LogDebug("<<< Exiting packageReferences(package_timeout={Package_timeout})", package_timeout)
             directiveLines |> List.ofSeq |> parsePackageDirective scriptExt
 
         let referencesHaveWildCardVersion =
             // Verify to see if the developer specified a wildcard version.  If they did then caching is not possible
             let hasWildCardVersion p =
                 let {
+                LogRiteLogging._logger.LogDebug(">>> Entering hasWildCardVersion(p={P})", p)
                         Include = package
                         Version = ver
+                        LogRiteLogging._logger.LogDebug(">>> Entering referencesHaveWildCardVersion()")
                         RestoreSources = _
                         Script = _
                         UsePackageTargets = _
                     } =
+                        LogRiteLogging._logger.LogDebug("hasWildCardVersion(p={P}): Include → {Include}", p, Include)
+                        LogRiteLogging._logger.LogDebug("hasWildCardVersion(p={P}): Version → {Version}", p, Version)
+                        LogRiteLogging._logger.LogDebug("hasWildCardVersion(p={P}): RestoreSources → {RestoreSources}", p, RestoreSources)
+                        LogRiteLogging._logger.LogDebug("hasWildCardVersion(p={P}): Script → {Script}", p, Script)
+                        LogRiteLogging._logger.LogDebug("hasWildCardVersion(p={P}): UsePackageTargets → {UsePackageTargets}", p, UsePackageTargets)
+                    LogRiteLogging._logger.LogDebug("<<< Exiting hasWildCardVersion(p={P})", p)
                     p
 
                 not (String.IsNullOrWhiteSpace(package))
@@ -253,17 +296,22 @@ module FSharpDependencyManager =
             None
         else
             let packageReferenceText =
+                LogRiteLogging._logger.LogDebug(">>> Entering packageReferenceText()")
                 packageReferences
                 |> List.map formatPackageReference
                 |> Seq.concat
                 |> Seq.distinct
                 |> Seq.toArray
                 |> Seq.sort
+                LogRiteLogging._logger.LogDebug("<<< Exiting packageReferenceText()")
                 |> Seq.fold (+) ""
 
             let value =
+                LogRiteLogging._logger.LogDebug(">>> Entering value()")
                 $"""Tfm={targetFrameworkMoniker}:Rid={runtimeIdentifier}:PackageReferences={packageReferenceText}:Ext={match scriptExt with
-                                                                                                                       | ".csx" -> csxExt
+                                                                                                                       | ".csx" ->
+                                                                                                                         LogRiteLogging._logger.LogDebug("<<< Exiting value()")
+                                                                                                                         csxExt
                                                                                                                        | _ -> fsxExt}"""
 
             Some(
@@ -310,7 +358,9 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
     let name = "MsBuild Nuget DependencyManager"
 
     let sdkDirOverride =
+        LogRiteLogging._logger.LogDebug(">>> Entering sdkDirOverride()")
         if isNull additionalParams then
+            LogRiteLogging._logger.LogDebug("<<< Exiting sdkDirOverride()")
             None
         else
             match additionalParams.TryGetValue("sdkDirOverride") with
@@ -322,14 +372,18 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
     let generatedScripts = ConcurrentDictionary<string, string>()
 
     let projectDirectory, cacheDirectory =
+        LogRiteLogging._logger.LogDebug(">>> Entering projectDirectory(cacheDirectory={CacheDirectory})", cacheDirectory)
         let createDirectory directory =
+            LogRiteLogging._logger.LogDebug(">>> Entering createDirectory(directory={Directory})", directory)
             lazy
+            LogRiteLogging._logger.LogDebug("<<< Exiting createDirectory(directory={Directory})", directory)
                 try
                     if not (Directory.Exists(directory)) then
                         Directory.CreateDirectory(directory) |> ignore
 
                     directory
                 with _ ->
+                    LogRiteLogging._logger.LogError("Exception in createDirectory(directory={Directory}): {Arg1}", directory, _.Message)
                     directory
 
         // Calculate the working directory for dependency management
@@ -337,10 +391,14 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
         //   if a path was supplied if it was rooted then use the rooted path as the root
         //   if the path wasn't supplied or not rooted use the temp directory as the root.
         let specialDir =
+            LogRiteLogging._logger.LogDebug(">>> Entering specialDir()")
             let getProfilePath =
+                LogRiteLogging._logger.LogDebug(">>> Entering getProfilePath()")
                 // If it has a directory separator remove it
                 let path = Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile)
+                LogRiteLogging._logger.LogDebug("getProfilePath(): path → {Path}", path)
 
+                LogRiteLogging._logger.LogDebug("<<< Exiting getProfilePath()")
                 if
                     (path.EndsWith(Path.DirectorySeparatorChar.ToString()))
                     || (path.EndsWith(Path.AltDirectorySeparatorChar.ToString()))
@@ -352,10 +410,13 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
             $"{getProfilePath}/.packagemanagement/nuget"
 
         let path =
+            LogRiteLogging._logger.LogDebug(">>> Entering path()")
             Path.Combine(Process.GetCurrentProcess().Id.ToString() + "--" + Guid.NewGuid().ToString())
 
         let root =
+            LogRiteLogging._logger.LogDebug(">>> Entering root()")
             match outputDirectory with
+                LogRiteLogging._logger.LogDebug("<<< Exiting root()")
             | Some v when Path.IsPathRooted(v) -> v
             | Some v -> Path.Combine(specialDir, v)
             | _ -> specialDir
@@ -363,6 +424,7 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
         createDirectory (Path.Combine(root, "Projects", path)), createDirectory (Path.Combine(root, "Cache"))
 
     let deleteScripts () =
+        LogRiteLogging._logger.LogDebug(">>> Entering deleteScripts()")
         try
 #if !DEBUG
             if projectDirectory.IsValueCreated then
@@ -375,11 +437,15 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
             ()
 
     let emitFile fileName (body: string) =
+        LogRiteLogging._logger.LogDebug(">>> Entering emitFile(fileName={FileName},body={Body})", fileName, body)
         try
+            LogRiteLogging._logger.LogDebug("<<< Exiting emitFile(fileName={FileName},body={Body})", fileName, body)
             // Create a file to write to
             use sw = File.CreateText(fileName)
+            LogRiteLogging._logger.LogDebug("emitFile(fileName={FileName},body={Body}): sw → {Sw}", fileName, body, sw)
             sw.WriteLine(body)
         with _ ->
+            LogRiteLogging._logger.LogError("Exception in emitFile(fileName={FileName},body={Body}): {Arg2}", fileName, body, _.Message)
             ()
 
     let prepareDependencyResolutionFiles
@@ -393,7 +459,9 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
             dotnetHostPath: string option
         ) : PackageBuildResolutionResult =
         let scriptExt =
+            LogRiteLogging._logger.LogDebug(">>> Entering scriptExt()")
             match scriptExt with
+                LogRiteLogging._logger.LogDebug("<<< Exiting scriptExt()")
             | ".csx" -> csxExt
             | _ -> fsxExt
 
@@ -403,11 +471,14 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
             |> FSharpDependencyManager.parsePackageDirective scriptExt
 
         let packageReferenceLines =
+            LogRiteLogging._logger.LogDebug(">>> Entering packageReferenceLines()")
             packageReferences
             |> List.map FSharpDependencyManager.formatPackageReference
+            LogRiteLogging._logger.LogDebug("<<< Exiting packageReferenceLines()")
             |> Seq.concat
 
         let generatedNugetSources =
+            LogRiteLogging._logger.LogDebug(">>> Entering generatedNugetSources()")
             generateSourcesFromNugetConfigs dotnetHostPath scriptDirectory projectDirectory.Value timeout
 
         let packageReferenceText = String.Join(Environment.NewLine, packageReferenceLines)
@@ -416,22 +487,30 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
         let nugetPath = Path.Combine(projectDirectory.Value, "NuGet.config")
 
         let generateAndBuildProjectArtifacts =
+            LogRiteLogging._logger.LogDebug(">>> Entering generateAndBuildProjectArtifacts()")
             let writeFile path body =
+                LogRiteLogging._logger.LogDebug(">>> Entering writeFile(path={Path},body={Body})", path, body)
                 if not (generatedScripts.ContainsKey(body.GetHashCode().ToString())) then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting writeFile(path={Path},body={Body})", path, body)
                     emitFile path body
 
             let generateProjectFile =
+                LogRiteLogging._logger.LogDebug(">>> Entering generateProjectFile()")
                 generateProjectFile
                     .Replace("$(TARGETFRAMEWORK)", targetFrameworkMoniker)
                     .Replace("$(RUNTIMEIDENTIFIER)", runtimeIdentifier)
                     .Replace("$(PACKAGEREFERENCES)", packageReferenceText)
+                    LogRiteLogging._logger.LogDebug("<<< Exiting generateProjectFile()")
                     .Replace("$(SCRIPTEXTENSION)", scriptExt)
 
             let generateProjectNugetConfigFile =
+                LogRiteLogging._logger.LogDebug(">>> Entering generateProjectNugetConfigFile()")
                 generateProjectNugetConfigFile.Replace("$(NUGET_SOURCES)", generatedNugetSources)
 
             let timeout =
+                LogRiteLogging._logger.LogDebug(">>> Entering timeout()")
                 match package_timeout with
+                    LogRiteLogging._logger.LogDebug("<<< Exiting timeout()")
                 | Some _ -> package_timeout
                 | None -> Some timeout
 
@@ -442,17 +521,25 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
         generateAndBuildProjectArtifacts
 
     let tryGetResultsForResolutionHash hash (projectDirectory: Lazy<string>) : PackageBuildResolutionResult option =
+        LogRiteLogging._logger.LogDebug(">>> Entering tryGetResultsForResolutionHash(hash=<redacted>,projectDirectory={ProjectDirectory})", projectDirectory)
         match hash with
+            LogRiteLogging._logger.LogDebug("<<< Exiting tryGetResultsForResolutionHash(hash=<redacted>,projectDirectory={ProjectDirectory})", projectDirectory)
         | Some hash when useResultsCache ->
             let resolutionsFile =
+                LogRiteLogging._logger.LogDebug(">>> Entering resolutionsFile()")
                 Path.Combine(cacheDirectory.Value, (hash + ".resolvedReferences.paths"))
 
             if File.Exists(resolutionsFile) then
                 let resolutions, references, loads, includes =
+                    LogRiteLogging._logger.LogDebug(">>> Entering resolutions(includes={Includes})", includes)
                     let resolutions = getResolutionsFromFile resolutionsFile
                     let references = (findReferencesFromResolutions resolutions) |> Array.toList
+                    LogRiteLogging._logger.LogDebug("resolutions(includes={Includes}): references → {References}", includes, references)
+                    LogRiteLogging._logger.LogDebug("resolutions(includes={Includes}): includes → {Includes1}", includes, includes)
                     let loads = (findLoadsFromResolutions resolutions) |> Array.toList
+                    LogRiteLogging._logger.LogDebug("resolutions(includes={Includes}): loads → {Loads}", includes, loads)
                     let includes = (findIncludesFromResolutions resolutions) |> Array.toList
+                    LogRiteLogging._logger.LogDebug("<<< Exiting resolutions(includes={Includes})", includes)
                     resolutions, references, loads, includes
 
                 if verifyFilesExist (references) then
@@ -484,6 +571,7 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
     member _.Key = key
 
     member _.HelpMessages =
+        LogRiteLogging._logger.LogDebug(">>> Entering HelpMessages()")
         [|
             sprintf
                 """    #r "nuget:FSharp.Data, 3.1.2";;               // %s 'FSharp.Data' %s '3.1.2'"""
@@ -493,10 +581,13 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
                 """    #r "nuget:FSharp.Data";;                      // %s 'FSharp.Data' %s"""
                 (SR.loadNugetPackage ())
                 (SR.highestVersion ())
+        LogRiteLogging._logger.LogDebug("<<< Exiting HelpMessages()")
         |]
 
     member _.ClearResultsCache() =
+        LogRiteLogging._logger.LogDebug(">>> Entering ClearResultsCache()")
         Directory.Delete(cacheDirectory.Value, true)
+        LogRiteLogging._logger.LogDebug("<<< Exiting ClearResultsCache()")
         Directory.CreateDirectory(cacheDirectory.Value) |> ignore
 
     member _.ResolveDependencies
@@ -512,7 +603,9 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
         ignore scriptName
 
         let poundRprefix =
+            LogRiteLogging._logger.LogDebug(">>> Entering poundRprefix()")
             match scriptExt with
+                LogRiteLogging._logger.LogDebug("<<< Exiting poundRprefix()")
             | ".csx" -> "#r \""
             | _ -> "#r @\""
 
@@ -520,15 +613,19 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
 
         let generateAndBuildProjectArtifacts =
             let resolutionHash =
+                LogRiteLogging._logger.LogDebug(">>> Entering resolutionHash()")
                 FSharpDependencyManager.computeHashForResolutionInputs (
                     scriptExt,
                     packageManagerTextLines,
                     targetFrameworkMoniker,
+                    LogRiteLogging._logger.LogDebug("<<< Exiting resolutionHash()")
                     runtimeIdentifier
                 )
 
             let fromCache, resolutionResult =
+                LogRiteLogging._logger.LogDebug(">>> Entering fromCache(resolutionResult={ResolutionResult})", resolutionResult)
                 match tryGetResultsForResolutionHash resolutionHash projectDirectory with
+                    LogRiteLogging._logger.LogDebug("<<< Exiting fromCache(resolutionResult={ResolutionResult})", resolutionResult)
                 | Some resolutionResult -> true, resolutionResult
                 | None ->
                     false,
@@ -545,13 +642,16 @@ type FSharpDependencyManager(outputDirectory: string option, useResultsCache: bo
             match resolutionResult.resolutionsFile with
             | Some file ->
                 let generatedScriptPath =
+                    LogRiteLogging._logger.LogDebug(">>> Entering generatedScriptPath()")
                     match resolutionHash with
+                        LogRiteLogging._logger.LogDebug("<<< Exiting generatedScriptPath()")
                     | Some hash -> Path.Combine(cacheDirectory.Value, hash) + scriptExt
                     | None -> resolutionResult.projectPath + scriptExt
 
                 // We have succeeded to gather information -- generate script and copy the results to the cache
                 if not (fromCache) then
                     let generatedScriptBody =
+                        LogRiteLogging._logger.LogDebug(">>> Entering generatedScriptBody()")
                         makeScriptFromReferences resolutionResult.references poundRprefix dotnetHostPath
 
                     emitFile generatedScriptPath generatedScriptBody

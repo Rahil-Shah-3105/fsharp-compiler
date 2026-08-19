@@ -11,13 +11,16 @@ open Microsoft.VisualStudio.FSharp.Editor
 open Microsoft.VisualStudio.Shell.Interop
 open FSharp.Compiler.CodeAnalysis
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FSharpMiscellaneousFileService
     (workspace: Workspace, miscFilesWorkspace: Workspace, projectContextFactory: IFSharpWorkspaceProjectContextFactory) =
 
     let files =
+        _logBlock.LogDebug(">>> Entering files()")
         ConcurrentDictionary<string, Lazy<IFSharpWorkspaceProjectContext>>(StringComparer.OrdinalIgnoreCase)
 
     let optionsManager =
+        _logBlock.LogDebug(">>> Entering optionsManager()")
         workspace.Services.GetRequiredService<IFSharpWorkspaceService>().FSharpProjectOptionsManager
 
     static let createSourceCodeKind (filePath: string) =
@@ -35,14 +38,20 @@ type internal FSharpMiscellaneousFileService
         || (referencePaths |> Seq.forall projectContext.HasMetadataReference |> not)
 
     let createProjectContextForDocument (filePath: string) =
+        _logBlock.LogDebug(">>> Entering createProjectContextForDocument(filePath={FilePath})", filePath)
         let context = projectContextFactory.CreateProjectContext(filePath, filePath)
         context.DisplayName <- FSharpConstants.FSharpMiscellaneousFilesName
+        _logBlock.LogDebug("createProjectContextForDocument(filePath={FilePath}): context → {Context}", filePath, context)
         context.AddSourceFile(filePath, createSourceCodeKind filePath)
+        _logBlock.LogDebug("<<< Exiting createProjectContextForDocument(filePath={FilePath})", filePath)
         context
 
     let tryRemove (document: Document) =
+        _logBlock.LogDebug(">>> Entering tryRemove(document={Document})", document)
         let projIds = document.Project.Solution.GetDependentProjectIds(document.Project.Id)
 
+        _logBlock.LogDebug("<<< Exiting tryRemove(document={Document})", document)
+        _logBlock.LogDebug("tryRemove(document={Document}): projIds → {ProjIds}", document, projIds)
         if projIds.Count = 0 then
             optionsManager.ClearSingleFileOptionsCache(document.Id)
 
@@ -159,13 +168,18 @@ type internal FSharpMiscellaneousFileService
     member _.ContainsFile filePath = files.ContainsKey(filePath)
 
     member _.RenameFile(filePath, newFilePath) =
+        _logBlock.LogDebug(">>> Entering RenameFile(filePath={FilePath},newFilePath={NewFilePath})", filePath, newFilePath)
         match files.TryRemove(filePath) with
+            _logBlock.LogDebug("<<< Exiting RenameFile(filePath={FilePath},newFilePath={NewFilePath})", filePath, newFilePath)
         | true, projectContext ->
             let project = workspace.CurrentSolution.GetProject(projectContext.Value.Id)
+            _logBlock.LogDebug("RenameFile(filePath={FilePath},newFilePath={NewFilePath}): project → {Project}", filePath, newFilePath, project)
 
             if project <> null then
                 let documentOpt =
+                    _logBlock.LogDebug(">>> Entering documentOpt()")
                     project.Documents
+                    _logBlock.LogDebug("<<< Exiting documentOpt()")
                     |> Seq.tryFindV (fun x -> String.Equals(x.FilePath, filePath, StringComparison.OrdinalIgnoreCase))
 
                 match documentOpt with
@@ -206,11 +220,13 @@ type internal SingleFileWorkspaceMap(miscFileService: FSharpMiscellaneousFileSer
         member _.OnAfterAttributeChange(_, _) = VSConstants.E_NOTIMPL
 
         member _.OnAfterAttributeChangeEx(_, grfAttribs, _, _, pszMkDocumentOld, _, _, pszMkDocumentNew) =
+            _logBlock.LogDebug(">>> Entering OnAfterAttributeChangeEx(grfAttribs={GrfAttribs},pszMkDocumentOld={PszMkDocumentOld},pszMkDocumentNew={PszMkDocumentNew})", grfAttribs, pszMkDocumentOld, pszMkDocumentNew)
             // Handles renaming of a misc file
             if
                 (grfAttribs &&& (uint32 __VSRDTATTRIB.RDTA_MkDocument)) <> 0u
                 && miscFileService.ContainsFile(pszMkDocumentOld)
             then
+                _logBlock.LogDebug("<<< Exiting OnAfterAttributeChangeEx(grfAttribs={GrfAttribs},pszMkDocumentOld={PszMkDocumentOld},pszMkDocumentNew={PszMkDocumentNew})", grfAttribs, pszMkDocumentOld, pszMkDocumentNew)
                 miscFileService.RenameFile(pszMkDocumentOld, pszMkDocumentNew)
 
             VSConstants.S_OK

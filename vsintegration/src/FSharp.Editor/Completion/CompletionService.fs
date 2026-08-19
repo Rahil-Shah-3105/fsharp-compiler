@@ -13,16 +13,20 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Completion
 
 open Microsoft.VisualStudio.Shell
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal FSharpCompletionService
     (workspace: Workspace, serviceProvider: SVsServiceProvider, assemblyContentProvider: AssemblyContentProvider, settings: EditorOptions) =
     inherit FSharpCompletionServiceWithProviders(workspace)
 
     let projectInfoManager =
+        _logBlock.LogDebug(">>> Entering projectInfoManager()")
         workspace.Services.GetRequiredService<IFSharpWorkspaceService>().FSharpProjectOptionsManager
 
     let builtInProviders =
+        _logBlock.LogDebug(">>> Entering builtInProviders()")
         ImmutableArray.Create<CompletionProvider>(
             FSharpCompletionProvider(workspace, serviceProvider, assemblyContentProvider, settings),
+        _logBlock.LogDebug("<<< Exiting builtInProviders()")
             FSharpCommonCompletionProvider.Create(HashDirectiveCompletionProvider.Create(workspace, projectInfoManager))
         )
 
@@ -31,7 +35,9 @@ type internal FSharpCompletionService
 
     override _.GetRulesImpl() =
         let enterKeyRule =
+            _logBlock.LogDebug(">>> Entering enterKeyRule()")
             match settings.IntelliSense.EnterKeySetting with
+                _logBlock.LogDebug("<<< Exiting enterKeyRule()")
             | NeverNewline -> EnterKeyRule.Never
             | NewlineOnCompleteWord -> EnterKeyRule.AfterFullyTypedWord
             | AlwaysNewline -> EnterKeyRule.Always
@@ -44,6 +50,7 @@ type internal FSharpCompletionService
         let document = workspace.CurrentSolution.GetDocument(documentId)
 
         let defines, langVersion =
+            _logBlock.LogDebug(">>> Entering defines(langVersion={LangVersion})", langVersion)
             projectInfoManager.GetCompilationDefinesAndLangVersionForEditingDocument(document)
 
         CompletionUtils.getDefaultCompletionListSpan (
@@ -63,7 +70,9 @@ type internal FSharpCompletionServiceFactory
     (serviceProvider: SVsServiceProvider, assemblyContentProvider: AssemblyContentProvider, settings: EditorOptions) =
     interface ILanguageServiceFactory with
         member _.CreateLanguageService(hostLanguageServices: HostLanguageServices) : ILanguageService =
+            _logBlock.LogDebug(">>> Entering CreateLanguageService(hostLanguageServices={HostLanguageServices})", hostLanguageServices)
             upcast
+            _logBlock.LogDebug("<<< Exiting CreateLanguageService(hostLanguageServices={HostLanguageServices})", hostLanguageServices)
                 FSharpCompletionService(
                     hostLanguageServices.WorkspaceServices.Workspace,
                     serviceProvider,

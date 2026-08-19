@@ -34,6 +34,7 @@ open FSharp.Compiler.TypeRelations
 open System.Collections.Generic
 open System.Collections.ObjectModel
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let i_ldlen = [ I_ldlen; (AI_conv DT_I4) ] 
 
 /// size of a function call 
@@ -122,8 +123,10 @@ type ValInfo =
 type ValInfos(entries) =
 
     let valInfoTable = 
+        capturingLogger.LogDebug(">>> Entering valInfoTable()")
         lazy (let t = ValHash.Create () 
               for vref: ValRef, x in entries do 
+        capturingLogger.LogDebug("<<< Exiting valInfoTable()")
                    t.Add (vref.Deref, (vref, x))
               t)
 
@@ -133,6 +136,7 @@ type ValInfos(entries) =
     // holding these items. This resolution must be able to distinguish between overloaded methods, so we use
     // XmlDocSigOfVal as a cheap hack to get a unique item of data for a value.
     let valInfosForFslib = 
+        capturingLogger.LogDebug(">>> Entering valInfosForFslib()")
         LazyWithContext<_, TcGlobals>.Create ((fun g -> 
             let dict = 
                 Dictionary<ValRef * ValLinkageFullKey, ValRef * ValInfo>
@@ -164,6 +168,7 @@ type ValInfos(entries) =
     member x.TryFind (v: ValRef) = valInfoTable.Force().TryFind v.Deref
 
     member x.TryFindForFslib (g, vref: ValRef) =
+        capturingLogger.LogDebug(">>> Entering TryFindForFslib(g={G},vref={Vref})", g, vref)
         valInfosForFslib.Force(g).TryGetValue((vref, vref.Deref.GetLinkageFullKey()))
 
 type ModuleInfo = 
@@ -182,7 +187,9 @@ let seqL xL xs = Seq.fold (fun z x -> z @@ xL x) emptyL xs
 let namemapL xL xmap = NameMap.foldBack (fun nm x z -> xL nm x @@ z) xmap emptyL
 
 let rec exprValueInfoL g exprVal =
+    capturingLogger.LogDebug(">>> Entering exprValueInfoL(g={G},exprVal={ExprVal})", g, exprVal)
     match exprVal with
+      capturingLogger.LogDebug("<<< Exiting exprValueInfoL(g={G},exprVal={ExprVal})", g, exprVal)
     | ConstValue (x, ty) -> NicePrint.layoutConst g ty x
     | UnknownValue -> wordL (tagText "?")
     | SizeValue (_, vinfo) -> exprValueInfoL g vinfo
@@ -190,7 +197,9 @@ let rec exprValueInfoL g exprVal =
     | TupleValue vinfos -> bracketL (exprValueInfosL g vinfos)
     | RecdValue (_, vinfos) -> braceL (exprValueInfosL g vinfos)
     | UnionCaseValue (ucr, vinfos) -> unionCaseRefL ucr ^^ bracketL (exprValueInfosL g vinfos)
-    | CurriedLambdaValue(_lambdaId, _arities, _bsize, expr, _ety) -> wordL (tagText "lam") ++ exprL expr (* (sprintf "lam(size=%d)" bsize) *)
+    | CurriedLambdaValue(_lambdaId, _arities, _bsize, expr, _ety) ->
+      capturingLogger.LogDebug("<<< Exiting rec()")
+      wordL (tagText "lam") ++ exprL expr (* (sprintf "lam(size=%d)" bsize) *)
     | ConstExprValue (_size, x) -> exprL x
 
 and exprValueInfosL g vinfos = commaListL (List.map (exprValueInfoL g) (Array.toList vinfos))
@@ -229,8 +238,11 @@ type Summary<'Info> =
 //------------------------------------------------------------------------- 
 
 let SizeOfValueInfo valueInfo =
+    capturingLogger.LogDebug(">>> Entering SizeOfValueInfo(valueInfo={ValueInfo})", valueInfo)
     let rec loop acc valueInfo =
+        capturingLogger.LogDebug(">>> Entering loop(acc={Acc},valueInfo={ValueInfo})", acc, valueInfo)
         match valueInfo with
+          capturingLogger.LogDebug("<<< Exiting loop(acc={Acc},valueInfo={ValueInfo})", acc, valueInfo)
         | SizeValue (vdepth, _v) -> assert (vdepth >= 0); acc + vdepth // terminate recursion at CACHED size nodes
         | CurriedLambdaValue _
         | ConstExprValue _
@@ -254,12 +266,17 @@ let rec MakeValueInfoWithCachedSize vdepth v =
     | _ -> if vdepth > minDepthForASizeNode then SizeValue(vdepth, v) else v (* add nodes to stop recursion *)
     
 let MakeSizedValueInfo v =
+    capturingLogger.LogDebug(">>> Entering MakeSizedValueInfo(v={V})", v)
     let vdepth = SizeOfValueInfo v
+    capturingLogger.LogDebug("<<< Exiting MakeSizedValueInfo(v={V})", v)
     MakeValueInfoWithCachedSize vdepth v
 
 let BoundValueInfoBySize vinfo =
+    capturingLogger.LogDebug(">>> Entering BoundValueInfoBySize(vinfo={Vinfo})", vinfo)
     let rec bound depth x =
+        capturingLogger.LogDebug(">>> Entering bound(depth={Depth},x={X})", depth, x)
         if depth < 0 then 
+            capturingLogger.LogDebug("<<< Exiting bound(depth={Depth},x={X})", depth, x)
             UnknownValue
         else
             match x with
@@ -359,7 +376,9 @@ type OptimizationSettings =
 
     /// Determines if cross-assembly optimization is enabled
     member x.crossAssemblyOpt () =
+        capturingLogger.LogDebug(">>> Entering crossAssemblyOpt()")
         x.LocalOptimizationsEnabled && 
+        capturingLogger.LogDebug("<<< Exiting crossAssemblyOpt()")
         x.crossAssemblyOptimizationUser |> Option.defaultValue crossAssemblyOptimizationDefault
 
     /// Determines if we should keep optimization values
@@ -375,7 +394,9 @@ type OptimizationSettings =
     /// including locals "<pipe1-input>", "<pipe1-stage1>" and so on.
     /// On by default for debug code.
     member x.DebugPointsForPipeRight =
+        capturingLogger.LogDebug(">>> Entering DebugPointsForPipeRight()")
         not x.LocalOptimizationsEnabled &&
+        capturingLogger.LogDebug("<<< Exiting DebugPointsForPipeRight()")
         x.debugPointsForPipeRight |> Option.defaultValue debugPointsForPipeRightDefault
 
     /// Determines if we should eliminate for-loops around an expr if it has no effect 
@@ -501,7 +522,9 @@ type IncrementalOptimizationEnv =
 
 /// IsPartialExprVal indicates the cases where we cant rebuild an expression
 let rec IsPartialExprVal x =
+    capturingLogger.LogDebug(">>> Entering IsPartialExprVal(x={X})", x)
     match x with
+      capturingLogger.LogDebug("<<< Exiting IsPartialExprVal(x={X})", x)
     | UnknownValue -> true
     | TupleValue args | RecdValue (_, args) | UnionCaseValue (_, args) -> Array.exists IsPartialExprVal args
     | ConstValue _ | CurriedLambdaValue _ | ConstExprValue _ -> false
@@ -518,6 +541,8 @@ let EmptyModuleInfo =
 let rec UnionOptimizationInfos (minfos : seq<LazyModuleInfo>) = 
     notlazy
        { ValInfos =  
+             capturingLogger.LogDebug(">>> Entering UnionOptimizationInfos(minfos={Minfos})", minfos)
+             capturingLogger.LogDebug("<<< Exiting UnionOptimizationInfos(minfos={Minfos})", minfos)
              ValInfos(seq { for minfo in minfos do yield! minfo.Force().ValInfos.Entries })
 
          ModuleOrNamespaceInfos = 
@@ -526,7 +551,9 @@ let rec UnionOptimizationInfos (minfos : seq<LazyModuleInfo>) =
              |> NameMap.union UnionOptimizationInfos }
 
 let FindOrCreateModuleInfo n (ss: Map<_, _>) = 
+    capturingLogger.LogDebug(">>> Entering FindOrCreateModuleInfo(n={N},ss={Ss})", n, ss)
     match ss.TryFind n with 
+      capturingLogger.LogDebug("<<< Exiting FindOrCreateModuleInfo(n={N},ss={Ss})", n, ss)
     | Some res -> res
     | None -> EmptyModuleInfo
 
@@ -559,8 +586,10 @@ let mkValInfo info (v: Val) = { ValExprInfo=info.Info; ValMakesNoCriticalTailcal
 
 (* Bind a value *)
 let BindInternalLocalVal cenv (v: Val) vval env =
+    capturingLogger.LogDebug(">>> Entering BindInternalLocalVal(cenv={Cenv},v={V})", cenv, v)
     let vval = if v.IsMutable then UnknownValInfo else vval
 
+    capturingLogger.LogDebug("<<< Exiting BindInternalLocalVal(cenv={Cenv},v={V})", cenv, v)
     match vval.ValExprInfo with 
     | UnknownValue -> env
     | _ ->
@@ -576,6 +605,8 @@ let BindExternalLocalVal cenv (v: Val) vval env =
         match vval.ValExprInfo with 
         | UnknownValue -> env  
         | _ ->
+            capturingLogger.LogDebug(">>> Entering env()")
+            capturingLogger.LogDebug("<<< Exiting env()")
             { env with localExternalVals=env.localExternalVals.Add (v.Stamp, vval) }
     // If we're compiling fslib then also bind the value as a non-local path to 
     // allow us to resolve the compiler-non-local-references that arise from env.fs
@@ -585,6 +616,7 @@ let BindExternalLocalVal cenv (v: Val) vval env =
     //
     // A similar code path exists in ilxgen.fs for the tables of "representations" for values
     let env = 
+        capturingLogger.LogDebug(">>> Entering env()")
         if g.compilingFSharpCore then 
             // Passing an empty remap is sufficient for FSharp.Core.dll because it turns out the remapped type signature can
             // still be resolved.
@@ -597,13 +629,18 @@ let BindExternalLocalVal cenv (v: Val) vval env =
 let rec BindValsInModuleOrNamespace cenv (mval: LazyModuleInfo) env =
     let mval = mval.Force()
     // do all the sub modules
+    capturingLogger.LogDebug("BindValsInModuleOrNamespace(cenv={Cenv},mval={Mval}): mval → {Mval1}", cenv, mval, mval)
+    capturingLogger.LogDebug("BindValsInModuleOrNamespace(cenv={Cenv},mval={Mval}): env → {Env}", cenv, mval, env)
     let env = (mval.ModuleOrNamespaceInfos, env) ||> NameMap.foldBackRange (BindValsInModuleOrNamespace cenv) 
     let env = (env, mval.ValInfos.Entries) ||> Seq.fold (fun env (v: ValRef, vval) -> BindExternalLocalVal cenv v.Deref vval env) 
+    capturingLogger.LogDebug("<<< Exiting BindValsInModuleOrNamespace(cenv={Cenv},mval={Mval})", cenv, mval)
     env
 
 let inline BindInternalValToUnknown cenv v env = 
+    capturingLogger.LogDebug(">>> Entering inline(BindInternalValToUnknown={BindInternalValToUnknown},cenv={Cenv},v={V},env={Env})", BindInternalValToUnknown, cenv, v, env)
     ignore cenv 
     ignore v
+    capturingLogger.LogDebug("<<< Exiting inline(BindInternalValToUnknown={BindInternalValToUnknown},cenv={Cenv},v={V},env={Env})", BindInternalValToUnknown, cenv, v, env)
     env
 
 let inline BindInternalValsToUnknown cenv vs env = 
@@ -614,20 +651,26 @@ let inline BindInternalValsToUnknown cenv vs env =
 let BindTypar tyv typeinfo env = { env with typarInfos= (tyv, typeinfo) :: env.typarInfos } 
 
 let BindTyparsToUnknown (tps: Typar list) env = 
+    capturingLogger.LogDebug(">>> Entering BindTyparsToUnknown(tps={Tps})", tps)
     if isNil tps then env else
     // The optimizer doesn't use the type values it could track. 
     // However here we mutate to provide better names for generalized type parameters 
     // The names chosen are 'a', 'b' etc. These are also the compiled names in the IL code
     let nms = PrettyTypes.PrettyTyparNames (fun _ -> true) (env.typarInfos |> List.map (fun (tp, _) -> tp.Name) ) tps
+    capturingLogger.LogDebug("BindTyparsToUnknown(tps={Tps}): nms → {Nms}", tps, nms)
     PrettyTypes.AssignPrettyTyparNames tps nms
+    capturingLogger.LogDebug("<<< Exiting BindTyparsToUnknown(tps={Tps})", tps)
     List.fold (fun sofar arg -> BindTypar arg UnknownTypeValue sofar) env tps 
 
 let BindCcu (ccu: CcuThunk) mval env (_g: TcGlobals) = 
+    capturingLogger.LogDebug(">>> Entering BindCcu(ccu={Ccu})", ccu)
     { env with globalModuleInfos=env.globalModuleInfos.Add(ccu.AssemblyName, mval) }
 
 /// Lookup information about values, without reporting values that are not bound yet
 let TryGetInfoForLocalValue cenv env (v: Val) =
+    capturingLogger.LogDebug(">>> Entering TryGetInfoForLocalValue(cenv={Cenv},env={Env},v={V})", cenv, env, v)
     // Abstract slots do not have values
+    capturingLogger.LogDebug("<<< Exiting TryGetInfoForLocalValue(cenv={Cenv},env={Env},v={V})", cenv, env, v)
     if v.IsDispatchSlot then None
     else
         match cenv.localInternalVals.TryGetValue v.Stamp with
@@ -636,7 +679,9 @@ let TryGetInfoForLocalValue cenv env (v: Val) =
 
 /// Lookup information about values
 let GetInfoForLocalValue cenv env (v: Val) m =
+    capturingLogger.LogDebug(">>> Entering GetInfoForLocalValue(cenv={Cenv},env={Env},v={V})", cenv, env, v)
     match TryGetInfoForLocalValue cenv env v with
+      capturingLogger.LogDebug("<<< Exiting GetInfoForLocalValue(cenv={Cenv},env={Env},v={V})", cenv, env, v)
     | Some vval -> vval
     | None ->
         if not v.IsDispatchSlot && v.ShouldInline then
@@ -646,25 +691,33 @@ let GetInfoForLocalValue cenv env (v: Val) m =
 let TryGetInfoForCcu env (ccu: CcuThunk) = env.globalModuleInfos.TryFind(ccu.AssemblyName)
 
 let TryGetInfoForEntity sv n = 
+    capturingLogger.LogDebug(">>> Entering TryGetInfoForEntity(sv={Sv},n={N})", sv, n)
     match sv.ModuleOrNamespaceInfos.TryFind n with 
+      capturingLogger.LogDebug("<<< Exiting TryGetInfoForEntity(sv={Sv},n={N})", sv, n)
     | Some info -> Some (info.Force())
     | None -> None
 
 let rec TryGetInfoForPath sv (p:_[]) i = 
+    capturingLogger.LogDebug(">>> Entering TryGetInfoForPath(sv={Sv},p={P})", sv, p)
     if i >= p.Length then Some sv else 
+      capturingLogger.LogDebug("<<< Exiting TryGetInfoForPath(sv={Sv},p={P})", sv, p)
     match TryGetInfoForEntity sv p[i] with 
     | Some info -> TryGetInfoForPath info p (i+1)
     | None -> None
 
 let TryGetInfoForNonLocalEntityRef env (nleref: NonLocalEntityRef) = 
+    capturingLogger.LogDebug(">>> Entering TryGetInfoForNonLocalEntityRef(env={Env},nleref={Nleref})", env, nleref)
     match TryGetInfoForCcu env nleref.Ccu with 
+      capturingLogger.LogDebug("<<< Exiting TryGetInfoForNonLocalEntityRef(env={Env},nleref={Nleref})", env, nleref)
     | Some ccuinfo -> TryGetInfoForPath (ccuinfo.Force()) nleref.Path 0
     | None -> None
               
 let GetInfoForNonLocalVal cenv env (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering GetInfoForNonLocalVal(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     let g = cenv.g
 
     if vref.IsDispatchSlot then 
+        capturingLogger.LogDebug("<<< Exiting GetInfoForNonLocalVal(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
         UnknownValInfo
     // REVIEW: optionally turn x-module on/off on per-module basis or  
     elif cenv.settings.crossAssemblyOpt () || vref.ShouldInline then 
@@ -689,23 +742,31 @@ let GetInfoForNonLocalVal cenv env (vref: ValRef) =
         UnknownValInfo
 
 let GetInfoForVal cenv env m (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering GetInfoForVal(cenv={Cenv},env={Env},m={M},vref={Vref})", cenv, env, m, vref)
     let res =
+        capturingLogger.LogDebug(">>> Entering res()")
         if vref.IsLocalRef then
+            capturingLogger.LogDebug("<<< Exiting res()")
             GetInfoForLocalValue cenv env vref.binding m
         else
             GetInfoForNonLocalVal cenv env vref
     res
 
 let TryGetInfoForVal cenv env (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering TryGetInfoForVal(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     if vref.IsLocalRef then
+        capturingLogger.LogDebug("<<< Exiting TryGetInfoForVal(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
         TryGetInfoForLocalValue cenv env vref.binding
     else
         Some(GetInfoForNonLocalVal cenv env vref)
 
 
 let IsPartialExpr cenv env m x =
+    capturingLogger.LogDebug(">>> Entering IsPartialExpr(cenv={Cenv},env={Env},m={M},x={X})", cenv, env, m, x)
     let rec isPartialExpression x =
+        capturingLogger.LogDebug(">>> Entering isPartialExpression(x={X})", x)
         match x with
+          capturingLogger.LogDebug("<<< Exiting isPartialExpression(x={X})", x)
         | Expr.App (func, _, _, args, _) -> func :: args |> Seq.exists isPartialExpression
         | Expr.Lambda (_, _, _, _, expr, _, _) -> expr |> isPartialExpression 
         | Expr.Let (TBind (_,expr,_), body, _, _) -> expr :: [body] |> List.exists isPartialExpression
@@ -737,12 +798,16 @@ let (|StripLambdaValue|_|) ev =
   | _ -> ValueNone
 
 let destTupleValue ev = 
+  capturingLogger.LogDebug(">>> Entering destTupleValue(ev={Ev})", ev)
   match stripValue ev with 
+    capturingLogger.LogDebug("<<< Exiting destTupleValue(ev={Ev})", ev)
   | TupleValue info -> Some info
   | _ -> None
 
 let destRecdValue ev = 
+  capturingLogger.LogDebug(">>> Entering destRecdValue(ev={Ev})", ev)
   match stripValue ev with 
+    capturingLogger.LogDebug("<<< Exiting destRecdValue(ev={Ev})", ev)
   | RecdValue (_tcref, info) -> Some info
   | _ -> None
 
@@ -773,7 +838,9 @@ let mkUInt64Val (g: TcGlobals) n = ConstValue(Const.UInt64 n, g.uint64_ty)
 let MakeValueInfoForValue g m vref vinfo = 
 #if DEBUG
     let rec check x = 
+        capturingLogger.LogDebug(">>> Entering check(x={X})", x)
         match x with 
+          capturingLogger.LogDebug("<<< Exiting check(x={X})", x)
         | ValValue (vref2, detail) -> if valRefEq g vref vref2 then error(Error(FSComp.SR.optRecursiveValValue(RichText.mkText (showL(exprValueInfoL g vinfo))), m)) else check detail
         | SizeValue (_n, detail) -> check detail
         | _ -> ()
@@ -787,16 +854,20 @@ let MakeValueInfoForRecord tcref argvals =
     RecdValue (tcref, argvals) |> BoundValueInfoBySize
 
 let MakeValueInfoForTuple argvals = 
+    capturingLogger.LogDebug(">>> Entering MakeValueInfoForTuple(argvals={Argvals})", argvals)
     TupleValue argvals |> BoundValueInfoBySize
 
 let MakeValueInfoForUnionCase cspec argvals =
+    capturingLogger.LogDebug(">>> Entering MakeValueInfoForUnionCase(cspec={Cspec},argvals={Argvals})", cspec, argvals)
     UnionCaseValue (cspec, argvals) |> BoundValueInfoBySize
 
 let MakeValueInfoForConst c ty = ConstValue(c, ty)
 
 /// Helper to evaluate a unary integer operation over known values
 let inline IntegerUnaryOp g f8 f16 f32 f64 fu8 fu16 fu32 fu64 a = 
+     capturingLogger.LogDebug(">>> Entering inline(IntegerUnaryOp={IntegerUnaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},fu8={Fu8},fu16={Fu16},fu32={Fu32},fu64={Fu64},a={A})", IntegerUnaryOp, g, f8, f16, f32, f64, fu8, fu16, fu32, fu64, a)
      match a with
+       capturingLogger.LogDebug("<<< Exiting inline(IntegerUnaryOp={IntegerUnaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},fu8={Fu8},fu16={Fu16},fu32={Fu32},fu64={Fu64},a={A})", IntegerUnaryOp, g, f8, f16, f32, f64, fu8, fu16, fu32, fu64, a)
      | StripConstValue c -> 
          match c with 
          | Const.Bool a -> Some(mkBoolVal g (f32 (if a then 1 else 0) <> 0))
@@ -808,24 +879,32 @@ let inline IntegerUnaryOp g f8 f16 f32 f64 fu8 fu16 fu32 fu64 a =
          | Const.UInt32 a -> Some(mkUInt32Val g (fu32 a))
          | Const.UInt64 a -> Some(mkUInt64Val g (fu64 a))
          | Const.UInt16 a -> Some(mkUInt16Val g (fu16 a))
-         | _ -> None
+         | _ ->
+           capturingLogger.LogDebug(">>> Entering inline(SignedIntegerUnaryOp={SignedIntegerUnaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},a={A})", SignedIntegerUnaryOp, g, f8, f16, f32, f64, a)
+           capturingLogger.LogDebug("<<< Exiting inline(SignedIntegerUnaryOp={SignedIntegerUnaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},a={A})", SignedIntegerUnaryOp, g, f8, f16, f32, f64, a)
+           None
      | _ -> None
 
 /// Helper to evaluate a unary signed integer operation over known values
 let inline SignedIntegerUnaryOp g f8 f16 f32 f64 a = 
      match a with
+       capturingLogger.LogDebug("<<< Exiting inline(SignedIntegerUnaryOp={SignedIntegerUnaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},a={A})", SignedIntegerUnaryOp, g, f8, f16, f32, f64, a)
      | StripConstValue c -> 
          match c with 
          | Const.Int32 a -> Some(mkInt32Val g (f32 a))
          | Const.Int64 a -> Some(mkInt64Val g (f64 a))
          | Const.Int16 a -> Some(mkInt16Val g (f16 a))
          | Const.SByte a -> Some(mkInt8Val g (f8 a))
-         | _ -> None
+         | _ ->
+           capturingLogger.LogDebug(">>> Entering inline(IntegerBinaryOp={IntegerBinaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},fu8={Fu8},fu16={Fu16},fu32={Fu32},fu64={Fu64},a={A},b={B})", IntegerBinaryOp, g, f8, f16, f32, f64, fu8, fu16, fu32, fu64, a, b)
+           capturingLogger.LogDebug("<<< Exiting inline(IntegerBinaryOp={IntegerBinaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},fu8={Fu8},fu16={Fu16},fu32={Fu32},fu64={Fu64},a={A},b={B})", IntegerBinaryOp, g, f8, f16, f32, f64, fu8, fu16, fu32, fu64, a, b)
+           None
      | _ -> None
          
 /// Helper to evaluate a binary integer operation over known values
 let inline IntegerBinaryOp g f8 f16 f32 f64 fu8 fu16 fu32 fu64 a b = 
      match a, b with
+       capturingLogger.LogDebug("<<< Exiting inline(IntegerBinaryOp={IntegerBinaryOp},g={G},f8={F8},f16={F16},f32={F32},f64={F64},fu8={Fu8},fu16={Fu16},fu32={Fu32},fu64={Fu64},a={A},b={B})", IntegerBinaryOp, g, f8, f16, f32, f64, fu8, fu16, fu32, fu64, a, b)
      | StripConstValue c1, StripConstValue c2 -> 
          match c1, c2 with 
          | Const.Bool a, Const.Bool b -> Some(mkBoolVal g (f32 (if a then 1 else 0) (if b then 1 else 0) <> 0))
@@ -837,7 +916,9 @@ let inline IntegerBinaryOp g f8 f16 f32 f64 fu8 fu16 fu32 fu64 a b =
          | Const.UInt16 a, Const.UInt16 b -> Some(mkUInt16Val g (fu16 a b))
          | Const.UInt32 a, Const.UInt32 b -> Some(mkUInt32Val g (fu32 a b))
          | Const.UInt64 a, Const.UInt64 b -> Some(mkUInt64Val g (fu64 a b))
-         | _ -> None
+         | _ ->
+           capturingLogger.LogDebug(">>> Entering inline()")
+           None
      | _ -> None
 
 module Unchecked = Operators
@@ -848,6 +929,7 @@ module Unchecked = Operators
 /// in the core library used by the F# compiler will propagate to be a mistake in optimization. 
 /// The IL instructions appear in the tree through inlining.
 let mkAssemblyCodeValueInfo g instrs argvals tys =
+    capturingLogger.LogDebug(">>> Entering mkAssemblyCodeValueInfo(g={G},instrs={Instrs},argvals={Argvals},tys={Tys})", g, instrs, argvals, tys)
     match instrs, argvals, tys with
     | [ AI_add ], [t1;t2], _ -> 
         // Note: each use of Unchecked.(+) gets instantiated at a different type and inlined
@@ -1255,6 +1337,7 @@ let mkAssemblyCodeValueInfo g instrs argvals tys =
     // Retypings using IL asm "" are quite common in prim-types.fs
     // Sometimes these are only to get the primitives to pass the type checker.
     // Here we check for retypings from know values to known types.
+    capturingLogger.LogDebug("<<< Exiting mkAssemblyCodeValueInfo(g={G},instrs={Instrs},argvals={Argvals},tys={Tys})", g, instrs, argvals, tys)
     // We're conservative not to apply any actual data-changing conversions here.
     | [ ], [v], [ty] -> 
         match stripValue v with
@@ -1329,24 +1412,32 @@ let CombineValueInfos einfos res =
       FunctionSize = AddFunctionSizes einfos
       HasEffect = OrEffects einfos 
       MightMakeCriticalTailcall = OrTailcalls einfos 
+      capturingLogger.LogDebug("<<< Exiting CombineValueInfos(einfos={Einfos},res={Res})", einfos, res)
       Info = res }
 
 let CombineValueInfosUnknown einfos = CombineValueInfos einfos UnknownValue
+capturingLogger.LogDebug("CombineValueInfos(einfos={Einfos},res={Res}): HasEffect → {HasEffect}", einfos, res, HasEffect)
+capturingLogger.LogDebug("CombineValueInfos(einfos={Einfos},res={Res}): MightMakeCriticalTailcall → {MightMakeCriticalTailcall}", einfos, res, MightMakeCriticalTailcall)
 
 /// Hide information because of a signature
 let AbstractLazyModulInfoByHiding isAssemblyBoundary (cenv: cenv) mhi =
+    capturingLogger.LogDebug(">>> Entering AbstractLazyModulInfoByHiding(isAssemblyBoundary={IsAssemblyBoundary},cenv={Cenv})", isAssemblyBoundary, cenv)
 
     // The freevars and FreeTyvars can indicate if the non-public (hidden) items have been used.
+    capturingLogger.LogDebug("<<< Exiting AbstractLazyModulInfoByHiding(isAssemblyBoundary={IsAssemblyBoundary},cenv={Cenv})", isAssemblyBoundary, cenv)
     // Under those checks, the further hidden* checks may be subsumed (meaning, not required anymore).
 
     let hiddenTycon, hiddenTyconRepr, hiddenVal, hiddenRecdField, hiddenUnionCase = 
+        capturingLogger.LogDebug(">>> Entering hiddenTycon(hiddenUnionCase={HiddenUnionCase})", hiddenUnionCase)
         Zset.memberOf mhi.HiddenTycons, 
         Zset.memberOf mhi.HiddenTyconReprs, 
         Zset.memberOf mhi.HiddenVals, 
         Zset.memberOf mhi.HiddenRecdFields, 
+        capturingLogger.LogDebug("<<< Exiting hiddenTycon(hiddenUnionCase={HiddenUnionCase})", hiddenUnionCase)
         Zset.memberOf mhi.HiddenUnionCases
 
     let rec abstractExprInfo ivalue = 
+        capturingLogger.LogDebug(">>> Entering abstractExprInfo(ivalue={Ivalue})", ivalue)
         match ivalue with 
         // Check for escaping value. Revert to old info if possible
         | ValValue (vref2, detail) ->
@@ -1370,6 +1461,7 @@ let AbstractLazyModulInfoByHiding isAssemblyBoundary (cenv: cenv) mhi =
               ((isAssemblyBoundary && not (freeVarsAllPublic fvs)) ||
                Zset.exists hiddenVal fvs.FreeLocals ||
                Zset.exists hiddenTycon fvs.FreeTyvars.FreeTycons))) ->
+                capturingLogger.LogDebug("<<< Exiting abstractExprInfo(ivalue={Ivalue})", ivalue)
                 UnknownValue
 
         // Check for escape in constant 
@@ -1421,6 +1513,7 @@ let AbstractLazyModulInfoByHiding isAssemblyBoundary (cenv: cenv) mhi =
 
 /// Hide all information except what we need for "must inline". We always save this optimization information
 let AbstractOptimizationInfoToEssentials =
+    capturingLogger.LogDebug(">>> Entering AbstractOptimizationInfoToEssentials()")
 
     let rec abstractModulInfo (ss: ModuleInfo) =
          { ModuleOrNamespaceInfos = NameMap.map (InterruptibleLazy.force >> abstractModulInfo >> notlazy) ss.ModuleOrNamespaceInfos
@@ -1434,16 +1527,21 @@ let AbstractOptimizationInfoToEssentials =
 /// family, and so must not be relocated by inlining or method-splitting: a protected/base call
 /// (UsesMethodLocalConstructs) or a protected (family) IL field access (issue #19963).
 let usesMethodLocalConstructsOrProtectedField cenv (fvs: FreeVars) expr =
+capturingLogger.LogDebug(">>> Entering usesMethodLocalConstructsOrProtectedField(cenv={Cenv},fvs={Fvs})", cenv, fvs)
     fvs.UsesMethodLocalConstructs
+    capturingLogger.LogDebug("<<< Exiting usesMethodLocalConstructsOrProtectedField(cenv={Cenv},fvs={Fvs})", cenv, fvs)
     || (fvs.ContainsILFieldAccess && AccessibilityLogic.exprReferencesProtectedILField cenv.amap expr)
 
 /// Hide information because of a "let ... in ..." or "let rec ... in ... "
 let AbstractExprInfoByVars (cenv: cenv) (boundVars: Val list, boundTyVars) ivalue =
+    capturingLogger.LogDebug(">>> Entering AbstractExprInfoByVars(cenv={Cenv},boundTyVars={BoundTyVars})", cenv, boundTyVars)
     // Module and member bindings can be skipped when checking abstraction, since abstraction of these values has already been done when 
     // we hit the end of the module and called AbstractLazyModulInfoByHiding. If we don't skip these then we end up quadratically retraversing  
     // the inferred optimization data, i.e. at each binding all the way up a sequences of 'lets' in a module. 
     let boundVars = boundVars |> List.filter (fun v -> not v.IsMemberOrModuleBinding)
+    capturingLogger.LogDebug("AbstractExprInfoByVars(cenv={Cenv},boundTyVars={BoundTyVars}): boundVars → {BoundVars}", cenv, boundTyVars, boundVars)
 
+    capturingLogger.LogDebug("<<< Exiting AbstractExprInfoByVars(cenv={Cenv},boundTyVars={BoundTyVars})", cenv, boundTyVars)
     match boundVars, boundTyVars with 
     | [], [] -> ivalue
     | _ -> 
@@ -1492,10 +1590,15 @@ let AbstractExprInfoByVars (cenv: cenv) (boundVars: Val list, boundTyVars) ivalu
           | SizeValue (_vdepth, vinfo) -> MakeSizedValueInfo (abstractExprInfo vinfo)
 
       let abstractValInfo v = 
+          capturingLogger.LogDebug(">>> Entering abstractValInfo(v={V})", v)
           { ValExprInfo=abstractExprInfo v.ValExprInfo 
+          capturingLogger.LogDebug("abstractValInfo(v={V}): ValMakesNoCriticalTailcalls → {ValMakesNoCriticalTailcalls}", v, ValMakesNoCriticalTailcalls)
+          capturingLogger.LogDebug("<<< Exiting abstractValInfo(v={V})", v)
             ValMakesNoCriticalTailcalls=v.ValMakesNoCriticalTailcalls }
 
       let rec abstractModulInfo ss =
+         capturingLogger.LogDebug(">>> Entering abstractModulInfo(ss={Ss})", ss)
+         capturingLogger.LogDebug("<<< Exiting abstractModulInfo(ss={Ss})", ss)
          { ModuleOrNamespaceInfos = ss.ModuleOrNamespaceInfos |> NameMap.map (InterruptibleLazy.force >> abstractModulInfo >> notlazy) 
            ValInfos = ss.ValInfos.Map (fun (vref, e) -> (vref, abstractValInfo e)) }
 
@@ -1504,9 +1607,12 @@ let AbstractExprInfoByVars (cenv: cenv) (boundVars: Val list, boundTyVars) ivalu
 /// Remap optimization information, e.g. to use public stable references so we can pickle it
 /// to disk.
 let RemapOptimizationInfo g tmenv =
+    capturingLogger.LogDebug(">>> Entering RemapOptimizationInfo(g={G},tmenv={Tmenv})", g, tmenv)
 
     let rec remapExprInfo ivalue = 
+        capturingLogger.LogDebug(">>> Entering remapExprInfo(ivalue={Ivalue})", ivalue)
         match ivalue with 
+          capturingLogger.LogDebug("<<< Exiting remapExprInfo(ivalue={Ivalue})", ivalue)
         | ValValue (v, detail) -> ValValue (remapValRef tmenv v, remapExprInfo detail)
         | TupleValue vinfos -> TupleValue (Array.map remapExprInfo vinfos)
         | RecdValue (tcref, vinfos) -> RecdValue (remapTyconRef tmenv.tyconRefRemap tcref, Array.map remapExprInfo vinfos)
@@ -1518,10 +1624,14 @@ let RemapOptimizationInfo g tmenv =
         | ConstExprValue (sz, expr) -> ConstExprValue (sz, remapExpr g CloneAll tmenv expr)
 
     let remapValInfo v = 
+       capturingLogger.LogDebug(">>> Entering remapValInfo(v={V})", v)
        { ValExprInfo=remapExprInfo v.ValExprInfo
+       capturingLogger.LogDebug("remapValInfo(v={V}): ValMakesNoCriticalTailcalls → {ValMakesNoCriticalTailcalls}", v, ValMakesNoCriticalTailcalls)
+       capturingLogger.LogDebug("<<< Exiting remapValInfo(v={V})", v)
          ValMakesNoCriticalTailcalls=v.ValMakesNoCriticalTailcalls }
 
     let rec remapModulInfo ss =
+       capturingLogger.LogDebug(">>> Entering remapModulInfo(ss={Ss})", ss)
        { ModuleOrNamespaceInfos = ss.ModuleOrNamespaceInfos |> NameMap.map remapLazyModulInfo
          ValInfos = 
            ss.ValInfos.Map (fun (vref, vinfo) -> 
@@ -1538,9 +1648,11 @@ let RemapOptimizationInfo g tmenv =
 
 /// Hide information when a value is no longer visible
 let AbstractAndRemapModulInfo g (cenv: cenv) (repackage, hidden) info =
+    capturingLogger.LogDebug(">>> Entering AbstractAndRemapModulInfo(g={G},cenv={Cenv})", g, cenv)
     let mrpi = mkRepackageRemapping repackage
     let info = info |> AbstractLazyModulInfoByHiding false cenv hidden
     let info = info |> RemapOptimizationInfo g mrpi
+    capturingLogger.LogDebug("<<< Exiting AbstractAndRemapModulInfo(g={G},cenv={Cenv})", g, cenv)
     info
 
 //-------------------------------------------------------------------------
@@ -1556,28 +1668,38 @@ let IsTyFuncValRefExpr = function
 
 /// Type applications of existing functions are always simple constants, with the exception of F# 'type functions' 
 let rec IsSmallConstExpr x =
+    capturingLogger.LogDebug(">>> Entering IsSmallConstExpr(x={X})", x)
     match stripDebugPoints x with
+      capturingLogger.LogDebug("<<< Exiting IsSmallConstExpr(x={X})", x)
     | Expr.Op (TOp.LValueOp (LAddrOf _, _), [], [], _) -> true // &x is always a constant
     | Expr.Val (v, _, _m) -> not v.IsMutable
     | Expr.App (fe, _, _tyargs, args, _) -> isNil args && not (IsTyFuncValRefExpr fe) && IsSmallConstExpr fe
     | _ -> false
 
 let ValueOfExpr expr = 
+    capturingLogger.LogDebug(">>> Entering ValueOfExpr(expr={Expr})", expr)
     if IsSmallConstExpr expr then 
+        capturingLogger.LogDebug("<<< Exiting ValueOfExpr(expr={Expr})", expr)
         ConstExprValue(0, expr)
     else
         UnknownValue
 
 let IsMutableStructuralBindingForTupleElement (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering IsMutableStructuralBindingForTupleElement(vref={Vref})", vref)
     vref.IsCompilerGenerated &&
+    capturingLogger.LogDebug("<<< Exiting IsMutableStructuralBindingForTupleElement(vref={Vref})", vref)
     vref.LogicalName.EndsWithOrdinal suffixForTupleElementAssignmentTarget
 
 let IsMutableForOutArg (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering IsMutableForOutArg(vref={Vref})", vref)
     vref.IsCompilerGenerated &&
+    capturingLogger.LogDebug("<<< Exiting IsMutableForOutArg(vref={Vref})", vref)
     vref.LogicalName.StartsWithOrdinal(outArgCompilerGeneratedName)
 
 let IsKnownOnlyMutableBeforeUse (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering IsKnownOnlyMutableBeforeUse(vref={Vref})", vref)
     IsMutableStructuralBindingForTupleElement vref || 
+    capturingLogger.LogDebug("<<< Exiting IsKnownOnlyMutableBeforeUse(vref={Vref})", vref)
     IsMutableForOutArg vref
 
 //-------------------------------------------------------------------------
@@ -1607,12 +1729,15 @@ let IsKnownOnlyMutableBeforeUse (vref: ValRef) =
 //   arbitrary-side-effect (e.g. 'non-termination' or 'fire the missiles')
 
 let IsDiscardableEffectExpr expr = 
+    capturingLogger.LogDebug(">>> Entering IsDiscardableEffectExpr(expr={Expr})", expr)
     match stripDebugPoints expr with 
+      capturingLogger.LogDebug("<<< Exiting IsDiscardableEffectExpr(expr={Expr})", expr)
     | Expr.Op (TOp.LValueOp (LByrefGet, _), [], [], _) -> true 
     | _ -> false
 
 /// Checks is a value binding is non-discardable
 let ValueIsUsedOrHasEffect cenv fvs (b: Binding, binfo) =
+    capturingLogger.LogDebug(">>> Entering ValueIsUsedOrHasEffect(cenv={Cenv},fvs={Fvs},b={B})", cenv, fvs, b)
     let v = b.Var
     // No discarding for debug code, except InlineIfLambda
     (not cenv.settings.EliminateUnusedBindings && not v.InlineIfLambda) ||
@@ -1623,13 +1748,17 @@ let ValueIsUsedOrHasEffect cenv fvs (b: Binding, binfo) =
     // No discarding for 'fixed'
     v.IsFixed ||
     // No discarding for things that are used
+    capturingLogger.LogDebug("<<< Exiting ValueIsUsedOrHasEffect(cenv={Cenv},fvs={Fvs},b={B})", cenv, fvs, b)
     Zset.contains v (fvs())
 
 let SplitValuesByIsUsedOrHasEffect cenv fvs x = 
+    capturingLogger.LogDebug(">>> Entering SplitValuesByIsUsedOrHasEffect(cenv={Cenv},fvs={Fvs},x={X})", cenv, fvs, x)
     x |> List.filter (ValueIsUsedOrHasEffect cenv fvs) |> List.unzip
 
 let IlAssemblyCodeInstrHasEffect i = 
+    capturingLogger.LogDebug(">>> Entering IlAssemblyCodeInstrHasEffect(i={I})", i)
     match i with 
+      capturingLogger.LogDebug("<<< Exiting IlAssemblyCodeInstrHasEffect(i={I})", i)
     | AI_nop | AI_ldc _ | AI_add | AI_sub | AI_mul | AI_xor | AI_and | AI_or
     | AI_ceq | AI_cgt | AI_cgt_un | AI_clt | AI_clt_un | AI_conv _ | AI_shl
     | AI_shr | AI_shr_un | AI_neg | AI_not | AI_ldnull
@@ -1652,8 +1781,11 @@ type EffectContext =
     | InlineBody
 
 let ILAsmWithIlzeroHasEffect context instrs tyargs =
+    capturingLogger.LogDebug(">>> Entering ILAsmWithIlzeroHasEffect(context={Context},instrs={Instrs},tyargs={Tyargs})", context, instrs, tyargs)
     let hasIlzero = instrs |> List.exists (function EI_ilzero _ -> true | _ -> false)
 
+    capturingLogger.LogDebug("<<< Exiting ILAsmWithIlzeroHasEffect(context={Context},instrs={Instrs},tyargs={Tyargs})", context, instrs, tyargs)
+    capturingLogger.LogDebug("ILAsmWithIlzeroHasEffect(context={Context},instrs={Instrs},tyargs={Tyargs}): hasIlzero → {HasIlzero}", context, instrs, tyargs, hasIlzero)
     if not hasIlzero then
         IlAssemblyCodeHasEffect instrs
     else
@@ -1661,16 +1793,20 @@ let ILAsmWithIlzeroHasEffect context instrs tyargs =
         // but only at emission and only when no tyarg still holds a free typar: such a binding is
         // the sole pin for those typars and dropping it leaves them unsolved (FS0073).
         let ilzeroIsSafeToDrop =
+            capturingLogger.LogDebug(">>> Entering ilzeroIsSafeToDrop()")
             match context with
+              capturingLogger.LogDebug("<<< Exiting ilzeroIsSafeToDrop()")
             | EffectContext.Emit -> tyargs |> List.forall (fun ty -> Zset.isEmpty (freeInType CollectTypars ty).FreeTypars)
             | EffectContext.InlineBody -> false
 
         let otherInstrsHaveEffect =
+            capturingLogger.LogDebug(">>> Entering otherInstrsHaveEffect()")
             instrs |> List.exists (function EI_ilzero _ -> false | i -> IlAssemblyCodeInstrHasEffect i)
 
         otherInstrsHaveEffect || not ilzeroIsSafeToDrop
 
 let rec ExprHasEffect context g expr = 
+    capturingLogger.LogDebug(">>> Entering ExprHasEffect(context={Context},g={G},expr={Expr})", context, g, expr)
     match stripDebugPoints expr with 
     | Expr.Val (vref, _, _) -> vref.IsTypeFunction || vref.IsMutable
     | Expr.Quote _ 
@@ -1681,7 +1817,9 @@ let rec ExprHasEffect context g expr =
     | Expr.App (f0, _, _, [], _) -> IsTyFuncValRefExpr f0 || ExprHasEffect context g f0
     | Expr.Op (op, tyargs, args, m) -> ExprsHaveEffect context g args || OpHasEffect context g m op tyargs
     | Expr.LetRec (binds, body, _, _) -> BindingsHaveEffect context g binds || ExprHasEffect context g body
-    | Expr.Let (bind, body, _, _) -> BindingHasEffect context g bind || ExprHasEffect context g body
+    | Expr.Let (bind, body, _, _) ->
+      capturingLogger.LogDebug("<<< Exiting ExprHasEffect(context={Context},g={G},expr={Expr})", context, g, expr)
+      BindingHasEffect context g bind || ExprHasEffect context g body
     // REVIEW: could add Expr.Obj on an interface type - these are similar to records of lambda expressions 
     | _ -> true
 
@@ -1733,6 +1871,7 @@ and OpHasEffect context g m op tyargs =
     | TOp.ValFieldSet _ -> true
 
 let effectContextOf (cenv: cenv) =
+    capturingLogger.LogDebug(">>> Entering effectContextOf(cenv={Cenv})", cenv)
     if cenv.optimizing then EffectContext.Emit else EffectContext.InlineBody
 
 /// Prevent the optimizer from inlining a recognized direct-delegate forwarding target into the delegate
@@ -1740,19 +1879,24 @@ let effectContextOf (cenv: cenv) =
 /// form depend on the target's size (locally, and through a referenced assembly's optimization data).
 /// Mandatory inlining of 'inline' values takes precedence via OptimizeVal.
 let AddDirectDelegateTargetToDontInlineSet cenv env (slotsig: SlotSig) tmvs body m =
+    capturingLogger.LogDebug(">>> Entering AddDirectDelegateTargetToDontInlineSet(cenv={Cenv},env={Env},slotsig={Slotsig})", cenv, env, slotsig)
     let g = cenv.g
 
+    capturingLogger.LogDebug("<<< Exiting AddDirectDelegateTargetToDontInlineSet(cenv={Cenv},env={Env},slotsig={Slotsig})", cenv, env, slotsig)
     if
         g.langVersion.SupportsFeature Features.LanguageFeature.DirectDelegateConstruction
         && cenv.optimizing
         && cenv.settings.InlineLambdas
     then
         let exprHasEffect = ExprHasEffect (effectContextOf cenv)
+        capturingLogger.LogDebug("AddDirectDelegateTargetToDontInlineSet(cenv={Cenv},env={Env},slotsig={Slotsig}): exprHasEffect → {ExprHasEffect}", cenv, env, slotsig, exprHasEffect)
     
         // Normalize the elided unit parameter of a zero-parameter Invoke (e.g. System.Action) exactly as
         // IlxGen will before it runs the recognizer
         let tmvs, body =
+            capturingLogger.LogDebug(">>> Entering tmvs(body={Body})", body)
             if slotsig.FormalParams |> List.forall List.isEmpty then
+                capturingLogger.LogDebug("<<< Exiting tmvs(body={Body})", body)
                 BindUnitVars g (tmvs, [], body)
             else
                 tmvs, body
@@ -1792,6 +1936,8 @@ let TryEliminateBinding cenv _env bind e2 _m =
         // non-side-effecting expressions that are used only once. 
         // But note the cases below cover some instances of side-effecting expressions as well.... 
         let IsUniqueUse vspec2 args = 
+              capturingLogger.LogDebug(">>> Entering IsUniqueUse(vspec2={Vspec2},args={Args})", vspec2, args)
+              capturingLogger.LogDebug("<<< Exiting IsUniqueUse(vspec2={Vspec2},args={Args})", vspec2, args)
               valEq vspec1 vspec2  
            // REVIEW: this looks slow. Look only for one variable instead 
            && (let fvs = accFreeInExprs (CollectLocalsWithStackGuard()) args emptyFreeVars
@@ -1799,10 +1945,15 @@ let TryEliminateBinding cenv _env bind e2 _m =
 
         // Immediate consumption of value as 2nd or subsequent argument to a construction or projection operation 
         let rec GetImmediateUseContext rargsl argsr = 
+              capturingLogger.LogDebug(">>> Entering GetImmediateUseContext(rargsl={Rargsl},argsr={Argsr})", rargsl, argsr)
               match argsr with 
+                capturingLogger.LogDebug("<<< Exiting GetImmediateUseContext(rargsl={Rargsl},argsr={Argsr})", rargsl, argsr)
               | Expr.Val (VRefLocal vspec2, _, _) :: argsr2
                  when valEq vspec1 vspec2 && IsUniqueUse vspec2 (List.rev rargsl@argsr2) -> Some(List.rev rargsl, argsr2)
-              | argsrh :: argsrt when not (ExprHasEffect (effectContextOf cenv) g argsrh) -> GetImmediateUseContext (argsrh :: rargsl) argsrt 
+              | argsrh :: argsrt when not (ExprHasEffect (effectContextOf cenv) g argsrh) ->
+                capturingLogger.LogDebug(">>> Entering rec()")
+                capturingLogger.LogDebug("<<< Exiting rec()")
+                GetImmediateUseContext (argsrh :: rargsl) argsrt
               | _ -> None
 
         let (DebugPoints(e2, recreate0)) = e2
@@ -1864,17 +2015,22 @@ let TryEliminateBinding cenv _env bind e2 _m =
              | None -> None
 
          | _ ->  
+            capturingLogger.LogDebug("<<< Exiting TryEliminateBinding(cenv={Cenv},_env={_env},bind={Bind},e2={E2},_m={_m})", cenv, _env, bind, e2, _m)
             None
 
 let TryEliminateLet cenv env bind e2 m = 
+    capturingLogger.LogDebug(">>> Entering TryEliminateLet(cenv={Cenv},env={Env},bind={Bind},e2={E2},m={M})", cenv, env, bind, e2, m)
     match TryEliminateBinding cenv env bind e2 m with 
+      capturingLogger.LogDebug("<<< Exiting TryEliminateLet(cenv={Cenv},env={Env},bind={Bind},e2={E2},m={M})", cenv, env, bind, e2, m)
     | Some e2R -> e2R, -localVarSize (* eliminated a let, hence reduce size estimate *)
     | None -> mkLetBind m bind e2, 0
 
 /// Detect the application of a value to an arbitrary number of arguments
 [<return: Struct>]
 let rec (|KnownValApp|_|) expr = 
+    capturingLogger.LogDebug(">>> Entering rec()")
     match stripDebugPoints expr with
+      capturingLogger.LogDebug("<<< Exiting rec()")
     | Expr.Val (vref, _, _) -> ValueSome(vref, [], [])
     | Expr.App (KnownValApp(vref, typeArgs1, otherArgs1), _, typeArgs2, otherArgs2, _) -> ValueSome(vref, typeArgs1@typeArgs2, otherArgs1@otherArgs2)
     | _ -> ValueNone
@@ -1899,7 +2055,9 @@ let (|ConstantBoolTarget|_|) target =
 /// Is this a tree, where each decision is a two-way switch (to prevent later duplication of trees), and each branch returns or true/false,
 /// apart from one branch which defers to another expression
 let rec CountBoolLogicTree (targets: DecisionTreeTarget[], costOuterCaseTree, costOuterDefaultTree, testBool as data) tree =
+    capturingLogger.LogDebug(">>> Entering CountBoolLogicTree(targets={Targets},costOuterCaseTree={CostOuterCaseTree},costOuterDefaultTree={CostOuterDefaultTree},testBool={TestBool})", targets, costOuterCaseTree, costOuterDefaultTree, testBool)
     match tree with 
+      capturingLogger.LogDebug("<<< Exiting CountBoolLogicTree(targets={Targets},costOuterCaseTree={CostOuterCaseTree},costOuterDefaultTree={CostOuterDefaultTree},testBool={TestBool})", targets, costOuterCaseTree, costOuterDefaultTree, testBool)
     | TDSwitch (_expr, [case], Some defaultTree, _range) -> 
         let tc1,ec1 = CountBoolLogicTree data case.CaseTree 
         let tc2, ec2 = CountBoolLogicTree data defaultTree 
@@ -1915,10 +2073,14 @@ let rec CountBoolLogicTree (targets: DecisionTreeTarget[], costOuterCaseTree, co
 /// tree where at each ConstantBoolSuccessTree tip we replace with either outerCaseTree or outerDefaultTree
 /// depending on whether the target result was true/false
 let rec RewriteBoolLogicTree (targets: DecisionTreeTarget[], outerCaseTree, outerDefaultTree, testBool as data) tree =
+    capturingLogger.LogDebug(">>> Entering RewriteBoolLogicTree(targets={Targets},outerCaseTree={OuterCaseTree},outerDefaultTree={OuterDefaultTree},testBool={TestBool})", targets, outerCaseTree, outerDefaultTree, testBool)
     match tree with 
+      capturingLogger.LogDebug("<<< Exiting RewriteBoolLogicTree(targets={Targets},outerCaseTree={OuterCaseTree},outerDefaultTree={OuterDefaultTree},testBool={TestBool})", targets, outerCaseTree, outerDefaultTree, testBool)
     | TDSwitch (expr, cases, defaultTree, range) -> 
         let cases2 = cases |> List.map (RewriteBoolLogicCase data)
+        capturingLogger.LogDebug("RewriteBoolLogicTree(targets={Targets},outerCaseTree={OuterCaseTree},outerDefaultTree={OuterDefaultTree},testBool={TestBool}): cases2 → {Cases2}", targets, outerCaseTree, outerDefaultTree, testBool, cases2)
         let defaultTree2 = defaultTree |> Option.map (RewriteBoolLogicTree data)
+        capturingLogger.LogDebug("RewriteBoolLogicTree(targets={Targets},outerCaseTree={OuterCaseTree},outerDefaultTree={OuterDefaultTree},testBool={TestBool}): defaultTree2 → {DefaultTree2}", targets, outerCaseTree, outerDefaultTree, testBool, defaultTree2)
         TDSwitch (expr, cases2, defaultTree2, range)
     | TDSuccess([], idx) -> 
         match targets[idx] with 
@@ -1934,8 +2096,10 @@ and RewriteBoolLogicCase data (TCase(test, tree)) =
 /// The outer decision tree is doing a switch over a boolean result, the inner match is producing only
 /// constant boolean results in its targets.  
 let rec CombineBoolLogic expr = 
+    capturingLogger.LogDebug(">>> Entering CombineBoolLogic(expr={Expr})", expr)
 
     // try to find nested boolean switch
+    capturingLogger.LogDebug("<<< Exiting CombineBoolLogic(expr={Expr})", expr)
     match expr with
     | Expr.Match (outerSP, outerMatchRange, 
                   TDBoolSwitch(
@@ -1949,8 +2113,10 @@ let rec CombineBoolLogic expr =
         // At most one expression, no overall duplication of TSwitch nodes
         if tc <= costOuterCaseTree + costOuterDefaultTree && ec <= 10 then 
             let newExpr = 
+                capturingLogger.LogDebug(">>> Entering newExpr()")
                 Expr.Match (outerSP, outerMatchRange, 
                            RewriteBoolLogicTree (innerTargets, outerCaseTree, outerDefaultTree, outerTestBool) innerTree,
+                capturingLogger.LogDebug("<<< Exiting newExpr()")
                            outerTargets, outerDefaultRange, outerMatchTy)
 
             CombineBoolLogic newExpr
@@ -1971,31 +2137,43 @@ let rec CombineBoolLogic expr =
 //------------------------------------------------------------------------- 
 
 let CanExpandStructuralBinding (v: Val) =
+    capturingLogger.LogDebug(">>> Entering CanExpandStructuralBinding(v={V})", v)
     not v.IsCompiledAsTopLevel &&
     not v.IsMember &&
     not v.IsTypeFunction &&
+    capturingLogger.LogDebug("<<< Exiting CanExpandStructuralBinding(v={V})", v)
     not v.IsMutable
 
 let ExprIsValue = function Expr.Val _ -> true | _ -> false
 
 let MakeStructuralBindingTempVal (v: Val) i (arg: Expr) argTy =
+    capturingLogger.LogDebug(">>> Entering MakeStructuralBindingTempVal(v={V})", v)
     let name = v.LogicalName + "_" + string i
+    capturingLogger.LogDebug("<<< Exiting MakeStructuralBindingTempVal(v={V})", v)
+    capturingLogger.LogDebug("MakeStructuralBindingTempVal(v={V}): name → {Name}", v, name)
     mkCompGenLocal arg.Range name argTy
 
 let MakeStructuralBindingTemp (v: Val) i (arg: Expr) argTy =
+    capturingLogger.LogDebug(">>> Entering MakeStructuralBindingTemp(v={V})", v)
     let vi, vie = MakeStructuralBindingTempVal v i arg argTy
+    capturingLogger.LogDebug("<<< Exiting MakeStructuralBindingTemp(v={V})", v)
     vie, mkCompGenBind vi arg
 
 let MakeMutableStructuralBindingForTupleElement (v: Val) i (arg: Expr) argTy =
+    capturingLogger.LogDebug(">>> Entering MakeMutableStructuralBindingForTupleElement(v={V})", v)
     let name = sprintf "%s_%d%s" v.LogicalName i suffixForTupleElementAssignmentTarget
     let v, ve = mkMutableCompGenLocal arg.Range name argTy
+    capturingLogger.LogDebug("<<< Exiting MakeMutableStructuralBindingForTupleElement(v={V})", v)
+    capturingLogger.LogDebug("MakeMutableStructuralBindingForTupleElement(v={V}): name → {Name}", v, name)
     ve, mkCompGenBind v arg
 
 let ExpandStructuralBindingRaw cenv expr =
+    capturingLogger.LogDebug(">>> Entering ExpandStructuralBindingRaw(cenv={Cenv},expr={Expr})", cenv, expr)
     let g = cenv.g
 
     assert cenv.settings.ExpandStructuralValues()
 
+    capturingLogger.LogDebug("<<< Exiting ExpandStructuralBindingRaw(cenv={Cenv},expr={Expr})", cenv, expr)
     match expr with
     | Expr.Let (TBind(v, rhs, tgtSeqPtOpt), body, m, _) 
         when (isRefTupleExpr rhs &&
@@ -2021,7 +2199,9 @@ let ExpandStructuralBindingRaw cenv expr =
 // Most importantly, this successfully eliminates tuple allocations for implicitly returned
 // formal arguments in method calls.
 let rec RearrangeTupleBindings expr fin =
+    capturingLogger.LogDebug(">>> Entering RearrangeTupleBindings(expr={Expr},fin={Fin})", expr, fin)
     match expr with
+      capturingLogger.LogDebug("<<< Exiting RearrangeTupleBindings(expr={Expr},fin={Fin})", expr, fin)
     | Expr.Let (bind, body, m, _) ->
         match RearrangeTupleBindings body fin with
         | Some b -> Some (mkLetBind m bind b)
@@ -2074,6 +2254,7 @@ let rec RearrangeTupleBindings expr fin =
 //        b <- 6
 //    in ...
 let TryRewriteBranchingTupleBinding g (v: Val) rhs tgtSeqPtOpt body m =
+    capturingLogger.LogDebug(">>> Entering TryRewriteBranchingTupleBinding(g={G},v={V})", g, v)
     let rec dive g m (requisites: Lazy<_>) expr =
         match expr with
         | Expr.Match (sp, inputRange, decision, targets, fullRange, ty) ->
@@ -2109,6 +2290,7 @@ let TryRewriteBranchingTupleBinding g (v: Val) rhs tgtSeqPtOpt body m =
         | Expr.Let (bind, body, m, _) ->
             match dive g m requisites body with
             | Some rewritten -> mkLetBind m bind rewritten |> Some
+            capturingLogger.LogDebug("<<< Exiting dive(g={G},m={M},requisites={Requisites})", g, m, requisites)
             | _ -> None
 
         | _ -> None
@@ -2128,6 +2310,7 @@ let TryRewriteBranchingTupleBinding g (v: Val) rhs tgtSeqPtOpt body m =
     | _ -> None
 
 let ExpandStructuralBinding cenv expr =
+    capturingLogger.LogDebug(">>> Entering ExpandStructuralBinding(cenv={Cenv},expr={Expr})", cenv, expr)
     let g = cenv.g
 
     assert cenv.settings.ExpandStructuralValues()
@@ -2149,6 +2332,7 @@ let ExpandStructuralBinding cenv expr =
             TryRewriteBranchingTupleBinding g v rhs tgtSeqPtOpt body m |> Option.defaultValue expr
 
     // Expand 'let v = Some arg in ...' to 'let tmp = arg in let v = Some tp in ...'
+    capturingLogger.LogDebug("<<< Exiting ExpandStructuralBinding(cenv={Cenv},expr={Expr})", cenv, expr)
     // Used to give names to values of optional arguments prior as we inline.
     | Expr.Let (TBind(v, Expr.Op(TOp.UnionCase uc, _, [arg], _), tgtSeqPtOpt), body, m, _)
         when isOptionTy g v.Type && 
@@ -2248,6 +2432,7 @@ let (|AnyQueryBuilderOpTrans|_|) g = function
 //     | query.YieldFrom <expr> --> not IQueryable, seq { yield! <expr> } 
 //     | query.Op(<qexprOuter>, <other-arguments>) --> IQueryable if qexprOuter is IQueryable, otherwise query.Op(qexprOuter', <other-arguments>)   
 let rec tryRewriteToSeqCombinators g (e: Expr) = 
+capturingLogger.LogDebug(">>> Entering tryRewriteToSeqCombinators(g={G},e={E})", g, e)
     let m = e.Range
     match e with 
     //  query.Yield --> Seq.singleton
@@ -2280,14 +2465,18 @@ let rec tryRewriteToSeqCombinators g (e: Expr) =
         match tryRewriteToSeqCombinators g bodyExpr with 
         | Some newBodyExpr ->    
             Some (Expr.Let (bind, newBodyExpr, m, newCache()))
+        capturingLogger.LogDebug("<<< Exiting tryRewriteToSeqCombinators(g={G},e={E})", g, e)
         | None -> None
 
     // match --> match
     | Expr.Match (spBind, mExpr, pt, targets, m, _ty) ->
         let targets =
+            capturingLogger.LogDebug(">>> Entering targets()")
             targets |> Array.map (fun (TTarget(vs, e, flags)) ->
                 match tryRewriteToSeqCombinators g e with
-                | None -> None
+                | None ->
+                  capturingLogger.LogDebug("<<< Exiting targets()")
+                  None
                 | Some e -> Some(TTarget(vs, e, flags)))
 
         if targets |> Array.forall Option.isSome then 
@@ -2313,7 +2502,9 @@ let rec tryRewriteToSeqCombinators g (e: Expr) =
 /// We check if the combinators are marked with tag IEnumerable - if do, we optimize the "Run" and quotation away, since RunQueryAsEnumerable simply performs
 /// an eval.
 let TryDetectQueryQuoteAndRun cenv (expr: Expr) = 
+    capturingLogger.LogDebug(">>> Entering TryDetectQueryQuoteAndRun(cenv={Cenv},expr={Expr})", cenv, expr)
     let g = cenv.g
+    capturingLogger.LogDebug("<<< Exiting TryDetectQueryQuoteAndRun(cenv={Cenv},expr={Expr})", cenv, expr)
     match expr with
     | QueryRun g (bodyOfRun, reqdResultInfo) -> 
         //printfn "found Query.Run"
@@ -2328,7 +2519,9 @@ let TryDetectQueryQuoteAndRun cenv (expr: Expr) =
             // try to rewrite the core into combinators approximating the compiled form of seq { ... }, which in turn
             // are eligible for state-machine representation. If that fails, we still rewrite to combinator form.
             let rec loopOuter (e: Expr) = 
+                capturingLogger.LogDebug(">>> Entering loopOuter(e={E})", e)
                 match stripDebugPoints e with 
+                  capturingLogger.LogDebug("<<< Exiting loopOuter(e={E})", e)
 
                 | QueryFor g (qTy, _, resultElemTy, _, _)  
                 | QuerySelect g (qTy, _, resultElemTy, _, _) 
@@ -2349,7 +2542,9 @@ let TryDetectQueryQuoteAndRun cenv (expr: Expr) =
                     match loopOuter seqSource with
                     | Some (newSeqSource, newSeqSourceIsEnumerableInfo) -> 
                         let newSeqSourceAsQuerySource = 
+                            capturingLogger.LogDebug(">>> Entering newSeqSourceAsQuerySource()")
                             match newSeqSourceIsEnumerableInfo with 
+                              capturingLogger.LogDebug("<<< Exiting newSeqSourceAsQuerySource()")
                             | Some (resultElemTy, qTy) -> mkCallNewQuerySource g newSeqSource.Range resultElemTy qTy newSeqSource 
                             | None -> newSeqSource
                         Some (replace newSeqSourceAsQuerySource, None)
@@ -2363,10 +2558,13 @@ let TryDetectQueryQuoteAndRun cenv (expr: Expr) =
             match resultExprInfo with
             | Some (resultExpr, exprIsEnumerableInfo) ->
                 let resultExprAfterConvertToResultTy = 
+                    capturingLogger.LogDebug(">>> Entering resultExprAfterConvertToResultTy()")
                     match reqdResultInfo, exprIsEnumerableInfo with 
+                      capturingLogger.LogDebug("<<< Exiting resultExprAfterConvertToResultTy()")
                     | Some _, Some _ | None, None -> resultExpr // the expression is a QuerySource, the result is a QuerySource, nothing to do
                     | Some resultElemTy, None ->
                         let enumerableTy = TType_app(g.tcref_System_Collections_IEnumerable, [], g.knownWithoutNull)
+                        capturingLogger.LogDebug("resultExprAfterConvertToResultTy(): enumerableTy → {EnumerableTy}", enumerableTy)
                         mkCallGetQuerySourceAsEnumerable g expr.Range resultElemTy enumerableTy resultExpr
                     | None, Some (resultElemTy, qTy) ->
                         mkCallNewQuerySource g expr.Range resultElemTy qTy resultExpr 
@@ -2383,6 +2581,7 @@ let TryDetectQueryQuoteAndRun cenv (expr: Expr) =
         None
 
 let inline (|StringTy|_|) (ilTy: ILType) : bool =
+    capturingLogger.LogDebug(">>> Entering inline()")
     ilTy.IsNominal && ilTy.TypeRef.Name = tname_String
 
 let inline private isILMethodRefOnSystemString
@@ -2396,24 +2595,35 @@ let inline private isILMethodRefOnSystemString
     argsCheck mref.ArgTypes
 
 let IsILMethodRefSystemStringEquals (mref: ILMethodRef) =
+    capturingLogger.LogDebug(">>> Entering IsILMethodRefSystemStringEquals(mref={Mref})", mref)
     mref |> isILMethodRefOnSystemString "Equals" tname_Bool (function
-        | [StringTy; StringTy] -> true
+        | [StringTy; StringTy] ->
+          capturingLogger.LogDebug("<<< Exiting IsILMethodRefSystemStringEquals(mref={Mref})", mref)
+          true
         | _ -> false)
 
 let IsILMethodRefSystemStringConcat (mref: ILMethodRef) =
+    capturingLogger.LogDebug(">>> Entering IsILMethodRefSystemStringConcat(mref={Mref})", mref)
     mref |> isILMethodRefOnSystemString "Concat" tname_String (function
         | [StringTy; StringTy]
         | [StringTy; StringTy; StringTy]
-        | [StringTy; StringTy; StringTy; StringTy] -> true
+        | [StringTy; StringTy; StringTy; StringTy] ->
+          capturingLogger.LogDebug("<<< Exiting IsILMethodRefSystemStringConcat(mref={Mref})", mref)
+          true
         | _ -> false)
 
 let IsILMethodRefSystemStringConcatArray (mref: ILMethodRef) =
+    capturingLogger.LogDebug(">>> Entering IsILMethodRefSystemStringConcatArray(mref={Mref})", mref)
     mref |> isILMethodRefOnSystemString "Concat" tname_String (function
-        | [ILType.Array (shape, StringTy)] when shape = ILArrayShape.SingleDimensional -> true
+        | [ILType.Array (shape, StringTy)] when shape = ILArrayShape.SingleDimensional ->
+          capturingLogger.LogDebug("<<< Exiting IsILMethodRefSystemStringConcatArray(mref={Mref})", mref)
+          true
         | _ -> false)
 
 let rec IsDebugPipeRightExpr cenv expr =
+    capturingLogger.LogDebug(">>> Entering IsDebugPipeRightExpr(cenv={Cenv},expr={Expr})", cenv, expr)
     let g = cenv.g
+    capturingLogger.LogDebug("<<< Exiting IsDebugPipeRightExpr(cenv={Cenv},expr={Expr})", cenv, expr)
     match expr with
     | Expr.DebugPoint (_, innerExpr) -> IsDebugPipeRightExpr cenv innerExpr
     | Expr.App _ -> 
@@ -2427,21 +2637,27 @@ let rec IsDebugPipeRightExpr cenv expr =
     | _ -> false
 
 let inline IsStateMachineExpr g overallExpr =
+    capturingLogger.LogDebug(">>> Entering inline(IsStateMachineExpr={IsStateMachineExpr},g={G},overallExpr={OverallExpr})", IsStateMachineExpr, g, overallExpr)
     //printfn "%s" (DebugPrint.showExpr overallExpr)
+    capturingLogger.LogDebug("<<< Exiting inline(IsStateMachineExpr={IsStateMachineExpr},g={G},overallExpr={OverallExpr})", IsStateMachineExpr, g, overallExpr)
     match overallExpr with
     | Expr.App(funcExpr = Expr.Val(valRef = valRef)) ->
         isReturnsResumableCodeTy g valRef.TauType
     | _ -> false
 
 let shouldForceInlineMembersInDebug (g: TcGlobals) (tcref: EntityRef) =
+    capturingLogger.LogDebug(">>> Entering shouldForceInlineMembersInDebug(g={G})", g)
     match g.fslibForceInlineModules.TryGetValue tcref.LogicalName with
+      capturingLogger.LogDebug("<<< Exiting shouldForceInlineMembersInDebug(g={G})", g)
     | true, modRef -> tyconRefEq g tcref modRef 
     | _ -> false
 
 /// 'localloc' storage is released when the method executing it returns, so anything derived from
 /// it dangles at that method's callsite.
 let instrIsFrameLocal instr =
+    capturingLogger.LogDebug(">>> Entering instrIsFrameLocal(instr={Instr})", instr)
     match instr with
+      capturingLogger.LogDebug("<<< Exiting instrIsFrameLocal(instr={Instr})", instr)
     | I_localloc -> true
     | _ -> false
 
@@ -2451,8 +2667,10 @@ let instrIsFrameLocal instr =
 /// recover it from the body and propagate it through further wrappers.
 /// See https://github.com/dotnet/fsharp/issues/20063.
 let rec HasFrameLocalBody cenv env (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering HasFrameLocalBody(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     let stamp = vref.Stamp
 
+    capturingLogger.LogDebug("<<< Exiting HasFrameLocalBody(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     match cenv.frameLocalVals.TryGetValue stamp with
     | true, res -> res
     | _ ->
@@ -2468,6 +2686,7 @@ let rec HasFrameLocalBody cenv env (vref: ValRef) =
 
 and ExprIsFrameLocal cenv env expr =
     let folder =
+        capturingLogger.LogDebug(">>> Entering folder()")
         { ExprFolder0 with
             exprIntercept =
                 fun _recurseF noInterceptF acc expr ->
@@ -2475,12 +2694,16 @@ and ExprIsFrameLocal cenv env expr =
 
                     match expr with
                     | Expr.Op (TOp.ILAsm (instrs, _), _, _, _) when List.exists instrIsFrameLocal instrs -> true
-                    | Expr.Val (vref, _, _) when vref.ShouldInline -> HasFrameLocalBody cenv env vref
+                    | Expr.Val (vref, _, _) when vref.ShouldInline ->
+                      capturingLogger.LogDebug(">>> Entering expr()")
+                      capturingLogger.LogDebug("<<< Exiting expr()")
+                      HasFrameLocalBody cenv env vref
                     | _ -> noInterceptF acc expr }
 
     FoldExpr folder false expr
 
 let shouldForceInlineInDebug cenv env (vref: ValRef) : bool =
+    capturingLogger.LogDebug(">>> Entering shouldForceInlineInDebug(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     let g = cenv.g
 
     ValHasWellKnownAttribute g WellKnownValAttributes.NoDynamicInvocationAttribute_True vref.Deref ||
@@ -2488,10 +2711,12 @@ let shouldForceInlineInDebug cenv env (vref: ValRef) : bool =
 
     (vref.HasDeclaringEntity && shouldForceInlineMembersInDebug g vref.DeclaringEntity) ||
 
+    capturingLogger.LogDebug("<<< Exiting shouldForceInlineInDebug(cenv={Cenv},env={Env},vref={Vref})", cenv, env, vref)
     HasFrameLocalBody cenv env vref
 
 /// Optimize/analyze an expression
 let rec OptimizeExpr cenv (env: IncrementalOptimizationEnv) expr =
+    capturingLogger.LogDebug(">>> Entering OptimizeExpr(cenv={Cenv},env={Env})", cenv, env)
     cenv.stackGuard.Guard <| fun () ->
 
     let g = cenv.g
@@ -2509,6 +2734,7 @@ let rec OptimizeExpr cenv (env: IncrementalOptimizationEnv) expr =
     let env = { env with disableMethodSplitting = env.disableMethodSplitting || isStateMachineE }
 
     match expr with
+      capturingLogger.LogDebug("<<< Exiting OptimizeExpr(cenv={Cenv},env={Env})", cenv, env)
     // treat the common linear cases to avoid stack overflows, using an explicit continuation 
     | LinearOpExpr _
     | LinearMatchExpr _
@@ -2527,7 +2753,9 @@ let rec OptimizeExpr cenv (env: IncrementalOptimizationEnv) expr =
     | Expr.Quote (ast, splices, isFromQueryExpression, m, ty) -> 
           let doData data = map3Of4 (List.map (OptimizeExpr cenv env >> fst)) data
           let splices =
+              capturingLogger.LogDebug(">>> Entering splices()")
               match splices.Value with
+                capturingLogger.LogDebug("<<< Exiting splices()")
               | Some (data1, data2opt) -> Some (doData data1, doData data2opt)
               | None -> None
           Expr.Quote (ast, ref splices, isFromQueryExpression, m, ty), 
@@ -2558,7 +2786,9 @@ let rec OptimizeExpr cenv (env: IncrementalOptimizationEnv) expr =
             OptimizeFSharpDelegateInvoke cenv env (delInvokeRef, delExpr, delInvokeTy, tyargs, delInvokeArg, m) 
         | _ -> 
         let attempt = 
+            capturingLogger.LogDebug(">>> Entering attempt()")
             if IsDebugPipeRightExpr cenv expr then
+                capturingLogger.LogDebug("<<< Exiting attempt()")
                 Some (OptimizeDebugPipeRights cenv env expr)
             else None
         match attempt with
@@ -2663,7 +2893,9 @@ and MakeOptimizedSystemStringConcatCall cenv env m args =
     let g = cenv.g
 
     let rec optimizeArg argExpr accArgs =
+        capturingLogger.LogDebug(">>> Entering optimizeArg(argExpr={ArgExpr},accArgs={AccArgs})", argExpr, accArgs)
         match argExpr, accArgs with
+          capturingLogger.LogDebug("<<< Exiting optimizeArg(argExpr={ArgExpr},accArgs={AccArgs})", argExpr, accArgs)
         | Expr.Op(TOp.ILCall(_, _, _, _, _, _, _, ilMethRef, _, _, _), _, [ Expr.Op(TOp.Array, _, args, _) ], _), _ 
           when IsILMethodRefSystemStringConcatArray ilMethRef ->
             optimizeArgs args accArgs
@@ -2719,7 +2951,9 @@ and OptimizeExprOp cenv env (op, tyargs, args, m) =
     | TOp.LValueOp (LAddrOf _ as lop, lv), _, _ ->
         let newVal, _ = OptimizeExpr cenv env (exprForValRef m lv)
         let newOp =
+            capturingLogger.LogDebug(">>> Entering newOp()")
             match newVal with
+              capturingLogger.LogDebug("<<< Exiting newOp()")
             // Do not optimize if it's a top level static binding.
             | Expr.Val (v, _, _) when not v.IsCompiledAsTopLevel -> TOp.LValueOp (lop, v)
             | _ -> op
@@ -2784,7 +3018,9 @@ and OptimizeExprOpReductions cenv env (op, tyargs, args, m) =
 
 and OptimizeExprOpReductionsAfter cenv env (op, tyargs, argsR, arginfos, m) =
     let knownValue = 
+        capturingLogger.LogDebug(">>> Entering knownValue()")
         match op, arginfos with 
+          capturingLogger.LogDebug("<<< Exiting knownValue()")
         | TOp.ValFieldGet rf, [e1info] -> TryOptimizeRecordFieldGet cenv env (e1info, rf, tyargs, m) 
         | TOp.TupleFieldGet (tupInfo, n), [e1info] -> TryOptimizeTupleFieldGet cenv env (tupInfo, e1info, tyargs, n, m)
         | TOp.UnionCaseFieldGet (cspec, n), [e1info] -> TryOptimizeUnionCaseGet cenv env (e1info, cspec, tyargs, n, m)
@@ -2806,7 +3042,9 @@ and OptimizeExprOpFallback cenv env (op, tyargs, argsR, m) arginfos value_ =
     let argValues = List.map (fun x -> x.Info) arginfos
     let effect = OpHasEffect (effectContextOf cenv) g m op tyargs
     let cost, value_ = 
+      capturingLogger.LogDebug(">>> Entering cost(value_={Value_})", value_)
       match op with
+        capturingLogger.LogDebug("<<< Exiting cost(value_={Value_})", value_)
       | TOp.UnionCase c -> 2, MakeValueInfoForUnionCase c (Array.ofList argValues)
       | TOp.ExnConstr _ -> 2, value_
 
@@ -2834,7 +3072,9 @@ and OptimizeExprOpFallback cenv env (op, tyargs, argsR, m) arginfos value_ =
           // We maintain the value of the source of the proof-cast if it is known to be a UnionCaseValue
           let value_ = 
               match argValues[0] with 
-              | StripUnionCaseValue (uc, info) -> UnionCaseValue(uc, info) 
+              | StripUnionCaseValue (uc, info) ->
+                capturingLogger.LogDebug("<<< Exiting value_()")
+                UnionCaseValue(uc, info)
               | _ -> value_
           0, value_
 
@@ -2860,6 +3100,8 @@ and OptimizeExprOpFallback cenv env (op, tyargs, argsR, m) arginfos value_ =
               | RecdExprIsObjInit -> UnknownValue
               | RecdExpr -> 
                    if argValues.Length <> finfos.Length then value_ 
+                   capturingLogger.LogDebug(">>> Entering value_()")
+                   capturingLogger.LogDebug("<<< Exiting value_()")
                    else MakeValueInfoForRecord tcref (Array.ofList ((argValues, finfos) ||> List.map2 (fun x f -> if f.IsMutable then UnknownValue else x) ))
           2, value_  
       | TOp.Goto _ | TOp.Label _ | TOp.Return -> assert false; error(InternalError("unexpected goto/label/return in optimization", m))
@@ -2867,7 +3109,10 @@ and OptimizeExprOpFallback cenv env (op, tyargs, argsR, m) arginfos value_ =
     // Indirect calls to IL code are always taken as tailcalls
     let mayBeCriticalTailcall = 
         match op with
-        | TOp.ILCall (isVirtual, _, isCtor, _, _, _, _, _, _, _, _) -> not isCtor && isVirtual
+        | TOp.ILCall (isVirtual, _, isCtor, _, _, _, _, _, _, _, _) ->
+          capturingLogger.LogDebug(">>> Entering mayBeCriticalTailcall()")
+          capturingLogger.LogDebug("<<< Exiting mayBeCriticalTailcall()")
+          not isCtor && isVirtual
         | _ -> false
     
     let vinfo = { TotalSize=argsTSize + cost
@@ -2946,6 +3191,7 @@ and OptimizeFastIntegerForLoop cenv env (spFor, spTo, v, e1, dir, e2, e3, m) =
     //  F# "for x = 0 to arr.Length - 1 do ..." --> C# "for (int x = 0; x < arr.Length; x++) { ... }"
     //  F# "for x = 0 to 10 do ..." --> C# "for (int x = 0; x < 11; x++) { ... }"
     let e2R, dir = 
+        capturingLogger.LogDebug(">>> Entering e2R(dir={Dir})", dir)
         match dir, e2R with 
         // detect upwards for loops with bounds of the form "arr.Length - 1" and convert them to a C#-style for loop
         | FSharpForLoopUp, Expr.Op (TOp.ILAsm ([ (AI_sub | AI_sub_ovf)], _), _, [Expr.Op (TOp.ILAsm ([ I_ldlen; (AI_conv DT_I4)], _), _, [arre], _); Expr.Const (Const.Int32 1, _, _)], _) 
@@ -2958,6 +3204,7 @@ and OptimizeFastIntegerForLoop cenv env (spFor, spTo, v, e1, dir, e2, e3, m) =
                         mth.Name = "get_Length" && (mth.DeclaringTypeRef.FullName = "System.Span`1" || mth.DeclaringTypeRef.FullName = "System.ReadOnlySpan`1") 
                         && not (snd(OptimizeExpr cenv env arre)).HasEffect -> 
 
+                          capturingLogger.LogDebug("<<< Exiting e2R(dir={Dir})", dir)
             lenOp, CSharpForLoopUp
 
 
@@ -2991,8 +3238,11 @@ and OptimizeLetRec cenv env (binds, bodyExpr, m) =
     // REVIEW: graph analysis to determine which items are unused 
     // Eliminate any unused bindings, as in let case 
     let bindsRR, bindinfos = 
+        capturingLogger.LogDebug(">>> Entering bindsRR(bindinfos={Bindinfos})", bindinfos)
         let fvs0 = freeInExpr CollectLocals bodyExprR 
         let fvs = List.fold (fun acc x -> unionFreeVars acc (fst x |> freeInBindingRhs CollectLocals)) fvs0 bindsR
+        capturingLogger.LogDebug("<<< Exiting bindsRR(bindinfos={Bindinfos})", bindinfos)
+        capturingLogger.LogDebug("bindsRR(bindinfos={Bindinfos}): fvs → {Fvs}", bindinfos, fvs)
         SplitValuesByIsUsedOrHasEffect cenv (fun () -> fvs.FreeLocals) bindsR
     // Trim out any optimization info that involves escaping values 
     let evalueR = AbstractExprInfoByVars cenv (vs, []) einfo.Info
@@ -3782,7 +4032,9 @@ and TryInlineApplication cenv env finfo (valExpr: Expr) (tyargs: TType list, arg
         // confuse the optimizer if the assembly is referenced on 4.0, since there will be no value to tie back
         // to FSharp.Core                              
         let isValFromLazyExtensions =
+            capturingLogger.LogDebug(">>> Entering isValFromLazyExtensions()")
             if g.compilingFSharpCore then
+                capturingLogger.LogDebug("<<< Exiting isValFromLazyExtensions()")
                 false
             else
                 match finfo.Info with
@@ -3801,7 +4053,9 @@ and TryInlineApplication cenv env finfo (valExpr: Expr) (tyargs: TType list, arg
         if isValFromLazyExtensions then None else
 
         let isSecureMethod =
+          capturingLogger.LogDebug(">>> Entering isSecureMethod()")
           match finfo.Info with
+            capturingLogger.LogDebug("<<< Exiting isSecureMethod()")
           | ValValue(vref, _) ->
                 vref.Attribs |> List.exists (fun a -> (IsSecurityAttribute g cenv.amap cenv.casApplied a m) || (IsSecurityCriticalAttribute g a))
           | _ -> false
@@ -3809,14 +4063,18 @@ and TryInlineApplication cenv env finfo (valExpr: Expr) (tyargs: TType list, arg
         if isSecureMethod then None else
 
         let isGetHashCode =
+            capturingLogger.LogDebug(">>> Entering isGetHashCode()")
             match finfo.Info with
+              capturingLogger.LogDebug("<<< Exiting isGetHashCode()")
             | ValValue(vref, _) -> vref.DisplayName = "GetHashCode" && vref.IsCompilerGenerated
             | _ -> false
 
         if isGetHashCode then None else
 
         let isApplicationPartialExpr =
+            capturingLogger.LogDebug(">>> Entering isApplicationPartialExpr()")
             match finfo.Info with
+              capturingLogger.LogDebug("<<< Exiting isApplicationPartialExpr()")
             | ValValue (_, CurriedLambdaValue (_, _, _, expr, _) ) -> IsPartialExpr cenv env m expr
             | _ -> false
 
@@ -3871,6 +4129,7 @@ and StripPreComputationsFromComputedFunction g f0 args mkApp =
     // Identify sub-expressions that are the lambda functions to apply.
     // There may be more than one because of multiple 'match' branches.
     let rec strip (f: Expr) : Expr list * (Expr list -> Expr) =
+        capturingLogger.LogDebug(">>> Entering strip(f={F})", f)
         match stripExpr f with 
         | Expr.Let (bind, bodyExpr, m, _) -> 
             let fs, remake = strip bodyExpr 
@@ -3882,24 +4141,30 @@ and StripPreComputationsFromComputedFunction g f0 args mkApp =
 
         | Expr.Sequential (x1, bodyExpr, NormalSeq, m) -> 
             let fs, remake = strip bodyExpr 
+            capturingLogger.LogDebug("<<< Exiting strip(f={F})", f)
             fs, (remake >> (fun bodyExpr2 -> Expr.Sequential (x1, bodyExpr2, NormalSeq, m)))
 
         // Matches which compute a different function on each branch are awkward, see above.
         | Expr.Match (spMatch, mExpr, dtree, targets, dflt, _ty) when targets.Length <= 2 ->
             let fsl, targetRemakes = 
+                capturingLogger.LogDebug(">>> Entering fsl(targetRemakes={TargetRemakes})", targetRemakes)
                 targets 
                 |> Array.map (fun (TTarget(vs, bodyExpr, flags)) -> 
                     let fs, remake = strip bodyExpr
+                    capturingLogger.LogDebug("<<< Exiting fsl(targetRemakes={TargetRemakes})", targetRemakes)
                     fs, (fun holes -> TTarget(vs, remake holes, flags)))
                 |> Array.unzip
 
             let fs = List.concat fsl 
             let chunkSizes = Array.map List.length fsl
             let remake (newExprs: Expr list) = 
+                capturingLogger.LogDebug(">>> Entering remake(newExprs={NewExprs})", newExprs)
                 let newExprsInChunks, _ = 
+                    capturingLogger.LogDebug(">>> Entering newExprsInChunks()")
                     ((newExprs,0), chunkSizes) ||> Array.mapFold (fun (acc,i) chunkSize -> 
                         let chunk = acc[0..chunkSize-1]
                         let acc = acc[chunkSize..]
+                        capturingLogger.LogDebug("<<< Exiting newExprsInChunks()")
                         chunk, (acc, i+chunkSize))
                 let targetsR = (newExprsInChunks, targetRemakes) ||> Array.map2 (fun newExprsChunk targetRemake -> targetRemake newExprsChunk)
                 let tyR = tyOfExpr g targetsR[0].TargetExpression
@@ -3921,8 +4186,11 @@ and StripPreComputationsFromComputedFunction g f0 args mkApp =
          // If there is a match with multiple branches then apply each function to a copy of the arguments,
          // remake the whole expression and return an indicator to reoptimize that.
          let applied = 
+             capturingLogger.LogDebug(">>> Entering applied()")
              fs |> List.mapi (fun i f -> 
                  let argsR = if i = 0 then args else List.map (copyExpr g CloneAll) args
+                 capturingLogger.LogDebug("applied(): argsR → {ArgsR}", argsR)
+                 capturingLogger.LogDebug("<<< Exiting applied()")
                  mkApp f argsR)
          let remade = remake applied
          Choice1Of2 remade
@@ -3961,7 +4229,9 @@ and OptimizeApplication cenv env (f0, f0ty, tyargs, args, m) =
     | _ -> 
 
         let shapes = 
+            capturingLogger.LogDebug(">>> Entering shapes()")
             match newf0 with 
+              capturingLogger.LogDebug("<<< Exiting shapes()")
             | Expr.Val (vref, _, _) ->
                 match vref.ValReprInfo with
                 | Some(ValReprInfo(_, detupArgsL, _)) ->
@@ -3969,10 +4239,13 @@ and OptimizeApplication cenv env (f0, f0ty, tyargs, args, m) =
                     let nDetupArgsL = detupArgsL.Length
                     let nShapes = min nargs nDetupArgsL 
                     let detupArgsShapesL = 
+                        capturingLogger.LogDebug(">>> Entering detupArgsShapesL()")
                         List.truncate nShapes detupArgsL 
                         |> List.map (fun detupArgs -> 
                             match detupArgs with 
-                            | [] | [_] -> UnknownValue
+                            | [] | [_] ->
+                              capturingLogger.LogDebug("<<< Exiting detupArgsShapesL()")
+                              UnknownValue
                             | _ -> TupleValue(Array.ofList (List.map (fun _ -> UnknownValue) detupArgs))) 
                     List.zip (detupArgsShapesL @ List.replicate (nargs - nShapes) UnknownValue) args
                 | _ -> args |> List.map (fun arg -> UnknownValue, arg)     
@@ -3992,15 +4265,19 @@ and OptimizeApplication cenv env (f0, f0ty, tyargs, args, m) =
 
             // Determine if this application is a critical tailcall
             let mayBeCriticalTailcall = 
+                capturingLogger.LogDebug(">>> Entering mayBeCriticalTailcall()")
                 match newf0 with 
+                  capturingLogger.LogDebug("<<< Exiting mayBeCriticalTailcall()")
                 | KnownValApp(vref, _typeArgs, otherArgs) ->
 
                  // Check if this is a call to a function of known arity that has been inferred to not be a critical tailcall when used as a direct call
                  // This includes recursive calls to the function being defined (in which case we get a non-critical, closed-world tailcall).
                  // Note we also have to check the argument count to ensure this is a direct call (or a partial application).
                  let doesNotMakeCriticalTailcall = 
+                     capturingLogger.LogDebug(">>> Entering doesNotMakeCriticalTailcall()")
                      vref.MakesNoCriticalTailcalls ||
                      (let valInfoForVal = GetInfoForVal cenv env m vref in valInfoForVal.ValMakesNoCriticalTailcalls) ||
+                     capturingLogger.LogDebug("<<< Exiting doesNotMakeCriticalTailcall()")
                      (match env.functionVal with | None -> false | Some (v, _) -> valEq vref.Deref v)
                  if doesNotMakeCriticalTailcall then
                     let numArgs = otherArgs.Length + newArgs.Length
@@ -4066,13 +4343,16 @@ and OptimizeDebugPipeRights cenv env expr =
     //    fLast <prev-pipe-input> thendo ()
     // with a breakpoint on the first expression
     let binderLast (prevInputs, prevInputInfo) =
+        capturingLogger.LogDebug(">>> Entering binderLast(prevInputs={PrevInputs},prevInputInfo={PrevInputInfo})", prevInputs, prevInputInfo)
         let (_, _, fExpr: Expr, _) = pipeLast
         let fRange = fExpr.Range
         let fType = tyOfExpr g fExpr
         let fR, finfo = OptimizeExpr cenv env fExpr
         let app = mkApps g ((fR, fType), [], prevInputs, fRange)
+        capturingLogger.LogDebug("binderLast(prevInputs={PrevInputs},prevInputInfo={PrevInputInfo}): app → {App}", prevInputs, prevInputInfo, app)
         let expr = mkDebugPoint fRange app
         let info = CombineValueInfosUnknown [finfo; prevInputInfo]
+        capturingLogger.LogDebug("<<< Exiting binderLast(prevInputs={PrevInputs},prevInputInfo={PrevInputInfo})", prevInputs, prevInputInfo)
         expr, info
 
     // Mid points in the chain
@@ -4083,7 +4363,9 @@ and OptimizeDebugPipeRights cenv env expr =
     // with a breakpoint on the binding
     //
     let pipesBinder =
+        capturingLogger.LogDebug(">>> Entering pipesBinder()")
         List.foldBack 
+        capturingLogger.LogDebug("<<< Exiting pipesBinder()")
             (fun (i, (xsRange, resType, fExpr: Expr, _)) binder ->
                 let fRange = fExpr.Range
                 let fType = tyOfExpr g fExpr
@@ -4109,16 +4391,21 @@ and OptimizeDebugPipeRights cenv env expr =
     // with a breakpoint on the pipe-input binding
     let nxs0R = xs0R.Length
     let inputVals, inputValExprs =
+        capturingLogger.LogDebug(">>> Entering inputVals(inputValExprs={InputValExprs})", inputValExprs)
         xs0R
         |> List.mapi (fun i x0R -> 
             let nm = $"Pipe #%d{env.methEnv.pipelineCount} input" + (if nxs0R  > 1 then " #" + string (i+1) else "") + $" at line %d{x0R.Range.StartLine}"
+            capturingLogger.LogDebug("inputVals(inputValExprs={InputValExprs}): nm → {Nm}", inputValExprs, nm)
+            capturingLogger.LogDebug("<<< Exiting inputVals(inputValExprs={InputValExprs})", inputValExprs)
             mkLocal x0R.Range nm (tyOfExpr g x0R))
         |> List.unzip
     let pipesExprR, pipesInfo = pipesBinder (inputValExprs, xs0Info)
     
     // Build up the chain of 'let' related to the first input
     let expr = 
+        capturingLogger.LogDebug(">>> Entering expr()")
         List.foldBack2
+        capturingLogger.LogDebug("<<< Exiting expr()")
             (fun (x0R: Expr) inputVal e -> 
                 let xRange0 = x0R.Range
                 mkLet (DebugPointAtBinding.Yes xRange0) expr.Range inputVal x0R e) 
@@ -4201,7 +4488,9 @@ and OptimizeLambdas (vspec: Val option) cenv env valReprInfo expr exprTy =
 
         // can't inline any values with semi-recursive object references to self or base 
         let value_ =   
+          capturingLogger.LogDebug(">>> Entering value_()")
           match baseValOpt with 
+            capturingLogger.LogDebug("<<< Exiting value_()")
           | None -> CurriedLambdaValue (lambdaId, arities, bsize, exprR, exprTy) 
           | Some baseVal -> 
               let fvs = freeInExpr CollectLocals bodyR
@@ -4209,10 +4498,13 @@ and OptimizeLambdas (vspec: Val option) cenv env valReprInfo expr exprTy =
                   UnknownValue
               else 
                   let expr2 = mkMemberLambdas g m tps ctorThisValOpt None vsl (bodyR, bodyTy)
+                  capturingLogger.LogDebug("value_(): expr2 → {Expr2}", expr2)
                   CurriedLambdaValue (lambdaId, arities, bsize, expr2, exprTy) 
                   
         let estimatedSize = 
+            capturingLogger.LogDebug(">>> Entering estimatedSize()")
             match vspec with
+              capturingLogger.LogDebug("<<< Exiting estimatedSize()")
             | Some v when v.IsCompiledAsTopLevel -> methodDefnTotalSize
             | _ -> closureTotalSize
 
@@ -4309,7 +4601,9 @@ and ConsiderSplitToMethod flag threshold cenv env (e, einfo) =
         let uv, _ue = mkCompGenLocal m "unitVar" g.unit_ty
         let ty = tyOfExpr g e
         let nm = 
+            capturingLogger.LogDebug(">>> Entering nm()")
             match env.latestBoundId with 
+              capturingLogger.LogDebug("<<< Exiting nm()")
             | Some id -> id.idText+suffixForVariablesThatMayNotBeEliminated 
             | None -> suffixForVariablesThatMayNotBeEliminated 
         let fv, fe = mkCompGenLocal m nm (mkFunTy g g.unit_ty ty)
@@ -4410,17 +4704,22 @@ and OptimizeSwitch cenv env (e, cases, dflt, m) =
 
     // Replace IsInst tests by calls to the helper for type tests, which may then get optimized
     let e, cases =
+        capturingLogger.LogDebug(">>> Entering e(cases={Cases})", cases)
         match cases with
+          capturingLogger.LogDebug("<<< Exiting e(cases={Cases})", cases)
         | [ TCase(DecisionTreeTest.IsInst (_srcTy, tgtTy), success)] ->
             let testExpr = mkCallTypeTest g m tgtTy e
             let testCases = [TCase(DecisionTreeTest.Const(Const.Bool true), success)]
+            capturingLogger.LogDebug("e(cases={Cases}): testCases → {TestCases}", cases, testCases)
             testExpr, testCases
         | _ -> e, cases
 
     let eR, einfo = OptimizeExpr cenv env e 
 
     let cases, dflt = 
+        capturingLogger.LogDebug(">>> Entering cases(dflt={Dflt})", dflt)
         if cenv.settings.EliminateSwitch && not einfo.HasEffect then
+            capturingLogger.LogDebug("<<< Exiting cases(dflt={Dflt})", dflt)
             // Attempt to find a definite success, i.e. the first case where there is definite success
             match (List.tryFind (function TCase(d2, _) when TryOptimizeDecisionTreeTest cenv d2 einfo.Info = Some true -> true | _ -> false) cases) with 
             | Some(TCase(_, case)) -> [], Some case
@@ -4438,11 +4737,16 @@ and OptimizeSwitch cenv env (e, cases, dflt, m) =
 
 and OptimizeSwitchFallback cenv env (eR, einfo, cases, dflt, m) =
     let casesR, cinfos =
+        capturingLogger.LogDebug(">>> Entering casesR(cinfos={Cinfos})", cinfos)
         cases 
-        |> List.map (fun (TCase(discrim, e)) -> let eR, einfo = OptimizeDecisionTree cenv env m e in TCase(discrim, eR), einfo)
+        |> List.map (fun (TCase(discrim, e)) ->
+          capturingLogger.LogDebug("<<< Exiting casesR(cinfos={Cinfos})", cinfos)
+          let eR, einfo = OptimizeDecisionTree cenv env m e in TCase(discrim, eR), einfo)
         |> List.unzip
     let dfltR, dinfos =
+        capturingLogger.LogDebug(">>> Entering dfltR(dinfos={Dinfos})", dinfos)
         match dflt with
+          capturingLogger.LogDebug("<<< Exiting dfltR(dinfos={Dinfos})", dinfos)
         | None -> None, [] 
         | Some df -> let dfR, einfo = OptimizeDecisionTree cenv env m df in Some dfR, [einfo] 
     let size = (dinfos.Length + cinfos.Length) * 2
@@ -4473,7 +4777,9 @@ and OptimizeBinding cenv isRec env (TBind(vref, expr, spBind)) =
         // Trim out optimization information for large lambdas we'll never inline
         // Trim out optimization information for expressions that call protected members 
         let rec cut ivalue = 
+            capturingLogger.LogDebug(">>> Entering cut(ivalue={Ivalue})", ivalue)
             match ivalue with
+              capturingLogger.LogDebug("<<< Exiting cut(ivalue={Ivalue})", ivalue)
             | CurriedLambdaValue (_, arities, size, body, _) -> 
                 if size > (cenv.settings.lambdaInlineThreshold + arities + 2) then 
                     // Discarding lambda for large binding 
@@ -4498,7 +4804,9 @@ and OptimizeBinding cenv isRec env (TBind(vref, expr, spBind)) =
         let einfo = if vref.ShouldInline || vref.InlineIfLambda then einfo else {einfo with Info = cut einfo.Info } 
 
         let einfo = 
+            capturingLogger.LogDebug(">>> Entering einfo()")
             if (not vref.ShouldInline && not vref.InlineIfLambda && not cenv.settings.KeepOptimizationValues) ||
+            capturingLogger.LogDebug("<<< Exiting einfo()")
                
                // Bug 4916: do not record inline data for initialization trigger expressions
                // Note: we can't eliminate these value infos at the file boundaries because that would change initialization
@@ -4564,7 +4872,9 @@ and OptimizeBinding cenv isRec env (TBind(vref, expr, spBind)) =
 
         // The hidden debug point on the r.h.s. is dropped above, so suppress the binding's debug point too.
         let spBind =
+            capturingLogger.LogDebug(">>> Entering spBind()")
             match expr with
+              capturingLogger.LogDebug("<<< Exiting spBind()")
             | Expr.DebugPoint(DebugPointAtLeafExpr.Yes(isHidden = true), _) when not einfo.HasEffect -> DebugPointAtBinding.NoneAtLet
             | _ -> spBind
 
@@ -4596,10 +4906,14 @@ and OptimizeModuleExprWithSig cenv env mty def  =
         let bindInfosColl = List.concat bindInfosColl
 
         let def = 
+            capturingLogger.LogDebug(">>> Entering def()")
             if not cenv.settings.LocalOptimizationsEnabled then def else 
 
+              capturingLogger.LogDebug("<<< Exiting def()")
             let fvs = freeInModuleOrNamespace (CollectLocalsWithStackGuard()) def 
+            capturingLogger.LogDebug("def(): fvs → {Fvs}", fvs)
             let dead = 
+                capturingLogger.LogDebug(">>> Entering dead()")
                 bindInfosColl |> List.filter (fun (bind, binfo) -> 
 
                     // Check the expression has no side effect, e.g. is a lambda expression (a function definition)
@@ -4609,6 +4923,7 @@ and OptimizeModuleExprWithSig cenv env mty def  =
                     hidden.HiddenVals.Contains bind.Var && 
 
                     // Check the thing is not compiled as a static field or property, since reflected definitions and other reflective stuff might need it
+                    capturingLogger.LogDebug("<<< Exiting dead()")
                     not (IsCompiledAsStaticProperty g bind.Var))
 
             let deadSet = Zset.addList (dead |> List.map (fun (bind, _) -> bind.Var)) (Zset.empty valOrder)
@@ -4623,9 +4938,14 @@ and OptimizeModuleExprWithSig cenv env mty def  =
             // It may be wise to move to a non-mutating implementation at some point here. Copying expressions is
             // probably more costly than copying specs anyway.
             let rec elimModTy (mtyp: ModuleOrNamespaceType) =                  
+                capturingLogger.LogDebug(">>> Entering elimModTy(mtyp={Mtyp})", mtyp)
                 let mty = 
+                    capturingLogger.LogDebug(">>> Entering mty()")
                     ModuleOrNamespaceType(kind=mtyp.ModuleOrNamespaceKind, 
                                               vals= (mtyp.AllValsAndMembers |> QueueList.filter (Zset.memberOf deadSet >> not)), 
+                    capturingLogger.LogDebug("mty(): vals → {Vals}", vals)
+                    capturingLogger.LogDebug("mty(): entities → {Entities}", entities)
+                    capturingLogger.LogDebug("<<< Exiting mty()")
                                               entities= mtyp.AllEntities)
                 mtyp.ModuleAndNamespaceDefinitions |> List.iter elimModSpec
                 mty
@@ -4635,7 +4955,9 @@ and OptimizeModuleExprWithSig cenv env mty def  =
                 mspec.entity_modul_type <- MaybeLazy.Strict mtyp
 
             let rec elimModuleDefn x =                  
+                capturingLogger.LogDebug(">>> Entering elimModuleDefn(x={X})", x)
                 match x with 
+                  capturingLogger.LogDebug("<<< Exiting elimModuleDefn(x={X})", x)
                 | TMDefRec(isRec, opens, tycons, mbinds, m) -> 
                     let mbinds = mbinds |> List.choose elimModuleBinding
                     TMDefRec(isRec, opens, tycons, mbinds, m)
@@ -4721,11 +5043,13 @@ and OptimizeModuleDefs cenv (env, bindInfosColl) defs =
 and OptimizeImplFileInternal cenv env isIncrementalFragment hidden implFile =
     let (CheckedImplFile (qname, signature, contents, hasExplicitEntryPoint, isScript, anonRecdTypes, namedDebugPointsForInlinedCode)) = implFile
     let env, contentsR, minfo, hidden = 
+        capturingLogger.LogDebug(">>> Entering env(hidden={Hidden})", hidden)
         // FSI compiles interactive fragments as if you're typing incrementally into one module.
         //
         // This means the fragment is not constrained by its signature and later fragments will be typechecked 
         // against the implementation of the module rather than the externals.
         //
+        capturingLogger.LogDebug("<<< Exiting env(hidden={Hidden})", hidden)
         if isIncrementalFragment then
             // This optimizes and builds minfo ignoring the signature
             let (defR, minfo), (_env, _bindInfosColl) = OptimizeModuleContents cenv (env, []) contents
@@ -4747,7 +5071,9 @@ and OptimizeImplFileInternal cenv env isIncrementalFragment hidden implFile =
 
 /// Entry point
 let OptimizeImplFile (settings, ccu, tcGlobals, tcVal, importMap, optEnv, isIncrementalFragment,  emitTailcalls, hidden, mimpls) =
+    capturingLogger.LogDebug(">>> Entering OptimizeImplFile(settings={Settings},ccu={Ccu},tcGlobals={TcGlobals},tcVal={TcVal},importMap={ImportMap},optEnv={OptEnv},isIncrementalFragment={IsIncrementalFragment},emitTailcalls={EmitTailcalls},hidden={Hidden},mimpls={Mimpls})", settings, ccu, tcGlobals, tcVal, importMap, optEnv, isIncrementalFragment, emitTailcalls, hidden, mimpls)
     let cenv = 
+        capturingLogger.LogDebug(">>> Entering cenv()")
         { settings=settings
           scope=ccu 
           TcVal = tcVal
@@ -4761,6 +5087,19 @@ let OptimizeImplFile (settings, ccu, tcGlobals, tcVal, importMap, optEnv, isIncr
           realsig = tcGlobals.realsig
           specializedInlineVals = HashMultiMap(HashIdentity.Structural, true)
           frameLocalVals = Dictionary<Stamp, bool>()
+          capturingLogger.LogDebug("cenv(): amap → {Amap}", amap)
+          capturingLogger.LogDebug("cenv(): scope → {Scope}", scope)
+          capturingLogger.LogDebug("cenv(): localInternalVals → {LocalInternalVals}", localInternalVals)
+          capturingLogger.LogDebug("cenv(): specializedInlineVals → {SpecializedInlineVals}", specializedInlineVals)
+          capturingLogger.LogDebug("cenv(): TcVal → {TcVal}", TcVal)
+          capturingLogger.LogDebug("cenv(): frameLocalVals → {FrameLocalVals}", frameLocalVals)
+          capturingLogger.LogDebug("cenv(): realsig → {Realsig}", realsig)
+          capturingLogger.LogDebug("cenv(): emitTailcalls → {EmitTailcalls}", emitTailcalls)
+          capturingLogger.LogDebug("cenv(): casApplied → {CasApplied}", casApplied)
+          capturingLogger.LogDebug("cenv(): optimizing → {Optimizing}", optimizing)
+          capturingLogger.LogDebug("cenv(): signatureHidingInfo → {SignatureHidingInfo}", signatureHidingInfo)
+          capturingLogger.LogDebug("cenv(): stackGuard → {StackGuard}", stackGuard)
+          capturingLogger.LogDebug("<<< Exiting cenv()")
           signatureHidingInfo = SignatureHidingInfo.Empty
         }
 
@@ -4768,6 +5107,8 @@ let OptimizeImplFile (settings, ccu, tcGlobals, tcVal, importMap, optEnv, isIncr
 
     let optimizeDuringCodeGen disableMethodSplitting expr =
         let env = { env with disableMethodSplitting = env.disableMethodSplitting || disableMethodSplitting }
+        capturingLogger.LogDebug(">>> Entering optimizeDuringCodeGen(disableMethodSplitting={DisableMethodSplitting},expr={Expr})", disableMethodSplitting, expr)
+        capturingLogger.LogDebug("<<< Exiting optimizeDuringCodeGen(disableMethodSplitting={DisableMethodSplitting},expr={Expr})", disableMethodSplitting, expr)
         OptimizeExpr cenv env expr |> fst
 
     results, optimizeDuringCodeGen
@@ -4778,6 +5119,8 @@ let rec p_ExprValueInfo x st =
     match x with 
     | ConstValue (c, ty) ->
         p_byte 0 st
+        capturingLogger.LogDebug(">>> Entering p_ExprValueInfo(x={X},st={St})", x, st)
+        capturingLogger.LogDebug("<<< Exiting p_ExprValueInfo(x={X},st={St})", x, st)
         p_tup2 p_const p_ty (c, ty) st 
     | UnknownValue ->
         p_byte 1 st
@@ -4811,8 +5154,10 @@ and p_ModuleInfo x st =
     // Stamp tiebreaker is safe: every Val reaching ValInfos.Entries has its stamp
     // assigned during single-threaded type-checking.
     let stableValKey (vref: ValRef) =
+        capturingLogger.LogDebug(">>> Entering stableValKey(vref={Vref})", vref)
         let k = vref.Deref.GetLinkageFullKey()
 
+        capturingLogger.LogDebug("<<< Exiting stableValKey(vref={Vref})", vref)
         struct (
             vref.LogicalName,
             k.PartialKey.MemberParentMangledName,
@@ -4822,17 +5167,21 @@ and p_ModuleInfo x st =
         )
 
     let mergeRacedFlags (vref: ValRef, vinfo: ValInfo) =
+        capturingLogger.LogDebug(">>> Entering mergeRacedFlags(vref={Vref},vinfo={Vinfo})", vref, vinfo)
         let merged = vinfo.ValMakesNoCriticalTailcalls || vref.Deref.MakesNoCriticalTailcalls
 
+        capturingLogger.LogDebug("<<< Exiting mergeRacedFlags(vref={Vref},vinfo={Vinfo})", vref, vinfo)
         if merged = vinfo.ValMakesNoCriticalTailcalls then
             vref, vinfo
         else
             vref, { vinfo with ValMakesNoCriticalTailcalls = merged }
 
     let entries =
+        capturingLogger.LogDebug(">>> Entering entries()")
         x.ValInfos.Entries
         |> Seq.toArray
         |> Array.sortBy (fst >> stableValKey)
+        capturingLogger.LogDebug("<<< Exiting entries()")
         |> Array.map mergeRacedFlags
 
     p_array (p_tup2 (p_vref "opttab") p_ValInfo) entries st
@@ -4844,6 +5193,7 @@ and p_LazyModuleInfo x st =
 let p_CcuOptimizationInfo x st = p_LazyModuleInfo x st
 
 let rec u_ExprInfo st =
+    capturingLogger.LogDebug(">>> Entering u_ExprInfo(st={St})", st)
     let rec loop st =
         let tag = u_byte st
         match tag with

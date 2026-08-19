@@ -68,20 +68,26 @@ type NameResolver(g: TcGlobals,
 
 /// Get references to all the union cases in the type definition
 let UnionCaseRefsInTycon (modref: ModuleOrNamespaceRef) (tycon: Tycon) =
+    capturingLogger.LogDebug(">>> Entering UnionCaseRefsInTycon(modref={Modref})", modref)
     tycon.UnionCasesAsList |> List.map (mkModuleUnionCaseRef modref tycon)
 
 /// Get references to all the union cases defined in the module
 let UnionCaseRefsInModuleOrNamespace (modref: ModuleOrNamespaceRef) =
+    capturingLogger.LogDebug(">>> Entering UnionCaseRefsInModuleOrNamespace(modref={Modref})", modref)
     [ for x in modref.ModuleOrNamespaceType.AllEntities do yield! UnionCaseRefsInTycon modref x ]
 
 /// Try to find a type with a union case of the given name
 let TryFindTypeWithUnionCase (modref: ModuleOrNamespaceRef) (id: Ident) =
+    capturingLogger.LogDebug(">>> Entering TryFindTypeWithUnionCase(modref={Modref})", modref)
     modref.ModuleOrNamespaceType.AllEntities
+    capturingLogger.LogDebug("<<< Exiting TryFindTypeWithUnionCase(modref={Modref})", modref)
     |> QueueList.tryFind (fun tycon -> tycon.GetUnionCaseByName id.idText |> Option.isSome)
 
 /// Try to find a type with a record field of the given name
 let TryFindTypeWithRecdField (modref: ModuleOrNamespaceRef) (id: Ident) =
+    capturingLogger.LogDebug(">>> Entering TryFindTypeWithRecdField(modref={Modref})", modref)
     modref.ModuleOrNamespaceType.AllEntities
+    capturingLogger.LogDebug("<<< Exiting TryFindTypeWithRecdField(modref={Modref})", modref)
     |> QueueList.tryFind (fun tycon -> tycon.GetFieldByName id.idText |> Option.isSome)
 
 /// Get the active pattern elements defined by a given value, if any
@@ -90,23 +96,29 @@ let ActivePatternElemsOfValRef g (vref: ValRef) =
     | Some apinfo ->
         
         let retKind = 
+            capturingLogger.LogDebug(">>> Entering retKind()")
             if apinfo.IsTotal then
+                capturingLogger.LogDebug("<<< Exiting retKind()")
                 ActivePatternReturnKind.RefTypeWrapper
             else
                 let _, apReturnTy = stripFunTy g vref.TauType
                 let hasStructAttribute() =
+                    capturingLogger.LogDebug(">>> Entering hasStructAttribute()")
                     // After SynInfo.RotateReturnAttributes, [<return: Struct>] lives in
                     // ValReprInfo's result ArgReprInfo rather than vref.Attribs. The flag bits
                     // in ArgReprInfo.Attribs are computed lazily, so classify the underlying
                     // attribute list directly.
+                    capturingLogger.LogDebug("<<< Exiting hasStructAttribute()")
                     match vref.ValReprInfo with
                     | Some(ValReprInfo(_, _, retInfo)) ->
                         let flags = computeValWellKnownFlags g (retInfo.Attribs.AsList())
+                        capturingLogger.LogDebug("hasStructAttribute(): flags → {Flags}", flags)
                         hasFlag flags WellKnownValAttributes.StructAttribute
                     | None -> false
                 if isValueOptionTy g apReturnTy || hasStructAttribute() then ActivePatternReturnKind.StructTypeWrapper
                 elif isBoolTy g apReturnTy then ActivePatternReturnKind.Boolean
                 else ActivePatternReturnKind.RefTypeWrapper
+        capturingLogger.LogDebug("<<< Exiting ActivePatternElemsOfValRef(g={G},vref={Vref})", g, vref)
         apinfo.ActiveTags |> List.mapi (fun i _ -> APElemRef(apinfo, vref, i, retKind))
     | None -> []
 
@@ -119,20 +131,26 @@ let ActivePatternElemsOfValRef g (vref: ValRef) =
 // sensibly, e.g. in a way that won't change the way things are compiled as the
 // assembly set is completed.
 let TryMkValRefInModRef modref vspec =
+    capturingLogger.LogDebug(">>> Entering TryMkValRefInModRef(modref={Modref},vspec={Vspec})", modref, vspec)
     protectAssemblyExploration
+    capturingLogger.LogDebug("<<< Exiting TryMkValRefInModRef(modref={Modref},vspec={Vspec})", modref, vspec)
         None
         (fun () -> Some (mkNestedValRef modref vspec))
 
 /// Get the active pattern elements defined by a given value, if any
 let ActivePatternElemsOfVal g modref vspec =
+    capturingLogger.LogDebug(">>> Entering ActivePatternElemsOfVal(g={G},modref={Modref},vspec={Vspec})", g, modref, vspec)
     // If the assembly load set is incomplete then don't add anything to the table
+    capturingLogger.LogDebug("<<< Exiting ActivePatternElemsOfVal(g={G},modref={Modref},vspec={Vspec})", g, modref, vspec)
     match TryMkValRefInModRef modref vspec with
     | None -> []
     | Some vref -> ActivePatternElemsOfValRef g vref
 
 /// Get the active pattern elements defined in a module, if any. Cache in the slot in the module type.
 let ActivePatternElemsOfModuleOrNamespace g (modref: ModuleOrNamespaceRef) : NameMap<ActivePatternElemRef> =
+    capturingLogger.LogDebug(">>> Entering ActivePatternElemsOfModuleOrNamespace(g={G},modref={Modref})", g, modref)
     let mtyp = modref.ModuleOrNamespaceType
+    capturingLogger.LogDebug("<<< Exiting ActivePatternElemsOfModuleOrNamespace(g={G},modref={Modref})", g, modref)
     cacheOptRef mtyp.ActivePatternElemRefLookupTable (fun () ->
         mtyp.AllValsAndMembers
         |> Seq.collect (ActivePatternElemsOfVal g modref)
@@ -261,6 +279,7 @@ type Item =
         Item.CtorGroup (nm, minfos)
 
     member d.DisplayNameCore =
+        capturingLogger.LogDebug(">>> Entering DisplayNameCore()")
         match d with
         | Item.Value v -> v.DisplayNameCore
         | Item.ActivePatternResult (apinfo, _ty, n, _) -> apinfo.DisplayNameCoreByIdx n
@@ -300,12 +319,15 @@ type Item =
         | Item.CustomBuilder (nm, _) -> nm 
         | Item.ImplicitOp (id, _) -> id.idText
         //| _ ->  ""
+        capturingLogger.LogDebug("<<< Exiting DisplayNameCore()")
         // These singleton cases are not expected
         | Item.ModuleOrNamespaces [] -> ""
         | Item.UnqualifiedType [] -> ""
 
     member d.DisplayName =
+        capturingLogger.LogDebug(">>> Entering DisplayName()")
         match d with
+          capturingLogger.LogDebug("<<< Exiting DisplayName()")
         | Item.Value v -> v.DisplayName
         | Item.UnionCase(uinfo, _) -> uinfo.DisplayName
         | Item.ExnCase tcref -> tcref.DisplayName
@@ -325,7 +347,9 @@ type Item =
         | _ ->  d.DisplayNameCore |> ConvertLogicalNameToDisplayName
 
 let valRefHash (vref: ValRef) =
+    capturingLogger.LogDebug(">>> Entering valRefHash(vref={Vref})", vref)
     match vref.TryDeref with
+      capturingLogger.LogDebug("<<< Exiting valRefHash(vref={Vref})", vref)
     | ValueNone -> 0
     | ValueSome v -> LanguagePrimitives.PhysicalHash v
 
@@ -375,7 +399,9 @@ type ExtensionMember =
    /// Describes the sequence order of the introduction of an extension method. Extension methods that are introduced
    /// later through 'open' get priority in overload resolution.
    member x.Priority =
+       capturingLogger.LogDebug(">>> Entering Priority()")
        match x with
+         capturingLogger.LogDebug("<<< Exiting Priority()")
        | FSExtMem (_, pri) -> pri
        | ILExtMem (_, _, pri) -> pri
 
@@ -697,6 +723,7 @@ let rec TrySelectExtensionMethInfoOfILExtMem m amap apparentTy (actualParent, mi
         MethInfo.CreateILExtensionMeth (amap, m, apparentTy, actualParent, Some pri, ilminfo.RawMetadata) |> Some
     // F#-defined IL-style extension methods are not seen as extension methods in F# code
     | FSMeth(g,_,vref,_) -> 
+        capturingLogger.LogDebug("<<< Exiting rec()")
         FSMeth(g, apparentTy, vref, Some pri) |> Some
     | MethInfoWithModifiedReturnType(mi,_) -> TrySelectExtensionMethInfoOfILExtMem m amap apparentTy (actualParent, mi, pri)
 #if !NO_TYPEPROVIDERS
@@ -864,7 +891,10 @@ let AddValRefsToActivePatternsNameEnv g ePatItems (vref: ValRef) =
     // Add literal constants to the environment available for resolving items in patterns
     let ePatItems =
         match vref.LiteralValue with
-        | None -> ePatItems
+        | None ->
+          capturingLogger.LogDebug(">>> Entering ePatItems()")
+          capturingLogger.LogDebug("<<< Exiting ePatItems()")
+          ePatItems
         | Some _ -> NameMap.add vref.LogicalName (Item.Value vref) ePatItems
 
     ePatItems
@@ -941,6 +971,8 @@ let AddUnionCases2 bulkAddMode (eUnqualifiedItems: UnqualifiedItems) (ucrefs: Un
         let items =
             ucrefs |> Array.ofList |> Array.map (fun ucref ->
                 let item = Item.UnionCase(GeneralizeUnionCaseRef ucref, false)
+                capturingLogger.LogDebug(">>> Entering items()")
+                capturingLogger.LogDebug("<<< Exiting items()")
                 KeyValuePair(ucref.CaseName, item))
         eUnqualifiedItems.AddMany items
 
@@ -982,6 +1014,7 @@ type TypeNameResolutionStaticArgsInfo =
     // Get the first possible mangled name of the type, assuming the args are generic args
     member x.MangledNameForType nm =
         if x.NumStaticArgs = 0 || TryDemangleGenericNameAndPos nm <> ValueNone then nm
+        capturingLogger.LogDebug("<<< Exiting MangledNameForType(nm={Nm})", nm)
         else nm + "`" + string x.NumStaticArgs
 
 /// Represents information which guides name resolution of types.
@@ -1006,7 +1039,9 @@ type PermitDirectReferenceToGeneratedType =
 
 /// Check for direct references to generated provided types.
 let CheckForDirectReferenceToGeneratedType (tcref: TyconRef, genOk, m) =
+  capturingLogger.LogDebug(">>> Entering CheckForDirectReferenceToGeneratedType(tcref={Tcref},genOk={GenOk},m={M})", tcref, genOk, m)
   match genOk with
+    capturingLogger.LogDebug("<<< Exiting CheckForDirectReferenceToGeneratedType(tcref={Tcref},genOk={GenOk},m={M})", tcref, genOk, m)
   | PermitDirectReferenceToGeneratedType.Yes -> ()
   | PermitDirectReferenceToGeneratedType.No ->
     match tcref.TypeReprInfo with
@@ -1017,12 +1052,18 @@ let CheckForDirectReferenceToGeneratedType (tcref: TyconRef, genOk, m) =
 
 /// This adds a new entity for a lazily discovered provided type into the TAST structure.
 let AddEntityForProvidedType (amap: Import.ImportMap, modref: ModuleOrNamespaceRef, resolutionEnvironment, st: Tainted<ProvidedType>, m) =
+    capturingLogger.LogDebug(">>> Entering AddEntityForProvidedType(amap={Amap},modref={Modref},resolutionEnvironment={ResolutionEnvironment},st={St},m={M})", amap, modref, resolutionEnvironment, st, m)
     let importProvidedType t = Import.ImportProvidedType amap m t
     let isSuppressRelocate = amap.g.isInteractive || st.PUntaint((fun st -> st.IsSuppressRelocate), m)
+    capturingLogger.LogDebug("<<< Exiting AddEntityForProvidedType(amap={Amap},modref={Modref},resolutionEnvironment={ResolutionEnvironment},st={St},m={M})", amap, modref, resolutionEnvironment, st, m)
+    capturingLogger.LogDebug("AddEntityForProvidedType(amap={Amap},modref={Modref},resolutionEnvironment={ResolutionEnvironment},st={St},m={M}): isSuppressRelocate → {IsSuppressRelocate}", amap, modref, resolutionEnvironment, st, m, isSuppressRelocate)
     let providedTypeName = st.PUntaint((fun st -> st.Name), m)
     let tycon =
+        capturingLogger.LogDebug("AddEntityForProvidedType(amap={Amap},modref={Modref},resolutionEnvironment={ResolutionEnvironment},st={St},m={M}): providedTypeName → {ProvidedTypeName}", amap, modref, resolutionEnvironment, st, m, providedTypeName)
         modref.ModuleOrNamespaceType.GetOrInternProvidedEntity(
+        capturingLogger.LogDebug(">>> Entering tycon()")
             providedTypeName,
+            capturingLogger.LogDebug("<<< Exiting tycon()")
             (fun () -> Construct.NewProvidedTycon(resolutionEnvironment, st, importProvidedType, isSuppressRelocate, m)))
     let tcref = modref.NestedTyconRef tycon
     System.Diagnostics.Debug.Assert(modref.TryDeref.IsSome)
@@ -1032,6 +1073,7 @@ let AddEntityForProvidedType (amap: Import.ImportMap, modref: ModuleOrNamespaceR
 /// Given a provided type or provided namespace, resolve the type name using the type provider API.
 /// If necessary, incorporate the provided type or namespace into the entity.
 let ResolveProvidedTypeNameInEntity (amap, m, typeName, modref: ModuleOrNamespaceRef) =
+    capturingLogger.LogDebug(">>> Entering ResolveProvidedTypeNameInEntity(amap={Amap},m={M},typeName={TypeName},modref={Modref})", amap, m, typeName, modref)
     match modref.TypeReprInfo with
     | TProvidedNamespaceRepr(resolutionEnvironment, resolvers) ->
         match modref.Deref.PublicPath with
@@ -1039,6 +1081,7 @@ let ResolveProvidedTypeNameInEntity (amap, m, typeName, modref: ModuleOrNamespac
             resolvers
             |> List.choose (fun r-> TryResolveProvidedType(r, m, path, typeName))
             |> List.map (fun st -> AddEntityForProvidedType (amap, modref, resolutionEnvironment, st, m))
+        capturingLogger.LogDebug("<<< Exiting ResolveProvidedTypeNameInEntity(amap={Amap},m={M},typeName={TypeName},modref={Modref})", amap, m, typeName, modref)
         | None -> []
 
     // We have a provided type, look up its nested types (populating them on-demand if necessary)
@@ -1091,7 +1134,9 @@ let LookupTypeNameInEntityHaveArity nm (typeNameResInfo: TypeNameResolutionStati
 // In theory the full names such as ``RecordType`1`` can
 // also be used to qualify access if needed, though this is almost never needed.
 let LookupTypeNameNoArity nm (byDemangledNameAndArity: LayeredMap<NameArityPair, _>) (byAccessNames: LayeredMultiMap<string, _>) =
+    capturingLogger.LogDebug(">>> Entering LookupTypeNameNoArity(nm={Nm},byDemangledNameAndArity={ByDemangledNameAndArity},byAccessNames=<redacted>)", nm, byDemangledNameAndArity)
     match TryDemangleGenericNameAndPos nm with
+      capturingLogger.LogDebug("<<< Exiting LookupTypeNameNoArity(nm={Nm},byDemangledNameAndArity={ByDemangledNameAndArity},byAccessNames=<redacted>)", nm, byDemangledNameAndArity)
     | ValueSome pos ->
         let demangled = DecodeGenericTypeNameWithPos pos nm
         match byDemangledNameAndArity.TryGetValue demangled with
@@ -1105,11 +1150,14 @@ let LookupTypeNameNoArity nm (byDemangledNameAndArity: LayeredMap<NameArityPair,
 
 /// Qualified lookup of type names in an entity
 let LookupTypeNameInEntityNoArity _m nm (mtyp: ModuleOrNamespaceType) =
+    capturingLogger.LogDebug(">>> Entering LookupTypeNameInEntityNoArity(_m={_m},nm={Nm},mtyp={Mtyp})", _m, nm, mtyp)
     LookupTypeNameNoArity nm mtyp.TypesByDemangledNameAndArity mtyp.TypesByAccessNames
 
 /// Lookup a type name in an entity.
 let LookupTypeNameInEntityMaybeHaveArity (amap, m, ad, nm, staticResInfo: TypeNameResolutionStaticArgsInfo, modref: ModuleOrNamespaceRef) =
+    capturingLogger.LogDebug(">>> Entering LookupTypeNameInEntityMaybeHaveArity(amap={Amap},m={M},ad={Ad},nm={Nm},staticResInfo={StaticResInfo},modref={Modref})", amap, m, ad, nm, staticResInfo, modref)
     let mtyp = modref.ModuleOrNamespaceType
+    capturingLogger.LogDebug("<<< Exiting LookupTypeNameInEntityMaybeHaveArity(amap={Amap},m={M},ad={Ad},nm={Nm},staticResInfo={StaticResInfo},modref={Modref})", amap, m, ad, nm, staticResInfo, modref)
 
     let tcrefs =
         match staticResInfo with
@@ -1118,7 +1166,8 @@ let LookupTypeNameInEntityMaybeHaveArity (amap, m, ad, nm, staticResInfo: TypeNa
             |> List.map modref.NestedTyconRef
         | TypeNameResolutionStaticArgsInfo.Definite _ ->
             match LookupTypeNameInEntityHaveArity nm staticResInfo mtyp with
-            | Some tycon -> [modref.NestedTyconRef tycon]
+            | Some tycon ->
+              [modref.NestedTyconRef tycon]
             | None -> []
 
 #if !NO_TYPEPROVIDERS
@@ -1174,19 +1223,25 @@ let GetNestedTyconRefsOfType (infoReader: InfoReader) (amap: Import.ImportMap) (
 /// Handle the .NET/C# business where nested generic types implicitly accumulate the type parameters
 /// from their enclosing types.
 let MakeNestedType (ncenv: NameResolver) (tinst: TType list) m (tcrefNested: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering MakeNestedType(ncenv={Ncenv})", ncenv)
     let tps = match tcrefNested.Typars with [] -> [] | l -> l[tinst.Length..]
     let tinstNested = ncenv.InstantiationGenerator m tps
+    capturingLogger.LogDebug("<<< Exiting MakeNestedType(ncenv={Ncenv})", ncenv)
     mkWoNullAppTy tcrefNested (tinst @ tinstNested)
 
 /// Get all the accessible nested types of an existing type.
 let GetNestedTypesOfType (ad, ncenv: NameResolver, optFilter, staticResInfo, checkForGenerated, m) ty =
+    capturingLogger.LogDebug(">>> Entering GetNestedTypesOfType(ad={Ad},ncenv={Ncenv},optFilter={OptFilter},staticResInfo={StaticResInfo},checkForGenerated={CheckForGenerated},m={M})", ad, ncenv, optFilter, staticResInfo, checkForGenerated, m)
     let tinst, tcrefsNested = GetNestedTyconRefsOfType ncenv.InfoReader ncenv.amap (ad, optFilter, staticResInfo, checkForGenerated, m) ty
+    capturingLogger.LogDebug("<<< Exiting GetNestedTypesOfType(ad={Ad},ncenv={Ncenv},optFilter={OptFilter},staticResInfo={StaticResInfo},checkForGenerated={CheckForGenerated},m={M})", ad, ncenv, optFilter, staticResInfo, checkForGenerated, m)
     tcrefsNested
     |> List.map (MakeNestedType ncenv tinst m)
 
 let ChooseMethInfosForNameEnv g m ty (minfos: MethInfo list) =
+    capturingLogger.LogDebug(">>> Entering ChooseMethInfosForNameEnv(g={G},m={M},ty={Ty},minfos={Minfos})", g, m, ty, minfos)
     let isExtTy = IsTypeUsedForCSharpStyleExtensionMembers g ty
 
+    capturingLogger.LogDebug("<<< Exiting ChooseMethInfosForNameEnv(g={G},m={M},ty={Ty},minfos={Minfos})", g, m, ty, minfos)
     minfos
     |> List.filter (fun minfo ->
         not (minfo.IsInstance || minfo.IsClassConstructor || minfo.IsConstructor) && typeEquiv g minfo.ApparentEnclosingType ty &&
@@ -1197,26 +1252,36 @@ let ChooseMethInfosForNameEnv g m ty (minfos: MethInfo list) =
     |> List.map (fun (methName, methGroup) -> KeyValuePair(methName, Item.MethodGroup(methName, methGroup, None)))
 
 let ChoosePropInfosForNameEnv g ty (pinfos: PropInfo list) =
+    capturingLogger.LogDebug(">>> Entering ChoosePropInfosForNameEnv(g={G},ty={Ty},pinfos=<redacted>)", g, ty)
     pinfos
     |> List.filter (fun pinfo ->
         pinfo.IsStatic && typeEquiv g pinfo.ApparentEnclosingType ty)
     |> List.groupBy (fun pinfo -> pinfo.PropertyName)
-    |> List.filter (fun (_, propGroup) -> not propGroup.IsEmpty)
+    |> List.filter (fun (_, propGroup) ->
+      capturingLogger.LogDebug("<<< Exiting ChoosePropInfosForNameEnv(g={G},ty={Ty},pinfos=<redacted>)", g, ty)
+      not propGroup.IsEmpty)
     |> List.map (fun (propName, propGroup) -> KeyValuePair(propName, Item.Property(propName, propGroup, None)))
 
 let ChooseFSharpFieldInfosForNameEnv g ty (rfinfos: RecdFieldInfo list) =
     rfinfos
-    |> List.filter (fun rfinfo -> rfinfo.IsStatic && typeEquiv g rfinfo.DeclaringType ty)
+    |> List.filter (fun rfinfo ->
+      capturingLogger.LogDebug("<<< Exiting ChooseFSharpFieldInfosForNameEnv(g={G},ty={Ty},rfinfos={Rfinfos})", g, ty, rfinfos)
+      rfinfo.IsStatic && typeEquiv g rfinfo.DeclaringType ty)
     |> List.map (fun rfinfo -> KeyValuePair(rfinfo.LogicalName, Item.RecdField rfinfo))
 
 let ChooseILFieldInfosForNameEnv g ty (finfos: ILFieldInfo list) =
+    capturingLogger.LogDebug(">>> Entering ChooseILFieldInfosForNameEnv(g={G},ty={Ty},finfos={Finfos})", g, ty, finfos)
     finfos
-    |> List.filter (fun finfo -> finfo.IsStatic && typeEquiv g finfo.ApparentEnclosingType ty)
+    |> List.filter (fun finfo ->
+      capturingLogger.LogDebug("<<< Exiting ChooseILFieldInfosForNameEnv(g={G},ty={Ty},finfos={Finfos})", g, ty, finfos)
+      finfo.IsStatic && typeEquiv g finfo.ApparentEnclosingType ty)
     |> List.map (fun finfo -> KeyValuePair(finfo.FieldName, Item.ILField finfo))
 
 let ChooseEventInfosForNameEnv g ty (einfos: EventInfo list) =
     einfos
-    |> List.filter (fun einfo -> einfo.IsStatic && typeEquiv g einfo.ApparentEnclosingType ty)
+    |> List.filter (fun einfo ->
+      capturingLogger.LogDebug("<<< Exiting ChooseEventInfosForNameEnv(g={G},ty={Ty},einfos={Einfos})", g, ty, einfos)
+      einfo.IsStatic && typeEquiv g einfo.ApparentEnclosingType ty)
     |> List.map (fun einfo -> KeyValuePair(einfo.EventName, Item.Event einfo))
 
 /// Add static content from a type.
@@ -1230,14 +1295,18 @@ let ChooseEventInfosForNameEnv g ty (einfos: EventInfo list) =
 ///     7. Add static properties.
 ///     8. Add static methods and combine extension methods of the same group.
 let rec AddStaticContentOfTypeToNameEnv (g:TcGlobals) (amap: Import.ImportMap) ad m (nenv: NameResolutionEnv) (ty: TType) =
+    capturingLogger.LogDebug(">>> Entering AddStaticContentOfTypeToNameEnv(g={G})", g)
     let infoReader = InfoReader(g,amap)
 
+    capturingLogger.LogDebug("AddStaticContentOfTypeToNameEnv(g={G}): infoReader → {InfoReader}", g, infoReader)
     let nenv = AddNestedTypesOfTypeToNameEnv infoReader amap ad m nenv ty
     let nenv = AddStaticPartsOfTypeToNameEnv amap m nenv ty
 
     // The order of items matter such as intrinsic members will always be favored over extension members of the same name.
+    capturingLogger.LogDebug("<<< Exiting AddStaticContentOfTypeToNameEnv(g={G})", g)
     // Extension property members will always be favored over extension methods of the same name.
     let items =
+        capturingLogger.LogDebug(">>> Entering items()")
         [| 
             // Extension methods
             yield! 
@@ -1267,15 +1336,18 @@ let rec AddStaticContentOfTypeToNameEnv (g:TcGlobals) (amap: Import.ImportMap) a
             // Properties
             yield!
                 IntrinsicPropInfosOfTypeInScope infoReader None ad PreferOverrides m ty
+                capturingLogger.LogDebug("<<< Exiting items()")
                 |> ChoosePropInfosForNameEnv g ty
         |]
 
     let nenv = { nenv with eUnqualifiedItems = nenv.eUnqualifiedItems.AddMany items }
 
     let methodGroupItems =
+        capturingLogger.LogDebug(">>> Entering methodGroupItems()")
         // Methods
         IntrinsicMethInfosOfType infoReader None ad AllowMultiIntfInstantiations.Yes PreferOverrides m ty
         |> ChooseMethInfosForNameEnv g m ty
+        capturingLogger.LogDebug("<<< Exiting methodGroupItems()")
         // Combine methods and extension method groups of the same type
         |> List.map (fun pair ->
             match pair.Value with
@@ -1296,7 +1368,9 @@ let rec AddStaticContentOfTypeToNameEnv (g:TcGlobals) (amap: Import.ImportMap) a
 and private AddNestedTypesOfTypeToNameEnv infoReader (amap: Import.ImportMap) ad m nenv ty =
     let tinst, tcrefs = GetNestedTyconRefsOfType infoReader amap (ad, None, TypeNameResolutionStaticArgsInfo.Indefinite, true, m) ty
     let tcrefGroup =
+        capturingLogger.LogDebug(">>> Entering tcrefGroup()")
         tcrefs
+        capturingLogger.LogDebug("<<< Exiting tcrefGroup()")
         |> List.groupBy (fun tcref -> tcref.LogicalName)
 
     (nenv, tcrefGroup)
@@ -1308,6 +1382,8 @@ and private AddTyconRefsWithEnclosingTypeInstToNameEnv bulkAddMode ownDefinition
         (nenv, tcrefs)
         ||> List.fold (fun nenv tcref ->
             if tinstEnclosing.IsEmpty then nenv
+            capturingLogger.LogDebug(">>> Entering nenv()")
+            capturingLogger.LogDebug("<<< Exiting nenv()")
             else { nenv with eUnqualifiedEnclosingTypeInsts = nenv.eUnqualifiedEnclosingTypeInsts.Add tcref tinstEnclosing })
     AddTyconRefsToNameEnv bulkAddMode ownDefinition g amap ad m root nenv tcrefs
 
@@ -1325,7 +1401,9 @@ and private AddStaticPartsOfTyconRefToNameEnv bulkAddMode ownDefinition g amap m
 
     // C# style extension members
     let eIndexedExtensionMembers, eUnindexedExtensionMembers =
+        capturingLogger.LogDebug(">>> Entering eIndexedExtensionMembers(eUnindexedExtensionMembers={EUnindexedExtensionMembers})", eUnindexedExtensionMembers)
         let ilStyleExtensionMeths = GetCSharpStyleIndexedExtensionMembersForTyconRef amap m tcref
+        capturingLogger.LogDebug("<<< Exiting eIndexedExtensionMembers(eUnindexedExtensionMembers={EUnindexedExtensionMembers})", eUnindexedExtensionMembers)
         ((nenv.eIndexedExtensionMembers, nenv.eUnindexedExtensionMembers), ilStyleExtensionMeths) ||> List.fold (fun (tab1, tab2) extMemInfo ->
             match extMemInfo with
             | Choice1Of2 (tcref, extMemInfo) -> tab1.Add (tcref, extMemInfo), tab2
@@ -1335,7 +1413,9 @@ and private AddStaticPartsOfTyconRefToNameEnv bulkAddMode ownDefinition g amap m
 
     // Record labels
     let eFieldLabels =
+        capturingLogger.LogDebug(">>> Entering eFieldLabels()")
         if isILOrRequiredQualifiedAccess || not tcref.IsRecordTycon || flds.Length = 0 then
+            capturingLogger.LogDebug("<<< Exiting eFieldLabels()")
             nenv.eFieldLabels
         else
             (nenv.eFieldLabels, flds) ||> Array.fold (fun acc f ->
@@ -1343,7 +1423,9 @@ and private AddStaticPartsOfTyconRefToNameEnv bulkAddMode ownDefinition g amap m
                    else AddRecdField (tcref.MakeNestedRecdFieldRef f) acc)
 
     let eUnqualifiedItems =
+        capturingLogger.LogDebug(">>> Entering eUnqualifiedItems()")
         let tab = nenv.eUnqualifiedItems 
+        capturingLogger.LogDebug("<<< Exiting eUnqualifiedItems()")
         if isILOrRequiredQualifiedAccess || List.isEmpty ucrefs then
             tab
         else
@@ -1358,7 +1440,9 @@ and private AddStaticPartsOfTyconRefToNameEnv bulkAddMode ownDefinition g amap m
             AddUnionCases1 nenv.ePatItems ucrefs
 
     let eUnqualifiedRecordOrUnionTypeInsts =
+        capturingLogger.LogDebug(">>> Entering eUnqualifiedRecordOrUnionTypeInsts()")
         if isILOrRequiredQualifiedAccess || not (tcref.IsRecordTycon || tcref.IsUnionTycon) then
+            capturingLogger.LogDebug("<<< Exiting eUnqualifiedRecordOrUnionTypeInsts()")
             nenv.eUnqualifiedRecordOrUnionTypeInsts
         else
             match tinstOpt with
@@ -1383,19 +1467,25 @@ and private CanAutoOpenTyconRef (g: TcGlobals) (tcref: TyconRef) =
 /// Add any implied contents of a type definition to the environment.
 and private AddPartsOfTyconRefToNameEnv bulkAddMode ownDefinition (g: TcGlobals) amap ad m  nenv (tcref: TyconRef) =
     let nenv =
+        capturingLogger.LogDebug(">>> Entering nenv()")
         let tab = nenv.eUnqualifiedItems
         // add the type name for potential use as a constructor
         // The rules are
         // - The unqualified lookup table in the environment can contain map names to a set of type names (the set of type names is a new kind of "item").
         // - When the contents of a type definition is added to the environment, an entry is added in this table for all class and struct types.
         // - When opening a module, types are added first to the environment, then values, then auto-opened sub-modules.
+        capturingLogger.LogDebug("<<< Exiting nenv()")
         // - When a value is added by an "open" previously available type names will become inaccessible by this table.
         let tab =
+            capturingLogger.LogDebug(">>> Entering tab()")
             // This may explore into an unreferenced assembly if the name
             // is a type abbreviation. If it does, assume the name does not
+            capturingLogger.LogDebug("<<< Exiting tab()")
             // have a constructor.
             let mayHaveConstruction =
+                capturingLogger.LogDebug(">>> Entering mayHaveConstruction()")
                 protectAssemblyExploration
+                capturingLogger.LogDebug("<<< Exiting mayHaveConstruction()")
                     false
                     (fun () ->
                         let ty = generalizedTyconRef g tcref
@@ -1450,7 +1540,9 @@ let AddExceptionDeclsToNameEnv bulkAddMode nenv (ecref: TyconRef) =
     assert ecref.IsFSharpException
     let item = Item.ExnCase ecref
     {nenv with
+       capturingLogger.LogDebug(">>> Entering AddExceptionDeclsToNameEnv(bulkAddMode={BulkAddMode},nenv={Nenv},ecref={Ecref})", bulkAddMode, nenv, ecref)
        eUnqualifiedItems =
+            capturingLogger.LogDebug("<<< Exiting AddExceptionDeclsToNameEnv(bulkAddMode={BulkAddMode},nenv={Nenv},ecref={Ecref})", bulkAddMode, nenv, ecref)
             match bulkAddMode with
             | BulkAdd.Yes ->
                 nenv.eUnqualifiedItems.AddMany [| KeyValuePair(ecref.LogicalName, item) |]
@@ -1461,9 +1553,11 @@ let AddExceptionDeclsToNameEnv bulkAddMode nenv (ecref: TyconRef) =
 
 /// Add a module abbreviation to the name resolution environment
 let AddModuleAbbrevToNameEnv (id: Ident) nenv modrefs =
+    capturingLogger.LogDebug(">>> Entering AddModuleAbbrevToNameEnv(id={Id})", id)
     {nenv with
        eModulesAndNamespaces =
          let add old nw = nw @ old
+         capturingLogger.LogDebug("<<< Exiting AddModuleAbbrevToNameEnv(id={Id})", id)
          NameMap.layerAdditive add (Map.add id.idText modrefs Map.empty) nenv.eModulesAndNamespaces }
 
 //-------------------------------------------------------------------------
@@ -1471,21 +1565,28 @@ let AddModuleAbbrevToNameEnv (id: Ident) nenv modrefs =
 //-------------------------------------------------------------------------
 
 let MakeNestedModuleRefs (modref: ModuleOrNamespaceRef) =
+  capturingLogger.LogDebug(">>> Entering MakeNestedModuleRefs(modref={Modref})", modref)
   modref.ModuleOrNamespaceType.ModuleAndNamespaceDefinitions
+  capturingLogger.LogDebug("<<< Exiting MakeNestedModuleRefs(modref={Modref})", modref)
      |> List.map modref.NestedTyconRef
 
 /// Add a set of module or namespace to the name resolution environment, including any sub-modules marked 'AutoOpen'
 //
 // Recursive because of "AutoOpen", i.e. adding a module reference may automatically open further modules
 let rec AddModuleOrNamespaceRefsToNameEnv g amap m root ad nenv (modrefs: ModuleOrNamespaceRef list) =
+    capturingLogger.LogDebug(">>> Entering AddModuleOrNamespaceRefsToNameEnv(g={G},amap={Amap},m={M},root={Root},ad={Ad},nenv={Nenv},modrefs={Modrefs})", g, amap, m, root, ad, nenv, modrefs)
     if isNil modrefs then nenv else
+      capturingLogger.LogDebug("<<< Exiting AddModuleOrNamespaceRefsToNameEnv(g={G},amap={Amap},m={M},root={Root},ad={Ad},nenv={Nenv},modrefs={Modrefs})", g, amap, m, root, ad, nenv, modrefs)
     let modrefsMap = modrefs |> NameMap.ofKeyedList (fun modref -> modref.DemangledModuleOrNamespaceName)
+    capturingLogger.LogDebug("AddModuleOrNamespaceRefsToNameEnv(g={G},amap={Amap},m={M},root={Root},ad={Ad},nenv={Nenv},modrefs={Modrefs}): modrefsMap → {ModrefsMap}", g, amap, m, root, ad, nenv, modrefs, modrefsMap)
 
     let addModrefs tab =
+         capturingLogger.LogDebug(">>> Entering addModrefs(tab={Tab})", tab)
          let add old nw =
              if IsEntityAccessible amap m ad nw then
                  nw :: old
              else
+                 capturingLogger.LogDebug("<<< Exiting add(old={Old},nw={Nw})", old, nw)
                  old
          NameMap.layerAdditive add modrefsMap tab
 
@@ -1532,8 +1633,11 @@ and AddModuleOrNamespaceContentsToNameEnv (g: TcGlobals) amap (ad: AccessorDomai
     let nenv = (nenv, tcrefs) ||> AddTyconRefsToNameEnv BulkAdd.Yes false g amap ad m false
 
     let vrefs =
+        capturingLogger.LogDebug(">>> Entering vrefs()")
         mty.AllValsAndMembers.ToList()
-        |> List.choose (fun x -> if IsAccessible ad x.Accessibility then TryMkValRefInModRef modref x else None)
+        |> List.choose (fun x ->
+          capturingLogger.LogDebug("<<< Exiting vrefs()")
+          if IsAccessible ad x.Accessibility then TryMkValRefInModRef modref x else None)
         |> List.toArray
 
     let nenv = AddValRefsToNameEnvWithPriority g BulkAdd.Yes pri nenv vrefs
@@ -1563,6 +1667,7 @@ and AddModuleOrNamespaceRefContentsToNameEnv g amap ad m root nenv (modref: Enti
 
 /// Add a single modules or namespace to the name resolution environment
 let AddModuleOrNamespaceRefToNameEnv g amap m root ad nenv (modref: EntityRef) =
+    capturingLogger.LogDebug(">>> Entering AddModuleOrNamespaceRefToNameEnv(g={G},amap={Amap},m={M},root={Root},ad={Ad},nenv={Nenv},modref={Modref})", g, amap, m, root, ad, nenv, modref)
     AddModuleOrNamespaceRefsToNameEnv g amap m root ad nenv [modref]
 
 /// A flag which indicates if it is an error to have two declared type parameters with identical names
@@ -1593,26 +1698,37 @@ let AddDeclaredTyparsToNameEnv check nenv typars =
 /// Convert a reference to a named type into a type that includes
 /// a fresh set of inference type variables for the type parameters.
 let FreshenTycon (ncenv: NameResolver) m (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering FreshenTycon(ncenv={Ncenv})", ncenv)
     let tinst = ncenv.InstantiationGenerator m (tcref.Typars)
     let improvedTy = ncenv.g.decompileType tcref tinst ncenv.g.knownWithoutNull
+    capturingLogger.LogDebug("<<< Exiting FreshenTycon(ncenv={Ncenv})", ncenv)
+    capturingLogger.LogDebug("FreshenTycon(ncenv={Ncenv}): tinst → {Tinst}", ncenv, tinst)
     improvedTy
 
 /// Convert a reference to a named type into a type that includes
 /// a set of enclosing type instantiations and a fresh set of inference type variables for the type parameters.
 let FreshenTyconWithEnclosingTypeInst (ncenv: NameResolver) m (tinstEnclosing: TypeInst) (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering FreshenTyconWithEnclosingTypeInst(ncenv={Ncenv})", ncenv)
     let tps = ncenv.InstantiationGenerator m (tcref.Typars)
     let tinst = List.skip tinstEnclosing.Length tps
+    capturingLogger.LogDebug("FreshenTyconWithEnclosingTypeInst(ncenv={Ncenv}): tps → {Tps}", ncenv, tps)
     let improvedTy = ncenv.g.decompileType tcref (tinstEnclosing @ tinst) ncenv.g.knownWithoutNull
+    capturingLogger.LogDebug("<<< Exiting FreshenTyconWithEnclosingTypeInst(ncenv={Ncenv})", ncenv)
+    capturingLogger.LogDebug("FreshenTyconWithEnclosingTypeInst(ncenv={Ncenv}): improvedTy → {ImprovedTy}", ncenv, improvedTy)
     improvedTy
 
 /// Convert a reference to a union case into a UnionCaseInfo that includes
 /// a fresh set of inference type variables for the type parameters of the union type.
 let FreshenUnionCaseRef (ncenv: NameResolver) m (ucref: UnionCaseRef) = 
+    capturingLogger.LogDebug(">>> Entering FreshenUnionCaseRef(ncenv={Ncenv})", ncenv)
     let tinst = ncenv.InstantiationGenerator m (ucref.TyconRef.Typars)
+    capturingLogger.LogDebug("<<< Exiting FreshenUnionCaseRef(ncenv={Ncenv})", ncenv)
+    capturingLogger.LogDebug("FreshenUnionCaseRef(ncenv={Ncenv}): tinst → {Tinst}", ncenv, tinst)
     UnionCaseInfo(tinst, ucref)
 
 /// Generate a new reference to a record field with a fresh type instantiation
 let FreshenRecdFieldRef (ncenv: NameResolver) m (rfref: RecdFieldRef) =
+    capturingLogger.LogDebug(">>> Entering FreshenRecdFieldRef(ncenv={Ncenv})", ncenv)
     RecdFieldInfo(ncenv.InstantiationGenerator m (rfref.Tycon.Typars), rfref)
 
 //-------------------------------------------------------------------------
@@ -1624,47 +1740,62 @@ let FreshenRecdFieldRef (ncenv: NameResolver) m (rfref: RecdFieldRef) =
 let compgenId = mkSynId range0 unassignedTyparName
 
 let NewCompGenTypar (kind, rigid, staticReq, dynamicReq, error) = 
+    capturingLogger.LogDebug(">>> Entering NewCompGenTypar(kind={Kind},rigid={Rigid},staticReq={StaticReq},dynamicReq={DynamicReq},error={Error})", kind, rigid, staticReq, dynamicReq, error)
     Construct.NewTypar(kind, rigid, SynTypar(compgenId, staticReq, true), error, dynamicReq, [], false, false) 
     
 let AnonTyparId m = mkSynId m unassignedTyparName
 
 let NewAnonTypar (kind, m, rigid, var, dyn) = 
+    capturingLogger.LogDebug(">>> Entering NewAnonTypar(kind={Kind},m={M},rigid={Rigid},var={Var},dyn={Dyn})", kind, m, rigid, var, dyn)
     Construct.NewTypar (kind, rigid, SynTypar(AnonTyparId m, var, true), false, dyn, [], false, false)
     
 let NewNamedInferenceMeasureVar (_m: range, rigid, var, id) = 
+    capturingLogger.LogDebug(">>> Entering NewNamedInferenceMeasureVar(_m={_m},rigid={Rigid},var={Var},id={Id})", _m, rigid, var, id)
     Construct.NewTypar(TyparKind.Measure, rigid, SynTypar(id, var, false), false, TyparDynamicReq.No, [], false, false) 
 
 let NewInferenceMeasurePar () =
+    capturingLogger.LogDebug(">>> Entering NewInferenceMeasurePar()")
     NewCompGenTypar (TyparKind.Measure, TyparRigidity.Flexible, TyparStaticReq.None, TyparDynamicReq.No, false)
 
 let NewErrorTypar () =
+    capturingLogger.LogDebug(">>> Entering NewErrorTypar()")
     NewCompGenTypar (TyparKind.Type, TyparRigidity.Flexible, TyparStaticReq.None, TyparDynamicReq.No, true)
 
 let NewErrorMeasureVar () =
+    capturingLogger.LogDebug(">>> Entering NewErrorMeasureVar()")
     NewCompGenTypar (TyparKind.Measure, TyparRigidity.Flexible, TyparStaticReq.None, TyparDynamicReq.No, true)
 
 let NewInferenceType (g: TcGlobals) = 
+    capturingLogger.LogDebug(">>> Entering NewInferenceType(g={G})", g)
     ignore g // included for future, minimizing code diffs, see https://github.com/dotnet/fsharp/pull/6804
+    capturingLogger.LogDebug("<<< Exiting NewInferenceType(g={G})", g)
     mkTyparTy (Construct.NewTypar (TyparKind.Type, TyparRigidity.Flexible, SynTypar(compgenId, TyparStaticReq.None, true), false, TyparDynamicReq.No, [], false, false))
 
 let NewErrorType () =
+    capturingLogger.LogDebug(">>> Entering NewErrorType()")
     mkTyparTy (NewErrorTypar ())
 
 let NewErrorMeasure () =
+    capturingLogger.LogDebug(">>> Entering NewErrorMeasure()")
     Measure.Var (NewErrorMeasureVar ())
 
 let NewByRefKindInferenceType (g: TcGlobals) m = 
+    capturingLogger.LogDebug(">>> Entering NewByRefKindInferenceType(g={G})", g)
     let tp = Construct.NewTypar (TyparKind.Type, TyparRigidity.Flexible, SynTypar(compgenId, TyparStaticReq.HeadType, true), false, TyparDynamicReq.No, [], false, false)
     if g.byrefkind_InOut_tcr.CanDeref then
+        capturingLogger.LogDebug("NewByRefKindInferenceType(g={G}): tp → {Tp}", g, tp)
+        capturingLogger.LogDebug("<<< Exiting NewByRefKindInferenceType(g={G})", g)
         tp.SetConstraints [TyparConstraint.DefaultsTo(10, TType_app(g.byrefkind_InOut_tcr, [], g.knownWithoutNull), m)]
     mkTyparTy tp
 
 let NewInferenceTypes g l = l |> List.map (fun _ -> NewInferenceType g) 
 
 let FreshenTypar (g: TcGlobals) rigid (tp: Typar) =
+    capturingLogger.LogDebug(">>> Entering FreshenTypar(g={G})", g)
     let clearStaticReq = g.langVersion.SupportsFeature LanguageFeature.InterfacesWithAbstractStaticMembers
     let staticReq = if clearStaticReq then TyparStaticReq.None else tp.StaticReq
     let dynamicReq = if rigid = TyparRigidity.Rigid then TyparDynamicReq.Yes else TyparDynamicReq.No
+    capturingLogger.LogDebug("<<< Exiting FreshenTypar(g={G})", g)
     NewCompGenTypar (tp.Kind, rigid, staticReq, dynamicReq, false)
 
 // QUERY: should 'rigid' ever really be 'true'? We set this when we know
@@ -1673,31 +1804,42 @@ let FreshenTypar (g: TcGlobals) rigid (tp: Typar) =
 // condition anyway, so we could get away with a non-rigid typar. This 
 // would sort of be cleaner, though give errors later. 
 let FreshenAndFixupTypars g m rigid fctps tinst tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshenAndFixupTypars(g={G},m={M},rigid={Rigid},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig})", g, m, rigid, fctps, tinst, tpsorig)
     let tps = tpsorig |> List.map (FreshenTypar g rigid)
     let renaming, tinst = FixupNewTypars m fctps tinst tpsorig tps
+    capturingLogger.LogDebug("<<< Exiting FreshenAndFixupTypars(g={G},m={M},rigid={Rigid},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig})", g, m, rigid, fctps, tinst, tpsorig)
+    capturingLogger.LogDebug("FreshenAndFixupTypars(g={G},m={M},rigid={Rigid},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig}): tps → {Tps}", g, m, rigid, fctps, tinst, tpsorig, tps)
     tps, renaming, tinst
 
 let FreshenTypeInst g m tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshenTypeInst(g={G},m={M},tpsorig={Tpsorig})", g, m, tpsorig)
     FreshenAndFixupTypars g m TyparRigidity.Flexible [] [] tpsorig
 
 let FreshMethInst g m fctps tinst tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshMethInst(g={G},m={M},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig})", g, m, fctps, tinst, tpsorig)
     FreshenAndFixupTypars g m TyparRigidity.Flexible fctps tinst tpsorig
 
 let FreshenTypars g m tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshenTypars(g={G},m={M},tpsorig={Tpsorig})", g, m, tpsorig)
     match tpsorig with 
+      capturingLogger.LogDebug("<<< Exiting FreshenTypars(g={G},m={M},tpsorig={Tpsorig})", g, m, tpsorig)
     | [] -> []
     | _ -> 
         let _, _, tpTys = FreshenTypeInst g m tpsorig
         tpTys
 
 let FreshenMethInfo m (minfo: MethInfo) =
+    capturingLogger.LogDebug(">>> Entering FreshenMethInfo(m={M},minfo={Minfo})", m, minfo)
     let _, _, tpTys = FreshMethInst minfo.TcGlobals m (minfo.GetFormalTyparsOfDeclaringType()) minfo.DeclaringTypeInst minfo.FormalMethodTypars
+    capturingLogger.LogDebug("<<< Exiting FreshenMethInfo(m={M},minfo={Minfo})", m, minfo)
     tpTys
 
 /// This must be called after fetching unqualified items that may need to be freshened 
 /// or have type instantiations
 let ResolveUnqualifiedItem (ncenv: NameResolver) nenv m res =
+    capturingLogger.LogDebug(">>> Entering ResolveUnqualifiedItem(ncenv={Ncenv})", ncenv)
     match res with
+      capturingLogger.LogDebug("<<< Exiting ResolveUnqualifiedItem(ncenv={Ncenv})", ncenv)
     | Item.UnionCase(UnionCaseInfo(_, ucref), _) ->
         match nenv.eUnqualifiedRecordOrUnionTypeInsts.TryFind ucref.TyconRef with
         | Some tinst ->
@@ -1720,13 +1862,16 @@ let ResolveUnqualifiedItem (ncenv: NameResolver) nenv m res =
 // If one succeeds, return that one.
 // Prefer the error associated with the first argument.
 let OneResult res =
+    capturingLogger.LogDebug(">>> Entering OneResult(res={Res})", res)
     match res with
+      capturingLogger.LogDebug("<<< Exiting OneResult(res={Res})", res)
     | Result x -> Result [x]
     | Exception e -> Exception e
 
 let OneSuccess x = Result [x]
 
 let AddResults res1 res2 =
+    capturingLogger.LogDebug(">>> Entering AddResults(res1={Res1},res2={Res2})", res1, res2)
     match res1, res2 with
     | Result [], _ -> res2
     | _, Result [] -> res1
@@ -1740,6 +1885,7 @@ let AddResults res1 res2 =
 
     // This prefers error messages coming from deeper failing long identifier paths
     | Exception (UndefinedName(n1, _, _, _) as e1), Exception (UndefinedName(n2, _, _, _) as e2) ->
+        capturingLogger.LogDebug("<<< Exiting AddResults(res1={Res1},res2={Res2})", res1, res2)
         if n1 < n2 then Exception e2 else Exception e1
 
     // Prefer more concrete errors about things being undefined
@@ -1755,16 +1901,23 @@ let rec CollectResults f = function
     | h :: t -> AddResults (OneResult (f h)) (CollectResults f t)
 
 let rec CollectAtMostOneResult f inputs = 
+    capturingLogger.LogDebug(">>> Entering CollectAtMostOneResult(f={F},inputs={Inputs})", f, inputs)
     match inputs with 
+      capturingLogger.LogDebug("<<< Exiting CollectAtMostOneResult(f={F},inputs={Inputs})", f, inputs)
     | [] -> NoResultsOrUsefulErrors
     | [h] -> OneResult (f h)
     | h :: t ->
         match f h with
-        | Result r -> Result [r]
+        | Result r ->
+          capturingLogger.LogDebug(">>> Entering rec()")
+          capturingLogger.LogDebug("<<< Exiting rec()")
+          Result [r]
         | Exception e -> AddResults (Exception e) (CollectAtMostOneResult f t)
 
 let CollectResults2 resultCollectionSettings f =
+    capturingLogger.LogDebug(">>> Entering CollectResults2(resultCollectionSettings={ResultCollectionSettings},f={F})", resultCollectionSettings, f)
     match resultCollectionSettings with
+      capturingLogger.LogDebug("<<< Exiting CollectResults2(resultCollectionSettings={ResultCollectionSettings},f={F})", resultCollectionSettings, f)
     | ResultCollectionSettings.AtMostOneResult -> CollectAtMostOneResult f
     | _ -> CollectResults f
 
@@ -1773,13 +1926,17 @@ let MapResults f = function
     | Exception err -> Exception err
 
 let AtMostOneResult m res =
+    capturingLogger.LogDebug(">>> Entering AtMostOneResult(m={M},res={Res})", m, res)
     match res with
+      capturingLogger.LogDebug("<<< Exiting AtMostOneResult(m={M},res={Res})", m, res)
     | Exception err -> raze err
     | Result [] -> raze (Error(FSComp.SR.nrInvalidModuleExprType(), m))
     | Result (res :: _) -> success res
 
 let AtMostOneResultQuery query2 res1 =
+    capturingLogger.LogDebug(">>> Entering AtMostOneResultQuery(query2={Query2},res1={Res1})", query2, res1)
     match res1 with
+      capturingLogger.LogDebug("<<< Exiting AtMostOneResultQuery(query2={Query2},res1={Res1})", query2, res1)
     | Exception _ -> AddResults res1 (query2())
     | Result [] -> query2()
     | _ -> res1
@@ -1793,8 +1950,11 @@ let inline (+++) res1 query2 = AtMostOneResultQuery query2 res1
 /// Unqualified lookups of type names where the number of generic arguments is known
 /// from context, e.g. List<arg>.  Rebindings due to 'open' may have rebound identifiers.
 let LookupTypeNameInEnvHaveArity fq nm numTyArgs (nenv: NameResolutionEnv) =
+    capturingLogger.LogDebug(">>> Entering LookupTypeNameInEnvHaveArity(fq={Fq},nm={Nm},numTyArgs={NumTyArgs},nenv={Nenv})", fq, nm, numTyArgs, nenv)
     let key =
+        capturingLogger.LogDebug(">>> Entering key()")
         match TryDemangleGenericNameAndPos nm with
+          capturingLogger.LogDebug("<<< Exiting key()")
         | ValueSome pos -> DecodeGenericTypeNameWithPos pos nm
         | _ -> NameArityPair(nm, numTyArgs)
 
@@ -1804,6 +1964,7 @@ let LookupTypeNameInEnvHaveArity fq nm numTyArgs (nenv: NameResolutionEnv) =
 
 /// Qualified lookup of type names in the environment
 let LookupTypeNameInEnvNoArity fq nm (nenv: NameResolutionEnv) =
+    capturingLogger.LogDebug(">>> Entering LookupTypeNameInEnvNoArity(fq={Fq},nm={Nm},nenv={Nenv})", fq, nm, nenv)
     LookupTypeNameNoArity nm (nenv.TyconsByDemangledNameAndArity fq) (nenv.TyconsByAccessNames fq)
 
 /// Qualified lookup of type names in an entity where we may know a generic argument count
@@ -1811,6 +1972,7 @@ let LookupTypeNameInEnvMaybeHaveArity fq nm (typeNameResInfo: TypeNameResolution
     if typeNameResInfo.StaticArgsInfo.HasNoStaticArgsInfo then
         LookupTypeNameInEnvNoArity fq nm nenv
     else
+        capturingLogger.LogDebug("<<< Exiting LookupTypeNameInEnvMaybeHaveArity(fq={Fq},nm={Nm},typeNameResInfo={TypeNameResInfo})", fq, nm, typeNameResInfo)
         LookupTypeNameInEnvHaveArity fq nm typeNameResInfo.StaticArgsInfo.NumStaticArgs nenv |> Option.toList
 
 //-------------------------------------------------------------------------
@@ -1873,7 +2035,9 @@ let (|ValRefOfEvent|_|) (evt: EventInfo) = evt.ArbitraryValRef
 
 [<return: Struct>]
 let rec (|RecordFieldUse|_|) (item: Item) =
+    capturingLogger.LogDebug(">>> Entering rec()")
     match item with
+      capturingLogger.LogDebug("<<< Exiting rec()")
     | Item.RecdField(RecdFieldInfo(_, RecdFieldRef(tcref, name))) -> ValueSome (name, tcref)
     | Item.SetterArg(_, RecordFieldUse f) -> ValueSome f
     | _ -> ValueNone
@@ -1967,9 +2131,11 @@ let (|ActivePatternCaseUse|_|) (item: Item) =
     | _ -> ValueNone
 
 let tyconRefDefnHash (_g: TcGlobals) (eref1: EntityRef) =
+    capturingLogger.LogDebug(">>> Entering tyconRefDefnHash(_g={_g})", _g)
     hash eref1.LogicalName
 
 let tyconRefDefnEq g (eref1: EntityRef) (eref2: EntityRef) =
+    capturingLogger.LogDebug(">>> Entering tyconRefDefnEq(g={G},eref1={Eref1},eref2={Eref2})", g, eref1, eref2)
     tyconRefEq g eref1 eref2 ||
 
     // Signature items considered equal to implementation items
@@ -1977,12 +2143,16 @@ let tyconRefDefnEq g (eref1: EntityRef) (eref2: EntityRef) =
     not (equals eref1.DefinitionRange range0) &&
     not (equals eref1.DefinitionRange rangeCmdArgs) &&
     (equals eref1.DefinitionRange eref2.DefinitionRange || equals eref1.SigRange eref2.SigRange) &&
+    capturingLogger.LogDebug("tyconRefDefnEq(g={G},eref1={Eref1},eref2={Eref2}): eref1.LogicalName → {Arg3}", g, eref1, eref2, eref1.LogicalName)
+    capturingLogger.LogDebug("<<< Exiting tyconRefDefnEq(g={G},eref1={Eref1},eref2={Eref2})", g, eref1, eref2)
     eref1.LogicalName = eref2.LogicalName
 
 let valRefDefnHash (_g: TcGlobals) (vref1: ValRef) =
+    capturingLogger.LogDebug(">>> Entering valRefDefnHash(_g={_g})", _g)
     hash vref1.DisplayName
 
 let valRefDefnEq g (vref1: ValRef) (vref2: ValRef) =
+    capturingLogger.LogDebug(">>> Entering valRefDefnEq(g={G},vref1={Vref1},vref2={Vref2})", g, vref1, vref2)
     valRefEq g vref1 vref2 ||
 
     // Signature items considered equal to implementation items
@@ -1990,13 +2160,18 @@ let valRefDefnEq g (vref1: ValRef) (vref2: ValRef) =
     not (equals vref1.DefinitionRange range0) &&
     not (equals vref1.DefinitionRange rangeCmdArgs) &&
     (equals vref1.DefinitionRange vref2.DefinitionRange || equals vref1.SigRange vref2.SigRange) &&
+    capturingLogger.LogDebug("valRefDefnEq(g={G},vref1={Vref1},vref2={Vref2}): vref1.LogicalName → {Arg3}", g, vref1, vref2, vref1.LogicalName)
+    capturingLogger.LogDebug("<<< Exiting valRefDefnEq(g={G},vref1={Vref1},vref2={Vref2})", g, vref1, vref2)
     vref1.LogicalName = vref2.LogicalName
 
 let unionCaseRefDefnEq g (uc1: UnionCaseRef) (uc2: UnionCaseRef) =
+    capturingLogger.LogDebug(">>> Entering unionCaseRefDefnEq(g={G},uc1={Uc1},uc2={Uc2})", g, uc1, uc2)
+    capturingLogger.LogDebug("unionCaseRefDefnEq(g={G},uc1={Uc1},uc2={Uc2}): uc1.CaseName → {Arg3}", g, uc1, uc2, uc1.CaseName)
     uc1.CaseName = uc2.CaseName && tyconRefDefnEq g uc1.TyconRef uc2.TyconRef
 
 /// Given the Item 'orig' - returns function 'other: Item -> bool', that will yield true if other and orig represents the same item and false - otherwise
 let ItemsAreEffectivelyEqual g orig other =
+    capturingLogger.LogDebug(">>> Entering ItemsAreEffectivelyEqual(g={G},orig={Orig},other={Other})", g, orig, other)
     match orig, other  with
     | EntityUse ty1, EntityUse ty2 ->
         tyconRefDefnEq g ty1 ty2
@@ -2011,7 +2186,9 @@ let ItemsAreEffectivelyEqual g orig other =
             Range.equals tp1.Range tp2.Range
          | AbbrevOrAppTy(tcref1, _), AbbrevOrAppTy(tcref2, _) ->
             tyconRefDefnEq g tcref1 tcref2
-         | _ -> false)
+         | _ ->
+           capturingLogger.LogDebug("ItemsAreEffectivelyEqual(g={G},orig={Orig},other={Other}): nm1 → {Nm1}", g, orig, other, nm1)
+           false)
 
     | ValUse vref1, ValUse vref2 ->
         valRefDefnEq g vref1 vref2
@@ -2048,6 +2225,7 @@ let ItemsAreEffectivelyEqual g orig other =
         unionCaseRefDefnEq g u1 u2
 
     | RecordFieldUse(name1, tcref1), RecordFieldUse(name2, tcref2) ->
+        capturingLogger.LogDebug("ItemsAreEffectivelyEqual(g={G},orig={Orig},other={Other}): name1 → {Name1}", g, orig, other, name1)
         name1 = name2 && tyconRefDefnEq g tcref1 tcref2
 
     | UnionCaseFieldUse(fieldIndex1, ucref1), UnionCaseFieldUse(fieldIndex2, ucref2) ->
@@ -2064,6 +2242,8 @@ let ItemsAreEffectivelyEqual g orig other =
         modrefs1 |> List.exists (fun modref1 -> modrefs2 |> List.exists (fun r -> tyconRefDefnEq g modref1 r || fullDisplayTextOfModRef modref1 = fullDisplayTextOfModRef r))
 
     | Item.Trait traitInfo1, Item.Trait traitInfo2 ->
+        capturingLogger.LogDebug("<<< Exiting ItemsAreEffectivelyEqual(g={G},orig={Orig},other={Other})", g, orig, other)
+        capturingLogger.LogDebug("ItemsAreEffectivelyEqual(g={G},orig={Orig},other={Other}): traitInfo1.MemberLogicalName → {Arg3}", g, orig, other, traitInfo1.MemberLogicalName)
         traitInfo1.MemberLogicalName = traitInfo2.MemberLogicalName
 
     // Cross-match constructor value refs with constructor groups (for FAR from additional constructor new())
@@ -2079,7 +2259,9 @@ let ItemsAreEffectivelyEqual g orig other =
 
 /// Given the Item 'orig' - returns function 'other: Item -> bool', that will yield true if other and orig represents the same item and false - otherwise
 let ItemsAreEffectivelyEqualHash (g: TcGlobals) orig =
+    capturingLogger.LogDebug(">>> Entering ItemsAreEffectivelyEqualHash(g={G})", g)
     match orig with
+      capturingLogger.LogDebug("<<< Exiting ItemsAreEffectivelyEqualHash(g={G})", g)
     | EntityUse tcref -> tyconRefDefnHash g tcref
     | Item.TypeVar (nm, _)-> hash nm
     | Item.Trait traitInfo -> hash traitInfo.MemberLogicalName
@@ -2117,6 +2299,7 @@ type CapturedNameResolution(i: Item, tpinst, io: ItemOccurrence, nre: NameResolu
     member _.Range = m
 
     member this.DebugToString() =
+        capturingLogger.LogDebug(">>> Entering DebugToString()")
         sprintf "%A: %+A" (this.Pos.Line, this.Pos.Column) i
 
 /// Represents container for all name resolutions that were met so far when typechecking some particular file
@@ -2156,26 +2339,33 @@ type TcSymbolUseData =
 type TcSymbolUses(g, capturedNameResolutions: ResizeArray<CapturedNameResolution>, capturedRelatedSymbolUses: ResizeArray<range * Item * RelatedSymbolUseKind>, formatSpecifierLocations: (range * int)[]) =
 
     let toSymbolUseData (cnr: CapturedNameResolution) =
+        capturingLogger.LogDebug(">>> Entering toSymbolUseData(cnr={Cnr})", cnr)
         { ItemWithInst = cnr.ItemWithInst; ItemOccurrence = cnr.ItemOccurrence; DisplayEnv = cnr.DisplayEnv; Range = cnr.Range }
 
     // Make sure we only capture the information we really need to report symbol uses
     let allUsesOfSymbols =
+        capturingLogger.LogDebug(">>> Entering allUsesOfSymbols()")
         capturedNameResolutions
+        capturingLogger.LogDebug("<<< Exiting allUsesOfSymbols()")
         |> ResizeArray.mapToSmallArrayChunks toSymbolUseData
 
     let capturedNameResolutions = ()
     do capturedNameResolutions // don't capture this!
 
     let relatedSymbolUses =
+        capturingLogger.LogDebug(">>> Entering relatedSymbolUses()")
         capturedRelatedSymbolUses
         |> ResizeArray.mapToSmallArrayChunks (fun (m, item, kind) ->
+          capturingLogger.LogDebug("<<< Exiting relatedSymbolUses()")
             struct ({ ItemWithInst = { Item = item; TyparInstantiation = emptyTyparInst }; ItemOccurrence = ItemOccurrence.Use; DisplayEnv = DisplayEnv.Empty g; Range = m }, kind))
 
     let capturedRelatedSymbolUses = ()
     do capturedRelatedSymbolUses // don't capture this!
 
     member _.GetUsesOfSymbol(item, ?relatedSymbolKinds: RelatedSymbolUseKind) =
+        capturingLogger.LogDebug(">>> Entering GetUsesOfSymbol(item={Item})", item)
         let kinds = defaultArg relatedSymbolKinds RelatedSymbolUseKind.None
+        capturingLogger.LogDebug("<<< Exiting GetUsesOfSymbol(item={Item})", item)
         [| for symbolUseChunk in allUsesOfSymbols do
             for symbolUse in symbolUseChunk do
                 if protectAssemblyExploration false (fun () -> ItemsAreEffectivelyEqual g item symbolUse.ItemWithInst.Item) then
@@ -2206,30 +2396,39 @@ type TcResultsSinkImpl(tcGlobals, ?sourceText: ISourceText) =
     let capturedNameResolutionIdentifiers =
         HashSet<pos * string>
             { new IEqualityComparer<_> with
+                capturingLogger.LogDebug(">>> Entering capturedNameResolutionIdentifiers()")
                 member _.GetHashCode((p: pos, i)) = p.Line + 101 * p.Column + hash i
+                capturingLogger.LogDebug("<<< Exiting capturedNameResolutionIdentifiers()")
                 member _.Equals((p1, i1), (p2, i2)) = posEq p1 p2 && i1 =  i2 }
 
     let capturedModulesAndNamespaces =
         HashSet<range * Item>
             { new IEqualityComparer<range * Item> with
+                capturingLogger.LogDebug(">>> Entering capturedModulesAndNamespaces()")
                 member _.GetHashCode ((m, _)) = hash m
+                capturingLogger.LogDebug("<<< Exiting capturedModulesAndNamespaces()")
                 member _.Equals ((m1, item1), (m2, item2)) = equals m1 m2 && ItemsAreEffectivelyEqual tcGlobals item1 item2 }
 
     let allowedRange (m: range) =
+        capturingLogger.LogDebug(">>> Entering allowedRange(m={M})", m)
         not m.IsSynthetic
 
     let isAlreadyDone endPos item m =
+        capturingLogger.LogDebug(">>> Entering isAlreadyDone(endPos={EndPos},item={Item},m={M})", endPos, item, m)
         // Desugaring some F# constructs (notably computation expressions with custom operators)
         // results in duplication of textual variables. So we ensure we never record two name resolutions
         // for the same identifier at the same location.
 
+        capturingLogger.LogDebug("<<< Exiting isAlreadyDone(endPos={EndPos},item={Item},m={M})", endPos, item, m)
         match item with
         | Item.ModuleOrNamespaces _ ->
             not (capturedModulesAndNamespaces.Add (m, item))
         | _ ->
 
         let keyOpt =
+            capturingLogger.LogDebug(">>> Entering keyOpt()")
             match item with
+              capturingLogger.LogDebug("<<< Exiting keyOpt()")
             | Item.Value vref ->
                 if (vref.IsPropertyGetterMethod || vref.IsPropertySetterMethod)
                    && not (System.String.IsNullOrWhiteSpace vref.Id.idText) then
@@ -2246,6 +2445,8 @@ type TcResultsSinkImpl(tcGlobals, ?sourceText: ISourceText) =
 
     let remove m =
         capturedNameResolutions.RemoveAll(fun cnr -> equals cnr.Range m) |> ignore
+        capturingLogger.LogDebug(">>> Entering remove(m={M})", m)
+        capturingLogger.LogDebug("<<< Exiting remove(m={M})", m)
         capturedMethodGroupResolutions.RemoveAll(fun cnr -> equals cnr.Range m) |> ignore
 
     let formatStringCheckContext =
@@ -2259,38 +2460,54 @@ type TcResultsSinkImpl(tcGlobals, ?sourceText: ISourceText) =
                             if c = '\r' && i < sourceText.Length && sourceText[i] = '\n' then ()
                             elif c = '\r' then yield i
                             elif c = '\n' then yield i
+                        capturingLogger.LogDebug(">>> Entering positions()")
+                        capturingLogger.LogDebug("<<< Exiting positions()")
                         yield sourceText.Length
                     |]
                 { SourceText = sourceText
+                capturingLogger.LogDebug(">>> Entering formatStringCheckContext()")
+                capturingLogger.LogDebug("<<< Exiting formatStringCheckContext()")
                   LineStartPositions = positions })
 
     member _.GetResolutions() =
         TcResolutions(capturedEnvs, capturedExprTypings, capturedNameResolutions, capturedMethodGroupResolutions, capturedRelatedSymbolUses)
 
     member _.GetSymbolUses() =
+        capturingLogger.LogDebug(">>> Entering GetResolutions()")
+        capturingLogger.LogDebug(">>> Entering GetSymbolUses()")
         TcSymbolUses(tcGlobals, capturedNameResolutions, capturedRelatedSymbolUses, capturedFormatSpecifierLocations.ToArray())
 
     member _.GetOpenDeclarations() =
+        capturingLogger.LogDebug(">>> Entering GetOpenDeclarations()")
         capturedOpenDeclarations |> Seq.distinctBy (fun x -> x.Range, x.AppliedScope, x.IsOwnNamespace) |> Seq.toArray
 
     member _.GetFormatSpecifierLocations() =
+        capturingLogger.LogDebug(">>> Entering GetFormatSpecifierLocations()")
         capturedFormatSpecifierLocations.ToArray()
 
     interface ITypecheckResultsSink with
         member sink.NotifyEnvWithScope(m, nenv, ad) =
+            capturingLogger.LogDebug(">>> Entering NotifyEnvWithScope(m={M},nenv={Nenv},ad={Ad})", m, nenv, ad)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyEnvWithScope(m={M},nenv={Nenv},ad={Ad})", m, nenv, ad)
                 capturedEnvs.Add((m, nenv, ad))
 
         member sink.NotifyExprHasType(ty, nenv, ad, m) =
+            capturingLogger.LogDebug(">>> Entering NotifyExprHasType(ty={Ty},nenv={Nenv},ad={Ad},m={M})", ty, nenv, ad, m)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyExprHasType(ty={Ty},nenv={Nenv},ad={Ad},m={M})", ty, nenv, ad, m)
                 capturedExprTypings.Add((ty, nenv, ad, m))
 
         member sink.NotifyExprHasTypeSynthetic(ty, nenv, ad, m) =
+            capturingLogger.LogDebug(">>> Entering NotifyExprHasTypeSynthetic(ty={Ty},nenv={Nenv},ad={Ad},m={M})", ty, nenv, ad, m)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyExprHasTypeSynthetic(ty={Ty},nenv={Nenv},ad={Ad},m={M})", ty, nenv, ad, m)
                 capturedExprTypings.Add((ty, nenv, ad, m.MakeSynthetic()))
 
         member sink.NotifyNameResolution(endPos, item, tpinst, occurrenceType, nenv, ad, m, replace) =
+            capturingLogger.LogDebug(">>> Entering NotifyNameResolution(endPos={EndPos},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},nenv={Nenv},ad={Ad},m={M},replace={Replace})", endPos, item, occurrenceType, nenv, ad, m, replace)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyNameResolution(endPos={EndPos},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},nenv={Nenv},ad={Ad},m={M},replace={Replace})", endPos, item, occurrenceType, nenv, ad, m, replace)
                 if replace then
                     remove m
 
@@ -2298,7 +2515,9 @@ type TcResultsSinkImpl(tcGlobals, ?sourceText: ISourceText) =
                     capturedNameResolutions.Add(CapturedNameResolution(item, tpinst, occurrenceType, nenv, ad, m))
 
         member sink.NotifyMethodGroupNameResolution(endPos, item, itemMethodGroup, tpinst, occurrenceType, nenv, ad, m, replace) =
+            capturingLogger.LogDebug(">>> Entering NotifyMethodGroupNameResolution(endPos={EndPos},item={Item},itemMethodGroup={ItemMethodGroup},tpinst=<redacted>,occurrenceType={OccurrenceType},nenv={Nenv},ad={Ad},m={M},replace={Replace})", endPos, item, itemMethodGroup, occurrenceType, nenv, ad, m, replace)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyMethodGroupNameResolution(endPos={EndPos},item={Item},itemMethodGroup={ItemMethodGroup},tpinst=<redacted>,occurrenceType={OccurrenceType},nenv={Nenv},ad={Ad},m={M},replace={Replace})", endPos, item, itemMethodGroup, occurrenceType, nenv, ad, m, replace)
                 if replace then
                     remove m
 
@@ -2307,13 +2526,17 @@ type TcResultsSinkImpl(tcGlobals, ?sourceText: ISourceText) =
                     capturedMethodGroupResolutions.Add(CapturedNameResolution(itemMethodGroup, [], occurrenceType, nenv, ad, m))
 
         member sink.NotifyFormatSpecifierLocation(m, numArgs) =
+            capturingLogger.LogDebug(">>> Entering NotifyFormatSpecifierLocation(m={M},numArgs={NumArgs})", m, numArgs)
             capturedFormatSpecifierLocations.Add((m, numArgs))
 
         member sink.NotifyRelatedSymbolUse(m, item, kind) =
+            capturingLogger.LogDebug(">>> Entering NotifyRelatedSymbolUse(m={M},item={Item},kind={Kind})", m, item, kind)
             if allowedRange m then
+                capturingLogger.LogDebug("<<< Exiting NotifyRelatedSymbolUse(m={M},item={Item},kind={Kind})", m, item, kind)
                 capturedRelatedSymbolUses.Add((m, item, kind))
 
         member sink.NotifyOpenDeclaration openDeclaration =
+            capturingLogger.LogDebug(">>> Entering NotifyOpenDeclaration(openDeclaration={OpenDeclaration})", openDeclaration)
             capturedOpenDeclarations.Add openDeclaration
 
         member sink.CurrentSourceText = sourceText
@@ -2361,7 +2584,9 @@ type private BufferingTypecheckResultsSink(sink: ITypecheckResultsSink) =
 /// Temporarily buffer reporting to the sink, returning a `replay` action that flushes the buffered
 /// notifications to the previously active sink (a no-op if there was none) and a disposable that restores it.
 let private bufferReportingToSink (sink: TcResultsSink) =
+    capturingLogger.LogDebug(">>> Entering bufferReportingToSink(sink={Sink})", sink)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting bufferReportingToSink(sink={Sink})", sink)
     | None -> (fun () -> ()), { new System.IDisposable with member _.Dispose() = () }
     | Some inner ->
         let buffer = BufferingTypecheckResultsSink inner
@@ -2375,8 +2600,11 @@ let private bufferReportingToSink (sink: TcResultsSink) =
 /// reporting until its result is known to be kept. `commitWhen` runs after reporting is restored, so it must
 /// be side-effect-free. `loggerName` names the internal capturing logger for debugging.
 let RunWithBufferedReporting (sink: TcResultsSink) (loggerName: string) (compute: unit -> 'T) (commitWhen: 'T -> bool) : 'T =
+    capturingLogger.LogDebug(">>> Entering RunWithBufferedReporting(sink={Sink})", sink)
     let outerLogger = DiagnosticsThreadStatics.DiagnosticsLogger
     let capturingLogger = CapturingDiagnosticsLogger(loggerName)
+    capturingLogger.LogDebug("<<< Exiting RunWithBufferedReporting(sink={Sink})", sink)
+    capturingLogger.LogDebug("RunWithBufferedReporting(sink={Sink}): capturingLogger → {CapturingLogger}", sink, capturingLogger)
     let replaySink, restoreSink = bufferReportingToSink sink
 
     let result =
@@ -2387,6 +2615,7 @@ let RunWithBufferedReporting (sink: TcResultsSink) (loggerName: string) (compute
             compute ()
         with _ ->
             capturingLogger.CommitDelayedDiagnostics outerLogger
+            capturingLogger.LogDebug("<<< Exiting result()")
             reraise ()
 
     if commitWhen result then
@@ -2397,7 +2626,9 @@ let RunWithBufferedReporting (sink: TcResultsSink) (loggerName: string) (compute
 
 /// Report the active name resolution environment for a specific source range
 let CallEnvSink (sink: TcResultsSink) (scopem, nenv, ad) =
+    capturingLogger.LogDebug(">>> Entering CallEnvSink(sink={Sink},nenv={Nenv},ad={Ad})", sink, nenv, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallEnvSink(sink={Sink},nenv={Nenv},ad={Ad})", sink, nenv, ad)
     | None -> ()
     | Some sink -> sink.NotifyEnvWithScope(scopem, nenv, ad)
 
@@ -2426,41 +2657,55 @@ let RegisterUnionCaseTesterForProperty
 
 /// Report a specific name resolution at a source range
 let CallNameResolutionSink (sink: TcResultsSink) (m: range, nenv, item, tpinst, occurrenceType, ad) =
+    capturingLogger.LogDebug(">>> Entering CallNameResolutionSink(sink={Sink},nenv={Nenv},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, occurrenceType, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallNameResolutionSink(sink={Sink},nenv={Nenv},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, occurrenceType, ad)
     | None -> ()
     | Some currentSink ->
         currentSink.NotifyNameResolution(m.End, item, tpinst, occurrenceType, nenv, ad, m, false)
 
 let CallMethodGroupNameResolutionSink (sink: TcResultsSink) (m: range, nenv, item, itemMethodGroup, tpinst, occurrenceType, ad) =
+    capturingLogger.LogDebug(">>> Entering CallMethodGroupNameResolutionSink(sink={Sink},nenv={Nenv},item={Item},itemMethodGroup={ItemMethodGroup},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, itemMethodGroup, occurrenceType, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallMethodGroupNameResolutionSink(sink={Sink},nenv={Nenv},item={Item},itemMethodGroup={ItemMethodGroup},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, itemMethodGroup, occurrenceType, ad)
     | None -> ()
     | Some currentSink ->
         currentSink.NotifyMethodGroupNameResolution(m.End, item, itemMethodGroup, tpinst, occurrenceType, nenv, ad, m, false)
 
 let CallNameResolutionSinkReplacing (sink: TcResultsSink) (m: range, nenv, item, tpinst, occurrenceType, ad) =
+    capturingLogger.LogDebug(">>> Entering CallNameResolutionSinkReplacing(sink={Sink},nenv={Nenv},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, occurrenceType, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallNameResolutionSinkReplacing(sink={Sink},nenv={Nenv},item={Item},tpinst=<redacted>,occurrenceType={OccurrenceType},ad={Ad})", sink, nenv, item, occurrenceType, ad)
     | None -> ()
     | Some currentSink ->
         currentSink.NotifyNameResolution(m.End, item, tpinst, occurrenceType, nenv, ad, m, true)
 
 let CallRelatedSymbolSink (sink: TcResultsSink) (m: range, item: Item, kind: RelatedSymbolUseKind) =
+    capturingLogger.LogDebug(">>> Entering CallRelatedSymbolSink(sink={Sink},item={Item},kind={Kind})", sink, item, kind)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallRelatedSymbolSink(sink={Sink},item={Item},kind={Kind})", sink, item, kind)
     | None -> ()
     | Some currentSink -> currentSink.NotifyRelatedSymbolUse(m, item, kind)
 
 /// Report a specific expression typing at a source range
 let CallExprHasTypeSink (sink: TcResultsSink) (m: range, nenv, ty, ad) =
+    capturingLogger.LogDebug(">>> Entering CallExprHasTypeSink(sink={Sink},nenv={Nenv},ty={Ty},ad={Ad})", sink, nenv, ty, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallExprHasTypeSink(sink={Sink},nenv={Nenv},ty={Ty},ad={Ad})", sink, nenv, ty, ad)
     | None -> ()
     | Some sink -> sink.NotifyExprHasType(ty, nenv, ad, m)
 
 let CallExprHasTypeSinkSynthetic (sink: TcResultsSink) (m: range, nenv, ty, ad) =
+    capturingLogger.LogDebug(">>> Entering CallExprHasTypeSinkSynthetic(sink={Sink},nenv={Nenv},ty={Ty},ad={Ad})", sink, nenv, ty, ad)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallExprHasTypeSinkSynthetic(sink={Sink},nenv={Nenv},ty={Ty},ad={Ad})", sink, nenv, ty, ad)
     | None -> ()
     | Some sink -> sink.NotifyExprHasTypeSynthetic(ty, nenv, ad, m)
 
 let CallOpenDeclarationSink (sink: TcResultsSink) (openDeclaration: OpenDeclaration) =
+    capturingLogger.LogDebug(">>> Entering CallOpenDeclarationSink(sink={Sink})", sink)
     match sink.CurrentSink with
+      capturingLogger.LogDebug("<<< Exiting CallOpenDeclarationSink(sink={Sink})", sink)
     | None -> ()
     | Some sink -> sink.NotifyOpenDeclaration openDeclaration
 
@@ -2474,7 +2719,9 @@ let CallOpenDeclarationSink (sink: TcResultsSink) (openDeclaration: OpenDeclarat
 type ResultTyparChecker = ResultTyparChecker of (unit -> bool)
 
 let CheckAllTyparsInferrable amap m item =
+    capturingLogger.LogDebug(">>> Entering CheckAllTyparsInferrable(amap={Amap},m={M},item={Item})", amap, m, item)
     match item with
+      capturingLogger.LogDebug("<<< Exiting CheckAllTyparsInferrable(amap={Amap},m={M},item={Item})", amap, m, item)
     | Item.Property(info = pinfos) ->
         pinfos |> List.forall (fun pinfo ->
             pinfo.IsExtensionMember ||
@@ -2554,19 +2801,27 @@ type ResolutionInfo =
         ResolutionInfo([], (fun _ -> ()), emptyEnclosingTypeInst)
 
     member x.AddEntity info =
+        capturingLogger.LogDebug(">>> Entering AddEntity(info={Info})", info)
         let (ResolutionInfo(entityPath, warnings, tinstEnclosing)) = x
+        capturingLogger.LogDebug("<<< Exiting AddEntity(info={Info})", info)
         ResolutionInfo(info :: entityPath, warnings, tinstEnclosing)
 
     member x.AddWarning f =
+        capturingLogger.LogDebug(">>> Entering AddWarning(f={F})", f)
         let (ResolutionInfo(entityPath, warnings, tinstEnclosing)) = x
+        capturingLogger.LogDebug("<<< Exiting AddWarning(f={F})", f)
         ResolutionInfo(entityPath, (fun typarChecker -> f typarChecker; warnings typarChecker), tinstEnclosing)
 
     member x.WithEnclosingTypeInst tinstEnclosing =
+        capturingLogger.LogDebug(">>> Entering WithEnclosingTypeInst(tinstEnclosing={TinstEnclosing})", tinstEnclosing)
         let (ResolutionInfo(entityPath, warnings, _)) = x
+        capturingLogger.LogDebug("<<< Exiting WithEnclosingTypeInst(tinstEnclosing={TinstEnclosing})", tinstEnclosing)
         ResolutionInfo(entityPath, warnings, tinstEnclosing)
 
     member x.EnclosingTypeInst =
+        capturingLogger.LogDebug(">>> Entering EnclosingTypeInst()")
         match x with
+          capturingLogger.LogDebug("<<< Exiting EnclosingTypeInst()")
         | ResolutionInfo(tinstEnclosing=tinstEnclosing) -> tinstEnclosing
 
 /// Resolve ambiguities between types overloaded by generic arity, based on number of type arguments.
@@ -2591,6 +2846,8 @@ let CheckForTypeLegitimacyAndMultipleGenericTypeAmbiguities
         // remove later duplicates (if we've opened the same module more than once)
         |> List.distinctBy (fun (_, tcref) -> tcref.Stamp)
         // List.sortBy is a STABLE sort (the order matters!)
+        capturingLogger.LogDebug(">>> Entering tcrefs()")
+        capturingLogger.LogDebug("<<< Exiting tcrefs()")
         |> List.sortBy (fun (resInfo, tcref) -> tcref.Typars.Length - resInfo.EnclosingTypeInst.Length)
 
     let tcrefs =
@@ -2606,12 +2863,14 @@ let CheckForTypeLegitimacyAndMultipleGenericTypeAmbiguities
                 (tcrefs |> Seq.distinctBy (fun (_, tcref) -> tcref.Typars.Length) |> Seq.length > 1)  ->
             [ for resInfo, tcref in tcrefs do
                 let resInfo = resInfo.AddWarning (fun _typarChecker -> errorR(Error(FSComp.SR.nrTypeInstantiationNeededToDisambiguateTypesWithSameName(richTextOfEntityRef tcref, richTextOfEntityRefName tcref tcref.DisplayNameWithStaticParametersAndUnderscoreTypars), m)))
+                capturingLogger.LogDebug("tcrefs(): resInfo → {ResInfo}", resInfo)
                 yield (resInfo, tcref) ]
 
         | [(resInfo, tcref)] when  typeNameResInfo.StaticArgsInfo.HasNoStaticArgsInfo && ((tcref.Typars).Length - resInfo.EnclosingTypeInst.Length) > 0 && typeNameResInfo.ResolutionFlag = ResolveTypeNamesToTypeRefs ->
             let resInfo =
                 resInfo.AddWarning (fun (ResultTyparChecker typarChecker) ->
                     if not (typarChecker()) then
+                        capturingLogger.LogDebug("<<< Exiting resInfo(rest={Rest})", rest)
                         warning(Error(FSComp.SR.nrTypeInstantiationIsMissingAndCouldNotBeInferred(richTextOfEntityRef tcref, richTextOfEntityRefName tcref tcref.DisplayNameWithStaticParametersAndUnderscoreTypars), m)))
             [(resInfo, tcref)]
 
@@ -2648,8 +2907,11 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
             ResolveLongIdentAsModuleOrNamespace sink amap m false FullyQualified nenv ad id2 rest2 isOpenDecl notifySink
     else
         let notFoundAux (id: Ident) depth error (tcrefs: TyconRef seq) =
+            capturingLogger.LogDebug(">>> Entering notFoundAux(id={Id})", id)
             let suggestNames (addToBuffer: string -> unit) =
+                capturingLogger.LogDebug(">>> Entering suggestNames(addToBuffer={AddToBuffer})", addToBuffer)
                 for tcref in tcrefs do
+                    capturingLogger.LogDebug("<<< Exiting suggestNames(addToBuffer={AddToBuffer})", addToBuffer)
                     if IsEntityAccessible amap m ad tcref then
                         addToBuffer tcref.DisplayName
 
@@ -2659,7 +2921,9 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
         let namespaceOrModuleNotFound =
             lazy
                 seq { for kv in moduleOrNamespaces do
+                        capturingLogger.LogDebug(">>> Entering namespaceOrModuleNotFound()")
                         for modref in kv.Value do 
+                            capturingLogger.LogDebug("<<< Exiting namespaceOrModuleNotFound()")
                             modref }
                 |> notFoundAux id 0 FSComp.SR.undefinedNameNamespaceOrModule
 
@@ -2672,6 +2936,10 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
             | _ ->
                 let error =
                     seq { for kv in mty.ModulesAndNamespacesByDemangledName do
+                            capturingLogger.LogDebug(">>> Entering error()")
+                            capturingLogger.LogDebug(">>> Entering namespaceNotFound(modref={Modref})", modref)
+                            capturingLogger.LogDebug("<<< Exiting error()")
+                            capturingLogger.LogDebug("<<< Exiting namespaceNotFound(modref={Modref})", modref)
                             modref.NestedTyconRef kv.Value }
                     |> notFoundAux id depth FSComp.SR.undefinedNameNamespace
                 let error = raze error
@@ -2679,8 +2947,10 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
                 error
 
         let notifyNameResolution (modref: ModuleOrNamespaceRef) m =
+            capturingLogger.LogDebug(">>> Entering notifyNameResolution(modref={Modref})", modref)
             let item = Item.ModuleOrNamespaces [modref]
             let occurrence = if isOpenDecl then ItemOccurrence.Open else ItemOccurrence.Use
+            capturingLogger.LogDebug("<<< Exiting notifyNameResolution(modref={Modref})", modref)
             CallNameResolutionSink sink (m, nenv, item, emptyTyparInst, occurrence, ad)
 
         match moduleOrNamespaces.TryGetValue id.idText with
@@ -2700,6 +2970,7 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
                             notifyNameResolution subref id.idRange
                             look (depth + 1) subref rest
                         else
+                            capturingLogger.LogDebug("<<< Exiting look(depth={Depth},modref={Modref},lid={Lid})", depth, modref, lid)
                             namespaceNotFound modref mty id depth
                     | _ -> namespaceNotFound modref mty id depth
                     
@@ -2711,12 +2982,15 @@ let rec ResolveLongIdentAsModuleOrNamespace sink (amap: Import.ImportMap) m firs
                     look 1 modref rest
                 else
                     raze (namespaceOrModuleNotFound.Force()))
+            capturingLogger.LogDebug("<<< Exiting ResolveLongIdentAsModuleOrNamespace(sink={Sink},amap={Amap},m={M},first={First},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},id={Id},rest={Rest})", sink, amap, m, first, fullyQualified, nenv, ad, id, rest)
             |> List.reduce AddResults
         | _ -> raze (namespaceOrModuleNotFound.Force())
 
 // Note - 'rest' is annotated due to a bug currently in Unity (see: https://github.com/dotnet/fsharp/pull/7427)
 let ResolveLongIdentAsModuleOrNamespaceThen sink atMostOne amap m fullyQualified (nenv: NameResolutionEnv) ad id (rest: Ident list) isOpenDecl notifySink f =
+    capturingLogger.LogDebug(">>> Entering ResolveLongIdentAsModuleOrNamespaceThen(sink={Sink},atMostOne={AtMostOne},amap={Amap},m={M},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},id={Id},rest={Rest})", sink, atMostOne, amap, m, fullyQualified, nenv, ad, id, rest)
     match ResolveLongIdentAsModuleOrNamespace sink amap m true fullyQualified nenv ad id [] isOpenDecl notifySink with
+      capturingLogger.LogDebug("<<< Exiting ResolveLongIdentAsModuleOrNamespaceThen(sink={Sink},atMostOne={AtMostOne},amap={Amap},m={M},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},id={Id},rest={Rest})", sink, atMostOne, amap, m, fullyQualified, nenv, ad, id, rest)
     | Result modrefs ->
         match rest with
         | [] -> error(Error(FSComp.SR.nrUnexpectedEmptyLongId(), id.idRange))
@@ -2724,6 +2998,7 @@ let ResolveLongIdentAsModuleOrNamespaceThen sink atMostOne amap m fullyQualified
             modrefs
             |> CollectResults2 atMostOne (fun (depth, modref, mty) ->
                 let resInfo = ResolutionInfo.Empty.AddEntity(id.idRange, modref)
+                capturingLogger.LogDebug("ResolveLongIdentAsModuleOrNamespaceThen(sink={Sink},atMostOne={AtMostOne},amap={Amap},m={M},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},id={Id},rest={Rest}): resInfo → {ResInfo}", sink, atMostOne, amap, m, fullyQualified, nenv, ad, id, rest, resInfo)
                 f resInfo (depth+1) id.idRange modref mty id2 rest2)
     | Exception err -> Exception err
 
@@ -2732,8 +3007,10 @@ let ResolveLongIdentAsModuleOrNamespaceThen sink atMostOne amap m fullyQualified
 //-------------------------------------------------------------------------
 
 let private ResolveObjectConstructorPrim (ncenv: NameResolver) edenv resInfo m ad ty =
+    capturingLogger.LogDebug(">>> Entering ResolveObjectConstructorPrim(ncenv={Ncenv})", ncenv)
     let g = ncenv.g
     let amap = ncenv.amap
+    capturingLogger.LogDebug("<<< Exiting ResolveObjectConstructorPrim(ncenv={Ncenv})", ncenv)
     if isDelegateTy g ty then
         success (resInfo, Item.DelegateCtor ty)
     else
@@ -2743,9 +3020,11 @@ let private ResolveObjectConstructorPrim (ncenv: NameResolver) edenv resInfo m a
             success (resInfo, Item.Types(tcref.DisplayName, [ty]))
         else
             let defaultStructCtorInfo =
+                capturingLogger.LogDebug(">>> Entering defaultStructCtorInfo()")
                 if (not (ctorInfos |> List.exists (fun x -> x.IsNullary)) &&
                     isStructTy g ty &&
                     not (isRecdTy g ty) &&
+                    capturingLogger.LogDebug("<<< Exiting defaultStructCtorInfo()")
                     not (isUnionTy g ty))
                 then
                     [DefaultStructCtor(g, ty)]
@@ -2759,6 +3038,7 @@ let private ResolveObjectConstructorPrim (ncenv: NameResolver) edenv resInfo m a
 
 /// Perform name resolution for an identifier which must resolve to be an object constructor.
 let ResolveObjectConstructor (ncenv: NameResolver) denv m ad ty =
+    capturingLogger.LogDebug(">>> Entering ResolveObjectConstructor(ncenv={Ncenv})", ncenv)
     ResolveObjectConstructorPrim (ncenv: NameResolver) denv [] m ad ty  |?> (fun (_resInfo, item) -> item)
 
 //-------------------------------------------------------------------------
@@ -2786,7 +3066,9 @@ type LookupKind =
 
 /// Try to find a union case of a type, with the given name
 let TryFindUnionCaseOfType g ty nm =
+    capturingLogger.LogDebug(">>> Entering TryFindUnionCaseOfType(g={G},ty={Ty},nm={Nm})", g, ty, nm)
     match tryAppTy g ty with
+      capturingLogger.LogDebug("<<< Exiting TryFindUnionCaseOfType(g={G},ty={Ty},nm={Nm})", g, ty, nm)
     | ValueSome(tcref, tinst) ->
         match tcref.GetUnionCaseByName nm with
         | None -> ValueNone
@@ -2796,7 +3078,9 @@ let TryFindUnionCaseOfType g ty nm =
 
 /// Try to find a union case of a type, with the given name
 let TryFindAnonRecdFieldOfType g ty nm =
+    capturingLogger.LogDebug(">>> Entering TryFindAnonRecdFieldOfType(g={G},ty={Ty},nm={Nm})", g, ty, nm)
     match tryDestAnonRecdTy g ty with
+      capturingLogger.LogDebug("<<< Exiting TryFindAnonRecdFieldOfType(g={G},ty={Ty},nm={Nm})", g, ty, nm)
     | ValueSome (anonInfo, tys) ->
         match anonInfo.SortedIds |> Array.tryFindIndex (fun x -> x.idText = nm) with
         | Some i -> Some (Item.AnonRecdField(anonInfo, tys, i, anonInfo.SortedIds[i].idRange))
@@ -2804,7 +3088,9 @@ let TryFindAnonRecdFieldOfType g ty nm =
     | ValueNone -> None
 
 let DisplayNameCoreMangled(pinfo: PropInfo) =
+    capturingLogger.LogDebug(">>> Entering DisplayNameCoreMangled(pinfo=<redacted>)")
     match pinfo with
+      capturingLogger.LogDebug("<<< Exiting DisplayNameCoreMangled(pinfo=<redacted>)")
     | FSProp(_, _, _, Some set) -> set.DisplayNameCoreMangled
     | FSProp(_, _, Some get, _) -> get.DisplayNameCoreMangled
     | FSProp _ -> failwith "unexpected (property must have either getter or setter)"
@@ -2814,11 +3100,15 @@ let DisplayNameCoreMangled(pinfo: PropInfo) =
 #endif
 
 let DecodeFSharpEvent (pinfos: PropInfo list) ad g (ncenv: NameResolver) m =
+    capturingLogger.LogDebug(">>> Entering DecodeFSharpEvent(pinfos=<redacted>)")
     match pinfos with
+      capturingLogger.LogDebug("<<< Exiting DecodeFSharpEvent(pinfos=<redacted>)")
     | [pinfo] when pinfo.IsFSharpEventProperty ->
         let nm = DisplayNameCoreMangled pinfo
         let minfos1 = GetImmediateIntrinsicMethInfosOfType (Some("add_"+nm), ad) g ncenv.amap m pinfo.ApparentEnclosingType
+        capturingLogger.LogDebug("DecodeFSharpEvent(pinfos=<redacted>): minfos1 → {Minfos1}", minfos1)
         let minfos2 = GetImmediateIntrinsicMethInfosOfType (Some("remove_"+nm), ad) g ncenv.amap m pinfo.ApparentEnclosingType
+        capturingLogger.LogDebug("DecodeFSharpEvent(pinfos=<redacted>): minfos2 → {Minfos2}", minfos2)
         match  minfos1, minfos2 with
         | [FSMeth(_, _, addValRef, _)], [FSMeth(_, _, removeValRef, _)] ->
             // FOUND PROPERTY-AS-EVENT AND CORRESPONDING ADD/REMOVE METHODS
@@ -2834,19 +3124,25 @@ let DecodeFSharpEvent (pinfos: PropInfo list) ad g (ncenv: NameResolver) m =
 
 /// Returns all record label names for the given type.
 let GetRecordLabelsForType g nenv ty =
+    capturingLogger.LogDebug(">>> Entering GetRecordLabelsForType(g={G},nenv={Nenv},ty={Ty})", g, nenv, ty)
     let result = HashSet()
     if isRecdTy g ty then
+      capturingLogger.LogDebug("GetRecordLabelsForType(g={G},nenv={Nenv},ty={Ty}): result → {Result}", g, nenv, ty, result)
       let typeName = NicePrint.minimalStringOfType nenv.eDisplayEnv ty
       for KeyValue(k, v) in nenv.eFieldLabels do
         if v |> List.exists (fun r -> r.TyconRef.DisplayName = typeName) then
+          capturingLogger.LogDebug("<<< Exiting GetRecordLabelsForType(g={G},nenv={Nenv},ty={Ty})", g, nenv, ty)
           result.Add k |> ignore
     result
 
 /// Get the nested types of the given type and check the nested types based on the type name resolution info.
 let CheckNestedTypesOfType (ncenv: NameResolver) (resInfo: ResolutionInfo) ad nm (typeNameResInfo: TypeNameResolutionInfo) m ty =
+    capturingLogger.LogDebug(">>> Entering CheckNestedTypesOfType(ncenv={Ncenv})", ncenv)
     let tinstEnclosing, tcrefsNested = GetNestedTyconRefsOfType ncenv.InfoReader ncenv.amap (ad, Some nm, typeNameResInfo.StaticArgsInfo, true, m) ty
     let tcrefsNested = tcrefsNested |> List.map (fun tcrefNested -> (resInfo, tcrefNested))
+    capturingLogger.LogDebug("CheckNestedTypesOfType(ncenv={Ncenv}): tcrefsNested → {TcrefsNested}", ncenv, tcrefsNested)
     let tcrefsNested = CheckForTypeLegitimacyAndMultipleGenericTypeAmbiguities (tcrefsNested, typeNameResInfo, PermitDirectReferenceToGeneratedType.No, m)
+    capturingLogger.LogDebug("<<< Exiting CheckNestedTypesOfType(ncenv={Ncenv})", ncenv)
     tcrefsNested |> List.map (fun (_, tcrefNested) -> MakeNestedType ncenv tinstEnclosing m tcrefNested)
 
 // REVIEW: this shows up on performance logs. Consider for example endless resolutions of "List.map" to
@@ -2855,17 +3151,24 @@ let CheckNestedTypesOfType (ncenv: NameResolver) (resInfo: ResolutionInfo) ad nm
 // maybeAppliedArgExpr is used in context of resolving extension method that would override property name, it may contain argExpr coming from the DelayedApp(argExpr: SynExpr)
 // see RFC-1137
 let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInfo: ResolutionInfo) depth m ad (id: Ident) (rest: Ident list) findFlag (typeNameResInfo: TypeNameResolutionInfo) ty (maybeAppliedArgExpr: SynExpr option) =
+    capturingLogger.LogDebug(">>> Entering ResolveLongIdentInTypePrim(ncenv={Ncenv})", ncenv)
     let g = ncenv.g
     let m = unionRanges m id.idRange
     let nm = id.idText // used to filter the searches of the tables
     let optFilter = Some nm // used to filter the searches of the tables
     let isLookUpExpr = (match lookupKind with LookupKind.Expr _ -> true | _ -> false)
+    capturingLogger.LogDebug("<<< Exiting ResolveLongIdentInTypePrim(ncenv={Ncenv})", ncenv)
+    capturingLogger.LogDebug("ResolveLongIdentInTypePrim(ncenv={Ncenv}): isLookUpExpr → {IsLookUpExpr}", ncenv, isLookUpExpr)
     let isInstanceFilter = (match lookupKind with LookupKind.Expr isInstanceFilter -> isInstanceFilter | _ -> LookupIsInstance.Ambivalent)
 
+    capturingLogger.LogDebug("ResolveLongIdentInTypePrim(ncenv={Ncenv}): isInstanceFilter → {IsInstanceFilter}", ncenv, isInstanceFilter)
     let contentsSearchAccessible =
+        capturingLogger.LogDebug(">>> Entering contentsSearchAccessible()")
 
         let unionCaseSearch =
+            capturingLogger.LogDebug(">>> Entering unionCaseSearch()")
             match lookupKind with
+              capturingLogger.LogDebug("<<< Exiting unionCaseSearch()")
             | LookupKind.Expr _ | LookupKind.Pattern -> TryFindUnionCaseOfType g ty nm
             | _ -> ValueNone
 
@@ -2876,7 +3179,9 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
         | ValueNone ->
 
             let anonRecdSearch =
+                capturingLogger.LogDebug(">>> Entering anonRecdSearch()")
                 match lookupKind with
+                  capturingLogger.LogDebug("<<< Exiting anonRecdSearch()")
                 | LookupKind.Expr _ -> TryFindAnonRecdFieldOfType g ty nm
                 | _ -> None
 
@@ -2911,6 +3216,7 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
                             // RFC-1137 prefer extension method when ...
         
                             let ignoreProperty (p: PropInfo) =
+                                capturingLogger.LogDebug(">>> Entering ignoreProperty(p={P})", p)
                                 // do not hide properties if:
                                 // * is indexed property e.g.:
                                 // ```fsharp
@@ -2925,6 +3231,7 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
                                 //    get () = fun a -> printfn $"{a}"
                                 // ```
                                 // which is called like this: obj.Prop 123
+                                capturingLogger.LogDebug("<<< Exiting ignoreProperty(p={P})", p)
                                 if p.IsIndexer then
                                     true
                                 else
@@ -2985,9 +3292,12 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
     | _ ->
 
     let nestedSearchAccessible =
+        capturingLogger.LogDebug(">>> Entering nestedSearchAccessible()")
         match rest with
+          capturingLogger.LogDebug("<<< Exiting nestedSearchAccessible()")
         | [] ->
             let nestedTypes = CheckNestedTypesOfType ncenv resInfo ad nm typeNameResInfo m ty
+            capturingLogger.LogDebug("nestedSearchAccessible(): nestedTypes → {NestedTypes}", nestedTypes)
             if isNil nestedTypes then
                 NoResultsOrUsefulErrors
             else
@@ -3007,6 +3317,7 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
     | Exception _ -> nestedSearchAccessible
     | _ ->
         let suggestMembers (addToBuffer: string -> unit) =
+            capturingLogger.LogDebug(">>> Entering suggestMembers(addToBuffer={AddToBuffer})", addToBuffer)
             for p in ExtensionPropInfosOfTypeInScope ResultCollectionSettings.AllResults ncenv.InfoReader nenv None LookupIsInstance.Ambivalent ad m ty do
                 addToBuffer p.PropertyName
 
@@ -3021,6 +3332,7 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
                     addToBuffer m.DisplayName
 
             for l in GetRecordLabelsForType g nenv ty do
+                capturingLogger.LogDebug("<<< Exiting suggestMembers(addToBuffer={AddToBuffer})", addToBuffer)
                 addToBuffer l
 
             match lookupKind with
@@ -3033,32 +3345,45 @@ let rec ResolveLongIdentInTypePrim (ncenv: NameResolver) nenv lookupKind (resInf
             | _ -> ()
 
         let errorTextF s =
+            capturingLogger.LogDebug(">>> Entering errorTextF(s={S})", s)
             match tryTcrefOfAppTy g ty with
+              capturingLogger.LogDebug("<<< Exiting errorTextF(s={S})", s)
             | ValueSome tcref when tcref.IsRecordTycon ->
                 let alternative = nenv.eFieldLabels |> Map.tryFind nm
                 match alternative with
                 | Some fieldLabels ->
                     let fieldsOfResolvedType = tcref.AllFieldsArray  |> Array.map (fun f -> f.LogicalName) |> Set.ofArray
+                    capturingLogger.LogDebug("errorTextF(s={S}): fieldsOfResolvedType → {FieldsOfResolvedType}", s, fieldsOfResolvedType)
                     let fieldsOfAlternatives =
+                        capturingLogger.LogDebug(">>> Entering fieldsOfAlternatives()")
                         fieldLabels
-                        |> Seq.collect (fun l -> l.Tycon.AllFieldsArray |> Array.map (fun f -> f.LogicalName))
+                        |> Seq.collect (fun l ->
+                          capturingLogger.LogDebug("<<< Exiting fieldsOfAlternatives()")
+                          l.Tycon.AllFieldsArray |> Array.map (fun f -> f.LogicalName))
                         |> Set.ofSeq
                     let intersect = Set.intersect fieldsOfAlternatives fieldsOfResolvedType
 
                     if not intersect.IsEmpty then
                         let resolvedTypeName = NicePrint.fqnOfEntityRef g tcref
                         let namesOfAlternatives =
+                            capturingLogger.LogDebug(">>> Entering namesOfAlternatives()")
                             fieldLabels
-                            |> List.map (fun l -> $"    %s{NicePrint.fqnOfEntityRef g l.TyconRef}")
+                            |> List.map (fun l ->
+                              capturingLogger.LogDebug("<<< Exiting namesOfAlternatives()")
+                              $"    %s{NicePrint.fqnOfEntityRef g l.TyconRef}")
                             |> fun names -> $"    %s{resolvedTypeName}" :: names
                         let candidates = System.String.Join("\n", namesOfAlternatives)
                         let overlappingNames =
+                            capturingLogger.LogDebug(">>> Entering overlappingNames()")
                             intersect
                             |> Set.toArray
                             |> Array.sort
-                            |> Array.map (fun s -> $"    %s{s}")
+                            |> Array.map (fun s ->
+                              capturingLogger.LogDebug("<<< Exiting overlappingNames()")
+                              $"    %s{s}")
                             |> fun a -> System.String.Join("\n", a)
                         let message =
+                            capturingLogger.LogDebug(">>> Entering message()")
                             FSComp.SR.tcMultipleRecdTypeChoice(RichText.mkText candidates, richTextOfEntityRefName tcref resolvedTypeName, RichText.mkText overlappingNames)
                         if g.langVersion.SupportsFeature(LanguageFeature.WarningWhenMultipleRecdTypeChoice) then
                             warning(Error(message, m))
@@ -3087,9 +3412,12 @@ and ResolveLongIdentInNestedTypes (ncenv: NameResolver) nenv lookupKind resInfo 
 
 /// Resolve a long identifier using type-qualified name resolution.
 let ResolveLongIdentInType sink (ncenv: NameResolver) nenv lookupKind m ad id findFlag typeNameResInfo ty =
+    capturingLogger.LogDebug(">>> Entering ResolveLongIdentInType(sink={Sink},ncenv={Ncenv})", sink, ncenv)
     let resInfo, item, rest =
         ResolveLongIdentInTypePrim ncenv nenv lookupKind ResolutionInfo.Empty 0 m ad id [] findFlag typeNameResInfo ty None
         |> AtMostOneResult m
+        capturingLogger.LogDebug(">>> Entering resInfo(rest={Rest})", rest)
+        capturingLogger.LogDebug("<<< Exiting resInfo(rest={Rest})", rest)
         |> ForceRaise
 
     ResolutionInfo.SendEntityPathToSink (sink, ncenv, nenv, ItemOccurrence.UseInType, ad, resInfo, ResultTyparChecker(fun () -> CheckAllTyparsInferrable ncenv.amap m item))
@@ -3107,8 +3435,11 @@ let private ResolveLongIdentInTyconRef (ncenv: NameResolver) nenv lookupKind (re
     ResolveLongIdentInTypePrim ncenv nenv lookupKind resInfo depth m ad id rest IgnoreOverrides typeNameResInfo ty maybeAppliedArgExpr
 
 let private ResolveLongIdentInTyconRefs atMostOne (ncenv: NameResolver) nenv lookupKind depth m ad id rest typeNameResInfo idRange tcrefs maybeAppliedArgExpr =
+    capturingLogger.LogDebug(">>> Entering ResolveLongIdentInTyconRefs(atMostOne={AtMostOne},ncenv={Ncenv})", atMostOne, ncenv)
     tcrefs |> CollectResults2 atMostOne (fun (resInfo: ResolutionInfo, tcref) ->
         let resInfo = resInfo.AddEntity(idRange, tcref)
+        capturingLogger.LogDebug("ResolveLongIdentInTyconRefs(atMostOne={AtMostOne},ncenv={Ncenv}): resInfo → {ResInfo}", atMostOne, ncenv, resInfo)
+        capturingLogger.LogDebug("<<< Exiting ResolveLongIdentInTyconRefs(atMostOne={AtMostOne},ncenv={Ncenv})", atMostOne, ncenv)
         ResolveLongIdentInTyconRef ncenv nenv lookupKind resInfo depth m ad id rest typeNameResInfo tcref maybeAppliedArgExpr |> AtMostOneResult m)
 
 //-------------------------------------------------------------------------
@@ -3121,6 +3452,7 @@ let (|AccessibleEntityRef|_|) amap m ad (modref: ModuleOrNamespaceRef) mspec =
     if IsEntityAccessible amap m ad eref then ValueSome eref else ValueNone
 
 let rec ResolveExprLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv (typeNameResInfo: TypeNameResolutionInfo) ad resInfo depth m modref (mty: ModuleOrNamespaceType) (id: Ident) (rest: Ident list) =
+    capturingLogger.LogDebug(">>> Entering ResolveExprLongIdentInModuleOrNamespace(ncenv={Ncenv})", ncenv)
     // resInfo records the modules or namespaces actually relevant to a resolution
     let m = unionRanges m id.idRange
     let lookupKind = LookupKind.Expr LookupIsInstance.No
@@ -3128,15 +3460,19 @@ let rec ResolveExprLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv (type
     | true, vspec when IsValAccessible ad (mkNestedValRef modref vspec) ->
         success(resInfo, Item.Value (mkNestedValRef modref vspec), rest)
     | _->
+      capturingLogger.LogDebug("<<< Exiting ResolveExprLongIdentInModuleOrNamespace(ncenv={Ncenv})", ncenv)
     match mty.ExceptionDefinitionsByDemangledName.TryGetValue id.idText with
     | true, excon when IsTyconReprAccessible ncenv.amap m ad (modref.NestedTyconRef excon) ->
         success (resInfo, Item.ExnCase (modref.NestedTyconRef excon), rest)
     | _ ->
         // Something in a discriminated union without RequireQualifiedAccess attribute?
         let unionSearch, hasRequireQualifiedAccessAttribute =
+            capturingLogger.LogDebug(">>> Entering unionSearch(hasRequireQualifiedAccessAttribute={HasRequireQualifiedAccessAttribute})", hasRequireQualifiedAccessAttribute)
             match TryFindTypeWithUnionCase modref id with
+              capturingLogger.LogDebug("<<< Exiting unionSearch(hasRequireQualifiedAccessAttribute={HasRequireQualifiedAccessAttribute})", hasRequireQualifiedAccessAttribute)
             | Some tycon when IsTyconReprAccessible ncenv.amap m ad (modref.NestedTyconRef tycon) ->
                 let ucref = mkUnionCaseRef (modref.NestedTyconRef tycon) id.idText
+                capturingLogger.LogDebug("unionSearch(hasRequireQualifiedAccessAttribute={HasRequireQualifiedAccessAttribute}): ucref → {Ucref}", hasRequireQualifiedAccessAttribute, ucref)
                 let ucinfo = FreshenUnionCaseRef ncenv m ucref
                 let hasRequireQualifiedAccessAttribute = EntityHasWellKnownAttribute ncenv.g WellKnownEntityAttributes.RequireQualifiedAccessAttribute tycon
                 success [resInfo, Item.UnionCase(ucinfo, hasRequireQualifiedAccessAttribute), rest], hasRequireQualifiedAccessAttribute
@@ -3173,27 +3509,35 @@ let rec ResolveExprLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv (type
                 | ResolveTypeNamesToCtors ->
                     tcrefs
                     |> List.map (fun (resInfo, tcref) -> resInfo, FreshenTycon ncenv m tcref)
-                    |> CollectAtMostOneResult (fun (resInfo, ty) -> ResolveObjectConstructorPrim ncenv nenv.eDisplayEnv resInfo id.idRange ad ty)
+                    |> CollectAtMostOneResult (fun (resInfo, ty) ->
+                      capturingLogger.LogDebug("<<< Exiting tyconSearch()")
+                      ResolveObjectConstructorPrim ncenv nenv.eDisplayEnv resInfo id.idRange ad ty)
                     |> MapResults (fun (resInfo, item) -> (resInfo, item, []))
 
 
         // Something in a sub-namespace or sub-module
         let moduleSearch() =
+            capturingLogger.LogDebug(">>> Entering moduleSearch()")
             match rest with
+              capturingLogger.LogDebug("<<< Exiting moduleSearch()")
             | id2 :: rest2 ->
                 match mty.ModulesAndNamespacesByDemangledName.TryGetValue id.idText with
                 | true, AccessibleEntityRef ncenv.amap m ad modref submodref ->
                     let resInfo = resInfo.AddEntity(id.idRange, submodref)
+                    capturingLogger.LogDebug("moduleSearch(): resInfo → {ResInfo}", resInfo)
 
                     OneResult (ResolveExprLongIdentInModuleOrNamespace ncenv nenv typeNameResInfo ad resInfo (depth+1) m submodref submodref.ModuleOrNamespaceType id2 rest2)
                 | _ ->
                     NoResultsOrUsefulErrors
             | _ ->
+                capturingLogger.LogDebug(">>> Entering moduleSearch(ad={Ad})", ad)
+                capturingLogger.LogDebug("<<< Exiting moduleSearch(ad={Ad})", ad)
                 NoResultsOrUsefulErrors
 
         match tyconSearch +++ moduleSearch +++ (fun _ -> unionSearch) with
         | Result [] ->
             let suggestPossibleTypesAndNames (addToBuffer: string -> unit) =
+                capturingLogger.LogDebug(">>> Entering suggestPossibleTypesAndNames(addToBuffer={AddToBuffer})", addToBuffer)
                 for e in modref.ModuleOrNamespaceType.AllEntities do
                     if IsEntityAccessible ncenv.amap m ad (modref.NestedTyconRef e) then
                         addToBuffer e.DisplayName
@@ -3210,6 +3554,7 @@ let rec ResolveExprLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv (type
 
                 for e in modref.ModuleOrNamespaceType.AllValsByLogicalName do
                     if IsValAccessible ad (mkNestedValRef modref e.Value) then
+                        capturingLogger.LogDebug("<<< Exiting suggestPossibleTypesAndNames(addToBuffer={AddToBuffer})", addToBuffer)
                         addToBuffer e.Value.DisplayName
 
                 for e in modref.ModuleOrNamespaceType.ExceptionDefinitionsByDemangledName do
@@ -3222,15 +3567,20 @@ let rec ResolveExprLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv (type
 /// An identifier has resolved to a type name in an expression (corresponding to one or more TyconRefs).
 /// Return either a set of constructors (later refined by overload resolution), or a set of TyconRefs.
 let ChooseTyconRefInExpr (ncenv: NameResolver, m, ad, nenv, id: Ident, typeNameResInfo: TypeNameResolutionInfo, tcrefs) =
+    capturingLogger.LogDebug(">>> Entering ChooseTyconRefInExpr(ncenv={Ncenv},m={M},ad={Ad},nenv={Nenv},id={Id},typeNameResInfo={TypeNameResInfo},tcrefs={Tcrefs})", ncenv, m, ad, nenv, id, typeNameResInfo, tcrefs)
+    capturingLogger.LogDebug("ChooseTyconRefInExpr(ncenv={Ncenv},m={M},ad={Ad},nenv={Nenv},id={Id},typeNameResInfo={TypeNameResInfo},tcrefs={Tcrefs}): tcrefs → {Tcrefs1}", ncenv, m, ad, nenv, id, typeNameResInfo, tcrefs, tcrefs)
     let tcrefs = CheckForTypeLegitimacyAndMultipleGenericTypeAmbiguities (tcrefs, typeNameResInfo, PermitDirectReferenceToGeneratedType.No, m)
+    capturingLogger.LogDebug("<<< Exiting ChooseTyconRefInExpr(ncenv={Ncenv},m={M},ad={Ad},nenv={Nenv},id={Id},typeNameResInfo={TypeNameResInfo},tcrefs={Tcrefs})", ncenv, m, ad, nenv, id, typeNameResInfo, tcrefs)
 
     let tys = 
+        capturingLogger.LogDebug(">>> Entering tys()")
         tcrefs 
         |> List.map (fun (resInfo, tcref) -> 
             match resInfo.EnclosingTypeInst with
             | [] ->
                 (resInfo, FreshenTycon ncenv m tcref)
             | tinstEnclosing ->
+                capturingLogger.LogDebug("<<< Exiting tys()")
                 (resInfo, FreshenTyconWithEnclosingTypeInst ncenv m tinstEnclosing tcref))
 
     match typeNameResInfo.ResolutionFlag with
@@ -3244,8 +3594,10 @@ let ChooseTyconRefInExpr (ncenv: NameResolver, m, ad, nenv, id: Ident, typeNameR
 /// Resolves the given tycons.
 /// For each tycon, return resolution info that could contain enclosing type instantiations.
 let ResolveUnqualifiedTyconRefs nenv tcrefs =
+    capturingLogger.LogDebug(">>> Entering ResolveUnqualifiedTyconRefs(nenv={Nenv},tcrefs={Tcrefs})", nenv, tcrefs)
     let resInfo = ResolutionInfo.Empty
 
+    capturingLogger.LogDebug("<<< Exiting ResolveUnqualifiedTyconRefs(nenv={Nenv},tcrefs={Tcrefs})", nenv, tcrefs)
     tcrefs 
     |> List.map (fun tcref -> 
         match nenv.eUnqualifiedEnclosingTypeInsts.TryFind tcref with
@@ -3258,11 +3610,15 @@ let ResolveUnqualifiedTyconRefs nenv tcrefs =
 /// Not all of the sequence will necessarily be swallowed, i.e. we return some identifiers
 /// that may represent further actions, e.g. further lookups.
 let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified m ad nenv (typeNameResInfo: TypeNameResolutionInfo) (id: Ident) (rest: Ident list) isOpenDecl maybeAppliedArgExpr =
+    capturingLogger.LogDebug(">>> Entering ResolveExprLongIdentPrim(sink={Sink},ncenv={Ncenv},first={First},fullyQualified={FullyQualified},m={M},ad={Ad},nenv={Nenv},typeNameResInfo={TypeNameResInfo},id={Id},rest={Rest})", sink, ncenv, first, fullyQualified, m, ad, nenv, typeNameResInfo, id, rest)
 
+    capturingLogger.LogDebug("<<< Exiting ResolveExprLongIdentPrim(sink={Sink},ncenv={Ncenv},first={First},fullyQualified={FullyQualified},m={M},ad={Ad},nenv={Nenv},typeNameResInfo={TypeNameResInfo},id={Id},rest={Rest})", sink, ncenv, first, fullyQualified, m, ad, nenv, typeNameResInfo, id, rest)
     let lookupKind = LookupKind.Expr LookupIsInstance.No
 
     let canSuggestThisItem (item:Item) =
+        capturingLogger.LogDebug(">>> Entering canSuggestThisItem(item={Item})", item)
         // All items can be suggested except nameof when it comes from FSharp.Core.dll and the nameof feature is not enabled
+        capturingLogger.LogDebug("<<< Exiting canSuggestThisItem(item={Item})", item)
         match item with
         | Item.Value v ->
             let isNameOfOperator = valRefEq ncenv.g ncenv.g.nameof_vref v
@@ -3318,21 +3674,28 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                             Some (emptyEnclosingTypeInst, fresh, rest)
                     | _ -> Some (emptyEnclosingTypeInst, fresh, rest)
                 | _ ->
+                    capturingLogger.LogDebug(">>> Entering envSearch()")
+                    capturingLogger.LogDebug("<<< Exiting envSearch()")
                     None
 
             match envSearch with
             | Some res -> success res
             | None ->
                 let innerSearch =
+                    capturingLogger.LogDebug(">>> Entering innerSearch()")
                     // Check if it's a type name, e.g. a constructor call or a type instantiation
                     let ctorSearch =
                         let tcrefs = 
                             LookupTypeNameInEnvMaybeHaveArity fullyQualified id.idText typeNameResInfo nenv
+                            capturingLogger.LogDebug(">>> Entering ctorSearch()")
+                            capturingLogger.LogDebug("<<< Exiting ctorSearch()")
                             |> ResolveUnqualifiedTyconRefs nenv
                         ChooseTyconRefInExpr (ncenv, m, ad, nenv, id, typeNameResInfo, tcrefs)
 
                     let implicitOpSearch() =
+                        capturingLogger.LogDebug(">>> Entering implicitOpSearch()")
                         if IsLogicalOpName id.idText then
+                            capturingLogger.LogDebug("<<< Exiting implicitOpSearch()")
                             success [(ResolutionInfo.Empty, Item.ImplicitOp(id, ref None))]
                         else
                             NoResultsOrUsefulErrors
@@ -3365,6 +3728,7 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                     | _ ->
 
                     let suggestNamesAndTypes (addToBuffer: string -> unit) =
+                        capturingLogger.LogDebug(">>> Entering suggestNamesAndTypes(addToBuffer={AddToBuffer})", addToBuffer)
                         for e in nenv.eUnqualifiedItems do
                             if canSuggestThisItem e.Value then
                                 addToBuffer e.Value.DisplayName
@@ -3379,10 +3743,13 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                                     addToBuffer modref.DisplayName
 
                         // check if the user forgot to use qualified access
+                        capturingLogger.LogDebug("<<< Exiting suggestNamesAndTypes(addToBuffer={AddToBuffer})", addToBuffer)
                         for e in nenv.eTyconsByDemangledNameAndArity do                                    
                             let hasRequireQualifiedAccessAttribute = EntityHasWellKnownAttribute ncenv.g WellKnownEntityAttributes.RequireQualifiedAccessAttribute e.Value.Deref
                             if hasRequireQualifiedAccessAttribute then
                                 if e.Value.IsUnionTycon && e.Value.UnionCasesArray |> Array.exists (fun c -> c.LogicalName = id.idText) then
+                                    capturingLogger.LogDebug(">>> Entering res()")
+                                    capturingLogger.LogDebug("<<< Exiting res()")
                                     addToBuffer (e.Value.DisplayName + "." + id.idText)
 
                     raze (UndefinedName(0, FSComp.SR.undefinedNameValueOfConstructor, id, suggestNamesAndTypes))
@@ -3401,7 +3768,9 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
             // module has defined a constructor "String" (common enough) then "String.foo" doesn't give an error saying 'constructors have no members'
             // Instead we go lookup the String module or type.
             let ValIsInEnv nm =
+                capturingLogger.LogDebug(">>> Entering ValIsInEnv(nm={Nm})", nm)
                 match fullyQualified with
+                  capturingLogger.LogDebug("<<< Exiting ValIsInEnv(nm={Nm})", nm)
                 | FullyQualified -> false
                 | _ ->
                     match nenv.eUnqualifiedItems.TryGetValue nm with
@@ -3414,7 +3783,9 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
               // Otherwise modules are searched first. REVIEW: modules and types should be searched together.
               // For each module referenced by 'id', search the module as if it were an F# module and/or a .NET namespace.
               let moduleSearch ad () =
+                 capturingLogger.LogDebug(">>> Entering moduleSearch(ad={Ad})", ad)
                  ResolveLongIdentAsModuleOrNamespaceThen sink ResultCollectionSettings.AtMostOneResult ncenv.amap m fullyQualified nenv ad id rest isOpenDecl ShouldNotifySink.No
+                 capturingLogger.LogDebug("<<< Exiting moduleSearch(ad={Ad})", ad)
                      (ResolveExprLongIdentInModuleOrNamespace ncenv nenv typeNameResInfo ad)
 
               // REVIEW: somewhat surprisingly, this shows up on performance traces, with tcrefs non-nil.
@@ -3447,12 +3818,15 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                 moduleSearch ad () +++ tyconSearch ad +++ envSearch
 
               let res =
+                  capturingLogger.LogDebug(">>> Entering res()")
                   match AtMostOneResult m search with
                   | Result _ as res -> res
                   | _ ->
                       let innerSearch = search +++ (moduleSearch AccessibleFromSomeFSharpCode) +++ (tyconSearch AccessibleFromSomeFSharpCode)
+                      capturingLogger.LogDebug("res(): innerSearch → {InnerSearch}", innerSearch)
 
                       let suggestEverythingInScope (addToBuffer: string -> unit) =
+                        capturingLogger.LogDebug(">>> Entering suggestEverythingInScope(addToBuffer={AddToBuffer})", addToBuffer)
                         for KeyValue(_,modrefs) in nenv.ModulesAndNamespaces fullyQualified do
                             for modref in modrefs do
                                 if IsEntityAccessible ncenv.amap m ad modref then
@@ -3460,6 +3834,7 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
 
                         for KeyValue(_,tcref) in nenv.TyconsByDemangledNameAndArity fullyQualified do
                             if IsEntityAccessible ncenv.amap m ad tcref then
+                                capturingLogger.LogDebug("<<< Exiting suggestEverythingInScope(addToBuffer={AddToBuffer})", addToBuffer)
                                 addToBuffer tcref.DisplayName
 
                         for KeyValue(_,item) in nenv.eUnqualifiedItems do
@@ -3469,7 +3844,9 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                       match innerSearch with
                       | Exception (UndefinedName(0, _, id1, suggestionsF)) when equals id.idRange id1.idRange ->
                           let mergeSuggestions addToBuffer = 
+                              capturingLogger.LogDebug(">>> Entering mergeSuggestions(addToBuffer={AddToBuffer})", addToBuffer)
                               suggestionsF addToBuffer 
+                              capturingLogger.LogDebug("<<< Exiting mergeSuggestions(addToBuffer={AddToBuffer})", addToBuffer)
                               suggestEverythingInScope addToBuffer
                           raze (UndefinedName(0, FSComp.SR.undefinedNameValueNamespaceTypeOrModule, id, mergeSuggestions))
                       | Exception err -> raze err
@@ -3484,7 +3861,9 @@ let rec ResolveExprLongIdentPrim sink (ncenv: NameResolver) first fullyQualified
                   success (resInfo.EnclosingTypeInst, item, rest)
 
 let ResolveExprLongIdent sink (ncenv: NameResolver) m ad nenv typeNameResInfo lid maybeAppliedArgExpr =
+    capturingLogger.LogDebug(">>> Entering ResolveExprLongIdent(sink={Sink},ncenv={Ncenv})", sink, ncenv)
     match lid with
+      capturingLogger.LogDebug("<<< Exiting ResolveExprLongIdent(sink={Sink},ncenv={Ncenv})", sink, ncenv)
     | [] -> raze (Error(FSComp.SR.nrInvalidExpression(RichText.mkText (textOfLid lid)), m))
     | id :: rest -> ResolveExprLongIdentPrim sink ncenv true OpenQualified m ad nenv typeNameResInfo id rest false maybeAppliedArgExpr
 
@@ -3493,6 +3872,7 @@ let ResolveExprLongIdent sink (ncenv: NameResolver) m ad nenv typeNameResInfo li
 //-------------------------------------------------------------------------
 
 let rec ResolvePatternLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv numTyArgsOpt ad resInfo depth m modref (mty: ModuleOrNamespaceType) (id: Ident) (rest: Ident list) =
+    capturingLogger.LogDebug(">>> Entering ResolvePatternLongIdentInModuleOrNamespace(ncenv={Ncenv})", ncenv)
     let m = unionRanges m id.idRange
     match TryFindTypeWithUnionCase modref id with
     | Some tycon when IsTyconReprAccessible ncenv.amap m ad (modref.NestedTyconRef tycon) ->
@@ -3517,6 +3897,7 @@ let rec ResolvePatternLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv nu
     | _ ->
     let tcrefs = lazy (
         LookupTypeNameInEntityMaybeHaveArity (ncenv.amap, id.idRange, ad, id.idText, TypeNameResolutionStaticArgsInfo.Indefinite, modref)
+    capturingLogger.LogDebug("<<< Exiting ResolvePatternLongIdentInModuleOrNamespace(ncenv={Ncenv})", ncenv)
         |> List.map (fun tcref -> (resInfo, tcref)))
 
     // Something in a type? e.g. a literal field
@@ -3530,7 +3911,9 @@ let rec ResolvePatternLongIdentInModuleOrNamespace (ncenv: NameResolver) nenv nu
 
     // Constructor of a type?
     let ctorSearch() =
+        capturingLogger.LogDebug(">>> Entering ctorSearch()")
         if isNil rest then
+            capturingLogger.LogDebug("<<< Exiting ctorSearch()")
             tcrefs.Force()
             |> List.map (fun (resInfo, tcref) -> (resInfo, FreshenTycon ncenv m tcref))
             |> CollectAtMostOneResult (fun (resInfo, ty) -> ResolveObjectConstructorPrim ncenv nenv.eDisplayEnv resInfo id.idRange ad ty)
@@ -3575,7 +3958,9 @@ type WarnOnUpperFlag =
 
 // Long ID in a pattern
 let rec ResolvePatternLongIdentPrim sink (ncenv: NameResolver) fullyQualified warnOnUpper newDef m ad nenv numTyArgsOpt (id: Ident) (rest: Ident list) extraDotAtTheEnd =
+    capturingLogger.LogDebug(">>> Entering ResolvePatternLongIdentPrim(sink={Sink},ncenv={Ncenv},fullyQualified={FullyQualified},warnOnUpper={WarnOnUpper},newDef={NewDef},m={M},ad={Ad},nenv={Nenv},numTyArgsOpt={NumTyArgsOpt},id={Id},rest={Rest})", sink, ncenv, fullyQualified, warnOnUpper, newDef, m, ad, nenv, numTyArgsOpt, id, rest)
     if id.idText = MangledGlobalName then
+        capturingLogger.LogDebug("<<< Exiting ResolvePatternLongIdentPrim(sink={Sink},ncenv={Ncenv},fullyQualified={FullyQualified},warnOnUpper={WarnOnUpper},newDef={NewDef},m={M},ad={Ad},nenv={Nenv},numTyArgsOpt={NumTyArgsOpt},id={Id},rest={Rest})", sink, ncenv, fullyQualified, warnOnUpper, newDef, m, ad, nenv, numTyArgsOpt, id, rest)
         match rest with
         | [] ->
             error (Error(FSComp.SR.nrGlobalUsedOnlyAsFirstName(), id.idRange))
@@ -3592,7 +3977,9 @@ let rec ResolvePatternLongIdentPrim sink (ncenv: NameResolver) fullyQualified wa
             | _ ->
                 // Single identifiers in patterns - variable bindings
                 let supportsDontWarnOnUppercaseIdentifiers = ncenv.g.langVersion.SupportsFeature(LanguageFeature.DontWarnOnUppercaseIdentifiersInBindingPatterns)
+                capturingLogger.LogDebug("ResolvePatternLongIdentPrim(sink={Sink},ncenv={Ncenv},fullyQualified={FullyQualified},warnOnUpper={WarnOnUpper},newDef={NewDef},m={M},ad={Ad},nenv={Nenv},numTyArgsOpt={NumTyArgsOpt},id={Id},rest={Rest}): supportsDontWarnOnUppercaseIdentifiers → {SupportsDontWarnOnUppercaseIdentifiers}", sink, ncenv, fullyQualified, warnOnUpper, newDef, m, ad, nenv, numTyArgsOpt, id, rest, supportsDontWarnOnUppercaseIdentifiers)
                 let isUpperCaseIdentifier = (not newDef && System.Char.ToLowerInvariant id.idText[0] <> id.idText[0])
+                capturingLogger.LogDebug("ResolvePatternLongIdentPrim(sink={Sink},ncenv={Ncenv},fullyQualified={FullyQualified},warnOnUpper={WarnOnUpper},newDef={NewDef},m={M},ad={Ad},nenv={Nenv},numTyArgsOpt={NumTyArgsOpt},id={Id},rest={Rest}): isUpperCaseIdentifier → {IsUpperCaseIdentifier}", sink, ncenv, fullyQualified, warnOnUpper, newDef, m, ad, nenv, numTyArgsOpt, id, rest, isUpperCaseIdentifier)
                 if (supportsDontWarnOnUppercaseIdentifiers && isUpperCaseIdentifier)
                 then
                     match warnOnUpper with
@@ -3613,6 +4000,7 @@ let rec ResolvePatternLongIdentPrim sink (ncenv: NameResolver) fullyQualified wa
                     match LookupTypeNameInEnvNoArity fullyQualified id.idText nenv with
                     | tcref :: _ when tcref.IsUnionTycon || tcref.IsEnumTycon ->
                         let res = ResolutionInfo.Empty.AddEntity (id.idRange, tcref)
+                        capturingLogger.LogDebug("ResolvePatternLongIdentPrim(sink={Sink},ncenv={Ncenv},fullyQualified={FullyQualified},warnOnUpper={WarnOnUpper},newDef={NewDef},m={M},ad={Ad},nenv={Nenv},numTyArgsOpt={NumTyArgsOpt},id={Id},rest={Rest}): res → {Res}", sink, ncenv, fullyQualified, warnOnUpper, newDef, m, ad, nenv, numTyArgsOpt, id, rest, res)
                         ResolutionInfo.SendEntityPathToSink (sink, ncenv, nenv, ItemOccurrence.Pattern, ad, res, ResultTyparChecker(fun () -> true))
                         Item.Types (id.idText, [ mkWoNullAppTy tcref [] ])
                     | _ ->
@@ -3643,10 +4031,12 @@ let rec ResolvePatternLongIdentPrim sink (ncenv: NameResolver) fullyQualified wa
                     NoResultsOrUsefulErrors
 
             let resInfo, res, rest =
+                capturingLogger.LogDebug(">>> Entering resInfo(rest={Rest})", rest)
                 match AtMostOneResult m (tyconSearch ad +++ (moduleSearch ad)) with
                 | Result _ as res -> ForceRaise res
                 | _ ->
 
+                  capturingLogger.LogDebug("<<< Exiting resInfo(rest={Rest})", rest)
                 tyconSearch AccessibleFromSomeFSharpCode +++ (moduleSearch AccessibleFromSomeFSharpCode)
                 |> AtMostOneResult m
                 |> ForceRaise
@@ -3675,7 +4065,9 @@ let ResolvePatternLongIdent sink (ncenv: NameResolver) warnOnUpper newDef m ad n
 // X.ListEnumerator // does not resolve
 //
 let ResolveNestedTypeThroughAbbreviation (ncenv: NameResolver) (tcref: TyconRef) =
+    capturingLogger.LogDebug(">>> Entering ResolveNestedTypeThroughAbbreviation(ncenv={Ncenv})", ncenv)
     if tcref.IsTypeAbbrev && tcref.Typars.IsEmpty then 
+        capturingLogger.LogDebug("<<< Exiting ResolveNestedTypeThroughAbbreviation(ncenv={Ncenv})", ncenv)
         match tryAppTy ncenv.g tcref.TypeAbbrev.Value with
         | ValueSome (abbrevTcref, []) -> abbrevTcref
         | _ -> tcref
@@ -3684,7 +4076,9 @@ let ResolveNestedTypeThroughAbbreviation (ncenv: NameResolver) (tcref: TyconRef)
 
 /// Resolve a long identifier representing a type name
 let rec ResolveTypeLongIdentInTyconRefPrim (ncenv: NameResolver) (typeNameResInfo: TypeNameResolutionInfo) ad resInfo genOk depth m (tcref: TyconRef) (id: Ident) (rest: Ident list) =
+    capturingLogger.LogDebug(">>> Entering ResolveTypeLongIdentInTyconRefPrim(ncenv={Ncenv})", ncenv)
     let tcref = ResolveNestedTypeThroughAbbreviation ncenv tcref
+    capturingLogger.LogDebug("<<< Exiting ResolveTypeLongIdentInTyconRefPrim(ncenv={Ncenv})", ncenv)
     match rest with
     | [] ->
 #if !NO_TYPEPROVIDERS
@@ -3700,6 +4094,7 @@ let rec ResolveTypeLongIdentInTyconRefPrim (ncenv: NameResolver) (typeNameResInf
         | [] ->
             let suggestTypes (addToBuffer: string -> unit) =
                 for e in tcref.ModuleOrNamespaceType.TypesByDemangledNameAndArity do
+                    capturingLogger.LogDebug("<<< Exiting suggestTypes(addToBuffer={AddToBuffer})", addToBuffer)
                     addToBuffer e.Value.DisplayName
 
             raze (UndefinedName(depth, FSComp.SR.undefinedNameType, id, suggestTypes))
@@ -3720,6 +4115,8 @@ let rec ResolveTypeLongIdentInTyconRefPrim (ncenv: NameResolver) (typeNameResInf
             | [] ->
                 let suggestTypes (addToBuffer: string -> unit) =
                     for e in tcref.ModuleOrNamespaceType.TypesByDemangledNameAndArity do
+                        capturingLogger.LogDebug(">>> Entering suggestTypes(addToBuffer={AddToBuffer})", addToBuffer)
+                        capturingLogger.LogDebug("<<< Exiting suggestTypes(addToBuffer={AddToBuffer})", addToBuffer)
                         addToBuffer e.Value.DisplayName
 
                 raze (UndefinedName(depth, FSComp.SR.undefinedNameType, id, suggestTypes))
@@ -3729,10 +4126,14 @@ let rec ResolveTypeLongIdentInTyconRefPrim (ncenv: NameResolver) (typeNameResInf
 /// Resolve a long identifier representing a type name and report the result
 let ResolveTypeLongIdentInTyconRef sink (ncenv: NameResolver) nenv typeNameResInfo ad m tcref (lid: Ident list) =
     let resInfo, tcref =
+        capturingLogger.LogDebug(">>> Entering resInfo(tcref={Tcref})", tcref)
         match lid with
+          capturingLogger.LogDebug("<<< Exiting resInfo(tcref={Tcref})", tcref)
         | [] ->
             error(Error(FSComp.SR.nrUnexpectedEmptyLongId(), m))
         | id :: rest ->
+            capturingLogger.LogDebug(">>> Entering resInfo()")
+            capturingLogger.LogDebug("<<< Exiting resInfo()")
             ForceRaise (ResolveTypeLongIdentInTyconRefPrim ncenv typeNameResInfo ad ResolutionInfo.Empty PermitDirectReferenceToGeneratedType.No 0 m tcref id rest)
     ResolutionInfo.SendEntityPathToSink(sink, ncenv, nenv, ItemOccurrence.Use, ad, resInfo, ResultTyparChecker(fun () -> true))
 
@@ -3744,9 +4145,12 @@ let ResolveTypeLongIdentInTyconRef sink (ncenv: NameResolver) nenv typeNameResIn
 
 /// Create an UndefinedName error with details
 let SuggestTypeLongIdentInModuleOrNamespace depth (modref: ModuleOrNamespaceRef) amap ad m (id: Ident) =
+    capturingLogger.LogDebug(">>> Entering SuggestTypeLongIdentInModuleOrNamespace(depth={Depth},modref={Modref},amap={Amap},ad={Ad},m={M},id={Id})", depth, modref, amap, ad, m, id)
     let suggestPossibleTypes (addToBuffer: string -> unit) =
         for e in modref.ModuleOrNamespaceType.AllEntities do
             if IsEntityAccessible amap m ad (modref.NestedTyconRef e) then
+                capturingLogger.LogDebug(">>> Entering suggestPossibleTypes(addToBuffer={AddToBuffer})", addToBuffer)
+                capturingLogger.LogDebug("<<< Exiting suggestPossibleTypes(addToBuffer={AddToBuffer})", addToBuffer)
                 addToBuffer e.DisplayName
 
     let errorTextF s = FSComp.SR.undefinedNameTypeIn(s, richTextOfQualifiedModRef modref)
@@ -3754,10 +4158,13 @@ let SuggestTypeLongIdentInModuleOrNamespace depth (modref: ModuleOrNamespaceRef)
 
 /// Resolve a long identifier representing a type in a module or namespace
 let rec private ResolveTypeLongIdentInModuleOrNamespace sink nenv (ncenv: NameResolver) (typeNameResInfo: TypeNameResolutionInfo) ad genOk (resInfo: ResolutionInfo) depth m modref _mty (id: Ident) (rest: Ident list) =
+    capturingLogger.LogDebug(">>> Entering ResolveTypeLongIdentInModuleOrNamespace(sink={Sink},nenv={Nenv},ncenv={Ncenv},typeNameResInfo={TypeNameResInfo},ad={Ad},genOk={GenOk},resInfo={ResInfo},depth={Depth},m={M},modref={Modref},_mty={_mty},id={Id},rest={Rest})", sink, nenv, ncenv, typeNameResInfo, ad, genOk, resInfo, depth, m, modref, _mty, id, rest)
     match rest with
+      capturingLogger.LogDebug("<<< Exiting ResolveTypeLongIdentInModuleOrNamespace(sink={Sink},nenv={Nenv},ncenv={Ncenv},typeNameResInfo={TypeNameResInfo},ad={Ad},genOk={GenOk},resInfo={ResInfo},depth={Depth},m={M},modref={Modref},_mty={_mty},id={Id},rest={Rest})", sink, nenv, ncenv, typeNameResInfo, ad, genOk, resInfo, depth, m, modref, _mty, id, rest)
     | [] ->
         // On all paths except error reporting we have isSome(staticResInfo), hence get at most one result back
         let tcrefs = LookupTypeNameInEntityMaybeHaveArity (ncenv.amap, id.idRange, ad, id.idText, typeNameResInfo.StaticArgsInfo, modref)
+        capturingLogger.LogDebug("ResolveTypeLongIdentInModuleOrNamespace(sink={Sink},nenv={Nenv},ncenv={Ncenv},typeNameResInfo={TypeNameResInfo},ad={Ad},genOk={GenOk},resInfo={ResInfo},depth={Depth},m={M},modref={Modref},_mty={_mty},id={Id},rest={Rest}): tcrefs → {Tcrefs}", sink, nenv, ncenv, typeNameResInfo, ad, genOk, resInfo, depth, m, modref, _mty, id, rest, tcrefs)
         match tcrefs with
         | _ :: _ -> tcrefs |> CollectResults (fun tcref -> success(resInfo, tcref))
         | [] -> raze (SuggestTypeLongIdentInModuleOrNamespace depth modref ncenv.amap ad m id)
@@ -3772,8 +4179,11 @@ let rec private ResolveTypeLongIdentInModuleOrNamespace sink nenv (ncenv: NameRe
                 ResolveTypeLongIdentInModuleOrNamespace sink nenv ncenv typeNameResInfo ad genOk resInfo (depth+1) m submodref submodref.ModuleOrNamespaceType id2 rest2
             | _ ->
                 let suggestPossibleModules (addToBuffer: string -> unit) =
+                    capturingLogger.LogDebug(">>> Entering suggestPossibleModules(addToBuffer={AddToBuffer})", addToBuffer)
                     for kv in modref.ModuleOrNamespaceType.ModulesAndNamespacesByDemangledName do
+                        capturingLogger.LogDebug("<<< Exiting suggestPossibleModules(addToBuffer={AddToBuffer})", addToBuffer)
                         if IsEntityAccessible ncenv.amap m ad (modref.NestedTyconRef kv.Value) then
+                            capturingLogger.LogDebug("<<< Exiting modulSearch()")
                             addToBuffer kv.Value.DisplayName
 
                 raze (UndefinedName(depth, FSComp.SR.undefinedNameNamespaceOrModule, id, suggestPossibleModules))
@@ -3784,6 +4194,7 @@ let rec private ResolveTypeLongIdentInModuleOrNamespace sink nenv (ncenv: NameRe
             | _ :: _ -> tcrefs |> CollectResults (fun tcref -> ResolveTypeLongIdentInTyconRefPrim ncenv typeNameResInfo ad resInfo genOk (depth+1) m tcref id2 rest2)
             | [] ->
                 let suggestTypes (addToBuffer: string -> unit) =
+                    capturingLogger.LogDebug(">>> Entering suggestTypes(addToBuffer={AddToBuffer})", addToBuffer)
                     for e in modref.ModuleOrNamespaceType.TypesByDemangledNameAndArity do
                         addToBuffer e.Value.DisplayName
 
@@ -3793,7 +4204,9 @@ let rec private ResolveTypeLongIdentInModuleOrNamespace sink nenv (ncenv: NameRe
 
 /// Resolve a long identifier representing a type
 let rec ResolveTypeLongIdentPrim sink (ncenv: NameResolver) occurrence first fullyQualified m nenv ad (id: Ident) (rest: Ident list) (staticResInfo: TypeNameResolutionStaticArgsInfo) genOk =
+    capturingLogger.LogDebug(">>> Entering ResolveTypeLongIdentPrim(sink={Sink},ncenv={Ncenv},occurrence={Occurrence},first={First},fullyQualified={FullyQualified},m={M},nenv={Nenv},ad={Ad},id={Id},rest={Rest},staticResInfo={StaticResInfo})", sink, ncenv, occurrence, first, fullyQualified, m, nenv, ad, id, rest, staticResInfo)
     let typeNameResInfo = TypeNameResolutionInfo.ResolveToTypeRefs staticResInfo
+    capturingLogger.LogDebug("<<< Exiting ResolveTypeLongIdentPrim(sink={Sink},ncenv={Ncenv},occurrence={Occurrence},first={First},fullyQualified={FullyQualified},m={M},nenv={Nenv},ad={Ad},id={Id},rest={Rest},staticResInfo={StaticResInfo})", sink, ncenv, occurrence, first, fullyQualified, m, nenv, ad, id, rest, staticResInfo)
     if first && id.idText = MangledGlobalName then
         match rest with
         | [] ->
@@ -3806,7 +4219,9 @@ let rec ResolveTypeLongIdentPrim sink (ncenv: NameResolver) occurrence first ful
             match LookupTypeNameInEnvHaveArity fullyQualified id.idText staticResInfo.NumStaticArgs nenv with
             | Some res ->
                 let resInfo =
+                    capturingLogger.LogDebug(">>> Entering resInfo()")
                     match fullyQualified with
+                      capturingLogger.LogDebug("<<< Exiting resInfo()")
                     | OpenQualified ->
                         match nenv.eUnqualifiedEnclosingTypeInsts.TryFind res with
                         | Some tinst -> ResolutionInfo.Empty.WithEnclosingTypeInst tinst
@@ -3826,7 +4241,9 @@ let rec ResolveTypeLongIdentPrim sink (ncenv: NameResolver) occurrence first ful
                     success(ResolutionInfo.Empty, tcref)
                 | [] ->
                     let suggestPossibleTypes (addToBuffer: string -> unit) =
+                        capturingLogger.LogDebug(">>> Entering suggestPossibleTypes(addToBuffer={AddToBuffer})", addToBuffer)
                         for kv in nenv.TyconsByDemangledNameAndArity fullyQualified do
+                            capturingLogger.LogDebug("<<< Exiting suggestPossibleTypes(addToBuffer={AddToBuffer})", addToBuffer)
                             if IsEntityAccessible ncenv.amap m ad kv.Value then
                                 addToBuffer kv.Value.DisplayName
                                 match occurrence with
@@ -3852,15 +4269,20 @@ let rec ResolveTypeLongIdentPrim sink (ncenv: NameResolver) occurrence first ful
                             | _ -> resInfo
                         OneResult (ResolveTypeLongIdentInTyconRefPrim ncenv typeNameResInfo ad resInfo genOk 1 m2 tcref id2 rest2)
                     | _ ->
+                        capturingLogger.LogDebug(">>> Entering tyconSearch()")
+                        capturingLogger.LogDebug("<<< Exiting tyconSearch()")
                         NoResultsOrUsefulErrors
 
             let modulSearch =
                 ResolveLongIdentAsModuleOrNamespaceThen sink ResultCollectionSettings.AllResults ncenv.amap m2 fullyQualified nenv ad id rest false ShouldNotifySink.Yes
+                capturingLogger.LogDebug(">>> Entering modulSearch()")
                     (ResolveTypeLongIdentInModuleOrNamespace sink nenv ncenv typeNameResInfo ad genOk)
                 |?> List.concat
 
             let modulSearchFailed() =
+                capturingLogger.LogDebug(">>> Entering modulSearchFailed()")
                 ResolveLongIdentAsModuleOrNamespaceThen sink ResultCollectionSettings.AllResults ncenv.amap m2 fullyQualified nenv AccessibleFromSomeFSharpCode id rest false ShouldNotifySink.Yes
+                capturingLogger.LogDebug("<<< Exiting modulSearchFailed()")
                     (ResolveTypeLongIdentInModuleOrNamespace sink nenv ncenv typeNameResInfo.DropStaticArgsInfo AccessibleFromSomeFSharpCode genOk)
                 |?> List.concat
 
@@ -3886,6 +4308,7 @@ let rec ResolveTypeLongIdentPrim sink (ncenv: NameResolver) occurrence first ful
 
 /// Resolve a long identifier representing a type and report it
 let ResolveTypeLongIdentAux sink (ncenv: NameResolver) occurrence fullyQualified nenv ad (lid: Ident list) staticResInfo genOk =
+    capturingLogger.LogDebug(">>> Entering ResolveTypeLongIdentAux(sink={Sink},ncenv={Ncenv},occurrence={Occurrence},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},lid={Lid})", sink, ncenv, occurrence, fullyQualified, nenv, ad, lid)
     let m = rangeOfLid lid
     let res =
         match lid with
@@ -3910,7 +4333,9 @@ let ResolveTypeLongIdentAux sink (ncenv: NameResolver) occurrence fullyQualified
 
 /// Resolve a long identifier representing a type and report it
 let ResolveTypeLongIdent sink ncenv occurrence fullyQualified nenv ad lid staticResInfo genOk =
+    capturingLogger.LogDebug(">>> Entering ResolveTypeLongIdent(sink={Sink},ncenv={Ncenv},occurrence={Occurrence},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},lid={Lid},staticResInfo={StaticResInfo},genOk={GenOk})", sink, ncenv, occurrence, fullyQualified, nenv, ad, lid, staticResInfo, genOk)
     let res = ResolveTypeLongIdentAux sink ncenv occurrence fullyQualified nenv ad lid staticResInfo genOk
+    capturingLogger.LogDebug("<<< Exiting ResolveTypeLongIdent(sink={Sink},ncenv={Ncenv},occurrence={Occurrence},fullyQualified={FullyQualified},nenv={Nenv},ad={Ad},lid={Lid},staticResInfo={StaticResInfo},genOk={GenOk})", sink, ncenv, occurrence, fullyQualified, nenv, ad, lid, staticResInfo, genOk)
     res |?> fun (resInfo, tcref, ttypes) -> (resInfo.EnclosingTypeInst, tcref, ttypes)
 
 //-------------------------------------------------------------------------
@@ -3919,11 +4344,15 @@ let ResolveTypeLongIdent sink ncenv occurrence fullyQualified nenv ad lid static
 
 /// Resolve a long identifier representing a record field in a module or namespace
 let rec ResolveFieldInModuleOrNamespace (ncenv: NameResolver) nenv ad (resInfo: ResolutionInfo) depth m (modref: ModuleOrNamespaceRef) _mty (id: Ident) (rest: Ident list) =
+    capturingLogger.LogDebug(">>> Entering ResolveFieldInModuleOrNamespace(ncenv={Ncenv})", ncenv)
     let typeNameResInfo = TypeNameResolutionInfo.Default
     let m = unionRanges m id.idRange
+    capturingLogger.LogDebug("<<< Exiting ResolveFieldInModuleOrNamespace(ncenv={Ncenv})", ncenv)
     // search for module-qualified names, e.g. { Microsoft.FSharp.Core.contents = 1 }
     let modulScopedFieldNames =
+        capturingLogger.LogDebug(">>> Entering modulScopedFieldNames()")
         match TryFindTypeWithRecdField modref id  with
+          capturingLogger.LogDebug("<<< Exiting modulScopedFieldNames()")
         | Some tycon when IsEntityAccessible ncenv.amap m ad (modref.NestedTyconRef tycon) ->
             let showDeprecated = EntityHasWellKnownAttribute ncenv.g WellKnownEntityAttributes.RequireQualifiedAccessAttribute tycon
             success [resInfo, FieldResolution(FreshenRecdFieldRef ncenv m (modref.RecdFieldRefInNestedTycon tycon id), showDeprecated), rest]
@@ -3931,9 +4360,12 @@ let rec ResolveFieldInModuleOrNamespace (ncenv: NameResolver) nenv ad (resInfo: 
 
     // search for type-qualified names, e.g. { Microsoft.FSharp.Core.Ref.contents = 1 }
     let tyconSearch() =
+        capturingLogger.LogDebug(">>> Entering tyconSearch()")
         match rest with
+          capturingLogger.LogDebug("<<< Exiting tyconSearch()")
         | id2 :: rest2 ->
             let tcrefs = LookupTypeNameInEntityMaybeHaveArity (ncenv.amap, id.idRange, ad, id.idText, TypeNameResolutionStaticArgsInfo.Indefinite, modref)
+            capturingLogger.LogDebug("tyconSearch(): tcrefs → {Tcrefs}", tcrefs)
             if isNil tcrefs then NoResultsOrUsefulErrors else
             let tcrefs = tcrefs |> List.map (fun tcref -> (ResolutionInfo.Empty, tcref))
             let tyconSearch = ResolveLongIdentInTyconRefs ResultCollectionSettings.AllResults ncenv nenv LookupKind.RecdField  (depth+1) m ad id2 rest2 typeNameResInfo id.idRange tcrefs None
@@ -3945,11 +4377,14 @@ let rec ResolveFieldInModuleOrNamespace (ncenv: NameResolver) nenv ad (resInfo: 
 
     // search for names in nested modules, e.g. { Microsoft.FSharp.Core.contents = 1 }
     let modulSearch() =
+        capturingLogger.LogDebug(">>> Entering modulSearch()")
         match rest with
+          capturingLogger.LogDebug("<<< Exiting modulSearch()")
         | id2 :: rest2 ->
             match modref.ModuleOrNamespaceType.ModulesAndNamespacesByDemangledName.TryGetValue id.idText with
             | true, AccessibleEntityRef ncenv.amap m ad modref submodref ->
                 let resInfo = resInfo.AddEntity(id.idRange, submodref)
+                capturingLogger.LogDebug("modulSearch(): resInfo → {ResInfo}", resInfo)
                 ResolveFieldInModuleOrNamespace ncenv nenv ad resInfo (depth+1) m submodref submodref.ModuleOrNamespaceType id2 rest2
                 |> OneResult
             | _ -> raze (UndefinedName(depth, FSComp.SR.undefinedNameRecordLabelOrNamespace, id, NoSuggestions))
@@ -3960,27 +4395,37 @@ let rec ResolveFieldInModuleOrNamespace (ncenv: NameResolver) nenv ad (resInfo: 
 
 /// Suggest other labels of the same record
 let SuggestOtherLabelsOfSameRecordType g (nenv: NameResolutionEnv) ty (id: Ident) (allFields: Ident list) =
+    capturingLogger.LogDebug(">>> Entering SuggestOtherLabelsOfSameRecordType(g={G},nenv={Nenv},ty={Ty},id={Id},allFields={AllFields})", g, nenv, ty, id, allFields)
     let labelsOfPossibleRecord = GetRecordLabelsForType g nenv ty
+    capturingLogger.LogDebug("<<< Exiting SuggestOtherLabelsOfSameRecordType(g={G},nenv={Nenv},ty={Ty},id={Id},allFields={AllFields})", g, nenv, ty, id, allFields)
 
     let givenFields =
+        capturingLogger.LogDebug(">>> Entering givenFields()")
         allFields
-        |> List.map (fun fld -> fld.idText)
+        |> List.map (fun fld ->
+          capturingLogger.LogDebug("<<< Exiting givenFields()")
+          fld.idText)
         |> List.filter ((<>) id.idText)
 
     labelsOfPossibleRecord.ExceptWith givenFields
     labelsOfPossibleRecord
 
 let SuggestLabelsOfRelatedRecords g (nenv: NameResolutionEnv) (id: Ident) (allFields: Ident list) =
+    capturingLogger.LogDebug(">>> Entering SuggestLabelsOfRelatedRecords(g={G},nenv={Nenv},id={Id},allFields={AllFields})", g, nenv, id, allFields)
     let suggestLabels (addToBuffer: string -> unit) =
         let givenFields = allFields |> List.map (fun fld -> fld.idText) |> List.filter ((<>) id.idText) |> HashSet
         let fullyQualified =
+            capturingLogger.LogDebug(">>> Entering fullyQualified()")
             if givenFields.Count = 0 then
+                capturingLogger.LogDebug("<<< Exiting fullyQualified()")
                 // return labels from all records
                 let result = NameMap.domainL nenv.eFieldLabels |> HashSet
+                capturingLogger.LogDebug("fullyQualified(): result → {Result}", result)
                 result.Remove "contents" |> ignore
                 result
             else
                 let possibleRecords =
+                    capturingLogger.LogDebug(">>> Entering possibleRecords()")
                     [for fld in givenFields do
                         match nenv.eFieldLabels.TryGetValue fld with
                         | true, recordTypes -> yield! (recordTypes |> List.map (fun r -> r.TyconRef.DisplayName, fld))
@@ -3989,15 +4434,19 @@ let SuggestLabelsOfRelatedRecords g (nenv: NameResolutionEnv) (id: Ident) (allFi
                     |> List.map (fun (r, fields) -> r, fields |> List.map snd)
                     |> List.filter (fun (_, fields) -> givenFields.IsSubsetOf fields)
                     |> List.map fst
+                    capturingLogger.LogDebug("<<< Exiting possibleRecords()")
                     |> HashSet
 
                 let labelsOfPossibleRecords =
+                    capturingLogger.LogDebug(">>> Entering labelsOfPossibleRecords()")
                     nenv.eFieldLabels
                     |> Seq.filter (fun kv ->
                         kv.Value
                         |> List.map (fun r -> r.TyconRef.DisplayName)
                         |> List.exists possibleRecords.Contains)
-                    |> Seq.map (fun kv -> kv.Key)
+                    |> Seq.map (fun kv ->
+                      capturingLogger.LogDebug("<<< Exiting labelsOfPossibleRecords()")
+                      kv.Key)
                     |> HashSet
 
                 labelsOfPossibleRecords.ExceptWith givenFields
@@ -4593,6 +5042,8 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
 
     let rfinfos =
         ncenv.InfoReader.GetRecordOrClassFieldsOfType(None, ad, m, ty)
+        capturingLogger.LogDebug(">>> Entering rfinfos()")
+        capturingLogger.LogDebug("<<< Exiting rfinfos()")
         |> List.filter (fun rfref -> rfref.IsStatic = statics && IsFieldInfoAccessible ad rfref)
 
     let ucinfos =
@@ -4638,6 +5089,8 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
         AllPropInfosOfTypeInScope ResultCollectionSettings.AllResults ncenv.InfoReader nenv None ad PreferOverrides m ty
         |> List.filter (fun x ->
             x.IsStatic = statics &&
+            capturingLogger.LogDebug(">>> Entering pinfosIncludingUnseen()")
+            capturingLogger.LogDebug("<<< Exiting pinfosIncludingUnseen()")
             IsPropInfoAccessible g amap m ad x)
 
     // Exclude get_ and set_ methods accessed by properties
@@ -4647,7 +5100,10 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
        |> List.map (fun pinfo -> pinfo.GetterMethod.LogicalName))
       @
       (pinfosIncludingUnseen
-       |> List.filter (fun pinfo -> pinfo.HasSetter)
+       |> List.filter (fun pinfo ->
+      capturingLogger.LogDebug(">>> Entering pinfoMethNames()")
+      capturingLogger.LogDebug("<<< Exiting pinfoMethNames()")
+         pinfo.HasSetter)
        |> List.map (fun pinfo -> pinfo.SetterMethod.LogicalName))
 
     let einfoMethNames =
@@ -4696,6 +5152,8 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
                     true
             | _ ->
                 // filter out self methods of obj type
+                capturingLogger.LogDebug(">>> Entering isUnseenDueToBasicObjRules()")
+                capturingLogger.LogDebug("<<< Exiting isUnseenDueToBasicObjRules()")
                 isObjTyAnyNullness g minfo.ApparentEnclosingType
 
         let result =
@@ -4708,6 +5166,9 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
             (minfo.LogicalName <> ".cctor") &&
             (minfo.LogicalName <> ".ctor") &&
             isApplicableMeth minfo ty &&
+            capturingLogger.LogDebug(">>> Entering result()")
+            capturingLogger.LogDebug(">>> Entering minfoFilter(suppressedMethNames={SuppressedMethNames})", suppressedMethNames)
+            capturingLogger.LogDebug("<<< Exiting minfoFilter(suppressedMethNames={SuppressedMethNames})", suppressedMethNames)
             not (suppressedMethNames.Contains minfo.LogicalName)
 
         result
@@ -4722,7 +5183,10 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
         |> List.choose (fun pinfo->
             let pinfoOpt = DecodeFSharpEvent [pinfo] ad g ncenv m
             match pinfoOpt, completionTargets with
-            | Some(Item.Event einfo), ResolveCompletionTargets.All _ -> if IsStandardEventInfo ncenv.InfoReader m ad einfo then pinfoOpt else None
+            | Some(Item.Event einfo), ResolveCompletionTargets.All _ ->
+              capturingLogger.LogDebug(">>> Entering pinfoItems()")
+              capturingLogger.LogDebug("<<< Exiting pinfoItems()")
+              if IsStandardEventInfo ncenv.InfoReader m ad einfo then pinfoOpt else None
             | _ -> pinfoOpt)
 
     // REVIEW: add a name filter here in the common cases?
@@ -4749,7 +5213,10 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
                                 | Item.Event(FSEvent(_, _, addValRef, removeValRef)) ->
                                     hashSet.Add addValRef.LogicalName |> ignore
                                     hashSet.Add removeValRef.LogicalName |> ignore
-                                | _ -> ()
+                                | _ ->
+                                  capturingLogger.LogDebug(">>> Entering addersAndRemovers()")
+                                  capturingLogger.LogDebug("<<< Exiting addersAndRemovers()")
+                                  ()
                             hashSet
 
                         if addersAndRemovers.Count = 0 then minfos
@@ -4763,7 +5230,10 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
                             |> List.filter (fun minfo ->
                                 match minfo.ProvidedStaticParameterInfo with
                                 | Some (_methBeforeArguments, staticParams) -> staticParams.Length <> 0
-                                | _ -> false)
+                                | _ ->
+                                  capturingLogger.LogDebug(">>> Entering methsWithStaticParams()")
+                                  capturingLogger.LogDebug("<<< Exiting methsWithStaticParams()")
+                                  false)
                             |> List.map (fun minfo -> minfo.DisplayName)
 
                         if methsWithStaticParams.IsEmpty then minfos
@@ -4783,6 +5253,8 @@ let ResolveCompletionsInType (ncenv: NameResolver) nenv (completionTargets: Reso
         | [] -> acc
         | h :: t ->
             let nm = h.LogicalName
+            capturingLogger.LogDebug(">>> Entering partitionl(l={L})", l)
+            capturingLogger.LogDebug("<<< Exiting partitionl(l={L})", l)
             partitionl t (NameMultiMap.add nm h acc)
 
     let anonFields =
@@ -5306,7 +5778,9 @@ and ResolvePartialLongIdentToClassOrRecdFieldsImpl (ncenv: NameResolver) (nenv: 
 // pathway - `IsRelativeNameResolvableFromSymbol` - in the editor support for simplifying names
 let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (item: Item) : seq<Item> =
     seq {
+    capturingLogger.LogDebug(">>> Entering ResolveCompletionsInTypeForItem(ncenv={Ncenv})", ncenv)
         let g = ncenv.g
+        capturingLogger.LogDebug("<<< Exiting ResolveCompletionsInTypeForItem(ncenv={Ncenv})", ncenv)
         let amap = ncenv.amap
 
         match item with
@@ -5326,6 +5800,7 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                 |> List.filter (fun x ->
                     IsStandardEventInfo ncenv.InfoReader m ad x &&
                     x.IsStatic = statics)
+                capturingLogger.LogDebug("ResolveCompletionsInTypeForItem(ncenv={Ncenv}): x.IsStatic → {Arg1}", ncenv, x.IsStatic)
                 |> List.map Item.Event
         | Item.ILField _ ->
             yield!
@@ -5347,17 +5822,22 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                 | _ -> ()
 
             let pinfosIncludingUnseen =
+                capturingLogger.LogDebug(">>> Entering pinfosIncludingUnseen()")
                 AllPropInfosOfTypeInScope ResultCollectionSettings.AllResults ncenv.InfoReader nenv None ad PreferOverrides m ty
                 |> List.filter (fun x ->
                     x.IsStatic = statics &&
+                    capturingLogger.LogDebug("pinfosIncludingUnseen(): x.IsStatic → {Arg0}", x.IsStatic)
+                    capturingLogger.LogDebug("<<< Exiting pinfosIncludingUnseen()")
                     IsPropInfoAccessible g amap m ad x)
 
             // Exclude get_ and set_ methods accessed by properties
             let pinfoMethNames =
+              capturingLogger.LogDebug(">>> Entering pinfoMethNames()")
               (pinfosIncludingUnseen
                |> List.filter (fun pinfo -> pinfo.HasGetter)
                |> List.map (fun pinfo -> pinfo.GetterMethod.LogicalName))
               @
+              capturingLogger.LogDebug("<<< Exiting pinfoMethNames()")
               (pinfosIncludingUnseen
                |> List.filter (fun pinfo -> pinfo.HasSetter)
                |> List.map (fun pinfo -> pinfo.SetterMethod.LogicalName))
@@ -5380,17 +5860,23 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
 
             let pinfos =
                 pinfosIncludingUnseen
+                capturingLogger.LogDebug(">>> Entering pinfos()")
+                capturingLogger.LogDebug("<<< Exiting pinfos()")
                 |> List.filter (fun x -> not (PropInfoIsUnseen m false x))
 
             let minfoFilter (suppressedMethNames: Zset<_>) (minfo: MethInfo) =
+                capturingLogger.LogDebug(">>> Entering minfoFilter(suppressedMethNames={SuppressedMethNames})", suppressedMethNames)
                 // Only show the Finalize, MemberwiseClose etc. methods on System.Object for values whose static type really is
                 // System.Object. Few of these are typically used from F#.
                 //
+                capturingLogger.LogDebug("<<< Exiting minfoFilter(suppressedMethNames={SuppressedMethNames})", suppressedMethNames)
                 // Don't show GetHashCode or Equals for F# types that admit equality as an abnormal operation
                 let isUnseenDueToBasicObjRules =
+                    capturingLogger.LogDebug(">>> Entering isUnseenDueToBasicObjRules()")
                     not (isObjTyAnyNullness g ty) &&
                     not minfo.IsExtensionMember &&
                     match minfo.LogicalName with
+                      capturingLogger.LogDebug("<<< Exiting isUnseenDueToBasicObjRules()")
                     | "GetType"  -> false
                     | "GetHashCode"  -> isObjTyAnyNullness g minfo.ApparentEnclosingType && not (AugmentTypeDefinitions.TypeDefinitelyHasEquality g ty)
                     | "ToString" -> false
@@ -5408,6 +5894,7 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                         // filter out self methods of obj type
                         isObjTyAnyNullness g minfo.ApparentEnclosingType
                 let result =
+                    capturingLogger.LogDebug(">>> Entering result()")
                     not isUnseenDueToBasicObjRules &&
                     not minfo.IsInstance = statics &&
                     IsMethInfoAccessible amap m ad minfo &&
@@ -5416,15 +5903,19 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                     not minfo.IsClassConstructor &&
                     (minfo.LogicalName <> ".cctor") &&
                     (minfo.LogicalName <> ".ctor") &&
+                    capturingLogger.LogDebug("<<< Exiting result()")
                     not (suppressedMethNames.Contains minfo.LogicalName)
                 result
 
             let pinfoItems =
+                capturingLogger.LogDebug(">>> Entering pinfoItems()")
                 pinfos
                 |> List.choose (fun pinfo->
                     let pinfoOpt = DecodeFSharpEvent [pinfo] ad g ncenv m
                     match pinfoOpt with
-                    | Some(Item.Event einfo) -> if IsStandardEventInfo ncenv.InfoReader m ad einfo then pinfoOpt else None
+                    | Some(Item.Event einfo) ->
+                      capturingLogger.LogDebug("<<< Exiting pinfoItems()")
+                      if IsStandardEventInfo ncenv.InfoReader m ad einfo then pinfoOpt else None
                     | _ -> pinfoOpt)
 
             yield! pinfoItems
@@ -5446,13 +5937,17 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                     else
                         let minfos =
                             let addersAndRemovers =
+                                capturingLogger.LogDebug(">>> Entering addersAndRemovers()")
                                 let hashSet = HashSet()
                                 for item in pinfoItems do
+                                    capturingLogger.LogDebug("addersAndRemovers(): hashSet → {HashSet}", hashSet)
                                     match item with
                                     | Item.Event(FSEvent(_, _, addValRef, removeValRef)) ->
                                         hashSet.Add addValRef.LogicalName |> ignore
                                         hashSet.Add removeValRef.LogicalName |> ignore
-                                    | _ -> ()
+                                    | _ ->
+                                      capturingLogger.LogDebug("<<< Exiting addersAndRemovers()")
+                                      ()
                                 hashSet
 
                             if addersAndRemovers.Count = 0 then minfos
@@ -5462,11 +5957,14 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
                         // Filter out the ones with mangled names from applying static parameters
                         let minfos =
                             let methsWithStaticParams =
+                                capturingLogger.LogDebug(">>> Entering methsWithStaticParams()")
                                 minfos
                                 |> List.filter (fun minfo ->
                                     match minfo.ProvidedStaticParameterInfo with
                                     | Some (_methBeforeArguments, staticParams) -> staticParams.Length <> 0
-                                    | _ -> false)
+                                    | _ ->
+                                      capturingLogger.LogDebug("<<< Exiting methsWithStaticParams()")
+                                      false)
                                 |> List.map (fun minfo -> minfo.DisplayName)
 
                             if methsWithStaticParams.IsEmpty then minfos
@@ -5479,7 +5977,9 @@ let ResolveCompletionsInTypeForItem (ncenv: NameResolver) nenv m ad statics ty (
 
                 // Partition methods into overload sets
                 let rec partitionl (l: MethInfo list) acc =
+                    capturingLogger.LogDebug(">>> Entering partitionl(l={L})", l)
                     match l with
+                      capturingLogger.LogDebug("<<< Exiting partitionl(l={L})", l)
                     | [] -> acc
                     | h :: t ->
                         let nm = h.LogicalName
@@ -5496,11 +5996,15 @@ let rec ResolvePartialLongIdentInTypeForItem (ncenv: NameResolver) nenv m ad sta
     | [] -> ResolveCompletionsInTypeForItem ncenv nenv m ad statics ty item
     | id :: rest ->
         seq {
+        capturingLogger.LogDebug(">>> Entering ResolvePartialLongIdentInTypeForItem(ncenv={Ncenv})", ncenv)
             let g = ncenv.g
+            capturingLogger.LogDebug("<<< Exiting ResolvePartialLongIdentInTypeForItem(ncenv={Ncenv})", ncenv)
             let amap = ncenv.amap
 
             let rfinfos =
+                capturingLogger.LogDebug(">>> Entering rfinfos()")
                 ncenv.InfoReader.GetRecordOrClassFieldsOfType(None, ad, m, ty)
+                capturingLogger.LogDebug("<<< Exiting rfinfos()")
                 |> List.filter (fun fref -> fref.LogicalName = id && IsRecdFieldAccessible ncenv.amap m ad fref.RecdFieldRef && fref.RecdField.IsStatic = statics)
 
             let nestedTypes = ty |> GetNestedTypesOfType (ad, ncenv, Some id, TypeNameResolutionStaticArgsInfo.Indefinite, false, m)
@@ -5545,7 +6049,9 @@ let rec ResolvePartialLongIdentInModuleOrNamespaceForItem (ncenv: NameResolver) 
     let mty = modref.ModuleOrNamespaceType
 
     seq {
+    capturingLogger.LogDebug(">>> Entering ResolvePartialLongIdentInModuleOrNamespaceForItem(ncenv={Ncenv})", ncenv)
         match plid with
+          capturingLogger.LogDebug("<<< Exiting ResolvePartialLongIdentInModuleOrNamespaceForItem(ncenv={Ncenv})", ncenv)
         | [] ->
              match item with
              | Item.Value _ ->
@@ -5640,7 +6146,9 @@ let PartialResolveLongIdentAsModuleOrNamespaceThenLazy (nenv: NameResolutionEnv)
 // pathway - `IsRelativeNameResolvableFromSymbol` - in the editor support for simplifying names
 let rec GetCompletionForItem (ncenv: NameResolver) (nenv: NameResolutionEnv) m ad plid (item: Item) : seq<Item> =
     seq {
+    capturingLogger.LogDebug(">>> Entering GetCompletionForItem(ncenv={Ncenv})", ncenv)
         let g = ncenv.g
+        capturingLogger.LogDebug("<<< Exiting GetCompletionForItem(ncenv={Ncenv})", ncenv)
 
         match plid with
         |  "global" :: plid -> // this is deliberately not the mangled name

@@ -18,23 +18,32 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
     using System.Windows.Forms.Design;
 
     public sealed class AutomationExtenderManager {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private static string extenderPropName = "ExtenderCATID";
         
         private ObjectExtenders extensionMgr = null;
 
 
         internal AutomationExtenderManager(ObjectExtenders oe) {
+			Scope.LogDebug(">>> Entering AutomationExtenderManager(oe={Oe})", oe);
             this.extensionMgr = oe;
+			Scope.LogDebug("AutomationExtenderManager(oe={Oe}): this.extensionMgr → {Arg1}", oe, this.extensionMgr);
+			Scope.LogDebug("<<< Exiting AutomationExtenderManager(oe={Oe})", oe);
         }
         
         public static AutomationExtenderManager GetAutomationExtenderManager(IServiceProvider sp) {
+			Scope.LogDebug(">>> Entering GetAutomationExtenderManager(sp={Sp})", sp);
+			Scope.LogDebug("<<< Exiting GetAutomationExtenderManager(sp={Sp})", sp);
             return new AutomationExtenderManager((ObjectExtenders)sp.GetService(typeof(ObjectExtenders)));
         }
 
         public bool GetAllExtenders(object[] selectedObjects, ArrayList allExtenders)
         {
+			Scope.LogDebug(">>> Entering GetAllExtenders(selectedObjects={SelectedObjects},allExtenders={AllExtenders})", selectedObjects, allExtenders);
             Hashtable[] extenderList = null;
             bool nullListFound = false;
+			Scope.LogDebug("<<< Exiting GetAllExtenders(selectedObjects={SelectedObjects},allExtenders={AllExtenders})", selectedObjects, allExtenders);
+			Scope.LogDebug("<<< Exiting GetAllExtenders(selectedObjects={SelectedObjects},allExtenders={AllExtenders},extenderList={ExtenderList},nullListFound={NullListFound})", selectedObjects, allExtenders, extenderList, nullListFound);
             return GetAllExtenders(selectedObjects, allExtenders, ref extenderList, ref nullListFound);
         }
 
@@ -177,12 +186,14 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         }
 
         public object[] GetExtendedObjects(object[] selectedObjects) { // INTENTIONAL CHANGE from VSIP version of AutomationExtenderManager.cs: internal to public
+			Scope.LogDebug(">>> Entering GetExtendedObjects(selectedObjects={SelectedObjects})", selectedObjects);
             if (extensionMgr == null || selectedObjects == null || selectedObjects.Length == 0) {
                 return selectedObjects;
             }
 
             Hashtable[] extenderList = null;
             ArrayList allExtenders = new ArrayList();
+			Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): allExtenders → {AllExtenders}", selectedObjects, allExtenders);
             bool fail = false;
             if (!GetAllExtenders(selectedObjects, allExtenders, ref extenderList, ref fail))
                 return selectedObjects;
@@ -195,7 +206,9 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             // this makes me queasy just thinking about it.
             //
             IEnumerator extEnum = allExtenders.GetEnumerator();
+			Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): extEnum → {ExtEnum}", selectedObjects, extEnum);
             Hashtable modifiedObjects = new Hashtable();
+			Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): modifiedObjects → {ModifiedObjects}", selectedObjects, modifiedObjects);
 
             while (extEnum.MoveNext())
             {
@@ -216,6 +229,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                     for (int x = 0; x < selectedObjects.Length; x++)
                     {
                         PropertyDescriptorCollection props = TypeDescriptor.GetProperties(selectedObjects[x], new Attribute[0]); // INTENTIONAL CHANGE from VSIP version of AutomationExtenderManager.cs: passing in empty Attribute array instead of {BrowsableAttribute.Yes} - see comments at beginning
+						Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): props → {Props}", selectedObjects, props);
                         props.Sort();
                         for (int p = 0; p < props.Count; p++)
                         {
@@ -233,6 +247,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                             }
 
                             FilteredObjectWrapper filteredObject = (FilteredObjectWrapper)modifiedObjects[selectedObjects[x]];
+							Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): filteredObject → {FilteredObject}", selectedObjects, filteredObject);
                             if (filteredObject == null)
                             {
                                 filteredObject = new FilteredObjectWrapper(selectedObjects[x]);
@@ -262,11 +277,14 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
                 // create the return array
                 selectedObjects = (object[])selectedObjects.Clone();
+				Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): selectedObjects → {SelectedObjects1}", selectedObjects, selectedObjects);
                 Dictionary<object, ExtendedObjectWrapper> objectsWrapperCollection = new Dictionary<object, ExtendedObjectWrapper>();
+				Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): objectsWrapperCollection → {ObjectsWrapperCollection}", selectedObjects, objectsWrapperCollection);
                 for (int i = 0; i < selectedObjects.Length; i++)
                 {
                     object originalObj = selectedObjects[i];
                     object obj = modifiedObjects[originalObj];
+					Scope.LogDebug("GetExtendedObjects(selectedObjects={SelectedObjects}): obj → {Obj}", selectedObjects, obj);
                     if (obj == null)
                     {
                         if (applyExtenders)
@@ -283,19 +301,25 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             }
 
             // phewwwy, done!
+			Scope.LogDebug("<<< Exiting GetExtendedObjects(selectedObjects={SelectedObjects})", selectedObjects);
             return selectedObjects;
         }
 
         private static string GetCatID(object component) {
+			Scope.LogDebug(">>> Entering GetCatID(component={Component})", component);
             // 1 : handle intrinsic extensions
             string catID = null;
+			Scope.LogDebug("GetCatID(component={Component}): catID → {CatID}", component, catID);
 
             if (Marshal.IsComObject(component)) {
                 bool success = false;
+				Scope.LogDebug("GetCatID(component={Component}): success → {Success}", component, success);
                 Type descriptorType = Type.GetType("System.Windows.Forms.ComponentModel.Com2Interop.ComNativeDescriptor, " + typeof(System.Windows.Forms.Form).Assembly.FullName);
+				Scope.LogDebug("GetCatID(component={Component}): descriptorType → {DescriptorType}", component, descriptorType);
                 Debug.Assert(descriptorType != null, "No comnative descriptor; we can't get native property values");
                 if (descriptorType != null) {
                     MethodInfo getPropertyValue = descriptorType.GetMethod("GetNativePropertyValue", BindingFlags.Static | BindingFlags.Public);
+					Scope.LogDebug("GetCatID(component={Component}): getPropertyValue → {GetPropertyValue}", component, getPropertyValue);
                     Debug.Assert(getPropertyValue != null, "Unable to find GetNativePropertyValue on ComNativeDescriptor");
                     if (getPropertyValue != null)
                     {
@@ -307,6 +331,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             }
             else {
                 PropertyInfo propCatID = TypeDescriptor.GetReflectionType(component).GetProperty(extenderPropName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.GetProperty);
+				Scope.LogDebug("GetCatID(component={Component}): propCatID → {PropCatID}", component, propCatID);
                 if (propCatID != null) {
                     object[] tempIndex = null;
                     catID = (string)propCatID.GetValue(component, tempIndex);
@@ -317,8 +342,10 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                 try {
                     // is this a valid catID string?
                     Guid g = new Guid(catID);
+					Scope.LogDebug("GetCatID(component={Component}): g → {G}", component, g);
                 }
                 catch (FormatException) {
+					Scope.LogError("Exception in GetCatID(component={Component}): {Arg1}", component, FormatException.getMessage());
                     Debug.Fail("'" + catID + "' is not a valid CatID (GUID) string");
                     catID = null;
                 }
@@ -327,14 +354,19 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                 catID = null;
             }
             
+			Scope.LogDebug("<<< Exiting GetCatID(component={Component})", component);
             return catID;
         }
         
         private static string[] GetContextualCatIDs(ObjectExtenders extensionMgr) {
+			Scope.LogDebug(">>> Entering GetContextualCatIDs(extensionMgr={ExtensionMgr})", extensionMgr);
             string[] catIds = null;
 
             try {
                 Object obj = extensionMgr.GetContextualExtenderCATIDs();
+			Scope.LogError("Exception in GetContextualCatIDs(extensionMgr={ExtensionMgr}): {Arg1}", extensionMgr, FormatException.Message);
+			Scope.LogDebug("<<< Exiting GetContextualCatIDs(extensionMgr={ExtensionMgr})", extensionMgr);
+				Scope.LogDebug("GetContextualCatIDs(extensionMgr={ExtensionMgr}): obj → {Obj}", extensionMgr, obj);
 
 #if DEBUG
                 string vType = obj.GetType().FullName;
@@ -342,9 +374,11 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
                 if (obj.GetType().IsArray) {
                     Array catIDArray = (Array)obj;
+					Scope.LogDebug("GetContextualCatIDs(extensionMgr={ExtensionMgr}): catIDArray → {CatIDArray}", extensionMgr, catIDArray);
                     if (typeof(string).IsAssignableFrom(catIDArray.GetType().GetElementType())) {
                         catIds = (string[])catIDArray;
                     }
+					Scope.LogDebug("GetContextualCatIDs(extensionMgr={ExtensionMgr}): catIds → {CatIds}", extensionMgr, catIds);
                 }
             }
             catch {
@@ -354,6 +388,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         }
 
         private static string[] GetExtenderNames(ObjectExtenders extensionMgr, string catID, object extendee) {
+		Scope.LogDebug(">>> Entering GetExtenderNames(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee})", extensionMgr, catID, extendee);
 
             if (extensionMgr == null) {
                 return new string[0];
@@ -361,6 +396,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             try {
                 Object obj = extensionMgr.GetExtenderNames(catID, extendee);
+				Scope.LogDebug("GetExtenderNames(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee}): obj → {Obj}", extensionMgr, catID, extendee, obj);
 
                 if (obj == null || Convert.IsDBNull(obj)) {
                     return new string[0];
@@ -371,6 +407,8 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                 }
             }
             catch  {
+				Scope.LogError("Exception in GetExtenderNames(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee}): {Arg3}", extensionMgr, catID, extendee, FormatException.Message);
+			Scope.LogDebug("<<< Exiting GetExtenderNames(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee})", extensionMgr, catID, extendee);
                 return new string[0];
             }
 
@@ -378,12 +416,14 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         }
 
         private static Hashtable GetExtenders(ObjectExtenders extensionMgr, string catID, object extendee, Hashtable ht) {
+			Scope.LogDebug(">>> Entering GetExtenders(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee},ht={Ht})", extensionMgr, catID, extendee, ht);
             if (extensionMgr == null) {
                 return null;
             }
 
             if (ht == null) {
                 ht = new Hashtable();
+				Scope.LogDebug("GetExtenders(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee},ht={Ht}): ht → {Ht1}", extensionMgr, catID, extendee, ht, ht);
             }
 
             object pDisp = extendee;
@@ -394,6 +434,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             for (int i = 0; i < extenderNames.Length; i++) {
                 try {
                     object pDispExtender = extensionMgr.GetExtender(catID, extenderNames[i], pDisp);
+					Scope.LogDebug("GetExtenders(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee},ht={Ht}): pDispExtender → {PDispExtender}", extensionMgr, catID, extendee, ht, pDispExtender);
 
                     if (pDispExtender != null) {
                         // we've got one, so add it to our list
@@ -401,8 +442,10 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                     }
                 }
                 catch {
+				Scope.LogError("Exception in GetExtenders(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee},ht={Ht}): {Arg4}", extensionMgr, catID, extendee, ht, FormatException.Message);
                 }
             }
+			Scope.LogDebug("<<< Exiting GetExtenders(extensionMgr={ExtensionMgr},catID={CatID},extendee={Extendee},ht={Ht})", extensionMgr, catID, extendee, ht);
             return ht;
         }
         
@@ -433,13 +476,20 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         private Dictionary<object, ExtendedObjectWrapper> collection = null;
 
         internal ExtendedObjectWrapper(object baseObject, Hashtable extenderList, Dictionary<object, ExtendedObjectWrapper> collection, object originalBaseObject) {
+		Scope.LogDebug(">>> Entering ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject})", baseObject, extenderList, collection, originalBaseObject);
         #if DEBUG
             this.identity = ++count;
+			Scope.LogDebug("ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject}): identity → {Identity}", baseObject, extenderList, collection, originalBaseObject, identity);
+			Scope.LogDebug("ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject}): this.identity → {Arg4}", baseObject, extenderList, collection, originalBaseObject, this.identity);
+			Scope.LogDebug("ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject}): baseObject → {BaseObject1}", baseObject, extenderList, collection, originalBaseObject, baseObject);
+			Scope.LogDebug("ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject}): extenderList → {ExtenderList1}", baseObject, extenderList, collection, originalBaseObject, extenderList);
         #endif 
             this.baseObject = baseObject;
             this.collection = collection != null ? collection : new Dictionary<object, ExtendedObjectWrapper>(); 
+			Scope.LogDebug("ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject}): this.baseObject → {Arg4}", baseObject, extenderList, collection, originalBaseObject, this.baseObject);
             this.extenderList = CreateExtendedProperties(extenderList);
             this.collection[originalBaseObject] = this;
+			Scope.LogDebug("<<< Exiting ExtendedObjectWrapper(baseObject={BaseObject},extenderList={ExtenderList},collection={Collection},originalBaseObject={OriginalBaseObject})", baseObject, extenderList, collection, originalBaseObject);
         }
 
 
@@ -448,15 +498,18 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         ///     and property names.
         /// </devdoc>
         private Hashtable CreateExtendedProperties(Hashtable extenderList) {
+			Scope.LogDebug(">>> Entering CreateExtendedProperties(extenderList={ExtenderList})", extenderList);
             string[] keys = new string[extenderList.Keys.Count];
             extenderList.Keys.CopyTo(keys, 0);
             Hashtable extenders = new Hashtable();
+			Scope.LogDebug("CreateExtendedProperties(extenderList={ExtenderList}): extenders → {Extenders}", extenderList, extenders);
 
             for (int i = 0; i < keys.Length; i++) {
                 string name = keys[i];
                 object extender = extenderList[name];
                 this.extenderDictionaryCorrected[name] = extender;
                 PropertyDescriptorCollection props = TypeDescriptor.GetProperties(extender, new Attribute[0]); // INTENTIONAL CHANGE from VSIP version of AutomationExtenderManager.cs: passing in empty Attribute array instead of {BrowsableAttribute.Yes} - see comments at beginning
+				Scope.LogDebug("CreateExtendedProperties(extenderList={ExtenderList}): props → {Props}", extenderList, props);
                 props.Sort();
 
                 if (props != null) {
@@ -469,6 +522,7 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting CreateExtendedProperties(extenderList={ExtenderList})", extenderList);
             return extenders;
         }
 
@@ -509,6 +563,8 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         }
 
         object ICustomTypeDescriptor.GetEditor(Type editorBaseType) {
+			Scope.LogDebug(">>> Entering GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
+			Scope.LogDebug("<<< Exiting GetEditor(editorBaseType={EditorBaseType})", editorBaseType);
             return TypeDescriptor.GetEditor(baseObject, editorBaseType);
         }
 
@@ -594,8 +650,10 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
         internal object GetCorrectExtender(object extender, string propertyKey, object component)
         {
+			Scope.LogDebug(">>> Entering GetCorrectExtender(extender={Extender},propertyKey={PropertyKey},component={Component})", extender, propertyKey, component);
             ExtendedObjectWrapper correctWrapper = this;
 
+			Scope.LogDebug("GetCorrectExtender(extender={Extender},propertyKey={PropertyKey},component={Component}): correctWrapper → {CorrectWrapper}", extender, propertyKey, component, correctWrapper);
             if (component != null)
             {
                 if (component is ExtendedObjectWrapper)
@@ -617,11 +675,15 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             
 
             object correctExtender = extender;
+			Scope.LogDebug("GetCorrectExtender(extender={Extender},propertyKey={PropertyKey},component={Component}): correctExtender → {CorrectExtender}", extender, propertyKey, component, correctExtender);
             if (correctWrapper != null && (!correctWrapper.extenderDictionaryCorrected.TryGetValue(propertyKey, out correctExtender) || correctExtender == null))
             {
                 correctExtender = extender;
             }
 
+			Scope.LogDebug(">>> Entering CorrectExtender(component={Component})", component);
+			Scope.LogDebug("<<< Exiting CorrectExtender(component={Component})", component);
+			Scope.LogDebug("<<< Exiting GetCorrectExtender(extender={Extender},propertyKey={PropertyKey},component={Component})", extender, propertyKey, component);
             return correctExtender;
         }
 
@@ -632,12 +694,19 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             internal string propertyKey;
 
             internal ExtenderItem(PropertyDescriptor prop, object extenderObject, ExtendedObjectWrapper owner, string propertyKey) : base(prop) {
+				Scope.LogDebug(">>> Entering ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey})", prop, extenderObject, owner, propertyKey);
                 Debug.Assert(prop != null, "Null property passed to ExtenderItem");
                 Debug.Assert(extenderObject != null, "Null extenderObject passed to ExtenderItem");
                 this.property = prop;
+				Scope.LogInformation("ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey}): property → {Property}", prop, extenderObject, owner, propertyKey, property);
+				Scope.LogDebug("ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey}): this.property → {Arg4}", prop, extenderObject, owner, propertyKey, this.property);
+				Scope.LogDebug("ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey}): owner → {Owner1}", prop, extenderObject, owner, propertyKey, owner);
                 this.extender = extenderObject;
                 this.owner = owner;
+				Scope.LogDebug("ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey}): extender → {Extender}", prop, extenderObject, owner, propertyKey, extender);
                 this.propertyKey = propertyKey;
+				Scope.LogDebug("ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey}): this.extender → {Arg4}", prop, extenderObject, owner, propertyKey, this.extender);
+				Scope.LogDebug("<<< Exiting ExtenderItem(prop={Prop},extenderObject={ExtenderObject},owner={Owner},propertyKey={PropertyKey})", prop, extenderObject, owner, propertyKey);
             }
 
             internal object CorrectExtender(object component)
@@ -676,6 +745,8 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             }
             
             public override bool CanResetValue(object component) {
+				Scope.LogDebug(">>> Entering CanResetValue(component={Component})", component);
+				Scope.LogDebug("<<< Exiting CanResetValue(component={Component})", component);
                 return property.CanResetValue(CorrectExtender(component));
             }
             
@@ -690,6 +761,8 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             }
             
             public override object GetValue(object component) {
+				Scope.LogDebug(">>> Entering GetValue(component={Component})", component);
+				Scope.LogDebug("<<< Exiting GetValue(component={Component})", component);
                 return property.GetValue(CorrectExtender(component));
             }
             
@@ -699,10 +772,15 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             public override void SetValue(object component, object value) {
                 property.SetValue(CorrectExtender(component), value);
+				Scope.LogDebug(">>> Entering SetValue(component={Component},value={Value})", component, value);
+				Scope.LogWarning("Throwing NotSupportedException from SetValue(component={Component},value={Value})", component, value);
+				Scope.LogDebug("<<< Exiting SetValue(component={Component},value={Value})", component, value);
             }
 
 
             public override bool ShouldSerializeValue(object component) {
+				Scope.LogDebug(">>> Entering ShouldSerializeValue(component={Component})", component);
+				Scope.LogDebug("<<< Exiting ShouldSerializeValue(component={Component})", component);
                 return property.ShouldSerializeValue(CorrectExtender(component));
             }
 
@@ -719,12 +797,16 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             public override void AddValueChanged(object component, EventHandler handler)
             {
+				Scope.LogDebug(">>> Entering AddValueChanged(component={Component},handler={Handler})", component, handler);
                 property.AddValueChanged(CorrectExtender(component), handler);
+				Scope.LogDebug("<<< Exiting AddValueChanged(component={Component},handler={Handler})", component, handler);
             }
 
             public override void RemoveValueChanged(object component, EventHandler handler)
             {
+				Scope.LogDebug(">>> Entering RemoveValueChanged(component={Component},handler={Handler})", component, handler);
                 property.RemoveValueChanged(CorrectExtender(component), handler);
+				Scope.LogDebug("<<< Exiting RemoveValueChanged(component={Component},handler={Handler})", component, handler);
             }
 
             // END INTENTIONAL CHANGES
@@ -738,8 +820,12 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         private Hashtable filteredProps;
 
         internal FilteredObjectWrapper(object baseObject) {
+			Scope.LogDebug(">>> Entering FilteredObjectWrapper(baseObject={BaseObject})", baseObject);
             this.baseObject = baseObject;
             this.filteredProps = new Hashtable();
+			Scope.LogDebug("FilteredObjectWrapper(baseObject={BaseObject}): this.baseObject → {Arg1}", baseObject, this.baseObject);
+			Scope.LogDebug("FilteredObjectWrapper(baseObject={BaseObject}): filteredProps → {FilteredProps}", baseObject, filteredProps);
+			Scope.LogDebug("<<< Exiting FilteredObjectWrapper(baseObject={BaseObject})", baseObject);
         }
         
         /// <devdoc>
@@ -747,7 +833,9 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
         ///     support filtering by adding a single attribute here.
         /// </devdoc>
         internal void FilterProperty(PropertyDescriptor prop, Attribute attr) {
+			Scope.LogDebug(">>> Entering FilterProperty(prop={Prop},attr={Attr})", prop, attr);
             filteredProps[prop] = attr;
+			Scope.LogDebug("<<< Exiting FilterProperty(prop={Prop},attr={Attr})", prop, attr);
         }
 
         /// <devdoc>
@@ -890,7 +978,11 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             public ReadOnlyPropertyDescriptorWrapper(PropertyDescriptor prop)
                 : base(prop.Name, AttributeCollectionToArray(prop.Attributes))
             {
+				Scope.LogDebug(">>> Entering ReadOnlyPropertyDescriptorWrapper(prop={Prop})", prop);
                 this.prop = prop;
+				Scope.LogDebug("ReadOnlyPropertyDescriptorWrapper(prop={Prop}): prop → {Prop1}", prop, prop);
+				Scope.LogDebug("ReadOnlyPropertyDescriptorWrapper(prop={Prop}): this.prop → {Arg1}", prop, this.prop);
+				Scope.LogDebug("<<< Exiting ReadOnlyPropertyDescriptorWrapper(prop={Prop})", prop);
             }
 
             /// <summary>
@@ -900,13 +992,17 @@ namespace Microsoft.VisualStudio.Editors.PropertyPages
             /// <returns></returns>
             private static Attribute[] AttributeCollectionToArray(AttributeCollection collection)
             {
+				Scope.LogDebug(">>> Entering AttributeCollectionToArray(collection={Collection})", collection);
                 Attribute[] array = new Attribute[collection.Count];
                 collection.CopyTo(array, 0);
+				Scope.LogDebug("<<< Exiting AttributeCollectionToArray(collection={Collection})", collection);
                 return array;
             }
 
             public override bool CanResetValue(object component)
             {
+				Scope.LogDebug(">>> Entering ResetValue(component={Component})", component);
+				Scope.LogDebug("<<< Exiting ResetValue(component={Component})", component);
                 return false; //override original property descriptor
             }
 

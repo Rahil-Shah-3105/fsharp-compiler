@@ -17,6 +17,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     /// </summary>
     internal class FileChangeManager : IVsFileChangeEvents
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         /// <summary>
         /// Defines a data structure that can link a item moniker to the item and its file change cookie.
         /// </summary>
@@ -85,22 +86,28 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public FileChangeManager(IServiceProvider serviceProvider)
         {
+			Scope.LogDebug(">>> Entering FileChangeManager(serviceProvider={ServiceProvider})", serviceProvider);
             if (serviceProvider == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from FileChangeManager(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new ArgumentNullException("serviceProvider");
             }
 
             this.fileChangeService = (IVsFileChangeEx)serviceProvider.GetService(typeof(SVsFileChangeEx));
+			Scope.LogDebug("FileChangeManager(serviceProvider={ServiceProvider}): fileChangeService → {FileChangeService}", serviceProvider, fileChangeService);
 
             if (this.fileChangeService == null)
             {
                 // VS is in bad state, since the SVsFileChangeEx could not be proffered.
+				Scope.LogWarning("Throwing InvalidOperationException from FileChangeManager(serviceProvider={ServiceProvider})", serviceProvider);
+			Scope.LogDebug("<<< Exiting FileChangeManager(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new InvalidOperationException();
             }
         }
 
         public void Dispose()
         {
+			Scope.LogDebug(">>> Entering Dispose()");
             // Don't dispose more than once
             if (this.disposed)
             {
@@ -108,6 +115,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             this.disposed = true;
+			Scope.LogDebug("Dispose(): this.disposed → {Arg0}", this.disposed);
 
             // Unsubscribe from the observed source files.
             foreach (ObservedItemInfo info in this.observedItems.Values)
@@ -117,6 +125,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Clean the observerItems list
             this.observedItems.Clear();
+			Scope.LogDebug("<<< Exiting Dispose()");
         }
 
         /// <summary>
@@ -160,7 +169,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="fileName">File to observe.</param>
         public void ObserveItem(string fileName)
         {
+			Scope.LogDebug(">>> Entering ObserveItem(fileName={FileName})", fileName);
             this.ObserveItem(fileName, VSConstants.VSITEMID_NIL);
+			Scope.LogDebug("<<< Exiting ObserveItem(fileName={FileName})", fileName);
         }
         
         /// <summary>
@@ -170,8 +181,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="id">The item id of the item to observe.</param>
         public void ObserveItem(string fileName, uint id)
         {
+			Scope.LogDebug(">>> Entering ObserveItem(fileName={FileName},id={Id})", fileName, id);
             if (String.IsNullOrEmpty(fileName))
             {
+				Scope.LogWarning("Throwing ArgumentException from ObserveItem(fileName={FileName},id={Id})", fileName, id);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "fileName");
             }
 
@@ -183,12 +196,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 ErrorHandler.ThrowOnFailure(this.fileChangeService.AdviseFileChange(fullFileName, (uint)(_VSFILECHANGEFLAGS.VSFILECHG_Time | _VSFILECHANGEFLAGS.VSFILECHG_Del), this, out fileChangeCookie));
 
                 ObservedItemInfo itemInfo = new ObservedItemInfo();
+				Scope.LogDebug("ObserveItem(fileName={FileName},id={Id}): itemInfo → {ItemInfo}", fileName, id, itemInfo);
+				Scope.LogDebug("ObserveItem(fileName={FileName},id={Id}): itemInfo.ItemID → {Arg2}", fileName, id, itemInfo.ItemID);
+				Scope.LogDebug("ObserveItem(fileName={FileName},id={Id}): itemInfo.FileChangeCookie → {Arg2}", fileName, id, itemInfo.FileChangeCookie);
                 itemInfo.ItemID = id;
                 itemInfo.FileChangeCookie = fileChangeCookie;
 
                 // Remember that we're observing this file (used in FilesChanged event handler)
                 this.observedItems.Add(fullFileName, itemInfo);
             }
+			Scope.LogDebug("<<< Exiting ObserveItem(fileName={FileName},id={Id})", fileName, id);
         }
 
         /// <summary>
@@ -198,8 +215,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="ignore">Flag indicating whether or not to ignore changes (1 to ignore, 0 to stop ignoring).</param>
         public void IgnoreItemChanges(string fileName, bool ignore)
         {
+			Scope.LogDebug(">>> Entering IgnoreItemChanges(fileName={FileName},ignore={Ignore})", fileName, ignore);
             if (String.IsNullOrEmpty(fileName))
             {
+				Scope.LogWarning("Throwing ArgumentException from IgnoreItemChanges(fileName={FileName},ignore={Ignore})", fileName, ignore);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "fileName");
             }
 
@@ -209,6 +228,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // Call ignore file with the flags specified.
                 ErrorHandler.ThrowOnFailure(this.fileChangeService.IgnoreFile(0, fileName, ignore ? 1 : 0));
             }
+			Scope.LogDebug("<<< Exiting IgnoreItemChanges(fileName={FileName},ignore={Ignore})", fileName, ignore);
         }
 
         /// <summary>
@@ -217,8 +237,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="fileName">File to stop observing.</param>
         public void StopObservingItem(string fileName)
         {
+			Scope.LogDebug(">>> Entering StopObservingItem(fileName={FileName})", fileName);
             if (String.IsNullOrEmpty(fileName))
             {
+				Scope.LogWarning("Throwing ArgumentException from StopObservingItem(fileName={FileName})", fileName);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "fileName");
             }
 
@@ -237,6 +259,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // Stop observing the file
                 ErrorHandler.ThrowOnFailure(this.fileChangeService.UnadviseFileChange(itemInfo.FileChangeCookie));
             }
+			Scope.LogDebug("<<< Exiting StopObservingItem(fileName={FileName})", fileName);
         }
     }
 }

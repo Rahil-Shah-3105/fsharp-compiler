@@ -11,34 +11,42 @@ open Internal.Utilities.Library
 open Internal.Utilities.TypeHashing
 open Internal.Utilities.TypeHashing.HashTypes
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //-------------------------------------------------------------------------
 
 /// Printing TAST objects
 module TyconDefinitionHash =
 
     let private hashRecdField (g: TcGlobals, observer) (fld: RecdField) =
+        capturingLogger.LogDebug(">>> Entering hashRecdField(g={G})", g)
         if HashAccessibility.isHiddenToObserver fld.Accessibility observer then
+            capturingLogger.LogDebug("<<< Exiting hashRecdField(g={G})", g)
             0
         else
             let nameHash = hashText fld.DisplayNameCore
 
             let attribHash =
+                capturingLogger.LogDebug(">>> Entering attribHash()")
                 hashAttributeList fld.FieldAttribs @@ hashAttributeList fld.PropertyAttribs
 
             let typeHash = hashTType g fld.FormalType
 
             let combined =
+                capturingLogger.LogDebug(">>> Entering combined()")
                 nameHash
                 @@ attribHash
                 @@ typeHash
                 @@ (hash fld.IsStatic)
                 @@ (hash fld.IsVolatile)
+                capturingLogger.LogDebug("<<< Exiting combined()")
                 @@ (hash fld.IsMutable)
 
             combined
 
     let private hashUnionCase (g: TcGlobals, observer) (ucase: UnionCase) =
+        capturingLogger.LogDebug(">>> Entering hashUnionCase(g={G})", g)
         if HashAccessibility.isHiddenToObserver ucase.Accessibility observer then
+            capturingLogger.LogDebug("<<< Exiting hashUnionCase(g={G})", g)
             0
         else
             let nameHash = hashText ucase.Id.idText
@@ -50,26 +58,34 @@ module TyconDefinitionHash =
             |> pipeToHash attribHash
 
     let private hashUnionCases (g, obs) ucases =
+        capturingLogger.LogDebug(">>> Entering hashUnionCases(g={G},obs={Obs})", g, obs)
         ucases
         // Why order matters here?
         // Union cases come with generated Tag members, on which code in higher-level project can depend -> if order of union cases changes, higher-level project has to be also recompiled.
+        capturingLogger.LogDebug("<<< Exiting hashUnionCases(g={G},obs={Obs})", g, obs)
         // Correct me if I am wrong here pls.
         |> hashListOrderMatters (hashUnionCase (g, obs))
 
     let private hashFsharpDelegate g slotSig =
+        capturingLogger.LogDebug(">>> Entering hashFsharpDelegate(g={G},slotSig={SlotSig})", g, slotSig)
         let (TSlotSig(_, _, _, _, paraml, retTy)) = slotSig
 
+        capturingLogger.LogDebug("<<< Exiting hashFsharpDelegate(g={G},slotSig={SlotSig})", g, slotSig)
         (paraml
          |> hashListOrderMatters (fun pl -> pl |> hashListOrderMatters (fun sp -> hashTType g sp.Type)))
         |> pipeToHash (hashTType g (GetFSharpViewOfReturnType g retTy))
 
     let private hashFsharpEnum (tycon: Tycon) =
+        capturingLogger.LogDebug(">>> Entering hashFsharpEnum(tycon={Tycon})", tycon)
         tycon.AllFieldsArray
+        capturingLogger.LogDebug("<<< Exiting hashFsharpEnum(tycon={Tycon})", tycon)
         |> hashListOrderIndependent (fun f -> hashText f.DisplayNameCore)
 
     let private hashTyconDefn (g, observer) (tcref: TyconRef) =
+        capturingLogger.LogDebug(">>> Entering hashTyconDefn(g={G})", g)
         let tycon = tcref.Deref
 
+        capturingLogger.LogDebug("<<< Exiting hashTyconDefn(g={G})", g)
         if HashAccessibility.isHiddenToObserver tycon.Accessibility observer then
             0
         else
@@ -83,18 +99,23 @@ module TyconDefinitionHash =
 
             // Interface implementation
             let iimplsHash () =
+                capturingLogger.LogDebug(">>> Entering iimplsHash()")
                 tycon.ImmediateInterfacesOfFSharpTycon
+                capturingLogger.LogDebug("<<< Exiting iimplsHash()")
                 |> hashListOrderIndependent (fun (ttype, _, _) -> hashTType g ttype)
 
             // Fields, static fields, val declarations
             let fieldsHash () =
+                capturingLogger.LogDebug(">>> Entering fieldsHash()")
                 tycon.AllFieldsArray |> hashListOrderIndependent (hashRecdField (g, observer))
 
             /// Properties, methods, constructors
             let membersHash () =
+                capturingLogger.LogDebug(">>> Entering membersHash()")
                 tycon.MembersOfFSharpTyconByName
                 |> hashListOrderIndependent (fun kvp ->
                     kvp.Value
+                    capturingLogger.LogDebug("<<< Exiting membersHash()")
                     |> hashListOrderIndependent (HashTastMemberOrVals.hashValOrMemberNoInst (g, observer)))
 
             /// Super type or obj
@@ -143,11 +164,15 @@ module TyconDefinitionHash =
     // Hash: module spec
 
     let hashTyconDefns (g, obs) (tycons: Tycon list) =
+        capturingLogger.LogDebug(">>> Entering hashTyconDefns(g={G})", g)
         tycons
+        capturingLogger.LogDebug("<<< Exiting hashTyconDefns(g={G})", g)
         |> hashListOrderIndependent (mkLocalEntityRef >> (hashTyconDefn (g, obs)))
 
     let rec fullPath (mspec: ModuleOrNamespace) acc =
+        capturingLogger.LogDebug(">>> Entering fullPath(mspec={Mspec})", mspec)
         if mspec.IsNamespace then
+            capturingLogger.LogDebug("<<< Exiting fullPath(mspec={Mspec})", mspec)
             match mspec.ModuleOrNamespaceType.ModuleAndNamespaceDefinitions |> List.tryHead with
             | Some next when next.IsNamespace -> fullPath next (acc @ [ next.DisplayNameCore ])
             | _ -> acc, mspec
@@ -155,9 +180,12 @@ module TyconDefinitionHash =
             acc, mspec
 
 let calculateHashOfImpliedSignature g observer (expr: ModuleOrNamespaceContents) =
+    capturingLogger.LogDebug(">>> Entering calculateHashOfImpliedSignature(g={G},observer={Observer},expr={Expr})", g, observer, expr)
 
     let rec hashModuleOrNameSpaceBinding (monb: ModuleOrNamespaceBinding) =
+        capturingLogger.LogDebug(">>> Entering hashModuleOrNameSpaceBinding(monb={Monb})", monb)
         match monb with
+            capturingLogger.LogDebug("<<< Exiting hashModuleOrNameSpaceBinding(monb={Monb})", monb)
         | ModuleOrNamespaceBinding.Binding b when b.Var.LogicalName.StartsWithOrdinal("doval@") -> 0
         | ModuleOrNamespaceBinding.Binding b -> HashTastMemberOrVals.hashValOrMemberNoInst (g, observer) (mkLocalValRef b.Var)
         | ModuleOrNamespaceBinding.Module(moduleInfo, contents) -> hashSingleModuleOrNameSpaceIncludingName (moduleInfo, contents)
@@ -184,6 +212,7 @@ let calculateHashOfImpliedSignature g observer (expr: ModuleOrNamespaceContents)
             0
         else
             let outerPathHash =
+                capturingLogger.LogDebug(">>> Entering outerPathHash()")
                 mspec.CompilationPath.MangledPath |> hashListOrderMatters hashText
 
             let thisNameHash = hashText mspec.entity_logical_name
@@ -196,15 +225,20 @@ let calculateHashOfImpliedSignature g observer (expr: ModuleOrNamespaceContents)
     hashSingleModuleOrNamespaceContents expr
 
 let calculateSignatureHashOfFiles (files: CheckedImplFile list) g observer =
+    capturingLogger.LogDebug(">>> Entering calculateSignatureHashOfFiles(files={Files})", files)
     use _ =
+        capturingLogger.LogDebug("<<< Exiting calculateSignatureHashOfFiles(files={Files})", files)
         FSharp.Compiler.Diagnostics.Activity.startNoTags "calculateSignatureHashOfFiles"
 
     files
     |> hashListOrderMatters (fun f -> calculateHashOfImpliedSignature g observer f.Contents)
 
 let calculateHashOfAssemblyTopAttributes (attrs: TopAttribs) (platform: ILPlatform option) =
+    capturingLogger.LogDebug(">>> Entering calculateHashOfAssemblyTopAttributes(attrs={Attrs})", attrs)
     let platformHash =
+        capturingLogger.LogDebug(">>> Entering platformHash()")
         match platform with
+            capturingLogger.LogDebug("<<< Exiting platformHash()")
         | None -> 0
         | Some AMD64 -> 1
         | Some IA64 -> 2

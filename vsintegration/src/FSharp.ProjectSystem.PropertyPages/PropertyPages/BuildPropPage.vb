@@ -14,6 +14,7 @@ Imports Microsoft.VisualStudio.Shell.Interop
 Imports VSLangProj80
 Imports VSLangProj110
 Imports System.Runtime.Versioning
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -22,6 +23,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     ''' </summary>
     ''' <remarks></remarks>
     Friend NotInheritable Class BuildPropPage
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits System.Windows.Forms.UserControl
         ' If you want to be able to use the forms designer to edit this file,
         ' change the base class from PropPageUserControlBase to UserControl
@@ -32,6 +34,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 #Region " Windows Form Designer generated code "
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
@@ -39,16 +42,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
             'Add any initialization after the InitializeComponent() call
             AddChangeHandlers()
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         'UserControl overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
                 End If
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
         Friend WithEvents lblConditionalCompilationSymbols As System.Windows.Forms.Label
@@ -477,6 +483,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         End Property
 
         Private Function IsCurrentProjectDotNetPortable() As Boolean
+			_logger.LogDebug(">>> Entering IsCurrentProjectDotNetPortable()")
+			_logger.LogDebug("<<< Exiting IsCurrentProjectDotNetPortable()")
             Return ApplicationPropPage.IsCurrentProjectDotNetPortable(DTEProject)
         End Function
 
@@ -546,6 +554,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   selected configuration, it is called again.
         ''' </remarks>
         Protected Overrides Sub PostInitPage()
+			_logger.LogDebug(">>> Entering PostInitPage()")
             MyBase.PostInitPage()
 
             'OutputPath browse button should only be enabled when the text box is enabled and Not ReadOnly
@@ -555,6 +564,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             Me.rbWarningSpecific.Enabled = Me.rbWarningAll.Enabled
 
             RefreshEnabledStatusForPrefer32Bit(Me.chkPrefer32Bit)
+			_logger.LogDebug("<<< Exiting PostInitPage()")
         End Sub
 
 
@@ -592,11 +602,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="value"></param>
         ''' <remarks></remarks>
         Private Function OutputTypeSet(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal value As Object) As Boolean
+			_logger.LogDebug(">>> Entering OutputTypeSet(control={Control},prop={Prop},value={Value})", control, prop, value)
             If Not m_fInsideInit AndAlso Not m_bInsideInternalUpdate Then
                 'Changes to the OutputType may affect whether Prefer32Bit is enabled
                 RefreshEnabledStatusForPrefer32Bit(Me.chkPrefer32Bit)
             End If
 
+			_logger.LogDebug("<<< Exiting OutputTypeSet(control={Control},prop={Prop},value={Value})", control, prop, value)
             Return True
         End Function
 
@@ -607,6 +619,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function GetCurrentOutputPathAbsolute() As String
+			_logger.LogDebug(">>> Entering GetCurrentOutputPathAbsolute()")
+			_logger.LogDebug("GetCurrentOutputPathAbsolute(): OutputText → {OutputText}", OutputText)
             Dim OutputText As String = Trim(txtOutputPath.Text)
             If OutputText.Length > 0 Then
                 Try
@@ -614,10 +628,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     OutputText = IO.Path.Combine(GetBuildPathProjectPath(), OutputText)
                     OutputText = Utils.AppendBackslash(OutputText)
                 Catch ex As Exception
+					_logger.LogError("Exception in GetCurrentOutputPathAbsolute(): {Arg0}", ex.getMessage())
                     Common.RethrowIfUnrecoverable(ex)
                 End Try
             End If
 
+			_logger.LogDebug("<<< Exiting GetCurrentOutputPathAbsolute()")
             Return OutputText
         End Function
 
@@ -693,8 +709,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="value"></param>
         ''' <remarks></remarks>
         Private Function TreatSpecificWarningsInit(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal value As Object) As Boolean
+		_logger.LogDebug(">>> Entering TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value})", control, prop, value)
 
             m_bInsideInternalUpdate = True
+			_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): m_bInsideInternalUpdate → {M_bInsideInternalUpdate}", control, prop, value, m_bInsideInternalUpdate)
 
             Try
                 Dim bIndeterminateState As Boolean = False
@@ -704,23 +722,29 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     Dim stSpecificWarnings As String
 
                     stSpecificWarnings = CType(value, String)
+					_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): stSpecificWarnings → {StSpecificWarnings}", control, prop, value, stSpecificWarnings)
                     If (stSpecificWarnings <> "") Then
                         warnings = TreatWarningsSetting.WARNINGS_SPECIFIC
+						_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): warnings → {Warnings}", control, prop, value, warnings)
                         Me.txtSpecificWarnings.Text = stSpecificWarnings
 
                         bIndeterminateState = False
+						_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): bIndeterminateState → {BIndeterminateState}", control, prop, value, bIndeterminateState)
                     Else
                         Dim propTreatAllWarnings As PropertyDescriptor
                         Dim obj As Object
                         Dim bTreatAllWarningsAsErrors As Boolean = False
 
                         propTreatAllWarnings = GetPropertyDescriptor("TreatWarningsAsErrors")
+						_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): propTreatAllWarnings → {PropTreatAllWarnings}", control, prop, value, propTreatAllWarnings)
 
                         obj = TryGetNonCommonPropertyValue(propTreatAllWarnings)
+						_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): obj → {Obj}", control, prop, value, obj)
 
                         If Not (PropertyControlData.IsSpecialValue(obj)) Then
                             Me.txtSpecificWarnings.Text = ""
                             bTreatAllWarningsAsErrors = CType(obj, Boolean)
+							_logger.LogDebug("TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value}): bTreatAllWarningsAsErrors → {BTreatAllWarningsAsErrors}", control, prop, value, bTreatAllWarningsAsErrors)
                             If (bTreatAllWarningsAsErrors) Then
                                 warnings = TreatWarningsSetting.WARNINGS_ALL
                             Else
@@ -754,6 +778,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 m_bInsideInternalUpdate = False
             End Try
 
+			_logger.LogDebug("<<< Exiting TreatSpecificWarningsInit(control={Control},prop={Prop},value={Value})", control, prop, value)
             Return True
         End Function
 
@@ -762,10 +787,12 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Private Function TreatSpecificWarningsGetValue() As TreatWarningsSetting
+			_logger.LogDebug(">>> Entering TreatSpecificWarningsGetValue()")
             Dim warnings As TreatWarningsSetting
 
             If Me.rbWarningAll.Checked Then
                 warnings = TreatWarningsSetting.WARNINGS_ALL
+				_logger.LogDebug("TreatSpecificWarningsGetValue(): warnings → {Warnings}", warnings)
             ElseIf Me.rbWarningSpecific.Checked Then
                 warnings = TreatWarningsSetting.WARNINGS_SPECIFIC
             ElseIf Me.rbWarningNone.Checked Then
@@ -774,6 +801,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 warnings = TreatWarningsSetting.WARNINGS_NONE
             End If
 
+			_logger.LogDebug("<<< Exiting TreatSpecificWarningsGetValue()")
             Return warnings
         End Function
 
@@ -812,7 +840,9 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="value"></param>
         ''' <remarks></remarks>
         Private Function TreatWarningsInit(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal value As Object) As Boolean
+			_logger.LogDebug(">>> Entering TreatWarningsInit(control={Control},prop={Prop},value={Value})", control, prop, value)
             '// Don't need to do anything here (it's done in TreatSpecificWarningsInit)
+			_logger.LogDebug("<<< Exiting TreatWarningsInit(control={Control},prop={Prop},value={Value})", control, prop, value)
             Return True
         End Function
 
@@ -1401,6 +1431,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="e"></param>
         ''' <remarks></remarks>
         Private Sub chkDefineDebug_CheckedChanged(ByVal sender As Object, ByVal e As System.EventArgs) Handles chkDefineDebug.CheckedChanged
+			_logger.LogDebug(">>> Entering chkDefineDebug_CheckedChanged(sender={Sender},e={E})", sender, e)
             If Not m_bInsideInternalUpdate Then
                 Dim DebugIndexDoNotChange As Integer 'Index to avoid changing, if in simplified configs mode
                 If IsSimplifiedConfigs() Then
@@ -1408,6 +1439,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     '  in the Debug configuration, but rather only in the Release configuration
                     Debug.Assert(m_stCondCompSymbols.Length = 2, "In simplified configs, we should only have two configurations")
                     DebugIndexDoNotChange = GetIndexOfConfiguration(Const_DebugConfiguration)
+					_logger.LogDebug("chkDefineDebug_CheckedChanged(sender={Sender},e={E}): DebugIndexDoNotChange → {DebugIndexDoNotChange}", sender, e, DebugIndexDoNotChange)
                 Else
                     DebugIndexDoNotChange = -1 'Go ahead and make changes in all selected configurations
                 End If
@@ -1429,6 +1461,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
                 SetDirty(VsProjPropId.VBPROJPROPID_DefineConstants, True)
             End If
+			_logger.LogDebug("<<< Exiting chkDefineDebug_CheckedChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
 
@@ -1525,6 +1558,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function ConditionalCompilationSet(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal values() As Object) As Boolean
+			_logger.LogDebug(">>> Entering ConditionalCompilationSet(control={Control},prop={Prop})", control, prop)
             Debug.Assert(values IsNot Nothing)
 
             'Store off the conditional full (unparsed) compilation strings, we'll need this in the getter (because the

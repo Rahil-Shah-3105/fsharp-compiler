@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ChangePrefixNegationToInfixSubtraction); Shared>]
 type internal ChangePrefixNegationToInfixSubtractionCodeFixProvider() =
     inherit CodeFixProvider()
@@ -33,7 +34,9 @@ type internal ChangePrefixNegationToInfixSubtractionCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 // in a line like "... x  -1 ...",
                 // squiggly goes for "x", not for "-", hence we search for "-"
@@ -42,7 +45,12 @@ type internal ChangePrefixNegationToInfixSubtractionCodeFixProvider() =
                     |> ValueOption.filter (fun pos -> sourceText[pos] = '-')
                     |> ValueOption.map (fun pos ->
                         {
+                            _logBlock.LogDebug(">>> Entering fix()")
+                            _logBlock.LogDebug("fix(): Name → {Name}", Name)
+                            _logBlock.LogDebug("fix(): Message → {Message}", Message)
+                            _logBlock.LogDebug("fix(): Changes → {Changes}", Changes)
                             Name = CodeFix.ChangePrefixNegationToInfixSubtraction
+                            _logBlock.LogDebug("<<< Exiting fix()")
                             Message = title
                             Changes = [ TextChange(TextSpan(pos + 1, 0), " ") ]
                         })

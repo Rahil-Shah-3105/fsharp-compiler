@@ -9,6 +9,7 @@ open Microsoft.CodeAnalysis.ExternalAccess.FSharp.InlineHints
 open Microsoft.VisualStudio.FSharp.Editor
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 // So the Roslyn interface is called IFSharpInlineHintsService
 // but our implementation is called just HintsService.
 // That's because we'll likely use this API for things other than inlay hints,
@@ -21,8 +22,11 @@ type internal FSharpInlayHintsService [<ImportingConstructor>] (settings: Editor
 
     interface IFSharpInlineHintsService2 with
         member _.GetInlineHintsAsync(document, textSpan, displayAllOverride, cancellationToken) =
+            _logBlock.LogDebug(">>> Entering GetInlineHintsAsync(document={Document},textSpan={TextSpan},displayAllOverride={DisplayAllOverride},cancellationToken=<redacted>)", document, textSpan, displayAllOverride)
             let hintKinds =
+                _logBlock.LogDebug(">>> Entering hintKinds()")
                 if displayAllOverride then
+                    _logBlock.LogDebug("<<< Exiting hintKinds()")
                     Hints.allHintKinds
                 else
                     OptionParser.getHintKinds settings.Advanced
@@ -37,8 +41,10 @@ type internal FSharpInlayHintsService [<ImportingConstructor>] (settings: Editor
                     let! nativeHints = HintService.getHintsForDocument sourceText document hintKinds textSpan userOpName
 
                     let roslynHints =
+                        _logBlock.LogDebug(">>> Entering roslynHints()")
                         nativeHints
                         |> Seq.map (NativeToRoslynHintConverter.convert sourceText)
+                        _logBlock.LogDebug("<<< Exiting roslynHints()")
                         |> ImmutableArray.CreateRange
 
                     return roslynHints

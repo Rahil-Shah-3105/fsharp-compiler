@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
 
     internal class ProjectOptions : System.CodeDom.Compiler.CompilerParameters
     {
@@ -13,7 +14,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public ProjectOptions(ConfigCanonicalName configCanonicalName)
         {
+			Scope.LogDebug(">>> Entering ProjectOptions(configCanonicalName={ConfigCanonicalName})", configCanonicalName);
             this.configCanonicalName = configCanonicalName;
+			Scope.LogDebug("ProjectOptions(configCanonicalName={ConfigCanonicalName}): configCanonicalName → {ConfigCanonicalName1}", configCanonicalName, configCanonicalName);
+			Scope.LogDebug("ProjectOptions(configCanonicalName={ConfigCanonicalName}): this.configCanonicalName → {Arg1}", configCanonicalName, this.configCanonicalName);
+			Scope.LogDebug("<<< Exiting ProjectOptions(configCanonicalName={ConfigCanonicalName})", configCanonicalName);
         }
 
         public ConfigCanonicalName ConfigCanonicalName { get { return this.configCanonicalName; } }
@@ -82,6 +87,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public virtual string GetOptionHelp()
         {
+			Scope.LogDebug(">>> Entering GetOptionHelp()");
+			Scope.LogDebug("<<< Exiting GetOptionHelp()");
             return null;
         }
     }

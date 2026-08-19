@@ -14,6 +14,7 @@ open FSharp.Compiler.EditorServices
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.RemoveSuperfluousCapture); Shared>]
 type internal RemoveSuperfluousCaptureForUnionCaseWithNoDataCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -33,13 +34,17 @@ type internal RemoveSuperfluousCaptureForUnionCaseWithNoDataCodeFixProvider [<Im
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! _, checkResults = context.Document.GetFSharpParseAndCheckResultsAsync CodeFix.RemoveSuperfluousCapture
 
                 let m =
+                    _logBlock.LogDebug(">>> Entering m()")
                     RoslynHelpers.TextSpanToFSharpRange(context.Document.FilePath, context.Span, sourceText)
 
                 let classifications =
+                    _logBlock.LogDebug(">>> Entering classifications()")
                     checkResults.GetSemanticClassification(Some m, RelatedSymbolUseKind.All)
 
                 return
@@ -50,6 +55,7 @@ type internal RemoveSuperfluousCaptureForUnionCaseWithNoDataCodeFixProvider [<Im
                         let typeInfoLength = unionCaseItem.Range.EndColumn - m.StartColumn
 
                         let reminderSpan =
+                            _logBlock.LogDebug(">>> Entering reminderSpan()")
                             TextSpan(context.Span.Start + typeInfoLength, context.Span.Length - typeInfoLength)
 
                         {

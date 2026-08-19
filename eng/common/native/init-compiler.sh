@@ -46,8 +46,10 @@ LDFLAGS=
 if [ "$compiler" = "gcc" ]; then cxxCompiler="g++"; fi
 
 check_version_exists() {
+	echo ">>> Entering check_version_exists()" >&2
     desired_version=-1
 
+	echo "check_version_exists(): desired_version → $desired_version" >&2
     # Set up the environment to be used for building with the desired compiler.
     if command -v "$compiler-$1" > /dev/null; then
         desired_version="-$1"
@@ -56,10 +58,12 @@ check_version_exists() {
     fi
 
     echo "$desired_version"
+	echo "<<< Exiting check_version_exists()" >&2
 }
 
 __baseOS="$(uname)"
 set_compiler_version_from_CC() {
+	echo ">>> Entering set_compiler_version_from_CC()" >&2
     if [ "$__baseOS" = "Darwin" ]; then
         # On Darwin, the versions from -version/-dumpversion refer to Xcode
         # versions, not llvm versions, so we can't rely on them.
@@ -67,12 +71,15 @@ set_compiler_version_from_CC() {
     fi
 
     version="$("$CC" -dumpversion)"
+	echo "set_compiler_version_from_CC(): version → $version" >&2
     if [ -z "$version" ]; then
         echo "Error: $CC -dumpversion didn't provide a version"
         exit 1
     fi
 
     # gcc and clang often display 3 part versions. However, gcc can show only 1 part in some environments.
+	echo "set_compiler_version_from_CC(): IFS → $IFS" >&2
+	echo "<<< Exiting set_compiler_version_from_CC()" >&2
     IFS=. read -r majorVersion _ <<EOF
 $version
 EOF

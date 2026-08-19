@@ -23,6 +23,7 @@ open FSharp.Compiler.TcGlobals
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 /// Represents an interface to some of the functionality of TcImports, for loading assemblies
 /// and accessing information about generated provided assemblies.
@@ -67,12 +68,16 @@ type ImportMap(g: TcGlobals, assemblyLoader: AssemblyLoader) =
     member _.ILTypeRefToTyconRefCache = typeRefToTyconRefCache
 
 let CanImportILScopeRef (env: ImportMap) m scoref =
+    capturingLogger.LogDebug(">>> Entering CanImportILScopeRef(env={Env})", env)
 
     let isResolved assemblyRef =
+        capturingLogger.LogDebug(">>> Entering isResolved(assemblyRef={AssemblyRef})", assemblyRef)
         // Explanation: This represents an unchecked invariant in the hosted compiler: that any operations
         // which import types (and resolve assemblies from the tcImports tables) happen on the compilation thread.
         let ctok = AssumeCompilationThreadWithoutEvidence()
+        capturingLogger.LogDebug("isResolved(assemblyRef={AssemblyRef}): ctok → {Ctok}", assemblyRef, ctok)
 
+        capturingLogger.LogDebug("<<< Exiting isResolved(assemblyRef={AssemblyRef})", assemblyRef)
         match env.assemblyLoader.FindCcuFromAssemblyRef (ctok, m, assemblyRef) with
         | UnresolvedCcu _ -> false
         | ResolvedCcu _ -> true
@@ -87,8 +92,11 @@ let CanImportILScopeRef (env: ImportMap) m scoref =
 /// the name itself is classified is up to the caller, since the kind of type it is only becomes known
 /// once the type has been dereferenced.
 let private richTextOfQualifiedTypeName (path: string[]) leafOfName typeName =
+    capturingLogger.LogDebug(">>> Entering richTextOfQualifiedTypeName(path={Path})", path)
     let name = RichText.ofQualifiedName leafOfName typeName
 
+    capturingLogger.LogDebug("<<< Exiting richTextOfQualifiedTypeName(path={Path})", path)
+    capturingLogger.LogDebug("richTextOfQualifiedTypeName(path={Path}): name → {Name}", path, name)
     if Array.isEmpty path then
         name
     else
@@ -96,16 +104,22 @@ let private richTextOfQualifiedTypeName (path: string[]) leafOfName typeName =
 
 /// Import a reference to a type definition, given the AbstractIL data for the type reference
 let ImportTypeRefData (env: ImportMap) m (scoref, path, typeName) =
+    capturingLogger.LogDebug(">>> Entering ImportTypeRefData(env={Env},path={Path},typeName={TypeName})", env, path, typeName)
 
     let findCcu assemblyRef =
+        capturingLogger.LogDebug(">>> Entering findCcu(assemblyRef={AssemblyRef})", assemblyRef)
         // Explanation: This represents an unchecked invariant in the hosted compiler: that any operations
         // which import types (and resolve assemblies from the tcImports tables) happen on the compilation thread.
         let ctok = AssumeCompilationThreadWithoutEvidence()
+        capturingLogger.LogDebug("findCcu(assemblyRef={AssemblyRef}): ctok → {Ctok}", assemblyRef, ctok)
 
+        capturingLogger.LogDebug("<<< Exiting findCcu(assemblyRef={AssemblyRef})", assemblyRef)
         env.assemblyLoader.FindCcuFromAssemblyRef (ctok, m, assemblyRef)
 
     let ccu =
+        capturingLogger.LogDebug(">>> Entering ccu()")
         match scoref with
+            capturingLogger.LogDebug("<<< Exiting ccu()")
         | ILScopeRef.Local    -> error(InternalError("ImportILTypeRef: unexpected local scope", m))
         | ILScopeRef.Module _ -> error(InternalError("ImportILTypeRef: reference found to a type in an auxiliary module", m))
         | ILScopeRef.Assembly assemblyRef -> findCcu assemblyRef
@@ -120,9 +134,12 @@ let ImportTypeRefData (env: ImportMap) m (scoref, path, typeName) =
             error (Error(FSComp.SR.impTypeRequiredUnavailable(RichText.ofQualifiedTypeName typeName, RichText.mkText ccuName), m))
     let fakeTyconRef = mkNonLocalTyconRef (mkNonLocalEntityRef ccu path) typeName
     let tycon =
+        capturingLogger.LogDebug(">>> Entering tycon()")
         try
+            capturingLogger.LogDebug("<<< Exiting tycon()")
             fakeTyconRef.Deref
         with _ ->
+            capturingLogger.LogError("Exception in tycon(): {Arg0}", _.Message)
             error (Error(FSComp.SR.impReferencedTypeCouldNotBeFoundInAssembly(richTextOfQualifiedTypeName path RichText.mkUnknownType typeName, RichText.mkText ccu.AssemblyName), m))
 #if !NO_TYPEPROVIDERS
     // Validate (once because of caching)
@@ -145,8 +162,11 @@ let ImportTypeRefData (env: ImportMap) m (scoref, path, typeName) =
 //       Foo.Bar,"1.0"
 // This is because ImportProvidedType goes via Abstract IL type references.
 let ImportILTypeRefUncached (env: ImportMap) m (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering ImportILTypeRefUncached(env={Env})", env)
     let path, typeName =
+        capturingLogger.LogDebug(">>> Entering path(typeName={TypeName})", typeName)
         match tref.Enclosing with
+            capturingLogger.LogDebug("<<< Exiting path(typeName={TypeName})", typeName)
         | [] ->
             splitILTypeNameWithPossibleStaticArguments tref.Name
         | h :: t ->
@@ -159,7 +179,9 @@ let ImportILTypeRefUncached (env: ImportMap) m (tref: ILTypeRef) =
 
 /// Import a reference to a type definition, given an AbstractIL ILTypeRef, with caching
 let ImportILTypeRef (env: ImportMap) m (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering ImportILTypeRef(env={Env})", env)
     match env.ILTypeRefToTyconRefCache.TryGetValue tref with
+        capturingLogger.LogDebug("<<< Exiting ImportILTypeRef(env={Env})", env)
     | true, tcref -> tcref
     | _ ->
         let tcref = ImportILTypeRefUncached  env m tref
@@ -168,6 +190,7 @@ let ImportILTypeRef (env: ImportMap) m (tref: ILTypeRef) =
 
 /// Import a reference to a type definition, given an AbstractIL ILTypeRef, with caching
 let CanImportILTypeRef (env: ImportMap) m (tref: ILTypeRef) =
+    capturingLogger.LogDebug(">>> Entering CanImportILTypeRef(env={Env})", env)
     env.ILTypeRefToTyconRefCache.ContainsKey(tref) || CanImportILScopeRef env m tref.Scope
 
 /// Imports a reference to a type definition (ILTypeRef) as a TyconRef when it can be imported.
@@ -183,6 +206,7 @@ let (|TryImportILTypeRef|_|) (env: ImportMap) m (tref: ILTypeRef) =
 /// Prefer the F# abbreviation for some built-in types, e.g. 'string' rather than
 /// 'System.String', since we prefer the F# abbreviation to the .NET equivalents.
 let ImportTyconRefApp (env: ImportMap) tcref tyargs nullness =
+    capturingLogger.LogDebug(">>> Entering ImportTyconRefApp(env={Env})", env)
     env.g.improveType tcref tyargs nullness
 
 
@@ -199,7 +223,9 @@ module Nullness =
     let knownNullable = NullnessInfo.WithNull |> Nullness.Known
 
     let mapping byteValue =
+        capturingLogger.LogDebug(">>> Entering mapping(byteValue={ByteValue})", byteValue)
         match byteValue with
+            capturingLogger.LogDebug("<<< Exiting mapping(byteValue={ByteValue})", byteValue)
         | 0uy -> knownAmbivalent
         | 1uy -> knownWithoutNull
         | 2uy -> knownNullable
@@ -208,10 +234,13 @@ module Nullness =
             knownAmbivalent
 
     let isByte (g:TcGlobals) (ilgType:ILType) =
+        capturingLogger.LogDebug(">>> Entering isByte(g={G})", g)
         g.ilg.typ_Byte.BasicQualifiedName = ilgType.BasicQualifiedName
 
     let tryParseAttributeDataToNullableByteFlags (g:TcGlobals) attrData =
+        capturingLogger.LogDebug(">>> Entering tryParseAttributeDataToNullableByteFlags(g={G})", g)
         match attrData with
+            capturingLogger.LogDebug("<<< Exiting tryParseAttributeDataToNullableByteFlags(g={G})", g)
         | None -> ValueNone
         | Some ([ILAttribElem.Byte 0uy],_) -> ValueSome arrayWithByte0
         | Some ([ILAttribElem.Byte 1uy],_) -> ValueSome arrayWithByte1
@@ -229,11 +258,15 @@ module Nullness =
         with
             member this.Read() = match this with | AttributesFromIL(_, attrs) -> attrs.CustomAttrs
             member this.GetNullable(g:TcGlobals) =
+                capturingLogger.LogDebug(">>> Entering GetNullable(g={G})", g)
                 tryFindILAttribByFlag WellKnownILAttributes.NullableAttribute (this.Read())
+                capturingLogger.LogDebug("<<< Exiting GetNullable(g={G})", g)
                 |> tryParseAttributeDataToNullableByteFlags g
 
             member this.GetNullableContext(g:TcGlobals) =
+                capturingLogger.LogDebug(">>> Entering GetNullableContext(g={G})", g)
                 tryFindILAttribByFlag WellKnownILAttributes.NullableContextAttribute (this.Read())
+                capturingLogger.LogDebug("<<< Exiting GetNullableContext(g={G})", g)
                 |> tryParseAttributeDataToNullableByteFlags g
 
     [<Struct;NoEquality;NoComparison>]
@@ -248,11 +281,15 @@ module Nullness =
           with
             // Not ValueOption.orElseWith: it is not inline, so each call allocated a closure per member.
             member this.GetFlags(g:TcGlobals) =
+                capturingLogger.LogDebug(">>> Entering GetFlags(g={G})", g)
                 match this.DirectAttributes.GetNullable(g) with
+                    capturingLogger.LogDebug("<<< Exiting GetFlags(g={G})", g)
                 | ValueSome flags -> flags
                 | ValueNone ->
                     let fromContext =
+                        capturingLogger.LogDebug(">>> Entering fromContext()")
                         match this.Fallback with
+                            capturingLogger.LogDebug("<<< Exiting fromContext()")
                         | FromClass attrs -> attrs.GetNullableContext(g)
                         | FromMethodAndClass(methodCtx,classCtx) ->
                             match methodCtx.GetNullableContext(g) with
@@ -276,13 +313,16 @@ For value types, a value is passed even though it is always 0
 *)
         with
             member this.GetNullness() =
+                capturingLogger.LogDebug(">>> Entering GetNullness()")
                 match this.Data.Length with
                 // No nullable data nor parent context -> we cannot tell
                 | 0 -> knownAmbivalent
                 // A scalar value from attributes, cover type and all it's potential typars
                 | 1 -> this.Data[0] |> mapping
                 // We have a bigger array, indexes map to typars in a depth-first fashion
-                | n when n > this.Idx -> this.Data[this.Idx] |> mapping
+                | n when n > this.Idx ->
+                  capturingLogger.LogDebug("<<< Exiting GetNullness()")
+                  this.Data[this.Idx] |> mapping
                 // This is an erroneous case, we need more nullnessinfo then the metadata contains
                 | _ ->
                     // TODO nullness - once being confident that our bugs are solved and what remains are incoming metadata bugs, remove failwith and replace with dprintfn
@@ -295,7 +335,9 @@ For value types, a value is passed even though it is always 0
     let inline isSystemNullable (tspec:ILTypeSpec) =
         match tspec.Name,tspec.Enclosing with
         | "Nullable`1",["System"] -> true
-        | "System.Nullable`1",[] -> true
+        | "System.Nullable`1",[] ->
+          capturingLogger.LogDebug("<<< Exiting inline(isSystemNullable={IsSystemNullable},tspec={Tspec})", isSystemNullable, tspec)
+          true
         | _ -> false
 
     let inline evaluateFirstOrderNullnessAndAdvance (ilt:ILType) (flags:NullableFlags) =
@@ -309,7 +351,9 @@ For value types, a value is passed even though it is always 0
 
 /// Import an IL type as an F# type.
 let rec ImportILType (env: ImportMap) m tinst ty =
+    capturingLogger.LogDebug(">>> Entering ImportILType(env={Env})", env)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting ImportILType(env={Env})", env)
     | ILType.Void ->
         env.g.unit_ty
 
@@ -321,6 +365,7 @@ let rec ImportILType (env: ImportMap) m tinst ty =
     | ILType.Boxed  tspec | ILType.Value tspec ->
         let tcref = ImportILTypeRef env m tspec.TypeRef
         let inst = tspec.GenericArgs |> List.map (ImportILType env m tinst)
+        capturingLogger.LogDebug("ImportILType(env={Env}): inst → {Inst}", env, inst)
         ImportTyconRefApp env tcref inst Nullness.knownAmbivalent
 
     | ILType.Byref ty -> mkByrefTy env.g (ImportILType env m tinst ty)
@@ -333,9 +378,12 @@ let rec ImportILType (env: ImportMap) m tinst ty =
 
     | ILType.TypeVar u16 ->
         let ty =
+            capturingLogger.LogDebug(">>> Entering ty()")
             try
+                capturingLogger.LogDebug("<<< Exiting ty()")
                 List.item (int u16) tinst
             with _ ->
+                capturingLogger.LogError("Exception in ty(): {Arg0}", _.Message)
                 error(Error(FSComp.SR.impNotEnoughTypeParamsInScopeWhileImporting(), m))
 
         let tyWithNullness = addNullnessToTy Nullness.knownAmbivalent ty
@@ -343,7 +391,9 @@ let rec ImportILType (env: ImportMap) m tinst ty =
 
 /// Import an IL type as an F# type.
 let rec ImportILTypeWithNullness (env: ImportMap) m tinst (nf:Nullness.NullableFlags) ty : struct(TType*Nullness.NullableFlags) =
+    capturingLogger.LogDebug(">>> Entering ImportILTypeWithNullness(env={Env})", env)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting ImportILTypeWithNullness(env={Env})", env)
     | ILType.Void ->
         env.g.unit_ty,nf
 
@@ -378,9 +428,12 @@ let rec ImportILTypeWithNullness (env: ImportMap) m tinst (nf:Nullness.NullableF
 
     | ILType.TypeVar u16 ->
         let ttype =
+            capturingLogger.LogDebug(">>> Entering ttype()")
             try
+                capturingLogger.LogDebug("<<< Exiting ttype()")
                 List.item (int u16) tinst
             with _ ->
+                capturingLogger.LogError("Exception in ttype(): {Arg0}", _.Message)
                 error(Error(FSComp.SR.impNotEnoughTypeParamsInScopeWhileImporting(), m))
 
         let typeVarNullness,nf = Nullness.evaluateFirstOrderNullnessAndAdvance ty nf
@@ -388,7 +441,9 @@ let rec ImportILTypeWithNullness (env: ImportMap) m tinst (nf:Nullness.NullableF
 
 /// Determines if an IL type can be imported as an F# type
 let rec CanImportILType (env: ImportMap) m ty =
+    capturingLogger.LogDebug(">>> Entering CanImportILType(env={Env})", env)
     match ty with
+        capturingLogger.LogDebug("<<< Exiting CanImportILType(env={Env})", env)
     | ILType.Void -> true
     | ILType.Array(_bounds, ety) -> CanImportILType env m ety
     | ILType.Boxed  tspec
@@ -406,20 +461,26 @@ let rec CanImportILType (env: ImportMap) m ty =
 
 /// Import a provided type reference as an F# type TyconRef
 let ImportProvidedNamedType (env: ImportMap) (m: range) (st: Tainted<ProvidedType>) =
+    capturingLogger.LogDebug(">>> Entering ImportProvidedNamedType(env={Env})", env)
     // See if a reverse-mapping exists for a generated/relocated System.Type
+    capturingLogger.LogDebug("<<< Exiting ImportProvidedNamedType(env={Env})", env)
     match st.PUntaint((fun st -> st.TryGetTyconRef()), m) with
     | Some x -> (x :?> TyconRef)
     | None ->
         let tref = GetILTypeRefOfProvidedType (st, m)
+        capturingLogger.LogDebug("ImportProvidedNamedType(env={Env}): tref → {Tref}", env, tref)
         ImportILTypeRef env m tref
 
 /// Import a provided type as an AbstractIL type
 let rec ImportProvidedTypeAsILType (env: ImportMap) (m: range) (st: Tainted<ProvidedType>) =
+    capturingLogger.LogDebug(">>> Entering ImportProvidedTypeAsILType(env={Env})", env)
     if st.PUntaint ((fun x -> x.IsVoid), m) then ILType.Void
+    capturingLogger.LogDebug("<<< Exiting ImportProvidedTypeAsILType(env={Env})", env)
     elif st.PUntaint((fun st -> st.IsGenericParameter), m) then
         mkILTyvarTy (uint16 (st.PUntaint((fun st -> st.GenericParameterPosition), m)))
     elif st.PUntaint((fun st -> st.IsArray), m) then
         let et = ImportProvidedTypeAsILType env m (st.PApply((fun st -> !! st.GetElementType()), m))
+        capturingLogger.LogDebug("ImportProvidedTypeAsILType(env={Env}): et → {Et}", env, et)
         ILType.Array(ILArrayShape.FromRank (st.PUntaint((fun st -> st.GetArrayRank()), m)), et)
     elif st.PUntaint((fun st -> st.IsByRef), m) then
         let et = ImportProvidedTypeAsILType env m (st.PApply((fun st -> !! st.GetElementType()), m))
@@ -429,8 +490,11 @@ let rec ImportProvidedTypeAsILType (env: ImportMap) (m: range) (st: Tainted<Prov
         ILType.Ptr et
     else
         let gst, genericArgs =
+            capturingLogger.LogDebug(">>> Entering gst(genericArgs={GenericArgs})", genericArgs)
             if st.PUntaint((fun st -> st.IsGenericType), m) then
+                capturingLogger.LogDebug("<<< Exiting gst(genericArgs={GenericArgs})", genericArgs)
                 let args = st.PApplyArray((fun st -> st.GetGenericArguments()), "GetGenericArguments", m) |> Array.map (ImportProvidedTypeAsILType env m) |> List.ofArray
+                capturingLogger.LogDebug("gst(genericArgs={GenericArgs}): args → {Args}", genericArgs, args)
                 let gst = st.PApply((fun st -> st.GetGenericTypeDefinition()), m)
                 gst, args
             else
@@ -451,6 +515,7 @@ let rec ImportProvidedTypeAsILType (env: ImportMap) (m: range) (st: Tainted<Prov
 
 /// Import a provided type as an F# type.
 let rec ImportProvidedType (env: ImportMap) (m: range) (* (tinst: TypeInst) *) (st: Tainted<ProvidedType>) =
+    capturingLogger.LogDebug(">>> Entering ImportProvidedType(env={Env})", env)
 
     // Explanation: The two calls below represent am unchecked invariant of the hosted compiler:
     // that type providers are only activated on the CompilationThread. This invariant is not currently checked
@@ -459,11 +524,14 @@ let rec ImportProvidedType (env: ImportMap) (m: range) (* (tinst: TypeInst) *) (
     // This function is one major source of type provider activations, but not the only one: almost
     // any call in the 'TypeProviders' module is a potential type provider activation.
     let ctok = AssumeCompilationThreadWithoutEvidence ()
+    capturingLogger.LogDebug("ImportProvidedType(env={Env}): ctok → {Ctok}", env, ctok)
     RequireCompilationThread ctok
 
     let g = env.g
+    capturingLogger.LogDebug("<<< Exiting ImportProvidedType(env={Env})", env)
     if st.PUntaint((fun st -> st.IsArray), m) then
         let elemTy = ImportProvidedType env m (* tinst *) (st.PApply((fun st -> !! st.GetElementType()), m))
+        capturingLogger.LogDebug("ImportProvidedType(env={Env}): elemTy → {ElemTy}", env, elemTy)
         // TODO Nullness - integration into type providers as a separate feature for later.
         let nullness = Nullness.knownAmbivalent
         mkArrayTy g (st.PUntaint((fun st -> st.GetArrayRank()), m)) nullness elemTy m
@@ -480,12 +548,17 @@ let rec ImportProvidedType (env: ImportMap) (m: range) (* (tinst: TypeInst) *) (
 
         // REVIEW: Extension type could try to be its own generic arg (or there could be a type loop)
         let tcref, genericArgs =
+            capturingLogger.LogDebug(">>> Entering tcref(genericArgs={GenericArgs})", genericArgs)
             if st.PUntaint((fun st -> st.IsGenericType), m) then
+                capturingLogger.LogDebug("<<< Exiting tcref(genericArgs={GenericArgs})", genericArgs)
                 let tcref = ImportProvidedNamedType env m (st.PApply((fun st -> st.GetGenericTypeDefinition()), m))
                 let args = st.PApplyArray((fun st -> st.GetGenericArguments()), "GetGenericArguments", m) |> Array.map (ImportProvidedType env m (* tinst *) ) |> List.ofArray
+                capturingLogger.LogDebug("tcref(genericArgs={GenericArgs}): args → {Args}", genericArgs, args)
                 tcref, args
             else
                 let tcref = ImportProvidedNamedType env m st
+                capturingLogger.LogDebug(">>> Entering tcref()")
+                capturingLogger.LogDebug("<<< Exiting tcref()")
                 tcref, []
 
         let genericArgsLength = genericArgs.Length
@@ -519,6 +592,7 @@ let rec ImportProvidedType (env: ImportMap) (m: range) (* (tinst: TypeInst) *) (
            error(Error(FSComp.SR.impInvalidNumberOfGenericArguments(richTextOfEntityRefName tcref tcref.CompiledName, tps.Length, genericArgsLength), m))
 
         let genericArgs =
+            capturingLogger.LogDebug(">>> Entering genericArgs()")
             (tps, genericArgs) ||> List.map2 (fun tp genericArg ->
                 if tp.Kind = TyparKind.Measure then
                     let rec conv ty =
@@ -548,18 +622,26 @@ let rec ImportProvidedType (env: ImportMap) (m: range) (* (tinst: TypeInst) *) (
 
 /// Import a provided method reference as an Abstract IL method reference
 let ImportProvidedMethodBaseAsILMethodRef (env: ImportMap) (m: range) (mbase: Tainted<ProvidedMethodBase>) =
+     capturingLogger.LogDebug(">>> Entering ImportProvidedMethodBaseAsILMethodRef(env={Env})", env)
      let tref = GetILTypeRefOfProvidedType (mbase.PApply((fun mbase -> nonNull<ProvidedType> mbase.DeclaringType), m), m)
+     capturingLogger.LogDebug("<<< Exiting ImportProvidedMethodBaseAsILMethodRef(env={Env})", env)
+     capturingLogger.LogDebug("ImportProvidedMethodBaseAsILMethodRef(env={Env}): tref → {Tref}", env, tref)
 
      let mbase =
+         capturingLogger.LogDebug(">>> Entering mbase()")
          // Find the formal member corresponding to the called member
+         capturingLogger.LogDebug("<<< Exiting mbase()")
          match mbase.OfType<ProvidedMethodInfo>() with
          | Some minfo when
                     minfo.PUntaint((fun minfo -> minfo.IsGenericMethod|| (nonNull<ProvidedType> minfo.DeclaringType).IsGenericType), m) ->
 
                 let declaringType = minfo.PApply((fun minfo -> nonNull<ProvidedType> minfo.DeclaringType), m)
+                capturingLogger.LogDebug("mbase(): declaringType → {DeclaringType}", declaringType)
 
                 let declaringGenericTypeDefn =
+                    capturingLogger.LogDebug(">>> Entering declaringGenericTypeDefn()")
                     if declaringType.PUntaint((fun t -> t.IsGenericType), m) then
+                        capturingLogger.LogDebug("<<< Exiting declaringGenericTypeDefn()")
                         declaringType.PApply((fun declaringType -> declaringType.GetGenericTypeDefinition()), m)
                     else
                         declaringType
@@ -583,10 +665,15 @@ let ImportProvidedMethodBaseAsILMethodRef (env: ImportMap) (m: range) (mbase: Ta
                 // Annoyingly System.Reflection doesn't give us a MetadataToken to compare on, so we have to look by doing
                 // the instantiation and comparing..
                 let found =
+                    capturingLogger.LogDebug(">>> Entering found()")
                     let ctors = declaringGenericTypeDefn.PApplyArray((fun x -> x.GetConstructors()), "GetConstructors", m)
+                    capturingLogger.LogDebug("<<< Exiting found()")
+                    capturingLogger.LogDebug("found(): ctors → {Ctors}", ctors)
 
                     let actualParamTys =
+                        capturingLogger.LogDebug(">>> Entering actualParamTys()")
                         [ for p in cinfo.PApplyArray((fun x -> x.GetParameters()), "GetParameters", m) do
+                            capturingLogger.LogDebug("<<< Exiting actualParamTys()")
                             ImportProvidedType env m (p.PApply((fun p -> p.ParameterType), m)) ]
 
                     let actualGenericArgs = argsOfAppTy env.g (ImportProvidedType env m declaringType)
@@ -608,7 +695,9 @@ let ImportProvidedMethodBaseAsILMethodRef (env: ImportMap) (m: range) (mbase: Ta
          | _ -> mbase
 
      let retTy =
+         capturingLogger.LogDebug(">>> Entering retTy()")
          match mbase.OfType<ProvidedMethodInfo>() with
+             capturingLogger.LogDebug("<<< Exiting retTy()")
          |  Some minfo -> minfo.PApply((fun minfo -> minfo.ReturnType), m)
          |  None ->
             match mbase.OfType<ProvidedConstructorInfo>() with
@@ -616,14 +705,18 @@ let ImportProvidedMethodBaseAsILMethodRef (env: ImportMap) (m: range) (mbase: Ta
             | _ -> failwith "ImportProvidedMethodBaseAsILMethodRef - unexpected"
 
      let genericArity =
+        capturingLogger.LogDebug(">>> Entering genericArity()")
         if mbase.PUntaint((fun x -> x.IsGenericMethod), m) then
+            capturingLogger.LogDebug("<<< Exiting genericArity()")
             mbase.PApplyArray((fun x -> x.GetGenericArguments()),"GetGenericArguments", m).Length
         else 0
 
      let callingConv = (if mbase.PUntaint((fun x -> x.IsStatic), m) then ILCallingConv.Static else ILCallingConv.Instance)
 
      let ilParamTys =
+         capturingLogger.LogDebug(">>> Entering ilParamTys()")
          [ for p in mbase.PApplyArray((fun x -> x.GetParameters()), "GetParameters", m) do
+             capturingLogger.LogDebug("<<< Exiting ilParamTys()")
               yield ImportProvidedTypeAsILType env m (p.PApply((fun p -> p.ParameterType), m)) ]
 
      let ilRetTy = ImportProvidedTypeAsILType env m retTy
@@ -680,6 +773,7 @@ let ImportILGenericParameters amap m scoref tinst (nullableFallback:Nullness.Nul
                   for ilTy in gp.Constraints do
                     TyparConstraint.CoercesTo(ImportILType amap m importInst (rescopeILType scoref ilTy), m) ]
 
+            capturingLogger.LogDebug("<<< Exiting ImportILGenericParameters(amap={Amap},m={M},scoref={Scoref},tinst={Tinst},nullableFallback={NullableFallback},gps={Gps})", amap, m, scoref, tinst, nullableFallback, gps)
             tp.SetConstraints constraints)
         tps
 
@@ -689,19 +783,24 @@ let private noTypars = LazyWithContext<Typars, range>.NotLazy []
 /// Import an IL type definition as a new F# TAST Entity node.
 let rec ImportILTypeDef amap m scoref (cpath: CompilationPath) enc nm (tdef: ILTypeDef)  =
     let moduleOrNamespaceTypeForNestedTypes =
+        capturingLogger.LogDebug(">>> Entering moduleOrNamespaceTypeForNestedTypes()")
         MaybeLazy.Lazy(
             // Captures tdef, not its nested types: the closure holds nothing the entity doesn't already keep.
             InterruptibleLazy(fun _ ->
                 let cpath = cpath.NestedCompPath nm ModuleOrType
                 ImportILTypeDefs amap m scoref cpath (enc@[tdef]) tdef.NestedTypes
+            capturingLogger.LogDebug("<<< Exiting moduleOrNamespaceTypeForNestedTypes()")
             )
         )
 
     let typars =
+        capturingLogger.LogDebug(">>> Entering typars()")
         match tdef.GenericParams with
+            capturingLogger.LogDebug("<<< Exiting typars()")
         | [] -> noTypars
         | gps ->
             let nullableFallback = Nullness.FromClass(Nullness.AttributesFromIL(tdef.MetadataIndex,tdef.CustomAttrsStored))
+            capturingLogger.LogDebug("typars(): nullableFallback → {NullableFallback}", nullableFallback)
 
             // The read of the type parameters may fail to resolve types. Entity.Typars forces
             // entity_typars with entity_range, so the range used here is always the import-time
@@ -724,9 +823,11 @@ let rec ImportILTypeDef amap m scoref (cpath: CompilationPath) enc nm (tdef: ILT
 /// Import one namespace level as a ModuleOrNamespaceType.
 and ImportILTypeDefsOfLevel amap m scoref (cpath: CompilationPath) enc (types: ILPreTypeDef[]) (namespaces: ILPreNamespace[]) =
     let typeEntities =
+        capturingLogger.LogDebug(">>> Entering typeEntities()")
         [ for pre in types -> ImportILTypeDef amap m scoref cpath enc pre.Name (pre.GetTypeDef()) ]
 
     let namespaceEntities =
+        capturingLogger.LogDebug(">>> Entering namespaceEntities()")
         [ for preNamespace in namespaces do
             let childCPath = cpath.NestedCompPath preNamespace.Name (Namespace true)
 
@@ -750,17 +851,21 @@ and ImportILTypeDefs amap m scoref (cpath: CompilationPath) enc (tdefs: ILTypeDe
 /// the return ModuleOrNamespaceType will contain namespace entities for "System" and "Library", which in turn contain
 /// type definition entities for ["Char"; "Int32"]  and ["C"] respectively.
 let ImportILAssemblyMainTypeDefs amap m scoref modul =
+    capturingLogger.LogDebug(">>> Entering ImportILAssemblyMainTypeDefs(amap={Amap},m={M},scoref={Scoref},modul={Modul})", amap, m, scoref, modul)
     modul.TypeDefs |> ImportILTypeDefs amap m scoref (CompPath(scoref, SyntaxAccess.Unknown, [])) []
 
 /// Import the "exported types" table for multi-module assemblies.
 let ImportILAssemblyExportedType amap m auxModLoader (scoref: ILScopeRef) (exportedType: ILExportedTypeOrForwarder) =
+    capturingLogger.LogDebug(">>> Entering ImportILAssemblyExportedType(amap={Amap},m={M},auxModLoader={AuxModLoader},scoref={Scoref},exportedType={ExportedType})", amap, m, auxModLoader, scoref, exportedType)
     // Forwarders are dealt with separately in the ref->def dereferencing logic in tast.fs as they effectively give rise to type equivalences
+    capturingLogger.LogDebug("<<< Exiting ImportILAssemblyExportedType(amap={Amap},m={M},auxModLoader={AuxModLoader},scoref={Scoref},exportedType={ExportedType})", amap, m, auxModLoader, scoref, exportedType)
     if exportedType.IsForwarder then
         []
     else
         let ns, n = splitILTypeName exportedType.Name
 
         let pre =
+            capturingLogger.LogDebug(">>> Entering pre()")
             { new ILPreTypeDef with
                 member _.Name = n
 
@@ -778,15 +883,19 @@ let ImportILAssemblyExportedType amap m auxModLoader (scoref: ILScopeRef) (expor
 
 /// Import the "exported types" table for multi-module assemblies.
 let ImportILAssemblyExportedTypes amap m auxModLoader scoref (exportedTypes: ILExportedTypesAndForwarders) =
+    capturingLogger.LogDebug(">>> Entering ImportILAssemblyExportedTypes(amap={Amap},m={M},auxModLoader={AuxModLoader},scoref={Scoref},exportedTypes={ExportedTypes})", amap, m, auxModLoader, scoref, exportedTypes)
     [ for exportedType in exportedTypes.AsList() do
+        capturingLogger.LogDebug("<<< Exiting ImportILAssemblyExportedTypes(amap={Amap},m={M},auxModLoader={AuxModLoader},scoref={Scoref},exportedTypes={ExportedTypes})", amap, m, auxModLoader, scoref, exportedTypes)
          yield! ImportILAssemblyExportedType amap m auxModLoader scoref exportedType ]
 
 /// Import both the main type definitions and the "exported types" table, i.e. all the
 /// types defined in an IL assembly.
 let ImportILAssemblyTypeDefs (amap, m, auxModLoader, aref, mainmod: ILModuleDef) =
+    capturingLogger.LogDebug(">>> Entering ImportILAssemblyTypeDefs(amap={Amap},m={M},auxModLoader={AuxModLoader},aref={Aref},mainmod={Mainmod})", amap, m, auxModLoader, aref, mainmod)
     let scoref = ILScopeRef.Assembly aref
     let mtypsForExportedTypes = ImportILAssemblyExportedTypes amap m auxModLoader scoref mainmod.ManifestOfAssembly.ExportedTypes
     let mainmod = ImportILAssemblyMainTypeDefs amap m scoref mainmod
+    capturingLogger.LogDebug("<<< Exiting ImportILAssemblyTypeDefs(amap={Amap},m={M},auxModLoader={AuxModLoader},aref={Aref},mainmod={Mainmod})", amap, m, auxModLoader, aref, mainmod)
     CombineCcuContentFragments (mainmod :: mtypsForExportedTypes)
 
 /// Import the type forwarder table for an IL assembly
@@ -795,8 +904,11 @@ let ImportILAssemblyTypeForwarders (amap, m, exportedTypes: ILExportedTypesAndFo
         match path with
         | [] ->
             { tree with
+                capturingLogger.LogDebug(">>> Entering ImportILAssemblyTypeForwarders(amap={Amap},m={M},exportedTypes={ExportedTypes})", amap, m, exportedTypes)
                 Children =
+                    capturingLogger.LogDebug(">>> Entering addToTree(tree={Tree},path={Path},item={Item},value={Value})", tree, path, item, value)
                     tree.Children.Add(
+                    capturingLogger.LogDebug("<<< Exiting addToTree(tree={Tree},path={Path},item={Item},value={Value})", tree, path, item, value)
                         item,
                         { Value = Some value
                           Children = ImmutableDictionary.Empty }
@@ -846,19 +958,25 @@ let ImportILAssemblyTypeForwarders (amap, m, exportedTypes: ILExportedTypesAndFo
 
 /// Import an IL assembly as a new TAST CCU
 let ImportILAssembly(amap: unit -> ImportMap, m, auxModuleLoader, xmlDocInfoLoader: IXmlDocumentationInfoLoader option, ilScopeRef, sourceDir, fileName, ilModule: ILModuleDef, invalidateCcu: IEvent<string>) =
+    capturingLogger.LogDebug(">>> Entering ImportILAssembly(amap={Amap},m={M},auxModuleLoader={AuxModuleLoader},xmlDocInfoLoader={XmlDocInfoLoader},ilScopeRef={IlScopeRef},sourceDir={SourceDir},fileName={FileName},ilModule={IlModule},invalidateCcu={InvalidateCcu})", amap, m, auxModuleLoader, xmlDocInfoLoader, ilScopeRef, sourceDir, fileName, ilModule, invalidateCcu)
     invalidateCcu |> ignore
     let aref =
+        capturingLogger.LogDebug(">>> Entering aref()")
         match ilScopeRef with
+            capturingLogger.LogDebug("<<< Exiting aref()")
         | ILScopeRef.Assembly aref -> aref
         | _ -> error(InternalError("ImportILAssembly: cannot reference .NET netmodules directly, reference the containing assembly instead", m))
     let nm = aref.Name
     let mty = ImportILAssemblyTypeDefs(amap, m, auxModuleLoader, aref, ilModule)
     let forwarders =
+        capturingLogger.LogDebug(">>> Entering forwarders()")
         match ilModule.Manifest with
+            capturingLogger.LogDebug("<<< Exiting forwarders()")
         | None -> CcuTypeForwarderTable.Empty
         | Some manifest -> ImportILAssemblyTypeForwarders(amap, m, manifest.ExportedTypes)
 
     let ccuData: CcuData =
+        capturingLogger.LogDebug(">>> Entering ccuData(CcuData={CcuData})", CcuData)
         { IsFSharp=false
           UsesFSharp20PlusQuotations=false
 #if !NO_TYPEPROVIDERS
@@ -889,10 +1007,13 @@ let ImportILAssembly(amap: unit -> ImportMap, m, auxModuleLoader, xmlDocInfoLoad
 
 /// Import an IL type as an F# type. importInst gives the context for interpreting type variables.
 let RescopeAndImportILTypeSkipNullness scoref amap m importInst ilTy =
+    capturingLogger.LogDebug(">>> Entering RescopeAndImportILTypeSkipNullness(scoref={Scoref},amap={Amap},m={M},importInst={ImportInst},ilTy={IlTy})", scoref, amap, m, importInst, ilTy)
     ilTy |> rescopeILType scoref |> ImportILType amap m importInst
 
 let RescopeAndImportILType scoref (amap:ImportMap) m importInst (nullnessSource:Nullness.NullableAttributesSource) ilTy =
+    capturingLogger.LogDebug(">>> Entering RescopeAndImportILType(scoref={Scoref},amap={Amap},m={M},importInst={ImportInst},nullnessSource={NullnessSource})", scoref, amap, m, importInst, nullnessSource)
     let g = amap.g
+    capturingLogger.LogDebug("<<< Exiting RescopeAndImportILType(scoref={Scoref},amap={Amap},m={M},importInst={ImportInst},nullnessSource={NullnessSource})", scoref, amap, m, importInst, nullnessSource)
     if g.langFeatureNullness && g.checkNullness then
         let flags = nullnessSource.GetFlags(g)
         let flags = {Nullness.NullableFlags.Data = flags; Nullness.NullableFlags.Idx = 0}
@@ -904,4 +1025,5 @@ let RescopeAndImportILType scoref (amap:ImportMap) m importInst (nullnessSource:
 
 
 let CanRescopeAndImportILType scoref amap m ilTy =
+    capturingLogger.LogDebug(">>> Entering CanRescopeAndImportILType(scoref={Scoref},amap={Amap},m={M},ilTy={IlTy})", scoref, amap, m, ilTy)
     ilTy |> rescopeILType scoref |>  CanImportILType amap m

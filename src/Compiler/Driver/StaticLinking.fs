@@ -22,30 +22,40 @@ open FSharp.Compiler.TypedTree
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 // Handles TypeForwarding for the generated IL model
 type TypeForwarding(tcImports: TcImports) =
 
     // Make a dictionary of ccus passed to the compiler will be looked up by qualified assembly name
     let ccuThunksQualifiedName =
+        capturingLogger.LogDebug(">>> Entering ccuThunksQualifiedName()")
         tcImports.GetCcusInDeclOrder()
-        |> List.choose (fun ccuThunk -> ccuThunk.QualifiedName |> Option.map (fun v -> v, ccuThunk))
+        |> List.choose (fun ccuThunk ->
+          capturingLogger.LogDebug("<<< Exiting ccuThunksQualifiedName()")
+          ccuThunk.QualifiedName |> Option.map (fun v -> v, ccuThunk))
         |> dict
 
     // If we can't type forward using exact assembly match, we need to rely on the loader (Policy, Configuration or the coreclr load heuristics), so use try simple name
     let ccuThunksSimpleName =
+        capturingLogger.LogDebug(">>> Entering ccuThunksSimpleName()")
         tcImports.GetCcusInDeclOrder()
         |> List.choose (fun ccuThunk ->
             if String.IsNullOrEmpty(ccuThunk.AssemblyName) then
                 None
             else
+                capturingLogger.LogDebug("<<< Exiting ccuThunksSimpleName()")
                 Some(ccuThunk.AssemblyName, ccuThunk))
         |> dict
 
     let followTypeForwardForILTypeRef (tref: ILTypeRef) =
+        capturingLogger.LogDebug(">>> Entering followTypeForwardForILTypeRef(tref={Tref})", tref)
         let typename =
+            capturingLogger.LogDebug(">>> Entering typename()")
             let parts = tref.FullName.Split([| '.' |])
 
+            capturingLogger.LogDebug("<<< Exiting typename()")
+            capturingLogger.LogDebug("typename(): parts → {Parts}", parts)
             match parts.Length with
             | 0 -> None
             | 1 -> Some(Array.empty<string>, parts[0])
@@ -63,7 +73,10 @@ type TypeForwarding(tcImports: TcImports) =
 
                     let result =
                         match forwarded with
-                        | Some fwd -> fwd.CompilationPath.ILScopeRef
+                        | Some fwd ->
+                          capturingLogger.LogDebug(">>> Entering result()")
+                          capturingLogger.LogDebug("<<< Exiting result()")
+                          fwd.CompilationPath.ILScopeRef
                         | None -> scoref
 
                     result
@@ -77,7 +90,9 @@ type TypeForwarding(tcImports: TcImports) =
                         let forwarded = ccu.TryForward(parts, name)
 
                         let result =
+                            capturingLogger.LogDebug(">>> Entering result()")
                             match forwarded with
+                                capturingLogger.LogDebug("<<< Exiting result()")
                             | Some fwd -> fwd.CompilationPath.ILScopeRef
                             | None -> scoref
 
@@ -87,9 +102,11 @@ type TypeForwarding(tcImports: TcImports) =
         | _ -> scoref
 
     let typeForwardILTypeRef (tref: ILTypeRef) =
+        capturingLogger.LogDebug(">>> Entering typeForwardILTypeRef(tref={Tref})", tref)
         let scoref1 = tref.Scope
         let scoref2 = followTypeForwardForILTypeRef tref
 
+        capturingLogger.LogDebug("<<< Exiting typeForwardILTypeRef(tref={Tref})", tref)
         if scoref1 === scoref2 then
             tref
         else
@@ -111,9 +128,12 @@ let StaticLinkILModules
 
         // Check no dependent assemblies use quotations
         let dependentCcuUsingQuotations =
+            capturingLogger.LogDebug(">>> Entering dependentCcuUsingQuotations()")
             dependentILModules
             |> List.tryPick (function
-                | Some ccu, _ when ccu.UsesFSharp20PlusQuotations -> Some ccu
+                | Some ccu, _ when ccu.UsesFSharp20PlusQuotations ->
+                  capturingLogger.LogDebug("<<< Exiting dependentCcuUsingQuotations()")
+                  Some ccu
                 | _ -> None)
 
         match dependentCcuUsingQuotations with
@@ -130,7 +150,9 @@ let StaticLinkILModules
 
         // The set of short names for the all dependent assemblies
         let assems =
+            capturingLogger.LogDebug(">>> Entering assems()")
             set
+            capturingLogger.LogDebug("<<< Exiting assems()")
                 [
                     for _, m in dependentILModules do
                         match m.Manifest with
@@ -140,12 +162,15 @@ let StaticLinkILModules
 
         // A rewriter which rewrites scope references to things in dependent assemblies to be local references
         let rewriteExternalRefsToLocalRefs x =
+            capturingLogger.LogDebug(">>> Entering rewriteExternalRefsToLocalRefs(x={X})", x)
             if assems.Contains(getNameOfScopeRef x) then
+                capturingLogger.LogDebug("<<< Exiting rewriteExternalRefsToLocalRefs(x={X})", x)
                 ILScopeRef.Local
             else
                 x
 
         let savedManifestAttrs =
+            capturingLogger.LogDebug(">>> Entering savedManifestAttrs()")
             [
                 for _, depILModule in dependentILModules do
                     match depILModule.Manifest with
@@ -153,14 +178,19 @@ let StaticLinkILModules
                         for ca in m.CustomAttrs.AsArray() do
                             if ca.Method.MethodRef.DeclaringTypeRef.FullName = !!typeof<CompilationMappingAttribute>.FullName then
                                 ca
-                    | _ -> ()
+                    | _ ->
+                      capturingLogger.LogDebug("<<< Exiting savedManifestAttrs()")
+                      ()
             ]
 
         let savedResources =
+            capturingLogger.LogDebug(">>> Entering savedResources()")
             let allResources =
+                capturingLogger.LogDebug(">>> Entering allResources()")
                 [
                     for ccu, m in dependentILModules do
                         for r in m.Resources.AsList() do
+                            capturingLogger.LogDebug("<<< Exiting allResources()")
                             (ccu, r)
                 ]
             // Don't save interface, optimization or resource definitions for provider-generated assemblies.
@@ -177,24 +207,32 @@ let StaticLinkILModules
 
             // Save only the interface/optimization attributes of generated data
             let intfDataResources, others =
+                capturingLogger.LogDebug(">>> Entering intfDataResources(others={Others})", others)
                 allResources
+                capturingLogger.LogDebug("<<< Exiting intfDataResources(others={Others})", others)
+                capturingLogger.LogDebug(">>> Entering intfDataResources()")
                 |> List.partition (fun (_, r) -> IsSignatureDataResource r || IsSignatureDataResourceB r)
 
             let intfDataResources =
                 [
                     for ccu, r in intfDataResources do
                         if tcConfig.GenerateSignatureData && not (isProvided ccu) then
+                            capturingLogger.LogDebug("<<< Exiting intfDataResources()")
                             r
                 ]
 
             let optDataResources, others =
+                capturingLogger.LogDebug(">>> Entering optDataResources(others={Others})", others)
                 others
+                capturingLogger.LogDebug("<<< Exiting optDataResources(others={Others})", others)
+                capturingLogger.LogDebug(">>> Entering optDataResources()")
                 |> List.partition (fun (_, r) -> IsOptimizationDataResource r || IsOptimizationDataResourceB r)
 
             let optDataResources =
                 [
                     for ccu, r in optDataResources do
                         if tcConfig.GenerateOptimizationData && not (isProvided ccu) then
+                            capturingLogger.LogDebug("<<< Exiting optDataResources()")
                             r
                 ]
 
@@ -206,23 +244,30 @@ let StaticLinkILModules
         let moduls = ilxMainModule :: (List.map snd dependentILModules)
 
         let savedNativeResources =
+            capturingLogger.LogDebug(">>> Entering savedNativeResources()")
             [ //yield! ilxMainModule.NativeResources
                 for m in moduls do
+            capturingLogger.LogDebug("<<< Exiting savedNativeResources()")
                     yield! m.NativeResources
             ]
 
         let topTypeDefs, normalTypeDefs =
+            capturingLogger.LogDebug(">>> Entering topTypeDefs(normalTypeDefs={NormalTypeDefs})", normalTypeDefs)
             moduls
             |> List.map (fun m ->
                 // Type defs come grouped by namespace, which is not the TypeDef row order. Emit them as read.
                 m.TypeDefs.AsList()
                 |> List.sortBy (fun td -> td.MetadataIndex)
-                |> List.partition (fun td -> isTypeNameForGlobalFunctions td.Name))
+                |> List.partition (fun td ->
+                  capturingLogger.LogDebug("<<< Exiting topTypeDefs(normalTypeDefs={NormalTypeDefs})", normalTypeDefs)
+                  isTypeNameForGlobalFunctions td.Name))
             |> List.unzip
 
         let topTypeDef =
+            capturingLogger.LogDebug(">>> Entering topTypeDef()")
             let topTypeDefs = List.concat topTypeDefs
 
+            capturingLogger.LogDebug("<<< Exiting topTypeDef()")
             mkILTypeDefForGlobalFunctions
                 ilGlobals
                 (mkILMethods (topTypeDefs |> List.collect (fun td -> td.Methods.AsList())),
@@ -231,12 +276,16 @@ let StaticLinkILModules
         let oldManifest = ilxMainModule.ManifestOfAssembly
 
         let newManifest =
+            capturingLogger.LogDebug(">>> Entering newManifest()")
             { oldManifest with
+                capturingLogger.LogDebug("newManifest(): CustomAttrsStored → {CustomAttrsStored}", CustomAttrsStored)
+                capturingLogger.LogDebug("<<< Exiting newManifest()")
                 CustomAttrsStored = storeILCustomAttrs (mkILCustomAttrs (oldManifest.CustomAttrs.AsList() @ savedManifestAttrs))
             }
 
         let ilxMainModule =
             let main =
+                capturingLogger.LogDebug(">>> Entering main()")
                 { ilxMainModule with
                     Manifest = Some newManifest
                     CustomAttrsStored =
@@ -249,6 +298,11 @@ let StaticLinkILModules
                         )
                     TypeDefs = mkILTypeDefs (topTypeDef :: List.concat normalTypeDefs)
                     Resources = mkILResources (savedResources @ ilxMainModule.Resources.AsList())
+                    capturingLogger.LogDebug("main(): Resources → {Resources}", Resources)
+                    capturingLogger.LogDebug("main(): NativeResources → {NativeResources}", NativeResources)
+                    capturingLogger.LogDebug("main(): Manifest → {Manifest}", Manifest)
+                    capturingLogger.LogDebug("main(): TypeDefs → {TypeDefs}", TypeDefs)
+                    capturingLogger.LogDebug("<<< Exiting main()")
                     NativeResources = savedNativeResources
                 }
 
@@ -269,19 +323,29 @@ type Node =
 
 // Find all IL modules that are to be statically linked given the static linking roots.
 let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports: TcImports, ilGlobals: ILGlobals, ilxMainModule) =
+    capturingLogger.LogDebug(">>> Entering FindDependentILModulesForStaticLinking(ctok={Ctok},tcConfig={TcConfig},tcImports={TcImports},ilGlobals={IlGlobals},ilxMainModule={IlxMainModule})", ctok, tcConfig, tcImports, ilGlobals, ilxMainModule)
     if not tcConfig.standalone && tcConfig.extraStaticLinkRoots.IsEmpty then
+        capturingLogger.LogDebug("<<< Exiting FindDependentILModulesForStaticLinking(ctok={Ctok},tcConfig={TcConfig},tcImports={TcImports},ilGlobals={IlGlobals},ilxMainModule={IlxMainModule})", ctok, tcConfig, tcImports, ilGlobals, ilxMainModule)
         []
     else
         // Recursively find all referenced modules and add them to a module graph
         let depModuleTable = HashMultiMap(0, HashIdentity.Structural)
+        capturingLogger.LogDebug("FindDependentILModulesForStaticLinking(ctok={Ctok},tcConfig={TcConfig},tcImports={TcImports},ilGlobals={IlGlobals},ilxMainModule={IlxMainModule}): depModuleTable → {DepModuleTable}", ctok, tcConfig, tcImports, ilGlobals, ilxMainModule, depModuleTable)
 
         let dummyEntry nm =
+            capturingLogger.LogDebug(">>> Entering dummyEntry(nm={Nm})", nm)
             {
                 refs = emptyILRefs
                 name = nm
                 ccu = None
                 data = ilxMainModule // any old module
                 edges = []
+                capturingLogger.LogDebug("dummyEntry(nm={Nm}): name → {Name}", nm, name)
+                capturingLogger.LogDebug("dummyEntry(nm={Nm}): edges → {Edges}", nm, edges)
+                capturingLogger.LogDebug("dummyEntry(nm={Nm}): refs → {Refs}", nm, refs)
+                capturingLogger.LogDebug("dummyEntry(nm={Nm}): ccu → {Ccu}", nm, ccu)
+                capturingLogger.LogDebug("dummyEntry(nm={Nm}): visited → {Visited}", nm, visited)
+                capturingLogger.LogDebug("<<< Exiting dummyEntry(nm={Nm})", nm)
                 visited = true
             }
 
@@ -290,7 +354,9 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
                 [
                     "mscorlib"
                     "System"
+                    capturingLogger.LogDebug(">>> Entering assumedIndependentSet()")
                     "System.Core"
+                    capturingLogger.LogDebug("<<< Exiting assumedIndependentSet()")
                     "System.Xml"
                     "Microsoft.Build.Framework"
                     "Microsoft.Build.Utilities"
@@ -298,6 +364,7 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
                 ]
 
         let mutable remaining =
+            capturingLogger.LogDebug(">>> Entering mutable(remaining={Remaining})", remaining)
             (computeILRefs ilGlobals ilxMainModule).AssemblyReferences |> Array.toList
 
         while not (isNil remaining) do
@@ -313,27 +380,36 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
                 match tcImports.TryFindDllInfo(ctok, rangeStartup, ilAssemRef.Name, lookupOnly = false) with
                 | Some dllInfo ->
                     let ccu =
+                        capturingLogger.LogDebug(">>> Entering ccu()")
                         match tcImports.FindCcuFromAssemblyRef(ctok, rangeStartup, ilAssemRef) with
+                            capturingLogger.LogDebug("<<< Exiting ccu()")
                         | ResolvedCcu ccu -> Some ccu
                         | UnresolvedCcu(_ccuName) -> None
 
                     let fileName = dllInfo.FileName
 
                     let modul =
+                        capturingLogger.LogDebug(">>> Entering modul()")
                         let pdbDirPathOption =
+                            capturingLogger.LogDebug(">>> Entering pdbDirPathOption()")
                             // We open the pdb file if one exists parallel to the binary we
                             // are reading, so that --standalone will preserve debug information.
+                            capturingLogger.LogDebug("<<< Exiting pdbDirPathOption()")
                             if tcConfig.openDebugInformationForLaterStaticLinking then
                                 let pdbDir =
+                                    capturingLogger.LogDebug(">>> Entering pdbDir()")
                                     (try
                                         FileSystem.GetDirectoryNameShim fileName
                                      with _ ->
+                                         capturingLogger.LogDebug("<<< Exiting pdbDir()")
                                          ".")
 
                                 let pdbFile =
+                                    capturingLogger.LogDebug(">>> Entering pdbFile()")
                                     (try
                                         FileSystemUtils.chopExtension fileName
                                      with _ ->
+                                         capturingLogger.LogDebug("<<< Exiting pdbFile()")
                                          fileName)
                                     + ".pdb"
 
@@ -345,10 +421,16 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
                                 None
 
                         let opts: ILReaderOptions =
+                            capturingLogger.LogDebug(">>> Entering opts(ILReaderOptions={ILReaderOptions})", ILReaderOptions)
                             {
                                 metadataOnly = MetadataOnlyFlag.No // turn this off here as we need the actual IL code
                                 reduceMemoryUsage = tcConfig.reduceMemoryUsage
                                 pdbDirPath = pdbDirPathOption
+                                capturingLogger.LogDebug("opts(ILReaderOptions={ILReaderOptions}): reduceMemoryUsage → {ReduceMemoryUsage}", ILReaderOptions, reduceMemoryUsage)
+                                capturingLogger.LogDebug("opts(ILReaderOptions={ILReaderOptions}): metadataOnly → {MetadataOnly}", ILReaderOptions, metadataOnly)
+                                capturingLogger.LogDebug("opts(ILReaderOptions={ILReaderOptions}): tryGetMetadataSnapshot → {TryGetMetadataSnapshot}", ILReaderOptions, tryGetMetadataSnapshot)
+                                capturingLogger.LogDebug("opts(ILReaderOptions={ILReaderOptions}): pdbDirPath → {PdbDirPath}", ILReaderOptions, pdbDirPath)
+                                capturingLogger.LogDebug("<<< Exiting opts(ILReaderOptions={ILReaderOptions})", ILReaderOptions)
                                 tryGetMetadataSnapshot = (fun _ -> None)
                             }
 
@@ -363,7 +445,14 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
                             emptyILRefs
                         else
                             {
+                            capturingLogger.LogDebug(">>> Entering refs()")
+                            capturingLogger.LogDebug("refs(): AssemblyReferences → {AssemblyReferences}", AssemblyReferences)
+                            capturingLogger.LogDebug("refs(): ModuleReferences → {ModuleReferences}", ModuleReferences)
+                            capturingLogger.LogDebug("refs(): TypeReferences → {TypeReferences}", TypeReferences)
+                            capturingLogger.LogDebug("refs(): MethodReferences → {MethodReferences}", MethodReferences)
+                            capturingLogger.LogDebug("refs(): FieldReferences → {FieldReferences}", FieldReferences)
                                 AssemblyReferences = dllInfo.ILAssemblyRefs |> List.toArray
+                                capturingLogger.LogDebug("<<< Exiting refs()")
                                 ModuleReferences = [||]
                                 TypeReferences = [||]
                                 MethodReferences = [||]
@@ -397,13 +486,16 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
 
         // Find everything that depends on FSharp.Core
         let roots =
+            capturingLogger.LogDebug(">>> Entering roots()")
             [
                 if tcConfig.standalone && depModuleTable.ContainsKey(GetFSharpCoreLibraryName()) then
                     depModuleTable[GetFSharpCoreLibraryName()]
                 for n in tcConfig.extraStaticLinkRoots do
                     match depModuleTable.TryFind n with
                     | Some x -> x
-                    | None -> error (Error(FSComp.SR.fscAssemblyNotFoundInDependencySet n, rangeStartup))
+                    | None ->
+                      capturingLogger.LogDebug("<<< Exiting roots()")
+                      error (Error(FSComp.SR.fscAssemblyNotFoundInDependencySet n, rangeStartup))
             ]
 
         let mutable remaining = roots
@@ -422,6 +514,7 @@ let FindDependentILModulesForStaticLinking (ctok, tcConfig: TcConfig, tcImports:
 #if !NO_TYPEPROVIDERS
 // Add all provider-generated assemblies into the static linking set
 let FindProviderGeneratedILModules (ctok, tcImports: TcImports, providerGeneratedAssemblies: (ImportedBinary * _) list) =
+    capturingLogger.LogDebug(">>> Entering FindProviderGeneratedILModules(ctok={Ctok},tcImports={TcImports},providerGeneratedAssemblies={ProviderGeneratedAssemblies})", ctok, tcImports, providerGeneratedAssemblies)
     [
         for importedBinary, provAssemStaticLinkInfo in providerGeneratedAssemblies do
             let ilAssemRef =
@@ -448,9 +541,15 @@ let FindProviderGeneratedILModules (ctok, tcImports: TcImports, providerGenerate
 /// Split the list into left, middle and right parts at the first element satisfying 'p'. If no element matches return
 /// 'None' for the middle part.
 let trySplitFind p xs =
+    capturingLogger.LogDebug(">>> Entering trySplitFind(p={P},xs={Xs})", p, xs)
     let rec loop xs acc =
+        capturingLogger.LogDebug(">>> Entering loop(xs={Xs},acc={Acc})", xs, acc)
         match xs with
-        | [] -> List.rev acc, None, []
+            capturingLogger.LogDebug("<<< Exiting loop(xs={Xs},acc={Acc})", xs, acc)
+        | [] ->
+          capturingLogger.LogDebug(">>> Entering loop(ilOrigTyRef={IlOrigTyRef},ilTypeDef={IlTypeDef})", ilOrigTyRef, ilTypeDef)
+          capturingLogger.LogDebug("<<< Exiting loop(ilOrigTyRef={IlOrigTyRef},ilTypeDef={IlTypeDef})", ilOrigTyRef, ilTypeDef)
+          List.rev acc, None, []
         | h :: t -> if p h then List.rev acc, Some h, t else loop t (h :: acc)
 
     loop xs []
@@ -463,7 +562,9 @@ let rec implantTypeDef ilGlobals isNested (tdefs: ILTypeDefs) (enc: string list)
         let tdefs = tdefs.AsList()
 
         let ltdefs, htd, rtdefs =
+            capturingLogger.LogDebug(">>> Entering ltdefs(rtdefs={Rtdefs})", rtdefs)
             match tdefs |> trySplitFind (fun td -> td.Name = h) with
+                capturingLogger.LogDebug("<<< Exiting ltdefs(rtdefs={Rtdefs})", rtdefs)
             | ltdefs, None, rtdefs ->
                 let access =
                     if isNested then
@@ -472,7 +573,9 @@ let rec implantTypeDef ilGlobals isNested (tdefs: ILTypeDefs) (enc: string list)
                         ILTypeDefAccess.Public
 
                 let fresh =
+                    capturingLogger.LogDebug(">>> Entering fresh()")
                     mkILSimpleClass
+                    capturingLogger.LogDebug("<<< Exiting fresh()")
                         ilGlobals
                         (h,
                          access,
@@ -488,18 +591,23 @@ let rec implantTypeDef ilGlobals isNested (tdefs: ILTypeDefs) (enc: string list)
             | ltdefs, Some htd, rtdefs -> (ltdefs, htd, rtdefs)
 
         let htd = htd.With(nestedTypes = implantTypeDef ilGlobals true htd.NestedTypes t td)
+        capturingLogger.LogDebug("<<< Exiting implantTypeDef(ilGlobals={IlGlobals},isNested={IsNested},tdefs={Tdefs},enc={Enc},td={Td})", ilGlobals, isNested, tdefs, enc, td)
         mkILTypeDefs (ltdefs @ [ htd ] @ rtdefs)
 
 // Compute a static linker. This only captures tcImports (a large data structure) if
 // static linking is enabled. Normally this is not the case, which lets us collect tcImports
 // prior to this point.
 let StaticLink (ctok, tcConfig: TcConfig, tcImports: TcImports, tcGlobals: TcGlobals) =
+    capturingLogger.LogDebug(">>> Entering StaticLink(ctok={Ctok},tcConfig={TcConfig},tcImports={TcImports},tcGlobals={TcGlobals})", ctok, tcConfig, tcImports, tcGlobals)
 
+    capturingLogger.LogDebug("<<< Exiting StaticLink(ctok={Ctok},tcConfig={TcConfig},tcImports={TcImports},tcGlobals={TcGlobals})", ctok, tcConfig, tcImports, tcGlobals)
     let ilGlobals = tcGlobals.ilg
 
 #if !NO_TYPEPROVIDERS
     let providerGeneratedAssemblies =
+        capturingLogger.LogDebug(">>> Entering providerGeneratedAssemblies()")
 
+        capturingLogger.LogDebug("<<< Exiting providerGeneratedAssemblies()")
         [ // Add all EST-generated assemblies into the static linking set
             for KeyValue(_, importedBinary: ImportedBinary) in tcImports.DllTable do
                 if importedBinary.IsProviderGenerated then
@@ -576,6 +684,7 @@ let StaticLink (ctok, tcConfig: TcConfig, tcImports: TcImports, tcGlobals: TcGlo
                 let allTypeDefsInProviderGeneratedAssemblies =
                     let rec loop ilOrigTyRef (ilTypeDef: ILTypeDef) =
                         seq {
+                        capturingLogger.LogDebug(">>> Entering allTypeDefsInProviderGeneratedAssemblies()")
                             (ilOrigTyRef, ilTypeDef)
 
                             for ntdef in ilTypeDef.NestedTypes do

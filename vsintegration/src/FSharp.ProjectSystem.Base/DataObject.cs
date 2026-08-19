@@ -12,6 +12,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal enum tagDVASPECT
         {
                 DVASPECT_CONTENT = 1,
@@ -77,9 +78,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 /// </summary>
                 public DataCacheEntry(FORMATETC fmt, IntPtr data, DATADIR dir)
                 {
+						Scope.LogDebug(">>> Entering DataCacheEntry(fmt={Fmt},data={Data},dir={Dir})", fmt, data, dir);
                         this.format = fmt;
                         this.data = (long)data;
+						Scope.LogDebug("DataCacheEntry(fmt={Fmt},data={Data},dir={Dir}): this.format → {Arg3}", fmt, data, dir, this.format);
+						Scope.LogDebug("DataCacheEntry(fmt={Fmt},data={Data},dir={Dir}): data → {Data1}", fmt, data, dir, data);
                         this.dataDir = dir;
+						Scope.LogDebug("DataCacheEntry(fmt={Fmt},data={Data},dir={Dir}): dataDir → {DataDir}", fmt, data, dir, dataDir);
+						Scope.LogDebug("<<< Exiting DataCacheEntry(fmt={Fmt},data={Data},dir={Dir})", fmt, data, dir);
                 }
 
                 ~DataCacheEntry()
@@ -92,8 +98,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 /// </summary>
                 public void Dispose()
                 {
+						Scope.LogDebug(">>> Entering Dispose()");
                         Dispose(true);
                         GC.SuppressFinalize(this);
+						Scope.LogDebug("<<< Exiting Dispose()");
                 }
 
                 /// <summary>
@@ -102,6 +110,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 /// <param name="disposing"></param>
                 private void Dispose(bool disposing)
                 {
+						Scope.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
                         // Everybody can go here.
                         if (!this.isDisposed)
                         {
@@ -115,12 +124,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                         {
                                             Marshal.FreeHGlobal((IntPtr)this.data);
                                             this.data = 0;
+											Scope.LogDebug("Dispose(disposing={Disposing}): data → {Data}", disposing, data);
+											Scope.LogDebug("Dispose(disposing={Disposing}): this.data → {Arg1}", disposing, this.data);
                                         }
 
                                         this.isDisposed = true;
+										Scope.LogDebug("Dispose(disposing={Disposing}): this.isDisposed → {Arg1}", disposing, this.isDisposed);
                                     }
                                 }
                         }
+						Scope.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
                 }
         }
 
@@ -140,13 +153,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public DataObject()
                 {
+						Scope.LogDebug(">>> Entering DataObject()");
                         this.map = new EventSinkCollection();
                         this.entries = new ArrayList();
+						Scope.LogDebug("DataObject(): entries → {Entries}", entries);
+						Scope.LogDebug("DataObject(): map → {Map}", map);
+						Scope.LogDebug("<<< Exiting DataObject()");
                 }
 
                 public void SetData(FORMATETC format, IntPtr data)
                 {
+						Scope.LogDebug(">>> Entering SetData(format={Format},data={Data})", format, data);
                         this.entries.Add(new DataCacheEntry(format, data, DATADIR.DATADIR_SET));
+						Scope.LogDebug("<<< Exiting SetData(format={Format},data={Data})", format, data);
                 }
 
                 int IDataObject.DAdvise(FORMATETC[] e, uint adv, IAdviseSink sink, out uint cookie)
@@ -221,6 +240,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                         return VSConstants.S_OK;
                         }
 
+						Scope.LogDebug(">>> Entering QueryGetData(pDataObject={PDataObject},fmtetc={Fmtetc})", pDataObject, fmtetc);
+						Scope.LogDebug("<<< Exiting QueryGetData(pDataObject={PDataObject},fmtetc={Fmtetc})", pDataObject, fmtetc);
                         return VSConstants.S_FALSE;
                 }
 
@@ -231,6 +252,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 public static int ForceCast(uint i)
                 {
                         unchecked { return (int)i; }
+						Scope.LogDebug(">>> Entering ForceCast(i={I})", i);
+						Scope.LogDebug("<<< Exiting ForceCast(i={I})", i);
                 }
 
                 public static uint ForceCast(int i)
@@ -253,22 +276,36 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 static DragDropHelper()
                 {
+						Scope.LogDebug(">>> Entering DragDropHelper()");
                         CF_VSREFPROJECTS = UnsafeNativeMethods.RegisterClipboardFormat("CF_VSREFPROJECTS");
                         CF_VSSTGPROJECTS = UnsafeNativeMethods.RegisterClipboardFormat("CF_VSSTGPROJECTS");
+						Scope.LogDebug("DragDropHelper(): CF_VSSTGPROJECTS → {CF_VSSTGPROJECTS}", CF_VSSTGPROJECTS);
+						Scope.LogDebug("DragDropHelper(): CF_VSREFPROJECTS → {CF_VSREFPROJECTS}", CF_VSREFPROJECTS);
                         CF_VSREFPROJECTITEMS = UnsafeNativeMethods.RegisterClipboardFormat("CF_VSREFPROJECTITEMS");
+						Scope.LogDebug("DragDropHelper(): CF_VSREFPROJECTITEMS → {CF_VSREFPROJECTITEMS}", CF_VSREFPROJECTITEMS);
                         CF_VSSTGPROJECTITEMS = UnsafeNativeMethods.RegisterClipboardFormat("CF_VSSTGPROJECTITEMS");
+						Scope.LogDebug("DragDropHelper(): CF_VSSTGPROJECTITEMS → {CF_VSSTGPROJECTITEMS}", CF_VSSTGPROJECTITEMS);
                         CF_VSPROJECTCLIPDESCRIPTOR = UnsafeNativeMethods.RegisterClipboardFormat("CF_PROJECTCLIPBOARDDESCRIPTOR");
+						Scope.LogDebug("DragDropHelper(): CF_VSPROJECTCLIPDESCRIPTOR → {CF_VSPROJECTCLIPDESCRIPTOR}", CF_VSPROJECTCLIPDESCRIPTOR);
+						Scope.LogDebug("<<< Exiting DragDropHelper()");
                 }
 
 
                 public static FORMATETC CreateFormatEtc(ushort iFormat)
                 {
+						Scope.LogDebug(">>> Entering CreateFormatEtc(iFormat={IFormat})", iFormat);
                         FORMATETC fmt = new FORMATETC();
                         fmt.cfFormat = iFormat;
                         fmt.ptd = IntPtr.Zero;
+						Scope.LogDebug("CreateFormatEtc(iFormat={IFormat}): fmt.ptd → {Arg1}", iFormat, fmt.ptd);
+						Scope.LogDebug("CreateFormatEtc(iFormat={IFormat}): fmt → {Fmt}", iFormat, fmt);
+						Scope.LogDebug("CreateFormatEtc(iFormat={IFormat}): fmt.lindex → {Arg1}", iFormat, fmt.lindex);
                         fmt.dwAspect = (uint)DVASPECT.DVASPECT_CONTENT;
                         fmt.lindex = -1;
                         fmt.tymed = (uint)TYMED.TYMED_HGLOBAL;
+						Scope.LogDebug("CreateFormatEtc(iFormat={IFormat}): fmt.cfFormat → {Arg1}", iFormat, fmt.cfFormat);
+						Scope.LogDebug("<<< Exiting CreateFormatEtc(iFormat={IFormat})", iFormat);
+						Scope.LogDebug("<<< Exiting CreateFormatEtc()");
                         return fmt;
                 }
 
@@ -302,11 +339,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public static STGMEDIUM GetData(Microsoft.VisualStudio.OLE.Interop.IDataObject pDataObject, ref FORMATETC fmtetc)
                 {
+						Scope.LogDebug(">>> Entering GetData(pDataObject={PDataObject},fmtetc={Fmtetc})", pDataObject, fmtetc);
                         FORMATETC[] af = new FORMATETC[1];
                         af[0] = fmtetc;
                         STGMEDIUM[] sm = new STGMEDIUM[1];
                         pDataObject.GetData(af, sm);
                         fmtetc = af[0];
+						Scope.LogDebug("<<< Exiting GetData(pDataObject={PDataObject},fmtetc={Fmtetc})", pDataObject, fmtetc);
                         return sm[0];
                 }
 
@@ -315,15 +354,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 /// </summary>
                 public static List<string> GetDroppedFiles(ushort format, Microsoft.VisualStudio.OLE.Interop.IDataObject dataObject, out DropDataType ddt)
                 {
+						Scope.LogDebug(">>> Entering GetDroppedFiles(format={Format},dataObject={DataObject})", format, dataObject);
                         ddt = DropDataType.None;
                         List<string> droppedFiles = new List<string>();
+						Scope.LogDebug("GetDroppedFiles(format={Format},dataObject={DataObject}): droppedFiles → {DroppedFiles}", format, dataObject, droppedFiles);
+						Scope.LogDebug("GetDroppedFiles(format={Format},dataObject={DataObject}): ddt → {Ddt}", format, dataObject, ddt);
 
                         // try HDROP
                         FORMATETC fmtetc = CreateFormatEtc(format);
+						Scope.LogDebug("GetDroppedFiles(format={Format},dataObject={DataObject}): fmtetc → {Fmtetc}", format, dataObject, fmtetc);
 
                         if (QueryGetData(dataObject, ref fmtetc) == VSConstants.S_OK)
                         {
                                 STGMEDIUM stgmedium = DragDropHelper.GetData(dataObject, ref fmtetc);
+								Scope.LogDebug("GetDroppedFiles(format={Format},dataObject={DataObject}): stgmedium → {Stgmedium}", format, dataObject, stgmedium);
                                 if (stgmedium.tymed == (uint)TYMED.TYMED_HGLOBAL)
                                 {
                                         // We are releasing the cloned hglobal here.
@@ -355,6 +399,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 }
                         }
 
+						Scope.LogDebug("<<< Exiting GetDroppedFiles(format={Format},dataObject={DataObject})", format, dataObject);
                         return droppedFiles;
                 }
 
@@ -362,12 +407,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public static string GetSourceProjectPath(Microsoft.VisualStudio.OLE.Interop.IDataObject dataObject)
                 {
+						Scope.LogDebug(">>> Entering GetSourceProjectPath(dataObject={DataObject})", dataObject);
                         string projectPath = null;
                         FORMATETC fmtetc = CreateFormatEtc(CF_VSPROJECTCLIPDESCRIPTOR);
+						Scope.LogDebug("GetSourceProjectPath(dataObject={DataObject}): fmtetc → {Fmtetc}", dataObject, fmtetc);
+						Scope.LogDebug("GetSourceProjectPath(dataObject={DataObject}): projectPath → {ProjectPath}", dataObject, projectPath);
 
                         if (QueryGetData(dataObject, ref fmtetc) == VSConstants.S_OK)
                         {
                                 STGMEDIUM stgmedium = DragDropHelper.GetData(dataObject, ref fmtetc);
+								Scope.LogDebug("GetSourceProjectPath(dataObject={DataObject}): stgmedium → {Stgmedium}", dataObject, stgmedium);
                                 if (stgmedium.tymed == (uint)TYMED.TYMED_HGLOBAL)
                                 {
                                         // We are releasing the cloned hglobal here.
@@ -392,6 +441,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 }
                         }
 
+						Scope.LogDebug("<<< Exiting GetSourceProjectPath(dataObject={DataObject})", dataObject);
                         return projectPath;
                 }
 
@@ -402,13 +452,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 /// <returns></returns>
                 public static string GetData(IntPtr dropHandle)
                 {
+						Scope.LogDebug(">>> Entering GetData(dropHandle={DropHandle})", dropHandle);
                         IntPtr data = UnsafeNativeMethods.GlobalLock(dropHandle);
                         try
+						Scope.LogDebug("GetData(dropHandle={DropHandle}): data → {Data}", dropHandle, data);
                         {
                                 _DROPFILES df = (_DROPFILES)Marshal.PtrToStructure(data, typeof(_DROPFILES));
                                 if (df.fWide != 0)
                                 {
                                         IntPtr pdata = new IntPtr((long)data + df.pFiles);
+										Scope.LogDebug("GetData(dropHandle={DropHandle}): pdata → {Pdata}", dropHandle, pdata);
                                         return Marshal.PtrToStringUni(pdata);
                                 }
                         }
@@ -425,39 +478,57 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public static void FillFormatEtc(ref FORMATETC template, ushort clipFormat, ref FORMATETC result)
                 {
+						Scope.LogDebug(">>> Entering FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result})", template, clipFormat, result);
                         if (clipFormat != 0)
                         {
                                 result = template;
+								Scope.LogDebug("FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result}): result → {Result1}", template, clipFormat, result, result);
+								Scope.LogDebug("FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result}): result.cfFormat → {Arg3}", template, clipFormat, result, result.cfFormat);
+								Scope.LogDebug("FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result}): result.ptd → {Arg3}", template, clipFormat, result, result.ptd);
                                 result.cfFormat = clipFormat;
                                 result.ptd = IntPtr.Zero;
                                 result.dwAspect = (uint)DVASPECT.DVASPECT_CONTENT;
                                 result.lindex = -1;
+								Scope.LogDebug("FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result}): result.lindex → {Arg3}", template, clipFormat, result, result.lindex);
                                 result.tymed = (uint)TYMED.TYMED_NULL;
                         }
+						Scope.LogDebug("<<< Exiting FillFormatEtc(template={Template},clipFormat={ClipFormat},result={Result})", template, clipFormat, result);
                 }
 
                 public static void OleCopyFormatEtc(ref FORMATETC src, ref FORMATETC dest)
                 {
+						Scope.LogDebug(">>> Entering OleCopyFormatEtc(src={Src},dest={Dest})", src, dest);
                         dest.cfFormat = src.cfFormat;
                         dest.ptd = Marshal.AllocCoTaskMem(Marshal.SizeOf(src.ptd));
+						Scope.LogDebug("OleCopyFormatEtc(src={Src},dest={Dest}): dest.cfFormat → {Arg2}", src, dest, dest.cfFormat);
                         Marshal.StructureToPtr(src.ptd, dest.ptd, false);
                         dest.dwAspect = src.dwAspect;
+						Scope.LogDebug("OleCopyFormatEtc(src={Src},dest={Dest}): dest.dwAspect → {Arg2}", src, dest, dest.dwAspect);
+						Scope.LogDebug("OleCopyFormatEtc(src={Src},dest={Dest}): dest.lindex → {Arg2}", src, dest, dest.lindex);
+						Scope.LogDebug("OleCopyFormatEtc(src={Src},dest={Dest}): dest.tymed → {Arg2}", src, dest, dest.tymed);
                         dest.lindex = src.lindex;
                         dest.tymed = src.tymed;
+						Scope.LogDebug("<<< Exiting OleCopyFormatEtc(src={Src},dest={Dest})", src, dest);
                 }
 
                 public static IntPtr CopyHGlobal(IntPtr data)
                 {
+						Scope.LogDebug(">>> Entering CopyHGlobal(data={Data})", data);
                         IntPtr src = UnsafeNativeMethods.GlobalLock(data);
                         int size = UnsafeNativeMethods.GlobalSize(data);
+						Scope.LogDebug("CopyHGlobal(data={Data}): size → {Size}", data, size);
                         IntPtr ptr = Marshal.AllocHGlobal(size);
+						Scope.LogDebug("CopyHGlobal(data={Data}): ptr → {Ptr}", data, ptr);
                         IntPtr buffer = UnsafeNativeMethods.GlobalLock(ptr);
+						Scope.LogDebug("CopyHGlobal(data={Data}): buffer → {Buffer}", data, buffer);
+						Scope.LogDebug("CopyHGlobal(data={Data}): src → {Src}", data, src);
 
                         try
                         {
                                 for (int i = 0; i < size; i++)
                                 {
                                         byte val = Marshal.ReadByte(new IntPtr((long)src + i));
+										Scope.LogDebug("CopyHGlobal(data={Data}): val → {Val}", data, val);
 
                                         Marshal.WriteByte(new IntPtr((long)buffer + i), val);
                                 }
@@ -474,15 +545,19 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                         UnsafeNativeMethods.GlobalUnLock(src);
                                 }
                         }
+						Scope.LogDebug("<<< Exiting CopyHGlobal(data={Data})", data);
                         return ptr;
                 }
 
                 public static void CopyStringToHGlobal(string s, IntPtr data, int bufferSize)
                 {
+						Scope.LogDebug(">>> Entering CopyStringToHGlobal(s={S},data={Data},bufferSize={BufferSize})", s, data, bufferSize);
                         Int16 nullTerminator = 0;
                         int dwSize = Marshal.SizeOf(nullTerminator);
+						Scope.LogDebug("CopyStringToHGlobal(s={S},data={Data},bufferSize={BufferSize}): dwSize → {DwSize}", s, data, bufferSize, dwSize);
 
                         if ((s.Length + 1) * Marshal.SizeOf(s[0]) > bufferSize)
+								Scope.LogWarning("Throwing InternalBufferOverflowException from CopyStringToHGlobal(s={S},data={Data},bufferSize={BufferSize})", s, data, bufferSize);
                                 throw new System.IO.InternalBufferOverflowException();
                         // IntPtr memory already locked...
                         for (int i = 0, len = s.Length; i < len; i++)
@@ -503,8 +578,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public EnumSTATDATA(IEnumerable i)
                 {
+						Scope.LogDebug(">>> Entering EnumSTATDATA(i={I})", i);
                         this.i = i;
                         this.e = i.GetEnumerator();
+						Scope.LogDebug("EnumSTATDATA(i={I}): this.i → {Arg1}", i, this.i);
+						Scope.LogDebug("EnumSTATDATA(i={I}): e → {E}", i, e);
+						Scope.LogDebug("<<< Exiting EnumSTATDATA(i={I})", i);
                 }
 
                 void IEnumSTATDATA.Clone(out IEnumSTATDATA clone)
@@ -560,9 +639,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 public EnumFORMATETC(DATADIR dir, IEnumerable cache)
                 {
+						Scope.LogDebug(">>> Entering EnumFORMATETC(dir={Dir},cache={Cache})", dir, cache);
                         this.cache = cache;
                         this.dir = dir;
+						Scope.LogDebug("EnumFORMATETC(dir={Dir},cache={Cache}): this.cache → {Arg2}", dir, cache, this.cache);
+						Scope.LogDebug("EnumFORMATETC(dir={Dir},cache={Cache}): dir → {Dir1}", dir, cache, dir);
                         e = cache.GetEnumerator();
+						Scope.LogDebug("EnumFORMATETC(dir={Dir},cache={Cache}): e → {E}", dir, cache, e);
+						Scope.LogDebug("<<< Exiting EnumFORMATETC(dir={Dir},cache={Cache})", dir, cache);
                 }
 
                 void IEnumFORMATETC.Clone(out IEnumFORMATETC clone)

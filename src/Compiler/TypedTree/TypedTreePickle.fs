@@ -29,13 +29,17 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TcGlobals
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #if !NO_TYPEPROVIDERS
 let verbose = false
 #endif
 
 let ffailwith (fileName: string) (str: string) =
+    capturingLogger.LogDebug(">>> Entering ffailwith(fileName={FileName})", fileName)
     let msg = FSComp.SR.pickleErrorReadingWritingMetadata (fileName, str)
     System.Diagnostics.Debug.Assert(false, msg)
+    capturingLogger.LogDebug("<<< Exiting ffailwith(fileName={FileName})", fileName)
+    capturingLogger.LogDebug("ffailwith(fileName={FileName}): msg → {Msg}", fileName, msg)
     failwith msg
 
 // Fixup pickled data w.r.t. a set of CCU thunks indexed by name
@@ -49,11 +53,14 @@ type PickledDataWithReferences<'rawData> =
     }
 
     member x.Fixup loader =
+        capturingLogger.LogDebug(">>> Entering Fixup(loader={Loader})", loader)
         x.FixupThunks |> Array.iter (fun reqd -> reqd.Fixup(loader reqd.AssemblyName))
+        capturingLogger.LogDebug("<<< Exiting Fixup(loader={Loader})", loader)
         x.RawData
 
     /// Like Fixup but loader may return None, in which case there is no fixup.
     member x.OptionalFixup loader =
+        capturingLogger.LogDebug(">>> Entering OptionalFixup(loader={Loader})", loader)
         x.FixupThunks
         |> Array.iter (fun reqd ->
             // Only fixup what needs fixing up
@@ -62,6 +69,7 @@ type PickledDataWithReferences<'rawData> =
                 | Some loaded ->
                     if reqd.IsUnresolvedReference then
                         reqd.Fixup loaded
+                capturingLogger.LogDebug("<<< Exiting OptionalFixup(loader={Loader})", loader)
                 | _ -> ())
 
         x.RawData
@@ -83,14 +91,18 @@ type Table<'T when 'T: not null> =
     member tbl.Size = tbl.rows.Count
 
     member tbl.Add x =
+        capturingLogger.LogDebug(">>> Entering Add(x={X})", x)
         let n = tbl.count
         tbl.count <- tbl.count + 1
         tbl.tbl[x] <- n
         tbl.rows.Add x
+        capturingLogger.LogDebug("<<< Exiting Add(x={X})", x)
         n
 
     member tbl.FindOrAdd x =
+        capturingLogger.LogDebug(">>> Entering FindOrAdd(x={X})", x)
         match tbl.tbl.TryGetValue x with
+            capturingLogger.LogDebug("<<< Exiting FindOrAdd(x={X})", x)
         | true, res -> res
         | _ -> tbl.Add x
 
@@ -226,19 +238,24 @@ let prim_p_int32 i st =
     p_byte (b0 i) st
     p_byte (b1 i) st
     p_byte (b2 i) st
+    capturingLogger.LogDebug("<<< Exiting prim_p_int32(i={I},st={St})", i, st)
     p_byte (b3 i) st
 
 /// Write an uncompressed integer to the B stream.
 let prim_p_int32B i st =
+    capturingLogger.LogDebug(">>> Entering prim_p_int32B(i={I},st={St})", i, st)
     p_byteB (b0 i) st
     p_byteB (b1 i) st
     p_byteB (b2 i) st
+    capturingLogger.LogDebug("<<< Exiting prim_p_int32B(i={I},st={St})", i, st)
     p_byteB (b3 i) st
 
 /// Compress integers according to the same scheme used by CLR metadata
 /// This halves the size of pickled data
 let p_int32 n st =
+    capturingLogger.LogDebug(">>> Entering p_int32(n={N},st={St})", n, st)
     if n >= 0 && n <= 0x7F then
+        capturingLogger.LogDebug("<<< Exiting p_int32(n={N},st={St})", n, st)
         p_byte (b0 n) st
     else if n >= 0x80 && n <= 0x3FFF then
         p_byte (0x80 ||| (n >>> 8)) st
@@ -249,7 +266,9 @@ let p_int32 n st =
 
 /// Write a compressed integer to the B stream.
 let p_int32B n st =
+    capturingLogger.LogDebug(">>> Entering p_int32B(n={N},st={St})", n, st)
     if n >= 0 && n <= 0x7F then
+        capturingLogger.LogDebug("<<< Exiting p_int32B(n={N},st={St})", n, st)
         p_byteB (b0 n) st
     else if n >= 0x80 && n <= 0x3FFF then
         p_byteB (0x80 ||| (n >>> 8)) st
@@ -261,7 +280,9 @@ let p_int32B n st =
 let space = ()
 
 let p_space n () st =
+    capturingLogger.LogDebug(">>> Entering p_space(n={N})", n)
     for i = 0 to n - 1 do
+        capturingLogger.LogDebug("<<< Exiting p_space(n={N})", n)
         p_byte 0 st
 
 /// Represents space that was reserved but is now possibly used
@@ -269,22 +290,29 @@ let p_used_space1 f st =
     p_byte 1 st
     f st
     // leave more space
+    capturingLogger.LogDebug("<<< Exiting p_used_space1(f={F},st={St})", f, st)
     p_space 1 space st
 
 let p_bytes (s: byte[]) st =
+    capturingLogger.LogDebug(">>> Entering p_bytes(s={S})", s)
     let len = s.Length
     p_int32 len st
+    capturingLogger.LogDebug("<<< Exiting p_bytes(s={S})", s)
     st.os.EmitBytes s
 
 let p_memory (s: System.ReadOnlyMemory<byte>) st =
+    capturingLogger.LogDebug(">>> Entering p_memory(s={S})", s)
     let len = s.Length
     p_int32 len st
+    capturingLogger.LogDebug("<<< Exiting p_memory(s={S})", s)
     st.os.EmitMemory s
 
 let p_prim_string (s: string) st =
+    capturingLogger.LogDebug(">>> Entering p_prim_string(s={S})", s)
     let bytes = Encoding.UTF8.GetBytes s
     let len = bytes.Length
     p_int32 len st
+    capturingLogger.LogDebug("<<< Exiting p_prim_string(s={S})", s)
     st.os.EmitBytes bytes
 
 let p_int c st = p_int32 c st
@@ -296,12 +324,15 @@ let p_uint16 (x: uint16) st = p_int32 (int32 x) st
 let p_uint32 (x: uint32) st = p_int32 (int32 x) st
 
 let p_int64 (i: int64) st =
+    capturingLogger.LogDebug(">>> Entering p_int64(i={I})", i)
     p_int32 (int32 (i &&& 0xFFFFFFFFL)) st
+    capturingLogger.LogDebug("<<< Exiting p_int64(i={I})", i)
     p_int32 (int32 (i >>> 32)) st
 
 let p_uint64 (x: uint64) st = p_int64 (int64 x) st
 
 let bits_of_float32 (x: float32) =
+    capturingLogger.LogDebug(">>> Entering bits_of_float32(x={X})", x)
     System.BitConverter.ToInt32(System.BitConverter.GetBytes x, 0)
 
 let bits_of_float (x: float) = System.BitConverter.DoubleToInt64Bits x
@@ -310,18 +341,25 @@ let p_single i st = p_int32 (bits_of_float32 i) st
 let p_char i st = p_uint16 (uint16 (int32 i)) st
 
 let inline p_tup2 p1 p2 (a, b) (st: WriterState) =
+    capturingLogger.LogDebug(">>> Entering inline(p_tup2={P_tup2},p1={P1},p2={P2},st={St})", p_tup2, p1, p2, st)
     (p1 a st: unit)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup2={P_tup2},p1={P1},p2={P2},st={St})", p_tup2, p1, p2, st)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup3={P_tup3},p1={P1},p2={P2},p3={P3},st={St})", p_tup3, p1, p2, p3, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup3={P_tup3},p1={P1},p2={P2},p3={P3},st={St})", p_tup3, p1, p2, p3, st)
     (p2 b st: unit)
 
 let inline p_tup3 p1 p2 p3 (a, b, c) (st: WriterState) =
     (p1 a st: unit)
     (p2 b st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup4={P_tup4},p1={P1},p2={P2},p3={P3},p4={P4},st={St})", p_tup4, p1, p2, p3, p4, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup4={P_tup4},p1={P1},p2={P2},p3={P3},p4={P4},st={St})", p_tup4, p1, p2, p3, p4, st)
     (p3 c st: unit)
 
 let inline p_tup4 p1 p2 p3 p4 (a, b, c, d) (st: WriterState) =
     (p1 a st: unit)
     (p2 b st: unit)
     (p3 c st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup5={P_tup5},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},st={St})", p_tup5, p1, p2, p3, p4, p5, st)
     (p4 d st: unit)
 
 let inline p_tup5 p1 p2 p3 p4 p5 (a, b, c, d, e) (st: WriterState) =
@@ -329,6 +367,9 @@ let inline p_tup5 p1 p2 p3 p4 p5 (a, b, c, d, e) (st: WriterState) =
     (p2 b st: unit)
     (p3 c st: unit)
     (p4 d st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup6={P_tup6},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},st={St})", p_tup6, p1, p2, p3, p4, p5, p6, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup5={P_tup5},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},st={St})", p_tup5, p1, p2, p3, p4, p5, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup6={P_tup6},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},st={St})", p_tup6, p1, p2, p3, p4, p5, p6, st)
     (p5 e st: unit)
 
 let inline p_tup6 p1 p2 p3 p4 p5 p6 (a, b, c, d, e, f) (st: WriterState) =
@@ -337,6 +378,8 @@ let inline p_tup6 p1 p2 p3 p4 p5 p6 (a, b, c, d, e, f) (st: WriterState) =
     (p3 c st: unit)
     (p4 d st: unit)
     (p5 e st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup9={P_tup9},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},st={St})", p_tup9, p1, p2, p3, p4, p5, p6, p7, p8, p9, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup9={P_tup9},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},st={St})", p_tup9, p1, p2, p3, p4, p5, p6, p7, p8, p9, st)
     (p6 f st: unit)
 
 let inline p_tup9 p1 p2 p3 p4 p5 p6 p7 p8 p9 (a, b, c, d, e, f, x7, x8, x9) (st: WriterState) =
@@ -348,6 +391,8 @@ let inline p_tup9 p1 p2 p3 p4 p5 p6 p7 p8 p9 (a, b, c, d, e, f, x7, x8, x9) (st:
     (p6 f st: unit)
     (p7 x7 st: unit)
     (p8 x8 st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(p_tup11={P_tup11},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},st={St})", p_tup11, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, st)
+    capturingLogger.LogDebug("<<< Exiting inline(p_tup11={P_tup11},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},st={St})", p_tup11, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, st)
     (p9 x9 st: unit)
 
 let inline p_tup11 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 (a, b, c, d, e, f, x7, x8, x9, x10, x11) (st: WriterState) =
@@ -361,6 +406,8 @@ let inline p_tup11 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 (a, b, c, d, e, f, x7, x8,
     (p8 x8 st: unit)
     (p9 x9 st: unit)
     (p10 x10 st: unit)
+    capturingLogger.LogDebug(">>> Entering inline(u_tup2={U_tup2},p1={P1},p2={P2},st={St})", u_tup2, p1, p2, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup2={U_tup2},p1={P1},p2={P2},st={St})", u_tup2, p1, p2, st)
     (p11 x11 st: unit)
 
 let u_byte st = int (st.is.ReadByte())
@@ -368,38 +415,52 @@ let u_byte st = int (st.is.ReadByte())
 /// Unpickle an uncompressed integer from the B stream
 /// The extra B stream of bytes is implicitly 0 if not present
 let u_byteB st =
+    capturingLogger.LogDebug(">>> Entering u_byteB(st={St})", st)
     if st.isB.IsEOF then 0 else int (st.isB.ReadByte())
 
 type unpickler<'T> = ReaderState -> 'T
 
 let u_bool st =
+    capturingLogger.LogDebug(">>> Entering u_bool(st={St})", st)
     let b = u_byte st
+    capturingLogger.LogDebug("<<< Exiting u_bool(st={St})", st)
     b = 1
 
 /// Unpickle an uncompressed integer from the main stream
 let prim_u_int32 st =
+    capturingLogger.LogDebug(">>> Entering prim_u_int32(st={St})", st)
     let b0 = (u_byte st)
     let b1 = (u_byte st)
+    capturingLogger.LogDebug("prim_u_int32(st={St}): b1 → {B1}", st, b1)
+    capturingLogger.LogDebug("prim_u_int32(st={St}): b0 → {B0}", st, b0)
     let b2 = (u_byte st)
+    capturingLogger.LogDebug("prim_u_int32(st={St}): b2 → {B2}", st, b2)
     let b3 = (u_byte st)
+    capturingLogger.LogDebug("<<< Exiting prim_u_int32(st={St})", st)
+    capturingLogger.LogDebug("prim_u_int32(st={St}): b3 → {B3}", st, b3)
     b0 ||| (b1 <<< 8) ||| (b2 <<< 16) ||| (b3 <<< 24)
 
 /// Unpickle an uncompressed integer from the B stream
 let prim_u_int32B st =
+    capturingLogger.LogDebug(">>> Entering prim_u_int32B(st={St})", st)
     let b0 = u_byteB st
     let b1 = u_byteB st
     let b2 = u_byteB st
     let b3 = u_byteB st
+    capturingLogger.LogDebug("<<< Exiting prim_u_int32B(st={St})", st)
     b0 ||| (b1 <<< 8) ||| (b2 <<< 16) ||| (b3 <<< 24)
 
 let u_int32 st =
+    capturingLogger.LogDebug(">>> Entering u_int32(st={St})", st)
     let b0 = u_byte st
 
+    capturingLogger.LogDebug("<<< Exiting u_int32(st={St})", st)
     if b0 <= 0x7F then
         b0
     else if b0 <= 0xbf then
         let b0 = b0 &&& 0x7F
         let b1 = (u_byte st)
+        capturingLogger.LogDebug("u_int32(st={St}): b1 → {B1}", st, b1)
         (b0 <<< 8) ||| b1
     else
         assert (b0 = 0xFF)
@@ -408,8 +469,10 @@ let u_int32 st =
 /// Unpickle a compressed integer from the B stream.
 /// The integer is 0 if the B stream is not present.
 let u_int32B st =
+    capturingLogger.LogDebug(">>> Entering u_int32B(st={St})", st)
     let b0 = u_byteB st
 
+    capturingLogger.LogDebug("<<< Exiting u_int32B(st={St})", st)
     if b0 <= 0x7F then
         b0
     else if b0 <= 0xbf then
@@ -421,13 +484,19 @@ let u_int32B st =
         prim_u_int32B st
 
 let u_byte_memory st =
+    capturingLogger.LogDebug(">>> Entering u_byte_memory(st={St})", st)
     let n = (u_int32 st)
+    capturingLogger.LogDebug("<<< Exiting u_byte_memory(st={St})", st)
+    capturingLogger.LogDebug("u_byte_memory(st={St}): n → {N}", st, n)
     st.is.ReadBytes n
 
 let u_bytes st = (u_byte_memory st).ToArray()
 
 let u_prim_string st =
+    capturingLogger.LogDebug(">>> Entering u_prim_string(st={St})", st)
     let len = (u_int32 st)
+    capturingLogger.LogDebug("<<< Exiting u_prim_string(st={St})", st)
+    capturingLogger.LogDebug("u_prim_string(st={St}): len → {Len}", st, len)
     st.is.ReadUtf8String len
 
 let u_int st = u_int32 st
@@ -439,13 +508,18 @@ let u_uint16 st = uint16 (u_int32 st)
 let u_uint32 st = uint32 (u_int32 st)
 
 let u_int64 st =
+    capturingLogger.LogDebug(">>> Entering u_int64(st={St})", st)
     let b1 = (int64 (u_int32 st)) &&& 0xFFFFFFFFL
     let b2 = int64 (u_int32 st)
+    capturingLogger.LogDebug("u_int64(st={St}): b1 → {B1}", st, b1)
+    capturingLogger.LogDebug("u_int64(st={St}): b2 → {B2}", st, b2)
+    capturingLogger.LogDebug("<<< Exiting u_int64(st={St})", st)
     b1 ||| (b2 <<< 32)
 
 let u_uint64 st = uint64 (u_int64 st)
 
 let float32_of_bits (x: int32) =
+    capturingLogger.LogDebug(">>> Entering float32_of_bits(x={X})", x)
     System.BitConverter.ToSingle(System.BitConverter.GetBytes x, 0)
 
 let float_of_bits (x: int64) = System.BitConverter.Int64BitsToDouble x
@@ -454,7 +528,9 @@ let u_single st = float32_of_bits (u_int32 st)
 let u_char st = char (int32 (u_uint16 st))
 
 let u_space n st =
+    capturingLogger.LogDebug(">>> Entering u_space(n={N},st={St})", n, st)
     for i = 0 to n - 1 do
+        capturingLogger.LogDebug("<<< Exiting u_space(n={N},st={St})", n, st)
         let b = u_byte st
 
         if b <> 0 then
@@ -462,8 +538,10 @@ let u_space n st =
 
 /// Represents space that was reserved but is now possibly used
 let u_used_space1 f st =
+    capturingLogger.LogDebug(">>> Entering u_used_space1(f={F},st={St})", f, st)
     let b = u_byte st
 
+    capturingLogger.LogDebug("<<< Exiting u_used_space1(f={F},st={St})", f, st)
     match b with
     | 0 -> None
     | 1 ->
@@ -477,12 +555,15 @@ let u_used_space1 f st =
 let inline u_tup2 p1 p2 (st: ReaderState) =
     let a = p1 st
     let b = p2 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup3={U_tup3},p1={P1},p2={P2},p3={P3},st={St})", u_tup3, p1, p2, p3, st)
     (a, b)
 
 let inline u_tup3 p1 p2 p3 (st: ReaderState) =
     let a = p1 st
     let b = p2 st
     let c = p3 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup4={U_tup4},p1={P1},p2={P2},p3={P3},p4={P4},st={St})", u_tup4, p1, p2, p3, p4, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup3={U_tup3},p1={P1},p2={P2},p3={P3},st={St})", u_tup3, p1, p2, p3, st)
     (a, b, c)
 
 let inline u_tup4 p1 p2 p3 p4 (st: ReaderState) =
@@ -490,6 +571,9 @@ let inline u_tup4 p1 p2 p3 p4 (st: ReaderState) =
     let b = p2 st
     let c = p3 st
     let d = p4 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup5={U_tup5},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},st={St})", u_tup5, p1, p2, p3, p4, p5, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup4={U_tup4},p1={P1},p2={P2},p3={P3},p4={P4},st={St})", u_tup4, p1, p2, p3, p4, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup5={U_tup5},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},st={St})", u_tup5, p1, p2, p3, p4, p5, st)
     (a, b, c, d)
 
 let inline u_tup5 p1 p2 p3 p4 p5 (st: ReaderState) =
@@ -498,6 +582,8 @@ let inline u_tup5 p1 p2 p3 p4 p5 (st: ReaderState) =
     let c = p3 st
     let d = p4 st
     let e = p5 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup6={U_tup6},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},st={St})", u_tup6, p1, p2, p3, p4, p5, p6, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup6={U_tup6},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},st={St})", u_tup6, p1, p2, p3, p4, p5, p6, st)
     (a, b, c, d, e)
 
 let inline u_tup6 p1 p2 p3 p4 p5 p6 (st: ReaderState) =
@@ -507,6 +593,8 @@ let inline u_tup6 p1 p2 p3 p4 p5 p6 (st: ReaderState) =
     let d = p4 st
     let e = p5 st
     let f = p6 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup8={U_tup8},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},st={St})", u_tup8, p1, p2, p3, p4, p5, p6, p7, p8, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup8={U_tup8},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},st={St})", u_tup8, p1, p2, p3, p4, p5, p6, p7, p8, st)
     (a, b, c, d, e, f)
 
 let inline u_tup8 p1 p2 p3 p4 p5 p6 p7 p8 (st: ReaderState) =
@@ -518,6 +606,7 @@ let inline u_tup8 p1 p2 p3 p4 p5 p6 p7 p8 (st: ReaderState) =
     let f = p6 st
     let x7 = p7 st
     let x8 = p8 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup9={U_tup9},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},st={St})", u_tup9, p1, p2, p3, p4, p5, p6, p7, p8, p9, st)
     (a, b, c, d, e, f, x7, x8)
 
 let inline u_tup9 p1 p2 p3 p4 p5 p6 p7 p8 p9 (st: ReaderState) =
@@ -530,6 +619,8 @@ let inline u_tup9 p1 p2 p3 p4 p5 p6 p7 p8 p9 (st: ReaderState) =
     let x7 = p7 st
     let x8 = p8 st
     let x9 = p9 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup13={U_tup13},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},p12={P12},p13={P13},st={St})", u_tup13, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup9={U_tup9},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},st={St})", u_tup9, p1, p2, p3, p4, p5, p6, p7, p8, p9, st)
     (a, b, c, d, e, f, x7, x8, x9)
 
 let inline u_tup13 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 (st: ReaderState) =
@@ -546,6 +637,9 @@ let inline u_tup13 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 (st: ReaderState) 
     let x11 = p11 st
     let x12 = p12 st
     let x13 = p13 st
+    capturingLogger.LogDebug(">>> Entering inline(u_tup17={U_tup17},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},p12={P12},p13={P13},p14={P14},p15={P15},p16={P16},p17={P17},st={St})", u_tup17, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup13={U_tup13},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},p12={P12},p13={P13},st={St})", u_tup13, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, st)
+    capturingLogger.LogDebug("<<< Exiting inline(u_tup17={U_tup17},p1={P1},p2={P2},p3={P3},p4={P4},p5={P5},p6={P6},p7={P7},p8={P8},p9={P9},p10={P10},p11={P11},p12={P12},p13={P13},p14={P14},p15={P15},p16={P16},p17={P17},st={St})", u_tup17, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, st)
     (a, b, c, d, e, f, x7, x8, x9, x10, x11, x12, x13)
 
 let inline u_tup17 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p16 p17 (st: ReaderState) =
@@ -576,8 +670,10 @@ let inline u_tup17 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p16 p17 (s
 
 // ctxt is for debugging
 let p_osgn_ref (_ctxt: string) (outMap: NodeOutTable<_, _>) x st =
+    capturingLogger.LogDebug(">>> Entering p_osgn_ref(_ctxt={_ctxt})", _ctxt)
     let idx = outMap.Table.FindOrAdd(outMap.NodeStamp x)
     //if ((idx = 0) && outMap.Name = "oentities") then
+    capturingLogger.LogDebug("p_osgn_ref(_ctxt={_ctxt}): idx → {Idx}", _ctxt, idx)
     //    let msg =
     //        sprintf "idx %d#%d in table %s has name '%s', was defined at '%s' and is referenced from context %s\n"
     //            idx (outMap.NodeStamp x)
@@ -585,27 +681,34 @@ let p_osgn_ref (_ctxt: string) (outMap: NodeOutTable<_, _>) x st =
     //            (stringOfRange (outMap.GetRange x))
     //            _ctxt
     //    System.Diagnostics.Debug.Assert(false, msg )
+    capturingLogger.LogDebug("<<< Exiting p_osgn_ref(_ctxt={_ctxt})", _ctxt)
     p_int idx st
 
 let p_osgn_decl (outMap: NodeOutTable<_, _>) p x st =
+    capturingLogger.LogDebug(">>> Entering p_osgn_decl(outMap={OutMap})", outMap)
     let stamp = outMap.NodeStamp x
     let idx = outMap.Table.FindOrAdd stamp
     //dprintf "decl %d#%d in table %s has name %s\n" idx (outMap.NodeStamp x) outMap.Name (outMap.NodeName x)
+    capturingLogger.LogDebug("<<< Exiting p_osgn_decl(outMap={OutMap})", outMap)
     p_tup2 p_int p (idx, outMap.Deref x) st
 
 let u_osgn_ref (inMap: NodeInTable<_, _>) st =
+    capturingLogger.LogDebug(">>> Entering u_osgn_ref(inMap={InMap})", inMap)
     let n = u_int st
 
     if n < 0 || n >= inMap.Count then
+        capturingLogger.LogDebug("<<< Exiting u_osgn_ref(inMap={InMap})", inMap)
         ufailwith st ("u_osgn_ref: out of range, table = " + inMap.Name + ", n = " + string n)
 
     inMap.Get n
 
 let u_osgn_decl (inMap: NodeInTable<_, _>) u st =
+    capturingLogger.LogDebug(">>> Entering u_osgn_decl(inMap={InMap})", inMap)
     let idx, data = u_tup2 u_int u st
     //   dprintf "unpickling osgn %d in table %s\n" idx nm
     let res = inMap.Get idx
     inMap.LinkNode res data
+    capturingLogger.LogDebug("<<< Exiting u_osgn_decl(inMap={InMap})", inMap)
     res
 
 //---------------------------------------------------------------------------
@@ -615,6 +718,7 @@ let u_osgn_decl (inMap: NodeInTable<_, _>) u st =
 let encode_uniq (tbl: Table<_>) key = tbl.FindOrAdd key
 
 let lookup_uniq st tbl n =
+    capturingLogger.LogDebug(">>> Entering lookup_uniq(st={St},tbl={Tbl},n={N})", st, tbl, n)
     let arr = tbl.itbl_rows
 
     if n < 0 || n >= arr.Length then
@@ -625,6 +729,7 @@ let lookup_uniq st tbl n =
              + " out of range, n = "
              + string n
              + ", sizeof(tab) = "
+             capturingLogger.LogDebug("<<< Exiting lookup_uniq(st={St},tbl={Tbl},n={N})", st, tbl, n)
              + string (Array.length arr))
 
     arr[n]
@@ -1419,7 +1524,12 @@ let u_ILFieldRef st =
     let x1, x2, x3 = u_tup3 u_ILTypeRef u_string u_ILType st
 
     {
+    capturingLogger.LogDebug(">>> Entering u_ILFieldRef(st={St})", st)
+    capturingLogger.LogDebug("u_ILFieldRef(st={St}): DeclaringTypeRef → {DeclaringTypeRef}", st, DeclaringTypeRef)
+    capturingLogger.LogDebug("u_ILFieldRef(st={St}): Name → {Name}", st, Name)
+    capturingLogger.LogDebug("u_ILFieldRef(st={St}): Type → {Type}", st, Type)
         DeclaringTypeRef = x1
+        capturingLogger.LogDebug("<<< Exiting u_ILFieldRef(st={St})", st)
         Name = x2
         Type = x3
     }
@@ -2016,6 +2126,8 @@ let u_nonlocal_val_ref st : NonLocalValOrMemberRef =
     let d = u_option u_ty st
 
     {
+    capturingLogger.LogDebug("<<< Exiting u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef})", st, NonLocalValOrMemberRef)
+    capturingLogger.LogDebug("u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef}): EnclosingEntity → {EnclosingEntity}", st, NonLocalValOrMemberRef, EnclosingEntity)
         EnclosingEntity = a
         ItemKey =
             ValLinkageFullKey(
@@ -2026,6 +2138,10 @@ let u_nonlocal_val_ref st : NonLocalValOrMemberRef =
                     TotalArgCount = c
                 },
                 d
+            capturingLogger.LogDebug("u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef}): LogicalName → {LogicalName}", st, NonLocalValOrMemberRef, LogicalName)
+            capturingLogger.LogDebug("u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef}): TotalArgCount → {TotalArgCount}", st, NonLocalValOrMemberRef, TotalArgCount)
+            capturingLogger.LogDebug("u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef}): MemberIsOverride → {MemberIsOverride}", st, NonLocalValOrMemberRef, MemberIsOverride)
+            capturingLogger.LogDebug("u_nonlocal_val_ref(st={St},NonLocalValOrMemberRef={NonLocalValOrMemberRef}): MemberParentMangledName → {MemberParentMangledName}", st, NonLocalValOrMemberRef, MemberParentMangledName)
             )
     }
 
@@ -2085,10 +2201,12 @@ let p_MemberFlags (x: SynMemberFlags) st =
 
 let u_MemberFlags st : SynMemberFlags =
     let x2, _x3UnusedBoolInFormat, x4, x5, x6, x7 =
+        capturingLogger.LogDebug(">>> Entering x2(x7={X7})", x7)
         u_tup6 u_bool u_bool u_bool u_bool u_bool u_member_kind st
 
     {
         IsInstance = x2
+    capturingLogger.LogDebug(">>> Entering u_MemberFlags(st={St},SynMemberFlags={SynMemberFlags})", st, SynMemberFlags)
         IsDispatchSlot = x4
         IsOverrideOrExplicitImpl = x5
         IsFinal = x6
@@ -2390,7 +2508,14 @@ let u_tyar_spec_data st =
     let a, c, d, e, g = u_tup5 u_ident u_attribs u_int64 u_tyar_constraints u_xmldoc st
 
     {
+    capturingLogger.LogDebug(">>> Entering u_tyar_spec_data(st={St})", st)
+    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_id → {Typar_id}", st, typar_id)
+    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_stamp → {Typar_stamp}", st, typar_stamp)
+    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_flags → {Typar_flags}", st, typar_flags)
+    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_solution → {Typar_solution}", st, typar_solution)
+    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_astype → {Typar_astype}", st, typar_astype)
         typar_id = a
+        capturingLogger.LogDebug("<<< Exiting u_tyar_spec_data(st={St})", st)
         typar_stamp = newStamp ()
         typar_flags = TyparFlags(int32 d)
         typar_solution = None
@@ -2402,6 +2527,12 @@ let u_tyar_spec_data st =
                 Some
                     {
                         typar_il_name = None
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_il_name → {Typar_il_name}", st, typar_il_name)
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_xmldoc → {Typar_xmldoc}", st, typar_xmldoc)
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_constraints → {Typar_constraints}", st, typar_constraints)
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_attribs → {Typar_attribs}", st, typar_attribs)
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_is_contravariant → {Typar_is_contravariant}", st, typar_is_contravariant)
+                    capturingLogger.LogDebug("u_tyar_spec_data(st={St}): typar_declared_name → {Typar_declared_name}", st, typar_declared_name)
                         typar_xmldoc = g
                         typar_constraints = e
                         typar_attribs = c
@@ -2611,7 +2742,12 @@ let u_ArgReprInfo st =
     | [], None -> ValReprInfo.unnamedTopArg1
     | _ ->
         {
+        capturingLogger.LogDebug(">>> Entering u_ArgReprInfo(st={St})", st)
+        capturingLogger.LogDebug("u_ArgReprInfo(st={St}): Attribs → {Attribs}", st, Attribs)
+        capturingLogger.LogDebug("u_ArgReprInfo(st={St}): Name → {Name}", st, Name)
+        capturingLogger.LogDebug("u_ArgReprInfo(st={St}): OtherRange → {OtherRange}", st, OtherRange)
             Attribs = WellKnownValAttribs.Create(a)
+            capturingLogger.LogDebug("<<< Exiting u_ArgReprInfo(st={St})", st)
             Name = b
             OtherRange = None
         }
@@ -2659,6 +2795,10 @@ let rec p_tycon_repr x st =
     match x with
     // Records
     | TFSharpTyconRepr {
+    capturingLogger.LogDebug(">>> Entering p_tycon_repr(x={X},st={St})", x, st)
+    capturingLogger.LogDebug("p_tycon_repr(x={X},st={St}): fsobjmodel_rfields → {Fsobjmodel_rfields}", x, st, fsobjmodel_rfields)
+    capturingLogger.LogDebug("p_tycon_repr(x={X},st={St}): fsobjmodel_cases → {Fsobjmodel_cases}", x, st, fsobjmodel_cases)
+    capturingLogger.LogDebug("p_tycon_repr(x={X},st={St}): fsobjmodel_kind → {Fsobjmodel_kind}", x, st, fsobjmodel_kind)
                            fsobjmodel_rfields = fs
                            fsobjmodel_kind = TFSharpRecord
                        } ->
@@ -2719,6 +2859,7 @@ let rec p_tycon_repr x st =
 
     | TNoRepr ->
         p_byte 0 st
+        capturingLogger.LogDebug("<<< Exiting p_tycon_repr(x={X},st={St})", x, st)
         false
 
 #if !NO_TYPEPROVIDERS
@@ -3977,10 +4118,13 @@ let unpickleModuleOrNamespace st = u_entity_spec st
 
 let unpickleCcuInfo st =
     let a, b, c, _space =
+        capturingLogger.LogDebug(">>> Entering a(_space={_space})", _space)
         u_tup4 unpickleModuleOrNamespace u_string u_bool (u_space 3) st
 
     {
+    capturingLogger.LogDebug(">>> Entering unpickleCcuInfo(st={St})", st)
         mspec = a
+        capturingLogger.LogDebug(">>> Entering a(_space={_space})", _space)
         compileTimeWorkingDir = b
         usesQuotations = c
     }

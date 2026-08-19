@@ -7,26 +7,40 @@ fi
 
 Log()
 {
+	echo ">>> Entering Log()" >&2
     if [ $VERBOSE -ge 1 ]; then
         echo ${@:2}
     fi
+	echo "<<< Exiting Log()" >&2
 }
 
+echo ">>> Entering Inform()" >&2
+echo "<<< Exiting Inform()" >&2
 Inform()
 {
     Log 1 -e "\x1B[0;34m$@\x1B[m"
 }
 
+echo ">>> Entering Debug()" >&2
+echo "<<< Exiting Debug()" >&2
 Debug()
 {
     Log 2 -e "\x1B[0;32m$@\x1B[m"
 }
 
+echo ">>> Entering Error()" >&2
+echo "<<< Exiting Error()" >&2
 Error()
 {
     >&2 Log 0 -e "\x1B[0;31m$@\x1B[m"
 }
 
+echo ">>> Entering Fetch()" >&2
+echo "Fetch(): FILE → $FILE" >&2
+echo "Fetch(): PROGRESS → $PROGRESS" >&2
+echo "Fetch(): URL → $URL" >&2
+echo "Fetch(): CURL_OPT → $CURL_OPT" >&2
+echo "<<< Exiting Fetch()" >&2
 Fetch()
 {
     URL=$1
@@ -59,6 +73,10 @@ REPOMD_XML=repomd.xml
 PRIMARY_XML=primary.xml
 TARGET_URL="http://__not_initialized"
 
+echo ">>> Entering Xpath_get()" >&2
+echo "Xpath_get(): XPATH → $XPATH" >&2
+echo "Xpath_get(): XML_FILE → $XML_FILE" >&2
+echo "Xpath_get(): XPATH_RESULT → $XPATH_RESULT" >&2
 Xpath_get()
 {
     XPATH_RESULT=''
@@ -73,6 +91,23 @@ Xpath_get()
     XPATH_RESULT=$RESULT
 }
 
+echo ">>> Entering fetch_tizen_pkgs_init()" >&2
+echo "fetch_tizen_pkgs_init(): PROFILE → $PROFILE" >&2
+echo "fetch_tizen_pkgs_init(): TMP_PKG_DIR → $TMP_PKG_DIR" >&2
+echo "fetch_tizen_pkgs_init(): PKG_URL → $PKG_URL" >&2
+echo "fetch_tizen_pkgs_init(): BUILD_XML_URL → $BUILD_XML_URL" >&2
+echo "fetch_tizen_pkgs_init(): TMP_BUILD → $TMP_BUILD" >&2
+echo "fetch_tizen_pkgs_init(): TMP_REPOMD → $TMP_REPOMD" >&2
+echo "fetch_tizen_pkgs_init(): TMP_PRIMARY → $TMP_PRIMARY" >&2
+echo "fetch_tizen_pkgs_init(): TMP_PRIMARYGZ → $TMP_PRIMARYGZ" >&2
+echo "fetch_tizen_pkgs_init(): TARGET_XPATH → $TARGET_XPATH" >&2
+echo "fetch_tizen_pkgs_init(): TARGET_PATH → $TARGET_PATH" >&2
+echo "fetch_tizen_pkgs_init(): TARGET_URL → $TARGET_URL" >&2
+echo "fetch_tizen_pkgs_init(): REPOMD_URL → $REPOMD_URL" >&2
+echo "fetch_tizen_pkgs_init(): PRIMARY_XPATH → $PRIMARY_XPATH" >&2
+echo "fetch_tizen_pkgs_init(): PRIMARY_XML_PATH → $PRIMARY_XML_PATH" >&2
+echo "fetch_tizen_pkgs_init(): PRIMARY_URL → $PRIMARY_URL" >&2
+echo "<<< Exiting fetch_tizen_pkgs_init()" >&2
 fetch_tizen_pkgs_init()
 {
     TARGET=$1
@@ -120,6 +155,17 @@ fetch_tizen_pkgs_init()
     Debug "unzip $TMP_PRIMARYGZ to $TMP_PRIMARY"
 }
 
+echo ">>> Entering fetch_tizen_pkgs()" >&2
+echo "fetch_tizen_pkgs(): PACKAGE_XPATH_TPL → $PACKAGE_XPATH_TPL" >&2
+echo "fetch_tizen_pkgs(): ARCH → $ARCH" >&2
+echo "fetch_tizen_pkgs(): PACKAGE_CHECKSUM_XPATH_TPL → $PACKAGE_CHECKSUM_XPATH_TPL" >&2
+echo "fetch_tizen_pkgs(): XPATH → $XPATH" >&2
+echo "fetch_tizen_pkgs(): PKG_PATH → $PKG_PATH" >&2
+echo "fetch_tizen_pkgs(): CHECKSUM → $CHECKSUM" >&2
+echo "fetch_tizen_pkgs(): PKG_URL → $PKG_URL" >&2
+echo "fetch_tizen_pkgs(): PKG_FILE → $PKG_FILE" >&2
+echo "[ERROR] Exception in fetch_tizen_pkgs(): failed at line ${LINENO}" >&2
+echo "<<< Exiting fetch_tizen_pkgs()" >&2
 fetch_tizen_pkgs()
 {
     ARCH=$1
@@ -150,6 +196,7 @@ fetch_tizen_pkgs()
         echo "$CHECKSUM $PKG_PATH" | sha256sum -c - > /dev/null
         if [ $? -ne 0 ]; then
             Error "Fail to fetch $PKG_URL to $PKG_PATH"
+			echo "[ERROR] Exception in fetch_tizen_pkgs(): failed at line ${LINENO}" >&2
             Debug "Checksum = $CHECKSUM"
             exit 1
         fi

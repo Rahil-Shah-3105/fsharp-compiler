@@ -23,11 +23,14 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     internal class SolutionListenerForProjectReferenceUpdate : SolutionListener
     {
         public SolutionListenerForProjectReferenceUpdate(IServiceProvider serviceProvider)
             : base(serviceProvider)
         {
+		Scope.LogDebug(">>> Entering SolutionListenerForProjectReferenceUpdate(serviceProvider={ServiceProvider})", serviceProvider);
+		Scope.LogDebug("<<< Exiting SolutionListenerForProjectReferenceUpdate(serviceProvider={ServiceProvider})", serviceProvider);
         }
 
         /// <summary>
@@ -42,9 +45,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override int OnAfterOpenProject(IVsHierarchy hierarchy, int added)
         {
+			Scope.LogDebug(">>> Entering OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
             var projectReferences = GetProjectReferencesContainingThisProject(hierarchy);
             foreach (var projRef in projectReferences)
             {
+			Scope.LogDebug("OnAfterOpenProject(hierarchy={Hierarchy},added={Added}): projectReferences → {ProjectReferences}", hierarchy, added, projectReferences);
                 // refresh all references to specified project
                 projRef.RefreshProjectReferenceErrorState();
             }
@@ -53,12 +58,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (refContainerProvider != null)
             {
                 var refContainer = refContainerProvider.GetReferenceContainer();
+				Scope.LogDebug("OnAfterOpenProject(hierarchy={Hierarchy},added={Added}): refContainer → {RefContainer}", hierarchy, added, refContainer);
                 foreach (var projRef in refContainer.EnumReferences().OfType<ProjectReferenceNode>())
                 {
                     projRef.RefreshProjectReferenceErrorState();
                 }
             }
 
+			Scope.LogDebug("<<< Exiting OnAfterOpenProject(hierarchy={Hierarchy},added={Added})", hierarchy, added);
             return VSConstants.S_OK;
         }
 
@@ -70,9 +77,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override int OnBeforeCloseProject(IVsHierarchy hierarchy, int removed)
         {
+			Scope.LogDebug(">>> Entering OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed})", hierarchy, removed);
             if (removed != 0)
             {
                 List<ProjectReferenceNode> projectReferences = this.GetProjectReferencesContainingThisProject(hierarchy);
+				Scope.LogDebug("OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed}): projectReferences → {ProjectReferences}", hierarchy, removed, projectReferences);
 
                 foreach (ProjectReferenceNode projectReference in projectReferences)
                 {
@@ -81,9 +90,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     // Set back the remove state on the project reference. The reason why we are doing this is that the OnBeforeUnloadProject immediately calls
                     // OnBeforeCloseProject, thus we would be deleting references when we should not. Unload should not remove references.
                     projectReference.CanRemoveReference = true;
+					Scope.LogDebug("OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed}): projectReference.CanRemoveReference → {Arg2}", hierarchy, removed, projectReference.CanRemoveReference);
                 }
             }
 
+			Scope.LogDebug("<<< Exiting OnBeforeCloseProject(hierarchy={Hierarchy},removed={Removed})", hierarchy, removed);
             return VSConstants.S_OK;
         }
 
@@ -96,22 +107,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override int OnAfterLoadProject(IVsHierarchy stubHierarchy, IVsHierarchy realHierarchy)
         {
+			Scope.LogDebug(">>> Entering OnAfterLoadProject(stubHierarchy={StubHierarchy},realHierarchy={RealHierarchy})", stubHierarchy, realHierarchy);
             List<ProjectReferenceNode> projectReferences = this.GetProjectReferencesContainingThisProject(realHierarchy);
 
+			Scope.LogDebug("OnAfterLoadProject(stubHierarchy={StubHierarchy},realHierarchy={RealHierarchy}): projectReferences → {ProjectReferences}", stubHierarchy, realHierarchy, projectReferences);
             // Refresh the project reference node. That should trigger the drawing of the normal project reference icon.
             foreach (ProjectReferenceNode projectReference in projectReferences)
             {
                 projectReference.CanRemoveReference = true;
+				Scope.LogDebug("OnAfterLoadProject(stubHierarchy={StubHierarchy},realHierarchy={RealHierarchy}): projectReference.CanRemoveReference → {Arg2}", stubHierarchy, realHierarchy, projectReference.CanRemoveReference);
 
                 projectReference.OnInvalidateItems(projectReference.Parent);
             }
 
+			Scope.LogDebug("<<< Exiting OnAfterLoadProject(stubHierarchy={StubHierarchy},realHierarchy={RealHierarchy})", stubHierarchy, realHierarchy);
             return VSConstants.S_OK;
         }
 
 
         public override int OnAfterRenameProject(IVsHierarchy hierarchy)
         {
+			Scope.LogDebug(">>> Entering OnAfterRenameProject(hierarchy={Hierarchy})", hierarchy);
             if (hierarchy == null)
             {
                 return VSConstants.E_INVALIDARG;
@@ -120,6 +136,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 List<ProjectReferenceNode> projectReferences = this.GetProjectReferencesContainingThisProject(hierarchy);
+				Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): projectReferences → {ProjectReferences}", hierarchy, projectReferences);
 
                 // Collect data that is needed to initialize the new project reference node.
                 string projectRef;
@@ -134,6 +151,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (hierarchy is IVsProject3)
                 {
                     IVsProject3 project = (IVsProject3)hierarchy;
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): project → {Project}", hierarchy, project);
 
                     ErrorHandler.ThrowOnFailure(project.GetMkDocument(VSConstants.VSITEMID_ROOT, out projectPath));
                 }
@@ -143,9 +161,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 {
                     ProjectNode projectMgr = projectReference.ProjectMgr;
                     IReferenceContainer refContainer = projectMgr.GetReferenceContainer();
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): refContainer → {RefContainer}", hierarchy, refContainer);
                     projectReference.Remove(false);
 
                     VSCOMPONENTSELECTORDATA selectorData = new VSCOMPONENTSELECTORDATA();
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): selectorData → {SelectorData}", hierarchy, selectorData);
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): selectorData.type → {Arg1}", hierarchy, selectorData.type);
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): selectorData.bstrTitle → {Arg1}", hierarchy, selectorData.bstrTitle);
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): selectorData.bstrFile → {Arg1}", hierarchy, selectorData.bstrFile);
+					Scope.LogDebug("OnAfterRenameProject(hierarchy={Hierarchy}): selectorData.bstrProjRef → {Arg1}", hierarchy, selectorData.bstrProjRef);
                     selectorData.type = VSCOMPONENTTYPE.VSCOMPONENTTYPE_Project;
                     selectorData.bstrTitle = projectName;
                     selectorData.bstrFile = projectPath;
@@ -156,6 +180,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             catch (COMException e)
             {
                 Trace.WriteLine("Exception :" + e.Message);
+			Scope.LogDebug("<<< Exiting OnAfterRenameProject(hierarchy={Hierarchy})", hierarchy);
                 return e.ErrorCode;
             }
 
@@ -165,14 +190,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override int OnBeforeUnloadProject(IVsHierarchy realHierarchy, IVsHierarchy stubHierarchy)
         {
+			Scope.LogDebug(">>> Entering OnBeforeUnloadProject(realHierarchy={RealHierarchy},stubHierarchy={StubHierarchy})", realHierarchy, stubHierarchy);
             List<ProjectReferenceNode> projectReferences = this.GetProjectReferencesContainingThisProject(realHierarchy);
 
+			Scope.LogDebug("OnBeforeUnloadProject(realHierarchy={RealHierarchy},stubHierarchy={StubHierarchy}): projectReferences → {ProjectReferences}", realHierarchy, stubHierarchy, projectReferences);
             // Refresh the project reference node. That should trigger the drawing of the dangling project reference icon.
             foreach (ProjectReferenceNode projectReference in projectReferences)
             {
                 projectReference.IsNodeValid = true;
+				Scope.LogDebug("OnBeforeUnloadProject(realHierarchy={RealHierarchy},stubHierarchy={StubHierarchy}): projectReference.IsNodeValid → {Arg2}", realHierarchy, stubHierarchy, projectReference.IsNodeValid);
                 projectReference.OnInvalidateItems(projectReference.Parent);
                 projectReference.CanRemoveReference = false;
+				Scope.LogDebug("OnBeforeUnloadProject(realHierarchy={RealHierarchy},stubHierarchy={StubHierarchy}): projectReference.CanRemoveReference → {Arg2}", realHierarchy, stubHierarchy, projectReference.CanRemoveReference);
                 projectReference.IsNodeValid = false;
                 projectReference.DropReferencedProjectCache();
 
@@ -180,12 +209,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 projectReference.CleanProjectReferenceErrorState();
             }
 
+			Scope.LogDebug("<<< Exiting OnBeforeUnloadProject(realHierarchy={RealHierarchy},stubHierarchy={StubHierarchy})", realHierarchy, stubHierarchy);
             return VSConstants.S_OK;
 
         }
 
         private List<ProjectReferenceNode> GetProjectReferencesContainingThisProject(IVsHierarchy inputHierarchy)
         {
+			Scope.LogDebug(">>> Entering GetProjectReferencesContainingThisProject(inputHierarchy={InputHierarchy})", inputHierarchy);
             List<ProjectReferenceNode> projectReferences = new List<ProjectReferenceNode>();
             if (this.Solution == null || inputHierarchy == null)
             {
@@ -202,6 +233,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             IVsHierarchy[] hierarchies = new IVsHierarchy[1];
             uint fetched;
             int returnValue = VSConstants.S_OK;
+			Scope.LogDebug("GetProjectReferencesContainingThisProject(inputHierarchy={InputHierarchy}): returnValue → {ReturnValue}", inputHierarchy, returnValue);
             do
             {
                 returnValue = enumHierarchies.Next(1, hierarchies, out fetched);
@@ -214,9 +246,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     if (provider != null)
                     {
                         IReferenceContainer referenceContainer = provider.GetReferenceContainer();
+						Scope.LogDebug("GetProjectReferencesContainingThisProject(inputHierarchy={InputHierarchy}): referenceContainer → {ReferenceContainer}", inputHierarchy, referenceContainer);
 
                         Debug.Assert(referenceContainer != null, "Could not found the References virtual node");
                         ProjectReferenceNode projectReferenceNode = this.GetProjectReferenceOnNodeForHierarchy(referenceContainer.EnumReferences(), inputHierarchy);
+						Scope.LogDebug("GetProjectReferencesContainingThisProject(inputHierarchy={InputHierarchy}): projectReferenceNode → {ProjectReferenceNode}", inputHierarchy, projectReferenceNode);
                         if (projectReferenceNode != null)
                         {
                             projectReferences.Add(projectReferenceNode);
@@ -225,11 +259,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             } while (returnValue == VSConstants.S_OK && fetched == 1);
 
+			Scope.LogDebug("<<< Exiting GetProjectReferencesContainingThisProject(inputHierarchy={InputHierarchy})", inputHierarchy);
             return projectReferences;
         }
 
         private ProjectReferenceNode GetProjectReferenceOnNodeForHierarchy(IList<ReferenceNode> references, IVsHierarchy inputHierarchy)
         {
+			Scope.LogDebug(">>> Entering GetProjectReferenceOnNodeForHierarchy(references={References},inputHierarchy={InputHierarchy})", references, inputHierarchy);
             if (references == null)
             {
                 return null;
@@ -258,6 +294,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetProjectReferenceOnNodeForHierarchy(references={References},inputHierarchy={InputHierarchy})", references, inputHierarchy);
             return null;
 
         }

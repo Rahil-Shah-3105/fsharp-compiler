@@ -15,7 +15,9 @@ open FSharp.Compiler.Diagnostics
 open FSharp.Compiler.EditorServices
 open Microsoft.VisualStudio.FSharp.LanguageService.SiteProvider
 open Microsoft.VisualStudio.FSharp.Interactive.Session
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "44" // use of obsolete CheckFileInProjectAllowingStaleCachedResults
 
 //
@@ -52,7 +54,9 @@ type internal FSharpBackgroundRequest_DEPRECATED
     member this.ExtraData = extraData
 
     member this.TryGetColorizer() = 
+        LogRiteLogging._logger.LogDebug(">>> Entering TryGetColorizer()")
         match extraData with 
+            LogRiteLogging._logger.LogDebug("<<< Exiting TryGetColorizer()")
         | None -> None 
         | Some data -> Some (data.Force().Colorizer.Force())
 
@@ -78,6 +82,7 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
 
     member this.ParseFileResults with get() = parseFileResults and set v = parseFileResults <- v
     member this.AddOutOfDateProjectFileName nm =
+        LogRiteLogging._logger.LogDebug(">>> Entering AddOutOfDateProjectFileName(nm={Nm})", nm)
         outOfDateProjectFileNames.Add(nm) |> ignore
 
     // This method is executed on the UI thread
@@ -85,7 +90,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
                                          fileName: string, reason: BackgroundRequestReason, view: IVsTextView,
                                          sink: AuthoringSink, source: ISource, timestamp: int, synchronous: bool) =
         let extraData =
+            LogRiteLogging._logger.LogDebug(">>> Entering extraData()")
             match sourceText with
+                LogRiteLogging._logger.LogDebug("<<< Exiting extraData()")
             |   null -> 
                 // sourceText being null indicates that the cached results for this request will be used, so 
                 // ExecuteBackgroundRequest will not be called.                    
@@ -102,9 +109,15 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
                             let referencedProjectFileNames = [| |]
                             let projectSite = ProjectSitesAndFiles.CreateProjectSiteForScript(fileName, referencedProjectFileNames, checkOptions)
                             { ProjectSite = projectSite
+                            LogRiteLogging._logger.LogDebug(">>> Entering data()")
+                            LogRiteLogging._logger.LogDebug("data(): CheckOptions → {CheckOptions}", CheckOptions)
+                            LogRiteLogging._logger.LogDebug("data(): ProjectFileName → {ProjectFileName}", ProjectFileName)
+                            LogRiteLogging._logger.LogDebug("data(): Colorizer → {Colorizer}", Colorizer)
+                            LogRiteLogging._logger.LogDebug("data(): FSharpChecker → {FSharpChecker}", FSharpChecker)
                               CheckOptions = checkOptions 
                               ProjectFileName = projectSite.ProjectFileName
                               FSharpChecker = checker
+                              LogRiteLogging._logger.LogDebug("<<< Exiting data()")
                               Colorizer = lazy getColorizer(view) } 
                     Some data
                 else 
@@ -125,6 +138,7 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
         new FSharpBackgroundRequest_DEPRECATED(line, col, info, sourceText, snapshot, methodTipMiscellany, fileName, reason, view, sink, source, timestamp, synchronous, extraData)
 
     member this.ExecuteBackgroundRequest(req:FSharpBackgroundRequest_DEPRECATED, source:IFSharpSource_DEPRECATED) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ExecuteBackgroundRequest(req={Req},source={Source})", req, source)
         try
             let data =
                 match req.ExtraData with
@@ -159,8 +173,11 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
 
             | _ -> 
                 let syncParseInfoOpt = 
+                    LogRiteLogging._logger.LogDebug(">>> Entering syncParseInfoOpt()")
                     if FSharpIntellisenseInfo_DEPRECATED.IsReasonRequiringSyncParse(req.Reason) then
+                        LogRiteLogging._logger.LogDebug("<<< Exiting syncParseInfoOpt()")
                         let parseResults = interactiveChecker.ParseFileInProject(req.FileName,req.Text,checkOptions) |> Async.RunSynchronouslyImmediate
+                        LogRiteLogging._logger.LogDebug("syncParseInfoOpt(): parseResults → {ParseResults}", parseResults)
                         Some parseResults
                     else None
 
@@ -168,8 +185,11 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
                 // This may fail if the CompilerServices API decides that
                 // it would like a chance to really check the contents of the file again,
                 let parseResults,typedResults,containsFreshFullTypeCheck,aborted,resultTimestamp = 
+                    LogRiteLogging._logger.LogDebug(">>> Entering parseResults()")
                     let possibleShortcutResults = 
+                        LogRiteLogging._logger.LogDebug(">>> Entering possibleShortcutResults()")
                         if (req.Reason = BackgroundRequestReason.FullTypeCheck) || req.RequireFreshResults = RequireFreshResults.Yes then
+                            LogRiteLogging._logger.LogDebug("<<< Exiting possibleShortcutResults()")
                             // Getting here means we're in second chance intellisense. For example, the user has pressed dot 
                             // we tried stale results and got nothing. Now we need real results even if we have to wait.
                             None
@@ -195,7 +215,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
 
                         // Type-checking
                         let typedResults,aborted = 
+                            LogRiteLogging._logger.LogDebug(">>> Entering typedResults()")
                             match interactiveChecker.CheckFileInProject(parseResults,req.FileName,req.Timestamp,FSharp.Compiler.Text.SourceText.ofString(req.Text),checkOptions) |> Async.RunSynchronouslyImmediate with 
+                                LogRiteLogging._logger.LogDebug("<<< Exiting typedResults()")
                             | FSharpCheckFileAnswer.Aborted -> 
                                 // isResultObsolete returned true during the type check.
                                 None,true
@@ -208,7 +230,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
                 // 
                 // If the set of dependencies changes, the file needs to be re-checked
                 let dependencyFiles = 
+                    LogRiteLogging._logger.LogDebug(">>> Entering dependencyFiles()")
                     match typedResults with 
+                        LogRiteLogging._logger.LogDebug("<<< Exiting dependencyFiles()")
                     | None -> parseResults.DependencyFiles
                     | Some r -> r.DependencyFiles
                 
@@ -245,7 +269,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
                             for error in typedResults.Diagnostics do
                                 let span = new TextSpan(iStartLine=error.StartLine-1,iStartIndex=error.StartColumn,iEndLine=error.EndLine-1,iEndIndex=error.EndColumn)                             
                                 let sev = 
+                                    LogRiteLogging._logger.LogDebug(">>> Entering sev()")
                                     match error.Severity with 
+                                        LogRiteLogging._logger.LogDebug("<<< Exiting sev()")
                                     | FSharpDiagnosticSeverity.Hidden -> Microsoft.VisualStudio.FSharp.LanguageService.Severity.Hint
                                     | FSharpDiagnosticSeverity.Info -> Microsoft.VisualStudio.FSharp.LanguageService.Severity.Hint
                                     | FSharpDiagnosticSeverity.Warning -> Microsoft.VisualStudio.FSharp.LanguageService.Severity.Warning
@@ -279,13 +305,17 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
             reraise()                
 
     member fls.TriggerParseFile(view: IVsTextView, source: ISource) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering TriggerParseFile(view={View},source={Source})", view, source)
         source.BeginBackgroundRequest(0, 0, new TokenInfo(), BackgroundRequestReason.ParseFile, view, RequireFreshResults.No, new BackgroundRequestResultHandler(source.HandleUntypedParseOrFullTypeCheckResponse))
 
     // Called before a Goto Definition to wait a moment to synchronize the parse
     member fls.TrySynchronizeParseFileInformation(view: IVsTextView, source: ISource, millisecondsTimeout:int) =
+        LogRiteLogging._logger.LogDebug(">>> Entering TrySynchronizeParseFileInformation(view={View},source={Source},millisecondsTimeout={MillisecondsTimeout})", view, source, millisecondsTimeout)
 
+        LogRiteLogging._logger.LogDebug("<<< Exiting TrySynchronizeParseFileInformation(view={View},source={Source},millisecondsTimeout={MillisecondsTimeout})", view, source, millisecondsTimeout)
         if isNull lastParseFileRequest || lastParseFileRequest.Timestamp <> source.ChangeCount then
             let req = fls.TriggerParseFile(view, source)
+            LogRiteLogging._logger.LogDebug("TrySynchronizeParseFileInformation(view={View},source={Source},millisecondsTimeout={MillisecondsTimeout}): req → {Req}", view, source, millisecondsTimeout, req)
                     
             if req <> null && (req.IsSynchronous || req.Result <> null) then
                 // This blocks the UI thread. Give it a slice of time (1000ms) and then just give up on this particular synchronization.
@@ -301,7 +331,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
             lastParseFileRequest.Result.TryWaitForBackgroundRequestCompletion(millisecondsTimeout) 
 
     member _.OnActiveViewChanged(_textView: IVsTextView) =
+        LogRiteLogging._logger.LogDebug(">>> Entering OnActiveViewChanged(_textView={_textView})", _textView)
         parseFileResults <- None
+        LogRiteLogging._logger.LogDebug("<<< Exiting OnActiveViewChanged(_textView={_textView})", _textView)
         lastParseFileRequest <- null // abandon any request for untyped parse information, without cancellation
 
     // Check if we can shortcut executing the background request and just fill in the latest
@@ -310,6 +342,7 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
     // THIS MUST ONLY RETURN TRUE IF ---> ExecuteBackgroundRequest is equivalent to fetching a recent,
     // perhaps out-of-date scope.
     member _.IsRecentScopeSufficientForBackgroundRequest(reason:BackgroundRequestReason) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering IsRecentScopeSufficientForBackgroundRequest(reason={Reason})", reason)
     
         match reason with 
         | BackgroundRequestReason.MatchBraces 
@@ -321,7 +354,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
         // so returning the scope alone is not sufficient
         | BackgroundRequestReason.QuickInfo -> false
         // For MethodTip, we need a fresh parse to get accurate position info for arguments
-        | BackgroundRequestReason.MethodTip -> false
+        | BackgroundRequestReason.MethodTip ->
+          LogRiteLogging._logger.LogDebug("<<< Exiting IsRecentScopeSufficientForBackgroundRequest(reason={Reason})", reason)
+          false
         // For all others, the request is identical to using the latest cached scope
         | BackgroundRequestReason.MemberSelect 
         | BackgroundRequestReason.MemberSelectAndHighlightBraces 
@@ -333,7 +368,9 @@ type internal FSharpLanguageServiceBackgroundRequests_DEPRECATED
 
     // This is called on the UI thread after fresh full typecheck results are available
     member this.OnParseFileOrCheckFileComplete(req:BackgroundRequest_DEPRECATED) =
+        LogRiteLogging._logger.LogDebug(">>> Entering OnParseFileOrCheckFileComplete(req={Req})", req)
         match req.Source, req.ResultIntellisenseInfo, req.View with 
+            LogRiteLogging._logger.LogDebug("<<< Exiting OnParseFileOrCheckFileComplete(req={Req})", req)
         | (:? IFSharpSource_DEPRECATED as source), (:? FSharpIntellisenseInfo_DEPRECATED as scope), textView when textView <> null && not req.Source.IsClosed -> 
 
              scope.OnParseFileOrCheckFileComplete(source)

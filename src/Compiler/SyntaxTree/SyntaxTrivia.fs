@@ -5,6 +5,7 @@ namespace FSharp.Compiler.SyntaxTrivia
 open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<RequireQualifiedAccess; NoEquality; NoComparison>]
 type IdentTrivia =
     | OriginalNotation of text: string
@@ -245,7 +246,9 @@ type SynLeadingKeyword =
     | Synthetic
 
     member this.Range =
+        capturingLogger.LogDebug(">>> Entering Range()")
         match this with
+            capturingLogger.LogDebug("<<< Exiting Range()")
         | Let m
         | LetBang m
         | And m

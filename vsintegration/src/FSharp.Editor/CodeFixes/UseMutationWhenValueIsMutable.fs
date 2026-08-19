@@ -13,6 +13,7 @@ open FSharp.Compiler.Symbols
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.UseMutationWhenValueIsMutable); Shared>]
 type internal UseMutationWhenValueIsMutableCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -26,7 +27,9 @@ type internal UseMutationWhenValueIsMutableCodeFixProvider [<ImportingConstructo
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let document = context.Document
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 if isSignatureFile document.FilePath then
                     return ValueNone
@@ -34,8 +37,11 @@ type internal UseMutationWhenValueIsMutableCodeFixProvider [<ImportingConstructo
                     let! sourceText = context.GetSourceTextAsync()
 
                     let adjustedPosition =
+                        _logBlock.LogDebug(">>> Entering adjustedPosition()")
                         let rec loop ch pos =
+                            _logBlock.LogDebug(">>> Entering loop(ch={Ch},pos={Pos})", ch, pos)
                             if
+                            _logBlock.LogDebug("<<< Exiting loop(ch={Ch},pos={Pos})", ch, pos)
                                 Char.IsWhiteSpace(ch)
                                 // edge case - end of file
                                 || pos = sourceText.Length - 1
@@ -64,16 +70,22 @@ type internal UseMutationWhenValueIsMutableCodeFixProvider [<ImportingConstructo
                             document.GetFSharpParseAndCheckResultsAsync(nameof UseMutationWhenValueIsMutableCodeFixProvider)
 
                         let symbolUseOpt =
+                            _logBlock.LogDebug(">>> Entering symbolUseOpt()")
                             checkFileResults.GetSymbolUseAtLocation(
                                 fcsTextLineNumber,
                                 lexerSymbol.Ident.idRange.EndColumn,
                                 textLine,
+                                _logBlock.LogDebug("<<< Exiting symbolUseOpt()")
                                 lexerSymbol.FullIsland
                             )
 
                         let isValidCase (symbol: FSharpSymbol) =
+                            _logBlock.LogDebug(">>> Entering isValidCase(symbol={Symbol})", symbol)
                             match symbol with
-                            | :? FSharpMemberOrFunctionOrValue as mfv when mfv.IsMutable || mfv.HasSetterMethod -> true
+                                _logBlock.LogDebug("<<< Exiting isValidCase(symbol={Symbol})", symbol)
+                            | :? FSharpMemberOrFunctionOrValue as mfv when mfv.IsMutable || mfv.HasSetterMethod ->
+                              _logBlock.LogError("Exception in isValidCase(symbol={Symbol}): {Arg1}", symbol, _.Message)
+                              true
                             | _ -> false
 
                         match symbolUseOpt with

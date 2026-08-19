@@ -17,6 +17,7 @@ open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 open FSharp.Compiler.TypeHierarchy
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 //----------------------------------------------------------------------------
 // General helpers
 
@@ -31,6 +32,7 @@ let callNonOverloadedILMethod g amap m methName ty args =
         // ensure the enumerator type used within computation expressions is not a struct type
         BuildILMethInfoCall g amap m false ilMethInfo NormalValUse  [] false args |> fst
     | _  ->
+        capturingLogger.LogDebug("<<< Exiting callNonOverloadedILMethod(g={G},amap={Amap},m={M},methName={MethName},ty={Ty},args={Args})", g, amap, m, methName, ty, args)
         error(InternalError("The method called '"+methName+"' resolved to a non-IL type", m))
 
 //----------------------------------------------------------------------------
@@ -66,10 +68,13 @@ type LoweredSeqFirstPhaseResult =
    }
 
 let IsPossibleSequenceExpr g overallExpr =
+    capturingLogger.LogDebug(">>> Entering IsPossibleSequenceExpr(g={G},overallExpr={OverallExpr})", g, overallExpr)
     match overallExpr with Seq g _ -> true | _ -> false
 
 let tyConfirmsToSeq g ty = 
+    capturingLogger.LogDebug(">>> Entering tyConfirmsToSeq(g={G},ty={Ty})", g, ty)
     match tryTcrefOfAppTy g ty with
+       capturingLogger.LogDebug("<<< Exiting tyConfirmsToSeq(g={G},ty={Ty})", g, ty)
     | ValueSome tcref ->
         tyconRefEq g tcref g.tcref_System_Collections_Generic_IEnumerable
     | _ -> false 
@@ -102,23 +107,32 @@ let ConvertSequenceExprToObject g amap overallExpr =
             printfn "LowerSeq: found local variable %s" bind.Var.DisplayName
 
         { resBody with
+            capturingLogger.LogDebug(">>> Entering ConvertSequenceExprToObject(g={G},amap={Amap},overallExpr={OverallExpr})", g, amap, overallExpr)
             phase2 = (fun ctxt ->
+                capturingLogger.LogDebug(">>> Entering RepresentBindingAsLocal(bind={Bind})", bind)
                 let generateBody, disposeBody, checkDisposeBody = resBody.phase2 ctxt
+                capturingLogger.LogDebug("<<< Exiting RepresentBindingAsLocal(bind={Bind})", bind)
                 let generate = mkLetBind m bind generateBody
                 let dispose = disposeBody
                 let checkDispose = checkDisposeBody
+                capturingLogger.LogDebug("RepresentBindingAsLocal(bind={Bind}): phase2 → {Phase2}", bind, phase2)
                 generate, dispose, checkDispose)
             stateVars = resBody.stateVars }
 
     /// Implement a decision to represent a 'let' binding as a state machine variable
     let RepresentBindingAsStateMachineLocal (bind: Binding) resBody m =
+        capturingLogger.LogDebug(">>> Entering RepresentBindingAsStateMachineLocal(bind={Bind})", bind)
         if verbose then 
+            capturingLogger.LogDebug("<<< Exiting RepresentBindingAsStateMachineLocal(bind={Bind})", bind)
             printfn "LowerSeq: found state variable %s" bind.Var.DisplayName
 
         let (TBind(v, e, sp)) = bind
         let addDebugPoint e =
             match sp with
-            | DebugPointAtBinding.Yes m -> Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), e)
+            | DebugPointAtBinding.Yes m ->
+              capturingLogger.LogDebug(">>> Entering addDebugPoint(e={E})", e)
+              capturingLogger.LogDebug("<<< Exiting addDebugPoint(e={E})", e)
+              Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), e)
             | _ -> e
         let vref = mkLocalValRef v
         { resBody with
@@ -141,7 +155,9 @@ let ConvertSequenceExprToObject g amap overallExpr =
             printfn "found top level let  "
 
         { resBody with
+            capturingLogger.LogDebug(">>> Entering RepresentBindingsAsLifted(mkBinds={MkBinds},resBody={ResBody})", mkBinds, resBody)
             phase2 = (fun ctxt ->
+                capturingLogger.LogDebug("<<< Exiting RepresentBindingsAsLifted(mkBinds={MkBinds},resBody={ResBody})", mkBinds, resBody)
                 let generateBody, disposeBody, checkDisposeBody = resBody.phase2 ctxt
                 let generate = mkBinds generateBody
                 let dispose = disposeBody
@@ -202,6 +218,8 @@ let ConvertSequenceExprToObject g amap overallExpr =
                         res2.asyncVars
                     else
                         // All of 'e2' is needed after resuming at any of the labels
+                        capturingLogger.LogDebug(">>> Entering asyncVars()")
+                        capturingLogger.LogDebug("<<< Exiting asyncVars()")
                         unionFreeVars res1.asyncVars (freeInExpr CollectLocals e2)
 
                 Some { phase2 = (fun ctxt ->
@@ -212,8 +230,10 @@ let ConvertSequenceExprToObject g amap overallExpr =
                             // However leaving as is for now.
                             let dispose = mkSequential m dispose2 dispose1
                             let checkDispose = mkSequential m checkDispose2 checkDispose1
+                            capturingLogger.LogDebug(">>> Entering asyncVars()")
                             generate, dispose, checkDispose)
                        entryPoints= res1.entryPoints @ res2.entryPoints
+                       capturingLogger.LogDebug("<<< Exiting asyncVars()")
                        stateVars = res1.stateVars @ res2.stateVars
                        significantClose = res1.significantClose || res2.significantClose
                        asyncVars = asyncVars }
@@ -248,6 +268,8 @@ let ConvertSequenceExprToObject g amap overallExpr =
                 mkLet spBind m v resource
                     (mkCallSeqFinally g m elemTy body
                         (mkUnitDelayLambda g m
+                    capturingLogger.LogDebug(">>> Entering reduction()")
+                    capturingLogger.LogDebug("<<< Exiting reduction()")
                             (mkCallDispose g m v.Type (exprForVal m v))))
             ConvertSeqExprCode false isTailCall noDisposeContinuationLabel currentDisposeContinuationLabel reduction
 
@@ -268,7 +290,9 @@ let ConvertSequenceExprToObject g amap overallExpr =
             let mIn = match spIn with DebugPointAtInOrTo.Yes m -> m.NoteSourceConstruct(NotedSourceConstruct.While) | DebugPointAtInOrTo.No -> mIn
 
             let reduction =
+                capturingLogger.LogDebug(">>> Entering reduction()")
                 mkInvisibleLet mFor enumv (callNonOverloadedILMethod g amap mFor "GetEnumerator" (mkSeqTy g inpElemTy) [inp])
+                capturingLogger.LogDebug("<<< Exiting reduction()")
                     // try..finally - will get reduced again
                     (mkCallSeqFinally g mFor genElemTy 
                         // while e.MoveNext do (will get reduced again)
@@ -292,12 +316,17 @@ let ConvertSequenceExprToObject g amap overallExpr =
             | Some res1  ->
                 let asyncVars = unionFreeVars res1.asyncVars (freeInExpr CollectLocals compensation)
                 let addTryDebugPoint e =
+                    capturingLogger.LogDebug(">>> Entering addTryDebugPoint(e={E})", e)
                     match spTry with
+                       capturingLogger.LogDebug("<<< Exiting addTryDebugPoint(e={E})", e)
                     | DebugPointAtTry.Yes m -> Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), e)
                     | _ -> e
                 let addFinallyDebugPoint e =
                     match spFinally with
-                    | DebugPointAtFinally.Yes m -> Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), e)
+                    | DebugPointAtFinally.Yes m ->
+                      capturingLogger.LogDebug(">>> Entering addFinallyDebugPoint(e={E})", e)
+                      capturingLogger.LogDebug("<<< Exiting addFinallyDebugPoint(e={E})", e)
+                      Expr.DebugPoint(DebugPointAtLeafExpr.Yes(false, m), e)
                     | _ -> e
                 Some { phase2 = (fun (pcVar, _currv, _, pcMap as ctxt) ->
                             let generate1, dispose1, checkDispose1 = res1.phase2 ctxt
@@ -419,7 +448,9 @@ let ConvertSequenceExprToObject g amap overallExpr =
         | Expr.Match (spBind, mExpr, pt, targets, m, ty) ->
             // lower all the targets. abandon if any fail to lower
             let tglArray =
+                capturingLogger.LogDebug(">>> Entering tglArray()")
                 targets
+                capturingLogger.LogDebug("<<< Exiting tglArray()")
                 |> Array.map (fun (TTarget(_vs, targetExpr, _)) -> ConvertSeqExprCode false isTailCall noDisposeContinuationLabel currentDisposeContinuationLabel targetExpr)
 
             if tglArray |> Array.forall Option.isSome then
@@ -435,6 +466,8 @@ let ConvertSequenceExprToObject g amap overallExpr =
                 let stateVars = 
                     (targets, tglArray) ||> Array.zip |> Array.toList |> List.collect (fun (TTarget(vs, _, _), res) -> 
                         let stateVars = vs |> List.filter (fun v -> res.asyncVars.FreeLocals.Contains(v)) |> List.map mkLocalValRef 
+                        capturingLogger.LogDebug(">>> Entering stateVars()")
+                        capturingLogger.LogDebug("<<< Exiting stateVars()")
                         stateVars @ res.stateVars)
 
                 let significantClose = tgl |> List.exists (fun res -> res.significantClose)
@@ -557,6 +590,7 @@ let ConvertSequenceExprToObject g amap overallExpr =
 
             // Execute phase2, building the core of the GenerateNext, Dispose and CheckDispose methods
             let generateExprCore, disposalExprCore, checkDisposeExprCore =
+                capturingLogger.LogDebug(">>> Entering generateExprCore(checkDisposeExprCore={CheckDisposeExprCore})", checkDisposeExprCore)
                 res.phase2 (pcVarRef, currVarRef, nextVarRef, lab2pc)
             
             // Add on the final label and cleanup to the GenerateNext method 
@@ -566,7 +600,9 @@ let ConvertSequenceExprToObject g amap overallExpr =
             //       current <- null
             //       return 0
             let generateExprWithCleanup =
+                capturingLogger.LogDebug(">>> Entering generateExprWithCleanup()")
                 mkCompGenSequential m
+                capturingLogger.LogDebug("<<< Exiting generateExprWithCleanup()")
                     generateExprCore
                     (mkCompGenSequential m
                         // set the pc to "finished"
@@ -582,16 +618,22 @@ let ConvertSequenceExprToObject g amap overallExpr =
             //    noDispose: 
             //        return false
             let checkDisposeExprWithCleanup =
+                capturingLogger.LogDebug(">>> Entering checkDisposeExprWithCleanup()")
                 mkSequential m
+                capturingLogger.LogDebug("<<< Exiting checkDisposeExprWithCleanup()")
                     checkDisposeExprCore
                     (mkLabelled m noDisposeContinuationLabel
                         (Expr.Op (TOp.Return, [], [mkFalse g m], m)))
 
             // A utility to add a jump table to the three generated methods
             let addJumpTable isDisposal expr =
+                capturingLogger.LogDebug(">>> Entering addJumpTable(isDisposal={IsDisposal},expr={Expr})", isDisposal, expr)
                 let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m )
+                capturingLogger.LogDebug("<<< Exiting addJumpTable(isDisposal={IsDisposal},expr={Expr})", isDisposal, expr)
+                capturingLogger.LogDebug("addJumpTable(isDisposal={IsDisposal},expr={Expr}): mbuilder → {Mbuilder}", isDisposal, expr, mbuilder)
                 let mkGotoLabelTarget lab = mbuilder.AddResultTarget(Expr.Op (TOp.Goto lab, [], [], m))
                 let dtree =
+                  capturingLogger.LogDebug(">>> Entering dtree()")
                   TDSwitch(
                       pcExpr,
                       [
@@ -606,6 +648,7 @@ let ConvertSequenceExprToObject g amap overallExpr =
                         // Yield one target for the 'done' program counter, where the action of the target is to continuation label
                         yield mkCase(DecisionTreeTest.Const(Const.Int32 pcDone), mkGotoLabelTarget noDisposeContinuationLabel) ],
                       Some(mkGotoLabelTarget pc2lab[pcInit]),
+                      capturingLogger.LogDebug("<<< Exiting dtree()")
                       m)
 
                 let table = mbuilder.Close(dtree, m, g.int_ty)
@@ -622,22 +665,29 @@ let ConvertSequenceExprToObject g amap overallExpr =
             //    with e -> exn <- e
             // if exn <> null then raise exn
             let handleExceptionsInDispose disposalExpr =
+                capturingLogger.LogDebug(">>> Entering handleExceptionsInDispose(disposalExpr={DisposalExpr})", disposalExpr)
                 let exnV, exnE = mkMutableCompGenLocal m "exn" g.exn_ty
                 let exnVref = mkLocalValRef exnV
                 let startLabel = generateCodeLabel()
+                capturingLogger.LogDebug("handleExceptionsInDispose(disposalExpr={DisposalExpr}): startLabel → {StartLabel}", disposalExpr, startLabel)
                 let doneDisposeLabel = generateCodeLabel ()
+                capturingLogger.LogDebug("handleExceptionsInDispose(disposalExpr={DisposalExpr}): doneDisposeLabel → {DoneDisposeLabel}", disposalExpr, doneDisposeLabel)
                 // try ``disposalExpr'' with e -> exn <- e
                 let eV, eE = mkLocal m "e" g.exn_ty
                 let efV, _ = mkLocal m "ef" g.exn_ty
 
                 // exn <- e
                 let assignToExn = Expr.Op (TOp.LValueOp (LValueOperation.LSet, exnVref), [], [eE], m)
+                capturingLogger.LogDebug("handleExceptionsInDispose(disposalExpr={DisposalExpr}): assignToExn → {AssignToExn}", disposalExpr, assignToExn)
 
                 //    try
                 //       ``disposalExpr``
+                capturingLogger.LogDebug("<<< Exiting handleExceptionsInDispose(disposalExpr={DisposalExpr})", disposalExpr)
                 //    with e -> exn <- e
                 let exceptionCatcher =
+                    capturingLogger.LogDebug(">>> Entering exceptionCatcher()")
                     mkTryWith g
+                    capturingLogger.LogDebug("<<< Exiting exceptionCatcher()")
                         (disposalExpr,
                             efV, Expr.Const ((Const.Bool true), m, g.bool_ty),
                             eV, assignToExn,
@@ -657,7 +707,10 @@ let ConvertSequenceExprToObject g amap overallExpr =
                 //  goto startLabel
                 // DONE_DISPOSE:
                 let whileLoop =
+                    capturingLogger.LogDebug(">>> Entering whileLoop()")
                     let mbuilder = MatchBuilder(DebugPointAtBinding.NoneAtInvisible, m)
+                    capturingLogger.LogDebug("<<< Exiting whileLoop()")
+                    capturingLogger.LogDebug("whileLoop(): mbuilder → {Mbuilder}", mbuilder)
                     let addResultTarget e = mbuilder.AddResultTarget(e)
                     let dtree =
                         TDSwitch(
@@ -679,6 +732,7 @@ let ConvertSequenceExprToObject g amap overallExpr =
                         )
                 // if exn != null then raise exn
                 let doRaise =
+                    capturingLogger.LogDebug(">>> Entering doRaise()")
                     mkNonNullCond g m g.unit_ty exnE (mkThrow m g.unit_ty exnE) (Expr.Const (Const.Unit, m, g.unit_ty))
 
                 // let mutable exn = null
@@ -690,13 +744,17 @@ let ConvertSequenceExprToObject g amap overallExpr =
 
             // Add the jump table to the GenerateNext method
             let generateExprWithJumpTable =
+                capturingLogger.LogDebug(">>> Entering generateExprWithJumpTable()")
                 addJumpTable false generateExprWithCleanup
 
             // Add the jump table to the Dispose method
             let disposalExprWithJumpTable =
+                capturingLogger.LogDebug(">>> Entering disposalExprWithJumpTable()")
                 if res.significantClose then
                     let disposalExpr =
+                        capturingLogger.LogDebug(">>> Entering disposalExpr()")
                         mkCompGenSequential m
+                        capturingLogger.LogDebug("<<< Exiting disposalExpr()")
                             disposalExprCore
                             (mkLabelled m noDisposeContinuationLabel
                                 (mkCompGenSequential m
@@ -712,6 +770,7 @@ let ConvertSequenceExprToObject g amap overallExpr =
 
             // Add the jump table to the CheckDispose method
             let checkDisposeExprWithJumpTable =
+                capturingLogger.LogDebug(">>> Entering checkDisposeExprWithJumpTable()")
                 addJumpTable true checkDisposeExprWithCleanup
 
             // all done, now return the results

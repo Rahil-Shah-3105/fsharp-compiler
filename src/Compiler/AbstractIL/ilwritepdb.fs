@@ -17,6 +17,7 @@ open Internal.Utilities.Library
 open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.IO
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type BlobBuildingStream() =
     inherit Stream()
 
@@ -128,8 +129,10 @@ type PdbModuleCustomDebugInfo = { KindGuid: Guid; Blob: byte[] }
 
 module SequencePoint =
     let orderBySource sp1 sp2 =
+        capturingLogger.LogDebug(">>> Entering orderBySource(sp1={Sp1},sp2={Sp2})", sp1, sp2)
         let c1 = compare sp1.Document sp2.Document
 
+        capturingLogger.LogDebug("<<< Exiting orderBySource(sp1={Sp1},sp2={Sp2})", sp1, sp2)
         if c1 <> 0 then
             c1
         else
@@ -176,11 +179,16 @@ let guidSha1 = Guid("ff1816ec-aa5e-4d10-87f7-6f4963833460")
 let guidSha2 = Guid("8829d00f-11b8-4213-878b-770e8597ac16")
 
 let checkSum (url: string) (checksumAlgorithm: HashAlgorithm) =
+    capturingLogger.LogDebug(">>> Entering checkSum(url={Url})", url)
     try
+        capturingLogger.LogDebug("<<< Exiting checkSum(url={Url})", url)
         use file = FileSystem.OpenFileForReadShim(url)
+        capturingLogger.LogDebug("checkSum(url={Url}): file → {File}", url, file)
 
         let guid, alg =
+            capturingLogger.LogDebug(">>> Entering guid(alg={Alg})", alg)
             match checksumAlgorithm with
+                capturingLogger.LogDebug("<<< Exiting guid(alg={Alg})", alg)
             | HashAlgorithm.Sha1 -> guidSha1, SHA1.Create() :> System.Security.Cryptography.HashAlgorithm
             | HashAlgorithm.Sha256 -> guidSha2, SHA256.Create() :> System.Security.Cryptography.HashAlgorithm
 
@@ -199,16 +207,22 @@ let b2 n = ((n >>> 16) &&& 0xFF)
 let b3 n = ((n >>> 24) &&& 0xFF)
 
 let i32AsBytes i =
+    capturingLogger.LogDebug(">>> Entering i32AsBytes(i={I})", i)
     [| byte (b0 i); byte (b1 i); byte (b2 i); byte (b3 i) |]
 
 let cvMagicNumber = 0x53445352L
 
 let pdbGetCvDebugInfo (mvid: byte[]) (timestamp: int32) (filepath: string) (cvChunk: BinaryChunk) =
+    capturingLogger.LogDebug(">>> Entering pdbGetCvDebugInfo(mvid={Mvid})", mvid)
     let iddCvBuffer =
+        capturingLogger.LogDebug(">>> Entering iddCvBuffer()")
         // Debug directory entry
+        capturingLogger.LogDebug("<<< Exiting iddCvBuffer()")
         let path = (Encoding.UTF8.GetBytes filepath)
+        capturingLogger.LogDebug("iddCvBuffer(): path → {Path}", path)
 
         let buffer =
+            capturingLogger.LogDebug(">>> Entering buffer()")
             Array.zeroCreate (sizeof<int32> + mvid.Length + sizeof<int32> + path.Length + 1)
 
         let offset, size = (0, sizeof<int32>) // Magic Number RSDS dword: 0x53445352L
@@ -234,7 +248,9 @@ let pdbGetCvDebugInfo (mvid: byte[]) (timestamp: int32) (filepath: string) (cvCh
 let pdbMagicNumber = 0x4244504dL
 
 let pdbGetEmbeddedPdbDebugInfo (embeddedPdbChunk: BinaryChunk) (uncompressedLength: int64) (compressedStream: MemoryStream) =
+    capturingLogger.LogDebug(">>> Entering pdbGetEmbeddedPdbDebugInfo(embeddedPdbChunk={EmbeddedPdbChunk})", embeddedPdbChunk)
     let iddPdbBuffer =
+        capturingLogger.LogDebug(">>> Entering iddPdbBuffer()")
         let buffer =
             Array.zeroCreate (sizeof<int32> + sizeof<int32> + int compressedStream.Length)
 
@@ -257,11 +273,14 @@ let pdbGetEmbeddedPdbDebugInfo (embeddedPdbChunk: BinaryChunk) (uncompressedLeng
     }
 
 let pdbChecksumDebugInfo timestamp (checksumPdbChunk: BinaryChunk) (algorithmName: string) (checksum: byte[]) =
+    capturingLogger.LogDebug(">>> Entering pdbChecksumDebugInfo(timestamp={Timestamp},checksumPdbChunk={ChecksumPdbChunk},algorithmName={AlgorithmName},checksum={Checksum})", timestamp, checksumPdbChunk, algorithmName, checksum)
     let iddBuffer =
         let alg = Encoding.UTF8.GetBytes(algorithmName)
         let buffer = Array.zeroCreate (alg.Length + 1 + checksum.Length)
         Buffer.BlockCopy(alg, 0, buffer, 0, alg.Length)
         Buffer.BlockCopy(checksum, 0, buffer, alg.Length + 1, checksum.Length)
+        capturingLogger.LogDebug(">>> Entering iddBuffer()")
+        capturingLogger.LogDebug("<<< Exiting iddBuffer()")
         buffer
 
     {
@@ -275,6 +294,7 @@ let pdbChecksumDebugInfo timestamp (checksumPdbChunk: BinaryChunk) (algorithmNam
     }
 
 let pdbGetPdbDebugDeterministicInfo (deterministicPdbChunk: BinaryChunk) =
+    capturingLogger.LogDebug(">>> Entering pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk})", deterministicPdbChunk)
     {
         iddCharacteristics = 0 // Reserved
         iddMajorVersion = 0 // VersionMajor should be 0
@@ -282,6 +302,14 @@ let pdbGetPdbDebugDeterministicInfo (deterministicPdbChunk: BinaryChunk) =
         iddType = 16 // IMAGE_DEBUG_TYPE_DETERMINISTIC
         iddTimestamp = 0
         iddData = Array.empty // No DATA
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddMajorVersion → {IddMajorVersion}", deterministicPdbChunk, iddMajorVersion)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddType → {IddType}", deterministicPdbChunk, iddType)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddChunk → {IddChunk}", deterministicPdbChunk, iddChunk)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddMinorVersion → {IddMinorVersion}", deterministicPdbChunk, iddMinorVersion)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddCharacteristics → {IddCharacteristics}", deterministicPdbChunk, iddCharacteristics)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddData → {IddData}", deterministicPdbChunk, iddData)
+        capturingLogger.LogDebug("pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk}): iddTimestamp → {IddTimestamp}", deterministicPdbChunk, iddTimestamp)
+        capturingLogger.LogDebug("<<< Exiting pdbGetPdbDebugDeterministicInfo(deterministicPdbChunk={DeterministicPdbChunk})", deterministicPdbChunk)
         iddChunk = deterministicPdbChunk
     }
 
@@ -319,21 +347,29 @@ let pdbGetDebugInfo
 
 // This function takes output file name and returns debug file name.
 let getDebugFileName outfile =
+    capturingLogger.LogDebug(">>> Entering getDebugFileName(outfile={Outfile})", outfile)
     (FileSystemUtils.chopExtension outfile) + ".pdb"
 
 let sortMethods info =
+    capturingLogger.LogDebug(">>> Entering sortMethods(info={Info})", info)
     reportTime (sprintf "PDB: Defined %d documents" info.Documents.Length)
     Array.sortInPlaceBy (fun x -> x.MethToken) info.Methods
     reportTime (sprintf "PDB: Sorted %d methods" info.Methods.Length)
+    capturingLogger.LogDebug("<<< Exiting sortMethods(info={Info})", info)
     ()
 
 let getRowCounts tableRowCounts =
+    capturingLogger.LogDebug(">>> Entering getRowCounts(tableRowCounts={TableRowCounts})", tableRowCounts)
     let builder = ImmutableArray.CreateBuilder<int>(tableRowCounts |> Array.length)
     tableRowCounts |> Seq.iter builder.Add
+    capturingLogger.LogDebug("<<< Exiting getRowCounts(tableRowCounts={TableRowCounts})", tableRowCounts)
+    capturingLogger.LogDebug("getRowCounts(tableRowCounts={TableRowCounts}): builder → {Builder}", tableRowCounts, builder)
     builder.MoveToImmutable()
 
 let scopeSorter (scope1: PdbMethodScope) (scope2: PdbMethodScope) =
+    capturingLogger.LogDebug(">>> Entering scopeSorter(scope1={Scope1})", scope1)
     if scope1.StartOffset > scope2.StartOffset then
+        capturingLogger.LogDebug("<<< Exiting scopeSorter(scope1={Scope1})", scope1)
         1
     elif scope1.StartOffset < scope2.StartOffset then
         -1
@@ -361,14 +397,19 @@ type PortablePdbGenerator
     let originalDocFiles = info.Documents |> Array.map (fun d -> d.File)
 
     let docsSorted =
+        capturingLogger.LogDebug(">>> Entering docsSorted()")
         info.Documents |> Array.sortBy (fun d -> PathMap.apply pathMap d.File)
 
     let metadata = MetadataBuilder()
 
     let serializeDocumentName (name: string) =
+        capturingLogger.LogDebug(">>> Entering serializeDocumentName(name={Name})", name)
+        capturingLogger.LogDebug("serializeDocumentName(name={Name}): name → {Name1}", name, name)
         let name = PathMap.apply pathMap name
+        capturingLogger.LogDebug("<<< Exiting serializeDocumentName(name={Name})", name)
 
         let count s c =
+            capturingLogger.LogDebug(">>> Entering count(s={S},c={C})", s, c)
             s |> Seq.filter (fun ch -> c = ch) |> Seq.length
 
         let s1, s2 = '/', '\\'
@@ -380,6 +421,7 @@ type PortablePdbGenerator
 
         for part in name.Split([| separator |]) do
             let partIndex =
+                capturingLogger.LogDebug(">>> Entering partIndex()")
                 MetadataTokens.GetHeapOffset(BlobHandle.op_Implicit (metadata.GetOrAddBlobUTF8 part))
 
             writer.WriteCompressedInteger(int partIndex)
@@ -387,12 +429,15 @@ type PortablePdbGenerator
         metadata.GetOrAddBlob writer
 
     let corSymLanguageTypeId =
+        capturingLogger.LogDebug(">>> Entering corSymLanguageTypeId()")
         Guid(0xAB4F38C9u, 0xB6E6us, 0x43baus, 0xBEuy, 0x3Buy, 0x58uy, 0x08uy, 0x0Buy, 0x2Cuy, 0xCCuy, 0xE3uy)
 
     let embeddedSourceId =
+        capturingLogger.LogDebug(">>> Entering embeddedSourceId()")
         Guid(0x0e8a571bu, 0x6926us, 0x466eus, 0xb4uy, 0xaduy, 0x8auy, 0xb0uy, 0x46uy, 0x11uy, 0xf5uy, 0xfeuy)
 
     let sourceLinkId =
+        capturingLogger.LogDebug(">>> Entering sourceLinkId()")
         Guid(0xcc110556u, 0xa091us, 0x4d38us, 0x9fuy, 0xecuy, 0x25uy, 0xabuy, 0x9auy, 0x35uy, 0x1auy, 0x6auy)
 
     /// <summary>
@@ -407,8 +452,11 @@ type PortablePdbGenerator
     let sourceCompressionThreshold = 200
 
     let includeSource (file: string) =
+        capturingLogger.LogDebug(">>> Entering includeSource(file={File})", file)
         let isInList =
+            capturingLogger.LogDebug(">>> Entering isInList()")
             embedSourceList
+            capturingLogger.LogDebug("<<< Exiting isInList()")
             |> List.exists (fun f -> String.Compare(file, f, StringComparison.OrdinalIgnoreCase) = 0)
 
         if not embedAllSource && not isInList || not (FileSystem.FileExistsShim file) then
@@ -436,21 +484,28 @@ type PortablePdbGenerator
 
     // Build Document table in deterministic order
     let documentIndex =
+        capturingLogger.LogDebug(">>> Entering documentIndex()")
         let mutable index = Dictionary<string, DocumentHandle>(docsSorted.Length)
+        capturingLogger.LogDebug("<<< Exiting documentIndex()")
 
         let docLength =
+            capturingLogger.LogDebug(">>> Entering docLength()")
             docsSorted.Length + (if String.IsNullOrWhiteSpace sourceLink then 0 else 1)
 
         metadata.SetCapacity(TableIndex.Document, docLength)
 
         for doc in docsSorted do
             let handle =
+                capturingLogger.LogDebug(">>> Entering handle()")
                 match checkSum doc.File checksumAlgorithm with
+                    capturingLogger.LogDebug("<<< Exiting handle()")
                 | Some(hashAlg, checkSum) ->
                     let dbgInfo =
                         (serializeDocumentName doc.File,
                          metadata.GetOrAddGuid hashAlg,
                          metadata.GetOrAddBlob(checkSum.ToImmutableArray()),
+                         capturingLogger.LogDebug(">>> Entering dbgInfo()")
+                         capturingLogger.LogDebug("<<< Exiting dbgInfo()")
                          metadata.GetOrAddGuid corSymLanguageTypeId)
                         |> metadata.AddDocument
 
@@ -503,7 +558,9 @@ type PortablePdbGenerator
 
     // IMPORTANT: map original document index -> filename -> handle
     let getDocumentHandle d =
+        capturingLogger.LogDebug(">>> Entering getDocumentHandle(d={D})", d)
         if info.Documents.Length = 0 || d < 0 || d >= info.Documents.Length then
+            capturingLogger.LogDebug("<<< Exiting getDocumentHandle(d={D})", d)
             Unchecked.defaultof<DocumentHandle>
         else
             match documentIndex.TryGetValue(originalDocFiles[d]) with
@@ -517,10 +574,13 @@ type PortablePdbGenerator
     // more than one method row (overloads, same name on different types) fail closed and
     // attach nothing, so a row can never land on the wrong method.
     let methodCustomDebugInfoByName =
+        capturingLogger.LogDebug(">>> Entering methodCustomDebugInfoByName()")
         if Map.isEmpty methodCustomDebugInfoRows then
+            capturingLogger.LogDebug("<<< Exiting methodCustomDebugInfoByName()")
             methodCustomDebugInfoRows
         else
             let nameCounts = Dictionary<string, int>()
+            capturingLogger.LogDebug("methodCustomDebugInfoByName(): nameCounts → {NameCounts}", nameCounts)
 
             for minfo in info.Methods do
                 nameCounts[minfo.MethName] <-
@@ -535,6 +595,7 @@ type PortablePdbGenerator
                 | _ -> false)
 
     let serializeImport (writer: BlobBuilder) (import: PdbImport) =
+        capturingLogger.LogDebug(">>> Entering serializeImport(writer={Writer})", writer)
         match import with
         // We don't yet emit these kinds of imports
         //| AssemblyReferenceAlias alias->
@@ -565,6 +626,7 @@ type PortablePdbGenerator
             // <import> ::= ImportType <target-type>
             writer.WriteByte(byte ImportDefinitionKind.ImportType)
 
+            capturingLogger.LogDebug("<<< Exiting serializeImport(writer={Writer})", writer)
             writer.WriteCompressedInteger(targetTypeToken)
 
         // Corresponds to an 'open <namespace>'
@@ -608,15 +670,21 @@ type PortablePdbGenerator
     //        writer.WriteCompressedInteger(MetadataTokens.GetHeapOffset(_debugMetadataOpt.GetOrAddBlobUTF8(import.AliasOpt)));
 
     let serializeImportsBlob (imports: PdbImport[]) =
+        capturingLogger.LogDebug(">>> Entering serializeImportsBlob(imports={Imports})", imports)
         let writer = BlobBuilder()
+        capturingLogger.LogDebug("<<< Exiting serializeImportsBlob(imports={Imports})", imports)
+        capturingLogger.LogDebug("serializeImportsBlob(imports={Imports}): writer → {Writer}", imports, writer)
 
         let importsSorted =
+            capturingLogger.LogDebug(">>> Entering importsSorted()")
             imports
             |> Array.sortWith (fun a b ->
                 match a, b with
                 | ImportType t1, ImportType t2 -> compare t1 t2
                 | ImportNamespace n1, ImportNamespace n2 -> compare n1 n2
-                | ImportType _, ImportNamespace _ -> -1
+                | ImportType _, ImportNamespace _ ->
+                  capturingLogger.LogDebug("<<< Exiting importsSorted()")
+                  -1
                 | ImportNamespace _, ImportType _ -> 1)
 
         for import in importsSorted do
@@ -626,21 +694,29 @@ type PortablePdbGenerator
 
     // Define the empty global imports scope for the whole assembly,it gets index #1 (the first entry in the table)
     let defineModuleImportScope () =
+        capturingLogger.LogDebug(">>> Entering defineModuleImportScope()")
         let writer = BlobBuilder()
+        capturingLogger.LogDebug("<<< Exiting defineModuleImportScope()")
+        capturingLogger.LogDebug("defineModuleImportScope(): writer → {Writer}", writer)
         let blob = metadata.GetOrAddBlob writer
 
         let rid =
+            capturingLogger.LogDebug(">>> Entering rid()")
             metadata.AddImportScope(parentScope = Unchecked.defaultof<_>, imports = blob)
 
         assert (rid = moduleImportScopeHandle)
 
     let rec getImportScopeIndex (imports: PdbImports) =
+        capturingLogger.LogDebug(">>> Entering getImportScopeIndex(imports={Imports})", imports)
         match importScopesTable.TryGetValue(imports) with
+            capturingLogger.LogDebug("<<< Exiting getImportScopeIndex(imports={Imports})", imports)
         | true, v -> v
         | _ ->
 
             let parentScopeHandle =
+                capturingLogger.LogDebug(">>> Entering parentScopeHandle()")
                 match imports.Parent with
+                    capturingLogger.LogDebug("<<< Exiting parentScopeHandle()")
                 | None -> moduleImportScopeHandle
                 | Some parent -> getImportScopeIndex parent
 
@@ -651,7 +727,10 @@ type PortablePdbGenerator
             result
 
     let flattenScopes rootScope =
+        capturingLogger.LogDebug(">>> Entering flattenScopes(rootScope={RootScope})", rootScope)
         let list = List<PdbMethodScope>()
+        capturingLogger.LogDebug("<<< Exiting flattenScopes(rootScope={RootScope})", rootScope)
+        capturingLogger.LogDebug("flattenScopes(rootScope={RootScope}): list → {List}", rootScope, list)
 
         let rec flattenScopes scope parent =
 
@@ -659,7 +738,9 @@ type PortablePdbGenerator
 
             for nestedScope in scope.Children do
                 let isNested =
+                    capturingLogger.LogDebug(">>> Entering isNested()")
                     match parent with
+                        capturingLogger.LogDebug("<<< Exiting isNested()")
                     | Some p -> nestedScope.StartOffset >= p.StartOffset && nestedScope.EndOffset <= p.EndOffset
                     | None -> true
 
@@ -670,18 +751,23 @@ type PortablePdbGenerator
         list.ToArray() |> Array.sortWith<PdbMethodScope> scopeSorter
 
     let writeMethodScopes methToken rootScope =
+        capturingLogger.LogDebug(">>> Entering writeMethodScopes(methToken=<redacted>,rootScope={RootScope})", rootScope)
 
         let flattenedScopes = flattenScopes rootScope
 
+        capturingLogger.LogDebug("<<< Exiting writeMethodScopes(methToken=<redacted>,rootScope={RootScope})", rootScope)
         for scope in flattenedScopes do
             // Get or create the import scope for this method
             let importScopeHandle =
+                capturingLogger.LogDebug(">>> Entering importScopeHandle()")
 
+                capturingLogger.LogDebug("<<< Exiting importScopeHandle()")
                 match scope.Imports with
                 | None -> Unchecked.defaultof<_>
                 | Some imports -> getImportScopeIndex imports
 
             let lastRowNumber =
+                capturingLogger.LogDebug(">>> Entering lastRowNumber()")
                 MetadataTokens.GetRowNumber(LocalVariableHandle.op_Implicit lastLocalVariableHandle)
 
             let nextHandle = MetadataTokens.LocalVariableHandle(lastRowNumber + 1)
@@ -706,9 +792,13 @@ type PortablePdbGenerator
                     )
 
     let emitMethod minfo =
+        capturingLogger.LogDebug(">>> Entering emitMethod(minfo={Minfo})", minfo)
         let docHandle, sequencePointBlob =
+            capturingLogger.LogDebug(">>> Entering docHandle(sequencePointBlob={SequencePointBlob})", sequencePointBlob)
             let sps =
+                capturingLogger.LogDebug(">>> Entering sps()")
                 match minfo.DebugRange with
+                    capturingLogger.LogDebug("<<< Exiting sps()")
                 | None -> Array.empty
                 | Some _ -> minfo.DebugPoints |> Array.sortWith SequencePoint.orderByOffset
 
@@ -724,10 +814,12 @@ type PortablePdbGenerator
                 // Return a document that the entire method body is declared within.
                 // If part of the method body is in another document returns nil handle.
                 let tryGetSingleDocumentIndex =
+                    capturingLogger.LogDebug(">>> Entering tryGetSingleDocumentIndex()")
                     let mutable singleDocumentIndex = sps[0].Document
 
                     for i in 1 .. sps.Length - 1 do
                         if sps[i].Document <> singleDocumentIndex then
+                            capturingLogger.LogDebug("<<< Exiting tryGetSingleDocumentIndex()")
                             singleDocumentIndex <- -1
 
                     singleDocumentIndex
@@ -764,7 +856,9 @@ type PortablePdbGenerator
                         //=============================================================================================================================================
 
                         let capValue v maxValue =
+                            capturingLogger.LogDebug(">>> Entering capValue(v={V},maxValue={MaxValue})", v, maxValue)
                             if v < 0 then 0
+                            capturingLogger.LogDebug("<<< Exiting capValue(v={V},maxValue={MaxValue})", v, maxValue)
                             elif v > maxValue then maxValue
                             else v
 
@@ -829,6 +923,7 @@ type PortablePdbGenerator
         | Some cdiRows ->
             // MethToken is the uncoded token (0x06 <<< 24 ||| rid); the handle needs the rid.
             let methodHandle =
+                capturingLogger.LogDebug(">>> Entering methodHandle()")
                 MetadataTokens.MethodDefinitionHandle(minfo.MethToken &&& 0x00FFFFFF)
 
             for cdiRow in cdiRows do
@@ -845,16 +940,20 @@ type PortablePdbGenerator
         | Some scope -> writeMethodScopes minfo.MethToken scope
 
     member _.Emit() =
+        capturingLogger.LogDebug(">>> Entering Emit()")
         sortMethods info
         metadata.SetCapacity(TableIndex.MethodDebugInformation, info.Methods.Length)
 
         defineModuleImportScope ()
 
+        capturingLogger.LogDebug("<<< Exiting Emit()")
         for minfo in info.Methods do
             emitMethod minfo
 
         let entryPoint =
+            capturingLogger.LogDebug(">>> Entering entryPoint()")
             match info.EntryPoint with
+                capturingLogger.LogDebug("<<< Exiting entryPoint()")
             | None -> MetadataTokens.MethodDefinitionHandle 0
             | Some x -> MetadataTokens.MethodDefinitionHandle x
 
@@ -863,14 +962,20 @@ type PortablePdbGenerator
         let mutable contentHash = Array.empty<byte>
 
         let algorithmName, hashAlgorithm =
+            capturingLogger.LogDebug(">>> Entering algorithmName(hashAlgorithm=<redacted>)")
             match checksumAlgorithm with
+                capturingLogger.LogDebug("<<< Exiting algorithmName(hashAlgorithm=<redacted>)")
             | HashAlgorithm.Sha1 -> "SHA1", SHA1.Create() :> System.Security.Cryptography.HashAlgorithm
             | HashAlgorithm.Sha256 -> "SHA256", SHA256.Create() :> System.Security.Cryptography.HashAlgorithm
 
         let idProvider =
+            capturingLogger.LogDebug(">>> Entering idProvider()")
             let convert (content: IEnumerable<Blob>) =
+                capturingLogger.LogDebug(">>> Entering convert(content={Content})", content)
                 let contentBytes = content |> Seq.collect (fun c -> c.GetBytes()) |> Array.ofSeq
                 contentHash <- contentBytes |> hashAlgorithm.ComputeHash
+                capturingLogger.LogDebug("<<< Exiting convert(content={Content})", content)
+                capturingLogger.LogDebug("convert(content={Content}): contentBytes → {ContentBytes}", content, contentBytes)
                 BlobContentId.FromHash contentHash
 
             Func<IEnumerable<Blob>, BlobContentId>(convert)
@@ -878,6 +983,7 @@ type PortablePdbGenerator
         let externalRowCounts = getRowCounts info.TableRowCounts
 
         let serializer =
+            capturingLogger.LogDebug(">>> Entering serializer()")
             PortablePdbBuilder(metadata, externalRowCounts, entryPoint, idProvider)
 
         let blobBuilder = BlobBuilder()
@@ -898,6 +1004,7 @@ let generatePortablePdb
     (methodCustomDebugInfoRows: Map<string, PdbMethodCustomDebugInfo list>)
     =
     let generator =
+        capturingLogger.LogDebug(">>> Entering generator()")
         PortablePdbGenerator(
             embedAllSource,
             embedSourceList,
@@ -906,18 +1013,22 @@ let generatePortablePdb
             info,
             pathMap,
             moduleCustomDebugInfoRows,
+            capturingLogger.LogDebug("<<< Exiting generator()")
             methodCustomDebugInfoRows
         )
 
     generator.Emit()
 
 let compressPortablePdbStream (stream: MemoryStream) =
+    capturingLogger.LogDebug(">>> Entering compressPortablePdbStream(stream={Stream})", stream)
     let compressedStream = new MemoryStream()
 
+    capturingLogger.LogDebug("compressPortablePdbStream(stream={Stream}): compressedStream → {CompressedStream}", stream, compressedStream)
     use compressionStream =
         new DeflateStream(compressedStream, CompressionMode.Compress, true)
 
     stream.WriteTo compressionStream
+    capturingLogger.LogDebug("<<< Exiting compressPortablePdbStream(stream={Stream})", stream)
     compressedStream
 
 let getInfoForPortablePdb
@@ -983,8 +1094,10 @@ let getInfoForEmbeddedPortablePdb
 open Printf
 
 let logDebugInfo (outfile: string) (info: PdbData) =
+    capturingLogger.LogDebug(">>> Entering logDebugInfo(outfile={Outfile})", outfile)
     use sw = new StreamWriter(new FileStream(outfile + ".debuginfo", FileMode.Create))
 
+    capturingLogger.LogDebug("logDebugInfo(outfile={Outfile}): sw → {Sw}", outfile, sw)
     fprintfn sw "ENTRYPOINT\r\n  %b\r\n" info.EntryPoint.IsSome
     fprintfn sw "DOCUMENTS"
 
@@ -999,6 +1112,7 @@ let logDebugInfo (outfile: string) (info: PdbData) =
     fprintfn sw "\r\nMETHODS"
     Array.sortInPlaceBy (fun x -> x.MethToken) info.Methods
 
+    capturingLogger.LogDebug("<<< Exiting logDebugInfo(outfile={Outfile})", outfile)
     for meth in info.Methods do
         fprintfn sw " %s" meth.MethName
         fprintfn sw "     Params: %A" [ for p in meth.Params -> sprintf "%d: %s" p.Index p.Name ]
@@ -1018,9 +1132,11 @@ let logDebugInfo (outfile: string) (info: PdbData) =
         fprintfn sw "     Scopes:"
 
         let rec writeScope offs (scope: PdbMethodScope) =
+            capturingLogger.LogDebug(">>> Entering writeScope(offs={Offs},scope={Scope})", offs, scope)
             fprintfn sw "      %s- [%d-%d]" offs scope.StartOffset scope.EndOffset
 
             if scope.Locals.Length > 0 then
+                capturingLogger.LogDebug("<<< Exiting writeScope(offs={Offs},scope={Scope})", offs, scope)
                 fprintfn sw "      %s  Locals: %A" offs [ for p in scope.Locals -> sprintf "%d: %s" p.Index p.Name ]
 
             for child in scope.Children do
@@ -1035,6 +1151,8 @@ let logDebugInfo (outfile: string) (info: PdbData) =
 let rec allNamesOfScope acc (scope: PdbMethodScope) =
     let acc = (acc, scope.Locals) ||> Array.fold (fun z l -> Set.add l.Name z)
     let acc = (acc, scope.Children) ||> allNamesOfScopes
+    capturingLogger.LogDebug("allNamesOfScope(acc={Acc},scope={Scope}): acc → {Acc1}", acc, scope, acc)
+    capturingLogger.LogDebug("<<< Exiting allNamesOfScope(acc={Acc},scope={Scope})", acc, scope)
     acc
 
 and allNamesOfScopes acc (scopes: PdbMethodScope[]) =
@@ -1083,9 +1201,13 @@ let rec pushShadowedLocals (stackGuard: StackGuard) (localsToPush: PdbLocalVar[]
                             if a < b then
                                 yield
                                     { scope with
+                                        capturingLogger.LogDebug(">>> Entering results()")
                                         Locals = localsToPush2
+                                        capturingLogger.LogDebug(">>> Entering pushShadowedLocals(stackGuard={StackGuard})", stackGuard)
                                         Children = [||]
+                                        capturingLogger.LogDebug("<<< Exiting pushShadowedLocals(stackGuard={StackGuard})", stackGuard)
                                         StartOffset = a
+                                        capturingLogger.LogDebug("<<< Exiting results()")
                                         EndOffset = b
                                     }
 
@@ -1107,8 +1229,11 @@ let rec pushShadowedLocals (stackGuard: StackGuard) (localsToPush: PdbLocalVar[]
 //  2. Adjust each child scope to also contain the locals from 'scope',
 //     adding the text " (shadowed)" to the names of those with name conflicts.
 let unshadowScopes rootScope =
+    capturingLogger.LogDebug(">>> Entering unshadowScopes(rootScope={RootScope})", rootScope)
     // Avoid stack overflow when writing linearly nested scopes
     let stackGuard = StackGuard("ILPdbWriter.unshadowScopes")
+    capturingLogger.LogDebug("unshadowScopes(rootScope={RootScope}): stackGuard → {StackGuard}", rootScope, stackGuard)
 
     let result, _ = pushShadowedLocals stackGuard [||] rootScope
+    capturingLogger.LogDebug("<<< Exiting unshadowScopes(rootScope={RootScope})", rootScope)
     result

@@ -22,7 +22,9 @@ module Utilities =
     /// Copied from msbuild. ItemSpecs are normalized using this method.
     /// </summary>
     let FixFilePath (path: string) =
+        log.LogDebug(">>> Entering FixFilePath(path={Path})", path)
         if String.IsNullOrEmpty(path) || Path.DirectorySeparatorChar = '\\' then
+            log.LogDebug("<<< Exiting FixFilePath(path={Path})", path)
             path
         else
             path.Replace('\\', '/')
@@ -112,10 +114,13 @@ type MapSourceRoots() =
                 let topLevelMappedPaths = Dictionary<_, _>()
 
                 let setTopLevelMappedPaths isSourceControlled =
+                    log.LogDebug(">>> Entering setTopLevelMappedPaths(isSourceControlled={IsSourceControlled})", isSourceControlled)
 
                     let mapNestedRootIfEmpty (root: ITaskItem) =
+                        log.LogDebug(">>> Entering mapNestedRootIfEmpty(root={Root})", root)
                         let localPath = root.ItemSpec
 
+                        log.LogDebug("<<< Exiting mapNestedRootIfEmpty(root={Root})", root)
                         match root.GetMetadata NestedRoot with
                         | NullOrEmpty ->
                             // root isn't nested
@@ -125,6 +130,7 @@ type MapSourceRoots() =
                                 let index = topLevelMappedPaths.Count
                                 let mappedPath = "/_" + (if index = 0 then "" else string index) + "/"
                                 topLevelMappedPaths.[localPath] <- mappedPath
+                                log.LogDebug("mapNestedRootIfEmpty(root={Root}): mappedPath → {MappedPath}", root, mappedPath)
                                 root.SetMetadata(MappedPath, mappedPath)
                         | HasValue _ -> ()
 

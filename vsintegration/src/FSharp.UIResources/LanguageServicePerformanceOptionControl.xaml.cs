@@ -12,9 +12,11 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.UIResources
 {
+	private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     /// <summary>
     /// Interaction logic for LanguageServicePerformanceOptionControl.xaml
     /// </summary>
@@ -22,7 +24,9 @@ namespace Microsoft.VisualStudio.FSharp.UIResources
     {
         public LanguageServicePerformanceOptionControl()
         {
+			_logger.LogDebug(">>> Entering LanguageServicePerformanceOptionControl()");
             InitializeComponent();
+			_logger.LogDebug("<<< Exiting LanguageServicePerformanceOptionControl()");
         }
     }
 }

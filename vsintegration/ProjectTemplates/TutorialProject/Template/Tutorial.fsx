@@ -40,7 +40,9 @@
 //
 // @@@LearnMore|To learn more, see: https://learn.microsoft.com/dotnet/articles/fsharp/language-reference/import-declarations-the-open-keyword@@@
 open System
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 
 /// @@@Module-Line1|A module is a grouping of F# code, such as values, types, and function values.@@@
 /// @@@Module-Line2|Grouping code in modules helps keep related code together and helps avoid name conflicts in your program.@@@
@@ -438,7 +440,9 @@ module Sequences =
     /// @@@SequenceComposition|This is a sequence producing the words "hello" and "world"@@@
     let seq3 =
         seq { for word in seq2 do
+                  LogRiteLogging._logger.LogDebug(">>> Entering seq3()")
                   if word.Contains("l") then
+                      LogRiteLogging._logger.LogDebug("<<< Exiting seq3()")
                       yield word }
 
     /// @@@SequenceInit|This sequence producing the even numbers up to 2000.@@@
@@ -450,6 +454,8 @@ module Sequences =
     /// @@@InfiniteSequence-Line2|This example uses yield! to return each element of a subsequence.@@@
     let rec randomWalk x =
         seq { yield x
+        LogRiteLogging._logger.LogDebug(">>> Entering randomWalk(x={X})", x)
+        LogRiteLogging._logger.LogDebug("<<< Exiting randomWalk(x={X})", x)
               yield! randomWalk (x + rnd.NextDouble() - 0.5) }
 
     /// @@@Sequence100Elements|This example shows the first 100 elements of the random walk.@@@
@@ -897,6 +903,7 @@ module DefiningGenericClasses =
 
         /// @@@AddElement|Add a new element to the list of states.@@@
         member this.UpdateState newState =
+            LogRiteLogging._logger.LogDebug(">>> Entering UpdateState(newState={NewState})", newState)
             states <- newState :: states  // @@@MutableAssignment|use the '<-' operator to mutate the value.@@@
 
         /// @@@History|Get the entire list of historical states.@@@
@@ -934,7 +941,9 @@ module ImplementingInterfaces =
     /// @@@IDisposableObjectExpression-Line2|Unlike other languages such as C# or Java, a new type definition is not needed@@@
     /// @@@IDisposableObjectExpression-Line3|to implement an interface.@@@
     let interfaceImplementation =
+        LogRiteLogging._logger.LogDebug(">>> Entering interfaceImplementation()")
         { new System.IDisposable with
+            LogRiteLogging._logger.LogDebug("<<< Exiting interfaceImplementation()")
             member this.Dispose() = printfn "disposed" }
 
 
@@ -949,12 +958,16 @@ module ParallelArrayProgramming =
 
     // @@@ExpensiveFunction|Next, define a functions that does some CPU intensive computation.@@@
     let rec computeSomeFunction x =
+        LogRiteLogging._logger.LogDebug(">>> Entering computeSomeFunction(x={X})", x)
         if x <= 2 then 1
+        LogRiteLogging._logger.LogDebug("<<< Exiting computeSomeFunction(x={X})", x)
         else computeSomeFunction (x - 1) + computeSomeFunction (x - 2)
 
     // @@@ParallelMap|Next, do a parallel map over a large input array.@@@
     let computeResults() =
+        LogRiteLogging._logger.LogDebug(">>> Entering computeResults()")
         oneBigArray
+        LogRiteLogging._logger.LogDebug("<<< Exiting computeResults()")
         |> Array.Parallel.map (fun x -> computeSomeFunction (x % 20))
 
     // @@@PrintParallel|Next, print the results.@@@

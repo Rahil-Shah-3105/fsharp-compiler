@@ -8,6 +8,7 @@ open System.Diagnostics
 
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<RequireQualifiedAccess>]
 type internal CacheEvent =
     | Evicted
@@ -37,7 +38,9 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
     let weakList = LinkedList<'TKey * 'TVersion * string * ValueLink<'TValue>>()
 
     let rec removeCollected (possiblyNullNode: (LinkedListNode<_> | null)) =
+        capturingLogger.LogDebug(">>> Entering removeCollected(possiblyNullNode={PossiblyNullNode})", possiblyNullNode)
         match possiblyNullNode with
+            capturingLogger.LogDebug("<<< Exiting removeCollected(possiblyNullNode={PossiblyNullNode})", possiblyNullNode)
         | null -> ()
         | node ->
             let key, version, label, value = node.Value
@@ -61,7 +64,9 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
             | _ -> failwith "Illegal state, strong reference in weak list"
 
     let cutWeakListIfTooLong () =
+        capturingLogger.LogDebug(">>> Entering cutWeakListIfTooLong()")
         if weakList.Count > keepWeakly then
+            capturingLogger.LogDebug("<<< Exiting cutWeakListIfTooLong()")
             removeCollected weakList.First
 
             let mutable node = weakList.Last
@@ -80,6 +85,7 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
                 node <- previous
 
     let cutStrongListIfTooLong () =
+        capturingLogger.LogDebug(">>> Entering cutStrongListIfTooLong()")
         let mutable node = strongList.Last
 
         let mutable anythingWeakened = false
@@ -98,24 +104,29 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
                 anythingWeakened <- true
             | _key, _version, _label, _ -> failwith "Invalid state, weak reference in strong list"
 
+            capturingLogger.LogDebug("<<< Exiting cutStrongListIfTooLong()")
             node <- previous
 
         if anythingWeakened then
             cutWeakListIfTooLong ()
 
     let pushNodeToTop (node: LinkedListNode<_>) =
+        capturingLogger.LogDebug(">>> Entering pushNodeToTop(node={Node})", node)
         match node.Value with
+            capturingLogger.LogDebug("<<< Exiting pushNodeToTop(node={Node})", node)
         | _, _, _, Strong _ ->
             strongList.AddFirst node
             cutStrongListIfTooLong ()
         | _, _, _, Weak _ -> failwith "Invalid operation, pushing weak reference to strong list"
 
     let pushValueToTop key version label value =
+        capturingLogger.LogDebug(">>> Entering pushValueToTop(key={Key},version={Version},label={Label},value={Value})", key, version, label, value)
         strongList.AddFirst(value = (key, version, label, Strong value))
 
     member _.DebuggerDisplay = $"Cache(S:{strongList.Count} W:{weakList.Count})"
 
     member _.Set(key, version, label, value) =
+        capturingLogger.LogDebug(">>> Entering Set(key={Key},version={Version},label={Label},value={Value})", key, version, label, value)
         match dictionary.TryGetValue key with
         | true, versionDict ->
 
@@ -139,6 +150,7 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
                 versionDict[version] <- node
                 // weaken all other versions (unless they're required to be kept)
                 let versionsToWeaken = versionDict.Keys |> Seq.filter ((<>) version) |> Seq.toList
+                capturingLogger.LogDebug("Set(key={Key},version={Version},label={Label},value={Value}): versionsToWeaken → {VersionsToWeaken}", key, version, label, value, versionsToWeaken)
 
                 let mutable anythingWeakened = false
 
@@ -163,13 +175,16 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
             let node = pushValueToTop key version label value
             cutStrongListIfTooLong ()
             dictionary[key] <- Dictionary()
+        capturingLogger.LogDebug("<<< Exiting Set(key={Key},version={Version},label={Label},value={Value})", key, version, label, value)
             dictionary[key][version] <- node
 
     member this.Set(key, version, value) =
         this.Set(key, version, "[no label]", value)
 
     member _.TryGet(key, version) =
+        capturingLogger.LogDebug(">>> Entering TryGet(key={Key},version={Version})", key, version)
 
+        capturingLogger.LogDebug("<<< Exiting TryGet(key={Key},version={Version})", key, version)
         match dictionary.TryGetValue key with
         | false, _ -> None
         | true, versionDict ->
@@ -203,7 +218,9 @@ type internal LruCache<'TKey, 'TVersion, 'TValue
 
     /// Returns an option of a value for given key and version, and also a list of all other versions for given key
     member this.GetAll(key, version) =
+        capturingLogger.LogDebug(">>> Entering GetAll(key={Key},version={Version})", key, version)
         let others =
+            capturingLogger.LogDebug(">>> Entering others()")
             this.GetAll(key) |> Seq.filter (fun (ver, _val) -> ver <> version) |> Seq.toList
 
         this.TryGet(key, version), others

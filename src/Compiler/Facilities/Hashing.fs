@@ -3,10 +3,12 @@ namespace Internal.Utilities.Hashing
 open System
 open System.Threading
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Tools for hashing things with MD5 into a string that can be used as a cache key.
 module internal Md5StringHasher =
 
     let private md5 =
+        capturingLogger.LogDebug(">>> Entering md5()")
         new ThreadLocal<_>(fun () -> System.Security.Cryptography.MD5.Create())
 
     let private computeHash (bytes: byte array) = md5.Value.ComputeHash(bytes)
@@ -17,8 +19,10 @@ module internal Md5StringHasher =
     let empty = String.Empty
 
     let addBytes (bytes: byte array) (s: string) =
+        capturingLogger.LogDebug(">>> Entering addBytes(bytes={Bytes})", bytes)
         let sbytes = s |> hashString
 
+        capturingLogger.LogDebug("<<< Exiting addBytes(bytes={Bytes})", bytes)
         Array.append sbytes bytes
         |> computeHash
         |> BitConverter.ToString

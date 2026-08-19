@@ -13,6 +13,7 @@ open Microsoft.VisualStudio.ComponentModelHost
 open Microsoft.VisualStudio.Text.Editor
 open Microsoft.VisualStudio.OLE.Interop
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IVsTextViewCreationListener>)>]
 [<ContentType(Constants.FSharpContentType)>]
 [<TextViewRole(PredefinedTextViewRoles.Editable)>]
@@ -24,14 +25,18 @@ type TextViewCreationListener [<ImportingConstructor>] (adaptersFactory: IVsEdit
     /// This allows us to specify the TextEditor keybindings at a lower priority than our F# Editor Factory keybindings and allows us to handle Alt+Enter
     /// </summary>
     let initKeyBindings (vsTextView: IVsTextView) =
+        _logBlock.LogDebug(">>> Entering initKeyBindings(vsTextView={VsTextView})", vsTextView)
         match vsTextView with
+            _logBlock.LogDebug("<<< Exiting initKeyBindings(vsTextView={VsTextView})", vsTextView)
         | :? IObjectWithSite as os ->
+            _logBlock.LogError("Exception in initKeyBindings(vsTextView={VsTextView}): {Arg1}", vsTextView, os.getMessage())
             let mutable unkSite = IntPtr.Zero
             let mutable unkFrame = IntPtr.Zero
 
             try
                 os.GetSite(ref typeof<IServiceProvider>.GUID, &unkSite)
                 let sp = Marshal.GetObjectForIUnknown(unkSite) :?> IServiceProvider
+                _logBlock.LogDebug("initKeyBindings(vsTextView={VsTextView}): sp → {Sp}", vsTextView, sp)
 
                 sp.QueryService(ref typeof<SVsWindowFrame>.GUID, ref typeof<IVsWindowFrame>.GUID, &unkFrame)
                 |> ignore
@@ -42,6 +47,7 @@ type TextViewCreationListener [<ImportingConstructor>] (adaptersFactory: IVsEdit
                 //parent IVsTextView will have already set this value during its creation.
                 if unkFrame <> IntPtr.Zero then
                     let frame = Marshal.GetObjectForIUnknown(unkFrame) :?> IVsWindowFrame
+                    _logBlock.LogDebug("initKeyBindings(vsTextView={VsTextView}): frame → {Frame}", vsTextView, frame)
 
                     frame.SetGuidProperty(
                         LanguagePrimitives.EnumToValue __VSFPROPID.VSFPROPID_InheritKeyBindings,
@@ -61,5 +67,8 @@ type TextViewCreationListener [<ImportingConstructor>] (adaptersFactory: IVsEdit
     interface IVsTextViewCreationListener with
 
         member _.VsTextViewCreated(textViewAdapter) =
+            _logBlock.LogDebug(">>> Entering VsTextViewCreated(textViewAdapter={TextViewAdapter})", textViewAdapter)
             let _textView = adaptersFactory.GetWpfTextView(textViewAdapter)
+            _logBlock.LogDebug("<<< Exiting VsTextViewCreated(textViewAdapter={TextViewAdapter})", textViewAdapter)
+            _logBlock.LogDebug("VsTextViewCreated(textViewAdapter={TextViewAdapter}): _textView → {_textView}", textViewAdapter, _textView)
             initKeyBindings textViewAdapter

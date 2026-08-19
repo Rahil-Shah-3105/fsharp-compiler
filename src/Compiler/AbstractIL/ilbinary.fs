@@ -5,6 +5,7 @@ module internal FSharp.Compiler.AbstractIL.BinaryConstants
 open FSharp.Compiler.AbstractIL.IL
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<Struct>]
 type TableName(idx: int) =
     member x.Index = idx
@@ -58,6 +59,7 @@ module TableNames =
     let GenericParamConstraint = TableName 44
 
     let UserStrings =
+        capturingLogger.LogDebug(">>> Entering UserStrings()")
         TableName 0x70 (* Special encoding of embedded UserString tokens - See 1.9 Partition III *)
 
 /// Which tables are sorted and by which column.
@@ -67,6 +69,7 @@ module TableNames =
 // Metainfo -schema reports sorting as shown below.
 // But some sorting, e.g. EventMap does not seem to show
 let sortedTableInfo =
+    capturingLogger.LogDebug(">>> Entering sortedTableInfo()")
     [
         (TableNames.InterfaceImpl, 0)
         (TableNames.Constant, 1)
@@ -81,6 +84,7 @@ let sortedTableInfo =
         (TableNames.FieldRVA, 1)
         (TableNames.Nested, 0)
         (TableNames.GenericParam, 2)
+        capturingLogger.LogDebug("<<< Exiting sortedTableInfo()")
         (TableNames.GenericParamConstraint, 0)
     ]
 
@@ -93,7 +97,9 @@ let tdor_TypeRef = TypeDefOrRefTag 0x01
 let tdor_TypeSpec = TypeDefOrRefTag 0x2
 
 let mkTypeDefOrRefOrSpecTag x =
+    capturingLogger.LogDebug(">>> Entering mkTypeDefOrRefOrSpecTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkTypeDefOrRefOrSpecTag(x={X})", x)
     | 0x00 -> tdor_TypeDef // nb. avoid reallocation
     | 0x01 -> tdor_TypeRef
     | 0x02 -> tdor_TypeSpec
@@ -108,7 +114,9 @@ let hc_ParamDef = HasConstantTag 0x1
 let hc_Property = HasConstantTag 0x2
 
 let mkHasConstantTag x =
+    capturingLogger.LogDebug(">>> Entering mkHasConstantTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkHasConstantTag(x={X})", x)
     | 0x00 -> hc_FieldDef
     | 0x01 -> hc_ParamDef
     | 0x02 -> hc_Property
@@ -142,7 +150,9 @@ let hca_GenericParamConstraint = HasCustomAttributeTag 0x14
 let hca_MethodSpec = HasCustomAttributeTag 0x15
 
 let mkHasCustomAttributeTag x =
+    capturingLogger.LogDebug(">>> Entering mkHasCustomAttributeTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkHasCustomAttributeTag(x={X})", x)
     | 0x00 -> hca_MethodDef
     | 0x01 -> hca_FieldDef
     | 0x02 -> hca_TypeRef
@@ -175,7 +185,9 @@ let hfm_FieldDef = HasFieldMarshalTag 0x00
 let hfm_ParamDef = HasFieldMarshalTag 0x01
 
 let mkHasFieldMarshalTag x =
+    capturingLogger.LogDebug(">>> Entering mkHasFieldMarshalTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkHasFieldMarshalTag(x={X})", x)
     | 0x00 -> hfm_FieldDef
     | 0x01 -> hfm_ParamDef
     | _ -> HasFieldMarshalTag x
@@ -189,7 +201,9 @@ let hds_MethodDef = HasDeclSecurityTag 0x01
 let hds_Assembly = HasDeclSecurityTag 0x02
 
 let mkHasDeclSecurityTag x =
+    capturingLogger.LogDebug(">>> Entering mkHasDeclSecurityTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkHasDeclSecurityTag(x={X})", x)
     | 0x00 -> hds_TypeDef
     | 0x01 -> hds_MethodDef
     | 0x02 -> hds_Assembly
@@ -205,7 +219,9 @@ let mrp_MethodDef = MemberRefParentTag 0x03
 let mrp_TypeSpec = MemberRefParentTag 0x04
 
 let mkMemberRefParentTag x =
+    capturingLogger.LogDebug(">>> Entering mkMemberRefParentTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkMemberRefParentTag(x={X})", x)
     | 0x01 -> mrp_TypeRef
     | 0x02 -> mrp_ModuleRef
     | 0x03 -> mrp_MethodDef
@@ -220,7 +236,9 @@ let hs_Event = HasSemanticsTag 0x00
 let hs_Property = HasSemanticsTag 0x01
 
 let mkHasSemanticsTag x =
+    capturingLogger.LogDebug(">>> Entering mkHasSemanticsTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkHasSemanticsTag(x={X})", x)
     | 0x00 -> hs_Event
     | 0x01 -> hs_Property
     | _ -> HasSemanticsTag x
@@ -234,7 +252,9 @@ let mdor_MemberRef = MethodDefOrRefTag 0x01
 let mdor_MethodSpec = MethodDefOrRefTag 0x02
 
 let mkMethodDefOrRefTag x =
+    capturingLogger.LogDebug(">>> Entering mkMethodDefOrRefTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkMethodDefOrRefTag(x={X})", x)
     | 0x00 -> mdor_MethodDef
     | 0x01 -> mdor_MemberRef
     | 0x02 -> mdor_MethodSpec
@@ -248,7 +268,9 @@ let mf_FieldDef = MemberForwardedTag 0x00
 let mf_MethodDef = MemberForwardedTag 0x01
 
 let mkMemberForwardedTag x =
+    capturingLogger.LogDebug(">>> Entering mkMemberForwardedTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkMemberForwardedTag(x={X})", x)
     | 0x00 -> mf_FieldDef
     | 0x01 -> mf_MethodDef
     | _ -> MemberForwardedTag x
@@ -262,7 +284,9 @@ let i_AssemblyRef = ImplementationTag 0x01
 let i_ExportedType = ImplementationTag 0x02
 
 let mkImplementationTag x =
+    capturingLogger.LogDebug(">>> Entering mkImplementationTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkImplementationTag(x={X})", x)
     | 0x00 -> i_File
     | 0x01 -> i_AssemblyRef
     | 0x02 -> i_ExportedType
@@ -276,7 +300,9 @@ let cat_MethodDef = CustomAttributeTypeTag 0x02
 let cat_MemberRef = CustomAttributeTypeTag 0x03
 
 let mkILCustomAttributeTypeTag x =
+    capturingLogger.LogDebug(">>> Entering mkILCustomAttributeTypeTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkILCustomAttributeTypeTag(x={X})", x)
     | 0x02 -> cat_MethodDef
     | 0x03 -> cat_MemberRef
     | _ -> CustomAttributeTypeTag x
@@ -291,7 +317,9 @@ let rs_AssemblyRef = ResolutionScopeTag 0x02
 let rs_TypeRef = ResolutionScopeTag 0x03
 
 let mkResolutionScopeTag x =
+    capturingLogger.LogDebug(">>> Entering mkResolutionScopeTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkResolutionScopeTag(x={X})", x)
     | 0x00 -> rs_Module
     | 0x01 -> rs_ModuleRef
     | 0x02 -> rs_AssemblyRef
@@ -306,7 +334,9 @@ let tomd_TypeDef = TypeOrMethodDefTag 0x00
 let tomd_MethodDef = TypeOrMethodDefTag 0x01
 
 let mkTypeOrMethodDefTag x =
+    capturingLogger.LogDebug(">>> Entering mkTypeOrMethodDefTag(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting mkTypeOrMethodDefTag(x={X})", x)
     | 0x00 -> tomd_TypeDef
     | 0x01 -> tomd_MethodDef
     | _ -> TypeOrMethodDefTag x
@@ -568,7 +598,9 @@ let i_unbox_any = 0xa5
 let mk_ldc i = mkLdcInt32 i
 
 let noArgInstrs =
+    capturingLogger.LogDebug(">>> Entering noArgInstrs()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting noArgInstrs()")
         [
             i_ldc_i4_0, mk_ldc 0
             i_ldc_i4_1, mk_ldc 1
@@ -688,7 +720,9 @@ let noArgInstrs =
         ]
 
 let isNoArgInstr i =
+    capturingLogger.LogDebug(">>> Entering isNoArgInstr(i={I})", i)
     match i with
+        capturingLogger.LogDebug("<<< Exiting isNoArgInstr(i={I})", i)
     | AI_ldc(DT_I4, ILConst.I4 n) when -1 <= n && n <= 8 -> true
     | I_stloc n
     | I_ldloc n
@@ -789,7 +823,9 @@ let isNoArgInstr i =
     | _ -> false
 
 let ILCmpInstrMap =
+    capturingLogger.LogDebug(">>> Entering ILCmpInstrMap()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting ILCmpInstrMap()")
         (let dict = Dictionary.newWithSize 12
          dict.Add(BI_beq, i_beq)
          dict.Add(BI_bgt, i_bgt)
@@ -806,7 +842,9 @@ let ILCmpInstrMap =
          dict)
 
 let ILCmpInstrRevMap =
+    capturingLogger.LogDebug(">>> Entering ILCmpInstrRevMap()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting ILCmpInstrRevMap()")
         (let dict = Dictionary.newWithSize 12
          dict.Add(BI_beq, i_beq_s)
          dict.Add(BI_bgt, i_bgt_s)
@@ -918,7 +956,9 @@ let vt_ARRAY = 0x2000
 let vt_BYREF = 0x4000
 
 let ILNativeTypeMap =
+    capturingLogger.LogDebug(">>> Entering ILNativeTypeMap()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting ILNativeTypeMap()")
         [
             nt_CURRENCY, ILNativeType.Currency
             nt_BSTR (* COM interop *) , ILNativeType.BSTR
@@ -955,10 +995,13 @@ let ILNativeTypeMap =
         ]
 
 let ILNativeTypeRevMap =
+    capturingLogger.LogDebug(">>> Entering ILNativeTypeRevMap()")
     lazy (List.map (fun (x, y) -> (y, x)) (Lazy.force ILNativeTypeMap))
 
 let ILVariantTypeMap =
+    capturingLogger.LogDebug(">>> Entering ILVariantTypeMap()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting ILVariantTypeMap()")
         [
             ILNativeVariant.Empty, vt_EMPTY
             ILNativeVariant.Null, vt_NULL
@@ -1004,10 +1047,13 @@ let ILVariantTypeMap =
         ]
 
 let ILVariantTypeRevMap =
+    capturingLogger.LogDebug(">>> Entering ILVariantTypeRevMap()")
     lazy (List.map (fun (x, y) -> (y, x)) (Lazy.force ILVariantTypeMap))
 
 let ILSecurityActionMap =
+    capturingLogger.LogDebug(">>> Entering ILSecurityActionMap()")
     lazy
+    capturingLogger.LogDebug("<<< Exiting ILSecurityActionMap()")
         [
             ILSecurityAction.Request, 0x0001
             ILSecurityAction.Demand, 0x0002
@@ -1030,6 +1076,7 @@ let ILSecurityActionMap =
         ]
 
 let ILSecurityActionRevMap =
+    capturingLogger.LogDebug(">>> Entering ILSecurityActionRevMap()")
     lazy (List.map (fun (x, y) -> (y, x)) (Lazy.force ILSecurityActionMap))
 
 let e_CorILMethod_TinyFormat = 0x02uy

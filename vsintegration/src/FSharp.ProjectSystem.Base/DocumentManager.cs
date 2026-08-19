@@ -22,6 +22,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// This abstract class handles opening, saving of items in the hierarchy.
     /// </summary>
@@ -39,7 +40,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public DocumentManager(HierarchyNode node)
         {
+			Scope.LogDebug(">>> Entering DocumentManager(node={Node})", node);
             this.node = node;
+			Scope.LogDebug("DocumentManager(node={Node}): this.node → {Arg1}", node, this.node);
+			Scope.LogDebug("DocumentManager(node={Node}): node → {Node1}", node, node);
+			Scope.LogDebug("<<< Exiting DocumentManager(node={Node})", node);
         }
 
         /// <summary>
@@ -53,6 +58,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>See FileDocumentManager class for an implementation of this method</remarks>
         public virtual int Open(ref Guid logicalView, IntPtr docDataExisting, out IVsWindowFrame windowFrame, WindowFrameShowAction windowFrameAction)
         {
+			Scope.LogDebug(">>> Entering Open(logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", logicalView, docDataExisting, windowFrameAction);
+			Scope.LogWarning("Throwing NotImplementedException from Open(logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", logicalView, docDataExisting, windowFrameAction);
+			Scope.LogDebug("<<< Exiting Open(logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", logicalView, docDataExisting, windowFrameAction);
             throw new NotImplementedException();
         }
 
@@ -70,6 +78,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>See FileDocumentManager for an implementation of this method</remarks>
         public virtual int OpenWithSpecific(uint editorFlags, ref Guid editorType, string physicalView, ref Guid logicalView, IntPtr docDataExisting, out IVsWindowFrame frame, WindowFrameShowAction windowFrameAction)
         {
+			Scope.LogDebug(">>> Entering OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
+			Scope.LogWarning("Throwing NotImplementedException from OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
+			Scope.LogDebug("<<< Exiting OpenWithSpecific(editorFlags={EditorFlags},editorType={EditorType},physicalView={PhysicalView},logicalView={LogicalView},docDataExisting={DocDataExisting},windowFrameAction={WindowFrameAction})", editorFlags, editorType, physicalView, logicalView, docDataExisting, windowFrameAction);
             throw new NotImplementedException();
         }
 
@@ -80,6 +91,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>S_OK if successful, otherwise an error is returned</returns>
         public virtual int Close(__FRAMECLOSE closeFlag)
         {
+			Scope.LogDebug(">>> Entering Close(closeFlag={CloseFlag})", closeFlag);
             if (this.node == null || this.node.ProjectMgr == null || this.node.ProjectMgr.IsClosed)
             {
                 return VSConstants.E_FAIL;
@@ -94,6 +106,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (isOpenedByUs)
             {
                 IVsUIShellOpenDocument shell = this.Node.ProjectMgr.Site.GetService(typeof(IVsUIShellOpenDocument)) as IVsUIShellOpenDocument;
+				Scope.LogDebug("Close(closeFlag={CloseFlag}): shell → {Shell}", closeFlag, shell);
                 Guid logicalView = Guid.Empty;
                 uint grfIDO = 0;
                 IVsUIHierarchy pHierOpen;
@@ -105,10 +118,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (windowFrame != null)
                 {
                     docCookie = 0;
+					Scope.LogDebug("Close(closeFlag={CloseFlag}): docCookie → {DocCookie}", closeFlag, docCookie);
                     return windowFrame.CloseFrame((uint)closeFlag);
                 }
             }
 
+			Scope.LogDebug("<<< Exiting Close(closeFlag={CloseFlag})", closeFlag);
             return VSConstants.S_OK;
         }
 
@@ -119,6 +134,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <remarks>The call to SaveDocData may return Microsoft.VisualStudio.Shell.Interop.PFF_RESULTS.STG_S_DATALOSS to indicate some characters could not be represented in the current codepage</remarks>
         public virtual void Save(bool saveIfDirty)
         {
+			Scope.LogDebug(">>> Entering Save(saveIfDirty={SaveIfDirty})", saveIfDirty);
             bool isDirty, isOpen, isOpenedByUs;
             uint docCookie;
             IVsPersistDocData persistDocData;
@@ -129,6 +145,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 int cancelled;
                 ErrorHandler.ThrowOnFailure(persistDocData.SaveDocData(VSSAVEFLAGS.VSSAVE_SilentSave, out name, out cancelled));
             }
+			Scope.LogDebug("<<< Exiting Save(saveIfDirty={SaveIfDirty})", saveIfDirty);
         }
 
         /// <summary>
@@ -141,8 +158,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             out uint docCookie, // VSDOCCOOKIE if open
             out IVsPersistDocData persistDocData)
         {
+			Scope.LogDebug(">>> Entering GetDocInfo(isDirty={IsDirty},isOpenedByUs={IsOpenedByUs},docCookie=<redacted>,persistDocData={PersistDocData})", isDirty, isOpenedByUs, persistDocData);
             isOpen = isDirty = isOpenedByUs = false;
             docCookie = (uint)ShellConstants.VSDOCCOOKIE_NIL;
+			Scope.LogDebug("GetDocInfo(isDirty={IsDirty},isOpenedByUs={IsOpenedByUs},docCookie=<redacted>,persistDocData={PersistDocData}): docCookie → {DocCookie1}", isDirty, isOpenedByUs, persistDocData, docCookie);
+			Scope.LogDebug("GetDocInfo(isDirty={IsDirty},isOpenedByUs={IsOpenedByUs},docCookie=<redacted>,persistDocData={PersistDocData}): isOpen → {IsOpen}", isDirty, isOpenedByUs, persistDocData, isOpen);
             persistDocData = null;
 
             if (this.node == null || this.node.ProjectMgr == null || this.node.ProjectMgr.IsClosed)
@@ -173,20 +193,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 ErrorHandler.ThrowOnFailure(persistDocData.IsDocDataDirty(out isDocDataDirty));
                 isDirty = (isDocDataDirty != 0);
             }
+			Scope.LogDebug("<<< Exiting GetDocInfo(isDirty={IsDirty},isOpenedByUs={IsOpenedByUs},docCookie=<redacted>,persistDocData={PersistDocData})", isDirty, isOpenedByUs, persistDocData);
         }
 
         public string GetOwnerCaption()
         {
+			Scope.LogDebug(">>> Entering GetOwnerCaption()");
             Debug.Assert(this.node != null, "No node has been initialized for the document manager");
 
             object pvar;
             ErrorHandler.ThrowOnFailure(this.node.GetProperty(this.node.ID, (int)__VSHPROPID.VSHPROPID_Caption, out pvar));
 
+			Scope.LogDebug("<<< Exiting GetOwnerCaption()");
             return (pvar as string);
         }
 
         public void CloseWindowFrame(ref IVsWindowFrame windowFrame)
         {
+			Scope.LogDebug(">>> Entering CloseWindowFrame(windowFrame={WindowFrame})", windowFrame);
             if (windowFrame != null)
             {
                 try
@@ -198,18 +222,22 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     windowFrame = null;
                 }
             }
+			Scope.LogDebug("<<< Exiting CloseWindowFrame(windowFrame={WindowFrame})", windowFrame);
         }
 
         public string GetFullPathForDocument()
         {
+			Scope.LogDebug(">>> Entering GetFullPathForDocument()");
             string fullPath = String.Empty;
 
+			Scope.LogDebug("GetFullPathForDocument(): fullPath → {FullPath}", fullPath);
             Debug.Assert(this.node != null, "No node has been initialized for the document manager");
 
             // Get the URL representing the item
             fullPath = this.node.GetMkDocument();
 
             Debug.Assert(!String.IsNullOrEmpty(fullPath), "Could not retrieve the fullpath for the node" + this.Node.ID.ToString(CultureInfo.CurrentCulture));
+			Scope.LogDebug("<<< Exiting GetFullPathForDocument()");
             return fullPath;
         }
 
@@ -221,17 +249,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="docData">The IUnknown interface to a document data object associated with a registered document.</param>
         public static void UpdateCaption(IServiceProvider site, string caption, IntPtr docData)
         {
+			Scope.LogDebug(">>> Entering UpdateCaption(site={Site},caption={Caption},docData={DocData})", site, caption, docData);
             if (site == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from UpdateCaption(site={Site},caption={Caption},docData={DocData})", site, caption, docData);
                 throw new ArgumentNullException("site");
             }
 
             if (String.IsNullOrEmpty(caption))
             {
+				Scope.LogWarning("Throwing ArgumentException from UpdateCaption(site={Site},caption={Caption},docData={DocData})", site, caption, docData);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "caption");
             }
 
             IVsUIShell uiShell = site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+			Scope.LogDebug("UpdateCaption(site={Site},caption={Caption},docData={DocData}): uiShell → {UiShell}", site, caption, docData, uiShell);
 
             // We need to tell the windows to update their captions. 
             IEnumWindowFrames windowFramesEnum;
@@ -244,6 +276,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 object data;
                 ErrorHandler.ThrowOnFailure(windowFrame.GetProperty((int)__VSFPROPID.VSFPROPID_DocData, out data));
                 IntPtr ptr = Marshal.GetIUnknownForObject(data);
+				Scope.LogDebug("UpdateCaption(site={Site},caption={Caption},docData={DocData}): ptr → {Ptr}", site, caption, docData, ptr);
                 try
                 {
                     if (ptr == docData)
@@ -259,6 +292,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     }
                 }
             }
+			Scope.LogDebug("<<< Exiting UpdateCaption(site={Site},caption={Caption},docData={DocData})", site, caption, docData);
         }
 
         /// <summary>
@@ -270,13 +304,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="newItemId">The new item id of the document</param>        
         public static void RenameDocument(IServiceProvider site, string oldName, string newName, uint newItemId)
         {
+			Scope.LogDebug(">>> Entering RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId})", site, oldName, newName, newItemId);
             if (site == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId})", site, oldName, newName, newItemId);
                 throw new ArgumentNullException("site");
             }
 
             if (String.IsNullOrEmpty(oldName))
             {
+				Scope.LogWarning("Throwing ArgumentException from RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId})", site, oldName, newName, newItemId);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "oldName");
             }
 
@@ -291,6 +328,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             IVsRunningDocumentTable pRDT = site.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+			Scope.LogDebug("RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId}): pRDT → {PRDT}", site, oldName, newName, newItemId, pRDT);
 
             if (pRDT == null) return;
 
@@ -301,6 +339,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 int hr = pRDT.FindAndLockDocument((uint)_VSRDTFLAGS.RDT_NoLock, oldName, out pIVsHierarchy, out itemId, out docData, out uiVsDocCookie);
+				Scope.LogDebug("RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId}): hr → {Hr}", site, oldName, newName, newItemId, hr);
                 ErrorHandler.ThrowOnFailure(hr);
 
                 if (pIVsHierarchy == null)
@@ -311,7 +350,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 else
                 {
                     IntPtr pUnk = Marshal.GetIUnknownForObject(pIVsHierarchy);
+					Scope.LogDebug("RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId}): pUnk → {PUnk}", site, oldName, newName, newItemId, pUnk);
                     Guid iid = typeof(IVsHierarchy).GUID;
+					Scope.LogDebug("RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId}): iid → {Iid}", site, oldName, newName, newItemId, iid);
                     IntPtr pHier;
                     Marshal.QueryInterface(pUnk, ref iid, out pHier);
                     try
@@ -334,6 +375,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     Marshal.Release(docData);
                 }
             }
+			Scope.LogDebug("<<< Exiting RenameDocument(site={Site},oldName={OldName},newName={NewName},newItemId={NewItemId})", site, oldName, newName, newItemId);
         }
     }
 }

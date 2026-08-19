@@ -12,6 +12,7 @@ Imports System.Windows.Forms
 Imports System.Runtime.InteropServices
 Imports System.Drawing
 Imports Microsoft.VisualStudio.Editors.Interop
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
@@ -47,11 +48,15 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Public Interface IPropertyPageInternal
         Sub Apply()
         Sub Help(ByVal HelpDir As String)
+		_logger.LogDebug(">>> Entering Help(HelpDir={HelpDir})", HelpDir)
         Function IsPageDirty() As Boolean
         Sub SetObjects(ByVal objects() As Object)
+		_logger.LogDebug(">>> Entering SetObjects()")
         Sub SetPageSite(ByVal base As IPropertyPageSiteInternal)
+		_logger.LogDebug(">>> Entering SetPageSite(base={Base})", base)
         Sub EditProperty(ByVal dispid As Integer)
         Function GetHelpContextF1Keyword() As String ' Gets the F1 keyword to push into the user context for this property page
+		_logger.LogDebug(">>> Entering GetHelpContextF1Keyword()")
 
     End Interface
 
@@ -98,6 +103,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Implements IPropertyPage2
         Implements IPropertyPageSiteInternal
         Implements IVsProjectDesignerPage
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 #If False Then
         Implements IVsDocDataContainer
 #End If
@@ -120,6 +126,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Private m_wasSetParentCalled As Boolean
 
         Protected Sub New()
+		_logger.LogDebug(">>> Entering New()")
+		_logger.LogDebug("New(): Me.HelpContext → {Arg0}", Me.HelpContext)
+		_logger.LogDebug("New(): Me.HelpFile → {Arg0}", Me.HelpFile)
+		_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         Protected MustOverride Function CreateControl() As Control 'CONSIDER: this appears to be used only for the default implementation of GetDefaultSize - better way of doing this?  Is this a performance hit?
@@ -558,6 +568,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </returns>
         ''' <remarks></remarks>
         Private Function IPropertyPage2_TranslateAccelerator(ByVal pMsg() As Microsoft.VisualStudio.OLE.Interop.MSG) As Integer Implements IPropertyPage2.TranslateAccelerator, IPropertyPage.TranslateAccelerator
+			_logger.LogDebug(">>> Entering IPropertyPage2_TranslateAccelerator()")
+			_logger.LogDebug("<<< Exiting IPropertyPage2_TranslateAccelerator()")
             Return TranslateAccelerator(pMsg)
         End Function
 
@@ -691,11 +703,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Protected Overridable Function GetProperty(ByVal PropertyName As String) As Object Implements IVsProjectDesignerPage.GetProperty
+			_logger.LogDebug(">>> Entering GetProperty(PropertyName={PropertyName})", PropertyName)
+			_logger.LogDebug("GetProperty(PropertyName={PropertyName}): Page → {Page}", PropertyName, Page)
             Dim Page As IVsProjectDesignerPage = TryCast(m_PropPage, IVsProjectDesignerPage)
             If Page IsNot Nothing Then
                 Return Page.GetProperty(PropertyName)
             End If
 
+			_logger.LogDebug("<<< Exiting GetProperty(PropertyName={PropertyName})", PropertyName)
             Return Nothing
         End Function
 
@@ -721,11 +736,15 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <param name="site"></param>
         ''' <remarks></remarks>
         Protected Overridable Sub SetSite(ByVal site As IVsProjectDesignerPageSite) Implements IVsProjectDesignerPage.SetSite
+			_logger.LogDebug(">>> Entering SetSite(site={Site})", site)
+			_logger.LogDebug("SetSite(site={Site}): Page → {Page}", site, Page)
             Dim Page As IVsProjectDesignerPage = TryCast(m_PropPage, IVsProjectDesignerPage)
             If Page IsNot Nothing Then
                 Page.SetSite(site)
             End If
             m_PropPageUndoSite = site
+			_logger.LogDebug("SetSite(site={Site}): m_PropPageUndoSite → {M_PropPageUndoSite}", site, m_PropPageUndoSite)
+			_logger.LogDebug("<<< Exiting SetSite(site={Site})", site)
         End Sub
 
         ''' <summary>
@@ -795,10 +814,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns>Return false if validation failed, and the customer wants to fix it (not ignore it)</returns>
         ''' <remarks></remarks>
         Public Function FinishPendingValidations() As Boolean Implements IVsProjectDesignerPage.FinishPendingValidations
+			_logger.LogDebug(">>> Entering FinishPendingValidations()")
+			_logger.LogDebug("FinishPendingValidations(): Page → {Page}", Page)
             Dim Page As IVsProjectDesignerPage = TryCast(m_PropPage, IVsProjectDesignerPage)
             If Page IsNot Nothing Then
                 Return Page.FinishPendingValidations()
             End If
+			_logger.LogDebug("<<< Exiting FinishPendingValidations()")
             Return True
         End Function
 
@@ -845,12 +867,14 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         Inherits PropPageBase
 
         Protected Sub New()
+			_logger.LogDebug(">>> Entering New()")
             'The follow entry is a dummy value - without something stuffed in here the
             '  property page will NOT show the help button. The F1 keyword is the real 
             '  help context
             MyBase.New()
             Me.HelpContext = 1
             Me.HelpFile = "VBREF.CHM"
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
     End Class

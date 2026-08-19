@@ -26,9 +26,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [ComVisible(true), CLSCompliant(false)]
     public class OAProjectItems : OANavigableProjectItems
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         internal OAProjectItems(OAProject project, HierarchyNode nodeWithItems)
             : base(project, nodeWithItems)
         {
+		Scope.LogDebug(">>> Entering OAProjectItems(project={Project},nodeWithItems={NodeWithItems})", project, nodeWithItems);
+		Scope.LogDebug("<<< Exiting OAProjectItems(project={Project},nodeWithItems={NodeWithItems})", project, nodeWithItems);
         }
 
         /// <summary>
@@ -39,15 +42,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public override EnvDTE.ProjectItem AddFromTemplate(string fileName, string name)
         {
+			Scope.LogDebug(">>> Entering AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
             return UIThread.DoOnUIThread(delegate() {
                 if (this.Project == null || this.Project.Project == null || this.Project.Project.Site == null || this.Project.Project.IsClosed)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
                     throw new InvalidOperationException();
                 }
 
                 ProjectNode proj = this.Project.Project;
 
                 IVsExtensibility3 extensibility = this.Project.Project.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("AddFromTemplate(fileName={FileName},name={Name}): extensibility → {Extensibility}", fileName, name, extensibility);
 
                 if (extensibility == null)
                 {
@@ -55,11 +61,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
 
                 EnvDTE.ProjectItem itemAdded = null;
+				Scope.LogDebug("AddFromTemplate(fileName={FileName},name={Name}): itemAdded → {ItemAdded}", fileName, name, itemAdded);
                 extensibility.EnterAutomationFunction();
 
                 try
                 {
                     string fixedFileName = fileName;
+					Scope.LogDebug("AddFromTemplate(fileName={FileName},name={Name}): fixedFileName → {FixedFileName}", fileName, name, fixedFileName);
 
                     if (!File.Exists(fileName))
                     {
@@ -78,6 +86,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     if (Utilities.IsTemplateFile(fixedFileName))
                     {
                         op = VSADDITEMOPERATION.VSADDITEMOP_RUNWIZARD;
+						Scope.LogDebug("AddFromTemplate(fileName={FileName},name={Name}): op → {Op}", fileName, name, op);
                     }
                     else
                     {
@@ -100,6 +109,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
 
+			Scope.LogDebug("<<< Exiting AddFromTemplate(fileName={FileName},name={Name})", fileName, name);
                 return itemAdded;
             });
         }
@@ -115,9 +125,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem representing the newly added folder.</returns>
         public override ProjectItem AddFolder(string name, string kind)
         {
+			Scope.LogDebug(">>> Entering AddFolder(name={Name},kind={Kind})", name, kind);
             return UIThread.DoOnUIThread(delegate() {
                 if (this.Project == null || this.Project.Project == null || this.Project.Project.Site == null || this.Project.Project.IsClosed)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from AddFolder(name={Name},kind={Kind})", name, kind);
                     throw new InvalidOperationException();
                 }
                 //Verify name is not null or empty
@@ -126,6 +138,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 //Verify that kind is null, empty, or a physical folder
                 if (!(string.IsNullOrEmpty(kind) || kind.Equals(EnvDTE.Constants.vsProjectItemKindPhysicalFolder)))
                 {
+					Scope.LogWarning("Throwing ArgumentException from AddFolder(name={Name},kind={Kind})", name, kind);
                     throw new ArgumentException("Parameter specification for AddFolder was not meet", "kind");
                 }
 
@@ -140,6 +153,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 ProjectNode proj = this.Project.Project;
 
                 IVsExtensibility3 extensibility = this.Project.Project.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("AddFolder(name={Name},kind={Kind}): extensibility → {Extensibility}", name, kind, extensibility);
 
                 if (extensibility == null)
                 {
@@ -147,11 +161,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
 
                 HierarchyNode newFolder = null;
+				Scope.LogDebug("AddFolder(name={Name},kind={Kind}): newFolder → {NewFolder}", name, kind, newFolder);
                 extensibility.EnterAutomationFunction();
 
                 //In the case that we are adding a folder to a folder, we need to build up
                 //the path to the project node.
                 name = Path.Combine(this.NodeWithItems.VirtualNodeName, name);
+				Scope.LogDebug("AddFolder(name={Name},kind={Kind}): name → {Name1}", name, kind, name);
 
                 try
                 {
@@ -162,6 +178,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
 
+			Scope.LogDebug("<<< Exiting AddFolder(name={Name},kind={Kind})", name, kind);
                 return newFolder.GetAutomationObject() as ProjectItem;
             });
         }
@@ -173,6 +190,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public override EnvDTE.ProjectItem AddFromFileCopy(string filePath)
         {
+			Scope.LogDebug(">>> Entering AddFromFileCopy(filePath={FilePath})", filePath);
+			Scope.LogDebug("<<< Exiting AddFromFileCopy(filePath={FilePath})", filePath);
             return this.AddItem(filePath, VSADDITEMOPERATION.VSADDITEMOP_OPENFILE);
         }
 
@@ -183,7 +202,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public override EnvDTE.ProjectItem AddFromFile(string fileName)
         {
+			Scope.LogDebug(">>> Entering AddFromFile(fileName={FileName})", fileName);
             // TODO: VSADDITEMOP_LINKTOFILE
+			Scope.LogDebug("<<< Exiting AddFromFile(fileName={FileName})", fileName);
             return this.AddItem(fileName, VSADDITEMOPERATION.VSADDITEMOP_OPENFILE);
         }
 
@@ -195,15 +216,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object. </returns>
         public virtual EnvDTE.ProjectItem AddItem(string path, VSADDITEMOPERATION op)
         {
+			Scope.LogDebug(">>> Entering AddItem(path={Path},op={Op})", path, op);
             return UIThread.DoOnUIThread(delegate() {
                 if (this.Project == null || this.Project.Project == null || this.Project.Project.Site == null || this.Project.Project.IsClosed)
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from AddItem(path={Path},op={Op})", path, op);
                     throw new InvalidOperationException();
                 }
 
                 ProjectNode proj = this.Project.Project;
 
                 IVsExtensibility3 extensibility = this.Project.Project.Site.GetService(typeof(IVsExtensibility)) as IVsExtensibility3;
+				Scope.LogDebug("AddItem(path={Path},op={Op}): extensibility → {Extensibility}", path, op, extensibility);
 
                 if (extensibility == null)
                 {
@@ -211,6 +235,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
 
                 EnvDTE.ProjectItem itemAdded = null;
+				Scope.LogDebug("AddItem(path={Path},op={Op}): itemAdded → {ItemAdded}", path, op, itemAdded);
                 extensibility.EnterAutomationFunction();
 
                 try
@@ -229,6 +254,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     extensibility.ExitAutomationFunction();
                 }
 
+			Scope.LogDebug("<<< Exiting AddItem(path={Path},op={Op})", path, op);
                 return itemAdded;
             });
         }
@@ -241,14 +267,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A ProjectItem object.</returns>
         public virtual EnvDTE.ProjectItem EvaluateAddResult(VSADDRESULT result, string path)
         {
+			Scope.LogDebug(">>> Entering EvaluateAddResult(result={Result},path={Path})", result, path);
             return UIThread.DoOnUIThread(delegate() {
                 if (result == VSADDRESULT.ADDRESULT_Success)
                 {
                     HierarchyNode nodeAdded = this.NodeWithItems.FindChild(path);
+					Scope.LogDebug("EvaluateAddResult(result={Result},path={Path}): nodeAdded → {NodeAdded}", result, path, nodeAdded);
                     Debug.Assert(nodeAdded != null, "We should have been able to find the new element in the hierarchy");
                     if (nodeAdded != null)
                     {
                         EnvDTE.ProjectItem item = null;
+						Scope.LogDebug("EvaluateAddResult(result={Result},path={Path}): item → {Item}", result, path, item);
                         if (nodeAdded is FileNode)
                         {
                             item = new OAFileItem(this.Project, nodeAdded as FileNode);
@@ -262,6 +291,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                         return item;
                     }
                 }
+			Scope.LogDebug("<<< Exiting EvaluateAddResult(result={Result},path={Path})", result, path);
                 return null;
             });
         }
@@ -271,12 +301,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// </summary>
         private static string GetTemplateNoZip(string fileName)
         {
+			Scope.LogDebug(">>> Entering GetTemplateNoZip(fileName={FileName})", fileName);
             char[] separators = { '\\' };
             string[] components = fileName.Split(separators);
 
             for (int i = 0; i < components.Length; i++)
             {
                 string component = components[i];
+				Scope.LogDebug("GetTemplateNoZip(fileName={FileName}): component → {Component}", fileName, component);
 
                 if (Path.GetExtension(component).Equals(".zip", StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -297,6 +329,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetTemplateNoZip(fileName={FileName})", fileName);
             return Path.Combine(components);
         }
     }

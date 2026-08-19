@@ -11,6 +11,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddMissingEqualsToTypeDefinition); Shared>]
 type internal AddMissingEqualsToTypeDefinitionCodeFixProvider() =
     inherit CodeFixProvider()
@@ -34,7 +35,9 @@ type internal AddMissingEqualsToTypeDefinitionCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! range = context.GetErrorRangeAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseResults = context.Document.GetFSharpParseResultsAsync(nameof AddMissingEqualsToTypeDefinitionCodeFixProvider)
 
                 if not <| parseResults.IsPositionWithinTypeDefinition range.Start then
@@ -45,6 +48,9 @@ type internal AddMissingEqualsToTypeDefinitionCodeFixProvider() =
                         ValueSome
                             {
                                 Name = CodeFix.AddMissingEqualsToTypeDefinition
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                            _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                                 Message = title
                                 Changes = [ TextChange(TextSpan(context.Span.Start, 0), "= ") ]
                             }

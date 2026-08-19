@@ -20,9 +20,11 @@ using IOleServiceProvider = Microsoft.VisualStudio.OLE.Interop.IServiceProvider;
 using IServiceProvider = System.IServiceProvider;
 using VsShell = Microsoft.VisualStudio.Shell.VsShellUtilities;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.VisualStudio.FSharp.LanguageService
 {
+	private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     internal static class UIThread {
         static SynchronizationContext ctxt;
         static bool isUnitTestingMode = false;
@@ -38,20 +40,28 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         }
 
         public static void InitUnitTestingMode() {
+			_logger.LogDebug(">>> Entering InitUnitTestingMode()");
             Debug.Assert(ctxt == null, "Context has already been captured; too late to InitUnitTestingMode");
             isUnitTestingMode = true;
+			_logger.LogDebug("InitUnitTestingMode(): isUnitTestingMode → {IsUnitTestingMode}", isUnitTestingMode);
+			_logger.LogDebug("<<< Exiting InitUnitTestingMode()");
         }
 
         [Conditional("DEBUG")]
         public static void MustBeCalledFromUIThread() {
+		_logger.LogDebug(">>> Entering MustBeCalledFromUIThread()");
 #if DEBUG
             Debug.Assert(uithread == System.Threading.Thread.CurrentThread || isUnitTestingMode, "This must be called from the GUI thread");
 #endif
+		_logger.LogDebug("<<< Exiting MustBeCalledFromUIThread()");
         }
         public static void CaptureSynchronizationContext() {
+			_logger.LogDebug(">>> Entering CaptureSynchronizationContext()");
+			_logger.LogDebug("<<< Exiting CaptureSynchronizationContext()");
             if (isUnitTestingMode) return;
 #if DEBUG
             uithread = System.Threading.Thread.CurrentThread;
+			_logger.LogDebug("CaptureSynchronizationContext(): uithread → {Uithread}", uithread);
 #endif
 
             if (ctxt == null) {
@@ -68,8 +78,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                  });
                  captureStackTrace = new StackTrace(true);
 #endif
+				_logger.LogDebug("CaptureSynchronizationContext(): captureStackTrace → {CaptureStackTrace}", captureStackTrace);
                 ctxt = new WindowsFormsSynchronizationContext();
             } else {
+			_logger.LogDebug("CaptureSynchronizationContext(): ctxt → {Ctxt}", ctxt);
 #if DEBUG
                  // Make sure we are always capturing the same thread.
                  Debug.Assert(uithread == Thread.CurrentThread);
@@ -81,13 +93,18 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         // Runs the action on UI thread. Prevents from reentrancy.
         public static void Run(Action action) {
+			_logger.LogDebug(">>> Entering Run(action={Action})", action);
             if (isUnitTestingMode) {
                 action();
                 return;
             }
+			_logger.LogError("Exception in Run(action={Action}): {Arg1}", action, e.Message);
+			_logger.LogError("Exception in Run(action={Action}): {Arg1}", action, Exception.Message);
+			_logger.LogDebug("<<< Exiting Run(action={Action})", action);
             Debug.Assert(ctxt != null, "The SynchronizationContext must be captured before calling this method");
 #if DEBUG
             StackTrace stackTrace = new StackTrace(true);
+			_logger.LogDebug("Run(action={Action}): stackTrace → {StackTrace}", action, stackTrace);
 #endif
 #pragma warning disable VSTHRD001 // Avoid legacy thread switching APIs
             ctxt.Post(delegate(object ignore)
@@ -98,12 +115,14 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
                 if (ourIsReentrancy) return;
                 ourIsReentrancy = true;
                 try
+				_logger.LogDebug("Run(action={Action}): ourIsReentrancy → {OurIsReentrancy}", action, ourIsReentrancy);
                 {
                     while (ourUIQueue.Count > 0)
                     {
                         try
                         {
                             var a = ourUIQueue.Dequeue();
+							_logger.LogDebug("Run(action={Action}): a → {A}", action, a);
                             a();
                         }
 #if DEBUG
@@ -136,13 +155,17 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
 
         public static void RunSync(Action a)
         {
+			_logger.LogDebug(">>> Entering RunSync(a={A})", a);
             if (isUnitTestingMode)
             {
                 a();
                 return;
             }
             Exception exn = null;
+			_logger.LogDebug("RunSync(a={A}): exn → {Exn}", a, exn);
             Debug.Assert(ctxt != null, "The SynchronizationContext must be captured before calling this method");
+			_logger.LogError("Exception in RunSync(a={A}): {Arg1}", a, e.Message);
+			_logger.LogDebug("<<< Exiting RunSync(a={A})", a);
             // Send on UI thread will execute immediately.
 #pragma warning disable VSTHRD001 // Avoid legacy thread switching APIs
             ctxt.Send(ignore =>
@@ -163,6 +186,7 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
             {
                 // throw exception on calling thread, preserve stacktrace
                 if (!exn.Data.Contains(WrappedStacktraceKey)) exn.Data[WrappedStacktraceKey] = exn.StackTrace;
+				_logger.LogWarning("Throwing exn from RunSync(a={A})", a);
                 throw exn;
             }
         }
@@ -180,8 +204,10 @@ namespace Microsoft.VisualStudio.FSharp.LanguageService
         [SuppressMessage("Microsoft.Design", "CA1031:DoNotCatchGeneralExceptionTypes")]
         internal static T DoOnUIThread<T>(Func<T> callback)
         {
+			_logger.LogDebug(">>> Entering DoOnUIThread(callback={Callback})", callback);
              return JTF.Run<T>(async delegate 
                     { 
+						_logger.LogDebug("<<< Exiting DoOnUIThread(callback={Callback})", callback);
                         await JTF.SwitchToMainThreadAsync();  
                         return callback(); 
                     }); 

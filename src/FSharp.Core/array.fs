@@ -10,22 +10,31 @@ open Microsoft.FSharp.Core
 open Microsoft.FSharp.Collections
 open Microsoft.FSharp.Core.CompilerServices
 open Microsoft.FSharp.Core.LanguagePrimitives.IntrinsicOperators
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 /// Basic operations on arrays
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 [<RequireQualifiedAccess>]
 module Array =
 
     let inline checkNonNull argName arg =
+        LogRiteLogging._logger.LogDebug(">>> Entering inline(checkNonNull={CheckNonNull},argName={ArgName},arg={Arg})", checkNonNull, argName, arg)
         if isNull arg then
+            LogRiteLogging._logger.LogDebug(">>> Entering inline(indexNotFound={IndexNotFound})", indexNotFound)
+            LogRiteLogging._logger.LogDebug("<<< Exiting inline(checkNonNull={CheckNonNull},argName={ArgName},arg={Arg})", checkNonNull, argName, arg)
             nullArg argName
 
     let inline indexNotFound () =
+        LogRiteLogging._logger.LogDebug(">>> Entering inline(indexNotFound={IndexNotFound})", indexNotFound)
+        LogRiteLogging._logger.LogDebug("<<< Exiting inline(checkNonNull={CheckNonNull},argName={ArgName},arg={Arg})", checkNonNull, argName, arg)
         raise (KeyNotFoundException(SR.GetString(SR.keyNotFoundAlt)))
 
     [<CompiledName("Length")>]
     let length (array: _ array) =
+        LogRiteLogging._logger.LogDebug(">>> Entering length(array={Array})", array)
         checkNonNull "array" array
+        LogRiteLogging._logger.LogDebug("<<< Exiting length(array={Array})", array)
         array.Length
 
     [<CompiledName("Last")>]

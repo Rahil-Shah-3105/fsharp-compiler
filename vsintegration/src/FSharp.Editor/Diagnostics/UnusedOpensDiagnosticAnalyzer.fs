@@ -16,6 +16,7 @@ open FSharp.Compiler.Text
 open Microsoft.CodeAnalysis.ExternalAccess.FSharp.Diagnostics
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<IFSharpUnusedOpensDiagnosticAnalyzer>)>]
 type internal UnusedOpensDiagnosticAnalyzer [<ImportingConstructor>] () =
 
@@ -45,7 +46,9 @@ type internal UnusedOpensDiagnosticAnalyzer [<ImportingConstructor>] () =
                 Tasks.Task.FromResult(ImmutableArray.Empty)
             else
                 cancellableTask {
+                _logBlock.LogDebug(">>> Entering AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>)", descriptor, document)
                     do Trace.TraceInformation("{0:n3} (start) UnusedOpensAnalyzer", DateTime.Now.TimeOfDay.TotalSeconds)
+                    _logBlock.LogDebug("<<< Exiting AnalyzeSemanticsAsync(descriptor={Descriptor},document={Document},cancellationToken=<redacted>)", descriptor, document)
                     let! sourceText = document.GetTextAsync()
                     let! unusedOpens = UnusedOpensDiagnosticAnalyzer.GetUnusedOpenRanges document
 

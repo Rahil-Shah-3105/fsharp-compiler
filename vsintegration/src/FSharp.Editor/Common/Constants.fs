@@ -4,6 +4,7 @@ namespace Microsoft.VisualStudio.FSharp.Editor
 
 open System
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<RequireQualifiedAccess>]
 module internal FSharpConstants =
 
@@ -83,6 +84,7 @@ module internal Guids =
     [<Literal>]
     /// "8FDA964A-263D-4B4E-9560-29897535217C"
     let languageServicePerformanceOptionPageIdString =
+        _logBlock.LogDebug(">>> Entering languageServicePerformanceOptionPageIdString()")
         "8FDA964A-263D-4B4E-9560-29897535217C"
 
     [<Literal>]
@@ -106,10 +108,12 @@ module internal CodeFix =
 
     [<Literal>]
     let RemoveExtraAttributeFromImplementation =
+        _logBlock.LogDebug(">>> Entering RemoveExtraAttributeFromImplementation()")
         "RemoveExtraAttributeFromImplementation"
 
     [<Literal>]
     let AddTypeAnnotationToObjectOfIndeterminateType =
+        _logBlock.LogDebug(">>> Entering AddTypeAnnotationToObjectOfIndeterminateType()")
         "AddTypeAnnotationToObjectOfIndeterminateType"
 
     [<Literal>]
@@ -168,6 +172,7 @@ module internal CodeFix =
 
     [<Literal>]
     let ConvertToSingleEqualsEqualityExpression =
+        _logBlock.LogDebug(">>> Entering ConvertToSingleEqualsEqualityExpression()")
         "ConvertToSingleEqualsEqualityExpression"
 
     [<Literal>]
@@ -178,6 +183,7 @@ module internal CodeFix =
 
     [<Literal>]
     let ChangePrefixNegationToInfixSubtraction =
+        _logBlock.LogDebug(">>> Entering ChangePrefixNegationToInfixSubtraction()")
         "ChangePrefixNegationToInfixSubtraction"
 
     [<Literal>]

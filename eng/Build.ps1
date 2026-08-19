@@ -161,6 +161,7 @@ function Print-Usage() {
 # Process the command line arguments and establish defaults for the values which are not
 # specified.
 function Process-Arguments() {
+	Write-Host "[DEBUG] >>> Entering Process-Arguments()"
     if ($help -or (($properties -ne $null) -and ($properties.Contains("/help") -or $properties.Contains("/?")))) {
         Print-Usage
         exit 0
@@ -254,6 +255,7 @@ function Process-Arguments() {
     if ($testAOT) {
         $script:pack = $True;
     }
+	Write-Host "[DEBUG] <<< Exiting Process-Arguments()"
 
     foreach ($property in $properties) {
         if (!$property.StartsWith("/p:", "InvariantCultureIgnoreCase") -and !$property.StartsWith("/clp:", "InvariantCultureIgnoreCase")) {
@@ -265,6 +267,7 @@ function Process-Arguments() {
 }
 
 function Update-Arguments() {
+	Write-Host "[DEBUG] >>> Entering Update-Arguments()"
     if ($script:noVisualStudio) {
         $script:bootstrapTfm = $script:coreclrTargetFramework
         $script:msbuildEngine = "dotnet"
@@ -279,11 +282,14 @@ function Update-Arguments() {
         if (-Not (Test-Path "$ArtifactsDir\Bootstrap\fsc\fsc.exe") -or (Test-Path "$ArtifactsDir\Bootstrap\fsc\fsc.runtimeconfig.json")) {
             $script:bootstrap = $True
         }
+	Write-Host "[DEBUG] <<< Exiting Update-Arguments()"
     }
 }
 
 
 function BuildSolution([string] $solutionName, $packSolution) {
+		Write-Host "[DEBUG] >>> Entering BuildSolution($solutionName=$solutionName,$packSolution=$packSolution)"
+		Write-Host "[DEBUG] <<< Exiting BuildSolution($solutionName=$solutionName,$packSolution=$packSolution)"
         Write-Host "${solutionName}:"
 
     $bl = if ($binaryLog) { "/bl:" + (Join-Path $LogDir "Build.$solutionName.binlog") } else { "" }
@@ -402,11 +408,14 @@ function TestUsingMSBuild([string] $testProject, [string] $targetFramework, [str
 
     Write-Host("$test_args")
     
+	Write-Host "[DEBUG] <<< Exiting TestUsingMSBuild($testProject=$testProject,$targetFramework=$targetFramework,$settings=$settings)"
     Exec-Console $dotnetExe $test_args
 }
 
 function Prepare-TempDir() {
+	Write-Host "[DEBUG] >>> Entering Prepare-TempDir()"
     Copy-Item (Join-Path $RepoRoot "tests\Resources\Directory.Build.props") $TempDir
+	Write-Host "[DEBUG] <<< Exiting Prepare-TempDir()"
     Copy-Item (Join-Path $RepoRoot "tests\Resources\Directory.Build.targets") $TempDir
 }
 
@@ -414,6 +423,7 @@ function DownloadDotnetFrameworkSdk() {
     $dlTempPath = [System.IO.Path]::GetTempPath()
     $dlRandomFile = [System.IO.Path]::GetRandomFileName()
     $net48Dir = Join-Path $dlTempPath $dlRandomFile
+	$__logStart = [DateTime]::Now
     Create-Directory $net48Dir
 
     $net48Exe = Join-Path $net48Dir "ndp48-devpack-enu.exe"
@@ -421,14 +431,19 @@ function DownloadDotnetFrameworkSdk() {
     Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=2088517" -OutFile $net48Exe
 
     Write-Host "Exec-Console $net48Exe /install /quiet /norestart /log $dlLogFilePath"
+	Write-Host "[INFO] DownloadDotnetFrameworkSdk(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+	Write-Host "[DEBUG] <<< Exiting DownloadDotnetFrameworkSdk()"
     Exec-Console $net48Exe "/install /quiet /norestart /log $dlLogFilePath"
 }
 
 function Test-IsAdmin {
+	Write-Host "[DEBUG] >>> Entering Test-IsAdmin()"
+	Write-Host "[DEBUG] <<< Exiting Test-IsAdmin()"
     ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")
 }
 
 function TryDownloadDotnetFrameworkSdk() {
+	Write-Host "[DEBUG] >>> Entering TryDownloadDotnetFrameworkSdk()"
     # If we are not running as admin user, don't bother grabbing ndp sdk -- since we don't need sn.exe
     $isAdmin = Test-IsAdmin
     Write-Host "TryDownloadDotnetFrameworkSdk -- Test-IsAdmin = '$isAdmin'"
@@ -500,10 +515,12 @@ function TryDownloadDotnetFrameworkSdk() {
                 $env:WindowsSDK_ExecutablePath_x64 = $newWindowsSDK_ExecutablePath_x64
             }
         }
+	Write-Host "[DEBUG] <<< Exiting TryDownloadDotnetFrameworkSdk()"
     }
 }
 
 function EnablePreviewSdks() {
+	Write-Host "[DEBUG] >>> Entering EnablePreviewSdks()"
     if (Test-Path variable:global:_MSBuildExe) {
         return
     }
@@ -519,6 +536,7 @@ function EnablePreviewSdks() {
     $instanceDir = Join-Path ${env:USERPROFILE} "AppData\Local\Microsoft\VisualStudio\$vsMajorVersion.0_$vsId"
     Create-Directory $instanceDir
     $sdkFile = Join-Path $instanceDir "sdk.txt"
+	Write-Host "[DEBUG] <<< Exiting EnablePreviewSdks()"
     'UsePreviews=True' | Set-Content $sdkFile
 }
 

@@ -10,30 +10,43 @@ open Microsoft.VisualStudio.Text
 open Microsoft.VisualStudio.TextManager.Interop
 open FSharp.Compiler.Text
 open System.Runtime.InteropServices
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 /// Helper methods for interoperating with COM                
 module internal Com = 
     let ThrowOnFailure0(hr) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ThrowOnFailure0(hr={Hr})", hr)
         ErrorHandler.ThrowOnFailure(hr)  |> ignore
         
     let ThrowOnFailure1(hr,res) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ThrowOnFailure1(hr={Hr},res={Res})", hr, res)
         ErrorHandler.ThrowOnFailure(hr) |> ignore; 
+        LogRiteLogging._logger.LogDebug("<<< Exiting ThrowOnFailure1(hr={Hr},res={Res})", hr, res)
         res
         
     let ThrowOnFailure2(hr,res1,res2) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ThrowOnFailure2(hr={Hr},res1={Res1},res2={Res2})", hr, res1, res2)
         ErrorHandler.ThrowOnFailure(hr) |> ignore; 
+        LogRiteLogging._logger.LogDebug("<<< Exiting ThrowOnFailure2(hr={Hr},res1={Res1},res2={Res2})", hr, res1, res2)
         res1,res2
         
     let ThrowOnFailure3(hr,res1,res2,res3) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ThrowOnFailure3(hr={Hr},res1={Res1},res2={Res2},res3={Res3})", hr, res1, res2, res3)
         ErrorHandler.ThrowOnFailure(hr) |> ignore; 
+        LogRiteLogging._logger.LogDebug("<<< Exiting ThrowOnFailure3(hr={Hr},res1={Res1},res2={Res2},res3={Res3})", hr, res1, res2, res3)
         res1,res2,res3
 
     let ThrowOnFailure4(hr,res1,res2,res3,res4) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering ThrowOnFailure4(hr={Hr},res1={Res1},res2={Res2},res3={Res3},res4={Res4})", hr, res1, res2, res3, res4)
         ErrorHandler.ThrowOnFailure(hr) |> ignore; 
+        LogRiteLogging._logger.LogDebug("<<< Exiting ThrowOnFailure4(hr={Hr},res1={Res1},res2={Res2},res3={Res3},res4={Res4})", hr, res1, res2, res3, res4)
         res1,res2,res3,res4
         
     let Succeeded hr = 
+        LogRiteLogging._logger.LogDebug(">>> Entering Succeeded(hr={Hr})", hr)
         // REVIEW: Not the correct check for succeeded
+        LogRiteLogging._logger.LogDebug("<<< Exiting Succeeded(hr={Hr})", hr)
         hr = VSConstants.S_OK
         
 
@@ -41,57 +54,78 @@ module internal Com =
 module internal VsHierarchy = 
     let private getItemId (o:obj) : uint32 =
         let r:int32 = (unbox o)
+        LogRiteLogging._logger.LogDebug(">>> Entering getItemId(o={O})", o)
+        LogRiteLogging._logger.LogDebug("getItemId(o={O}): r → {R}", o, r)
+        LogRiteLogging._logger.LogDebug("<<< Exiting getItemId(o={O})", o)
         (uint32)r
     
     let rec private selfAndSiblings (hier:IVsHierarchy) (itemid:uint32) = 
         seq {
             yield itemid
+        LogRiteLogging._logger.LogDebug(">>> Entering selfAndSiblings(hier={Hier})", hier)
             let hr, sibling = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_NextSibling)
+            LogRiteLogging._logger.LogDebug("<<< Exiting selfAndSiblings(hier={Hier})", hier)
             if Com.Succeeded hr then yield! selfAndSiblings hier (getItemId sibling) 
         } 
 
     let private VirtualFolderGuid = new Guid("6bb5f8f0-4483-11d3-8bcf-00c04f8ec28c")
     
     let isVirtualFolder (hier:IVsHierarchy) (itemid:uint32) =
+        LogRiteLogging._logger.LogDebug(">>> Entering isVirtualFolder(hier={Hier})", hier)
         let hr, guid = hier.GetGuidProperty(itemid, int32 __VSHPROPID.VSHPROPID_TypeGuid)
+        LogRiteLogging._logger.LogDebug("<<< Exiting isVirtualFolder(hier={Hier})", hier)
         Com.Succeeded hr && guid = VirtualFolderGuid
         
     /// Get the path+file name for a particular item, return empty string if none
     let filenameOrEmpty (hier:IVsHierarchy) (itemid:uint32) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering filenameOrEmpty(hier={Hier})", hier)
         let hr, canonicalName = hier.GetCanonicalName(itemid)
+        LogRiteLogging._logger.LogDebug("<<< Exiting filenameOrEmpty(hier={Hier})", hier)
         if Com.Succeeded hr then canonicalName else System.String.Empty
         
     /// Get the typename for a particular item, return empty string if none
     let typeName (hier:IVsHierarchy) (itemid:uint32) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering typeName(hier={Hier})", hier)
         let hr, typename = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_TypeName)
+        LogRiteLogging._logger.LogDebug("<<< Exiting typeName(hier={Hier})", hier)
         if Com.Succeeded hr then (typename :?> System.String) else System.String.Empty        
 
     /// Get the name for a particular item, return empty string if none
     let name (hier:IVsHierarchy) (itemid:uint32) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering name(hier={Hier})", hier)
         let hr, typename = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_Name)
+        LogRiteLogging._logger.LogDebug("<<< Exiting name(hier={Hier})", hier)
         if Com.Succeeded hr then (typename :?> System.String) else System.String.Empty  
         
     /// Get the projectDirectory for a particular item, return empty string if none
     let projectDirectory (hier:IVsHierarchy) (itemid:uint32) = 
+        LogRiteLogging._logger.LogDebug(">>> Entering projectDirectory(hier={Hier})", hier)
         let hr, typename = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_ProjectDir)
+        LogRiteLogging._logger.LogDebug("<<< Exiting projectDirectory(hier={Hier})", hier)
         if Com.Succeeded hr then (typename :?> System.String) else System.String.Empty  
         
     /// Owner key string that identifies the project GUID of the owning project.
     let ownerkey (hier:IVsHierarchy) (itemid:uint32) = 
         let hr, typename = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_OwnerKey)
+        LogRiteLogging._logger.LogDebug(">>> Entering ownerkey(hier={Hier})", hier)
+        LogRiteLogging._logger.LogDebug("<<< Exiting ownerkey(hier={Hier})", hier)
         if Com.Succeeded hr then (typename :?> System.String) else System.String.Empty            
         
     /// All the children itemids of the given item
     let children (hier:IVsHierarchy) (itemid:uint32) = 
         seq {
+        LogRiteLogging._logger.LogDebug(">>> Entering children(hier={Hier})", hier)
             let hr, child = hier.GetProperty(itemid, int32 __VSHPROPID.VSHPROPID_FirstChild)
+            LogRiteLogging._logger.LogDebug("<<< Exiting children(hier={Hier})", hier)
             if Com.Succeeded hr then yield! selfAndSiblings hier (getItemId child) 
         }
 
     /// Flatten the hierarchy starting at a particular item and return all itemids
     let rec flattenChild (hier:IVsHierarchy) (itemid:uint32) = 
         seq {
+        LogRiteLogging._logger.LogDebug(">>> Entering flattenChild(hier={Hier})", hier)
                 for sibling in selfAndSiblings hier itemid do
+                    LogRiteLogging._logger.LogDebug("<<< Exiting flattenChild(hier={Hier})", hier)
                     yield sibling 
                     yield! children hier sibling
         }

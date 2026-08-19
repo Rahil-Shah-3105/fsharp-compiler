@@ -6,6 +6,7 @@ open System
 open System.Diagnostics
 open Microsoft.VisualStudio.Shell
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type internal ProvideFSharpVersionRegistrationAttribute(packageGuidString: string, productName: string) =
     inherit RegistrationAttribute()
 
@@ -14,6 +15,7 @@ type internal ProvideFSharpVersionRegistrationAttribute(packageGuidString: strin
     override this.Register(context: RegistrationAttribute.RegistrationContext) =
         // Get the version of this build.  This code is executed by CreatePkgDef.exe at build time and NOT at runtime.
         let version =
+            _logBlock.LogDebug(">>> Entering version()")
             FileVersionInfo.GetVersionInfo(typeof<ProvideFSharpVersionRegistrationAttribute>.Assembly.Location)
 
         use key = context.CreateKey(keyName)

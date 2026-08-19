@@ -39,7 +39,9 @@ module FSharpOutputPane =
         AsyncLazy(
             fun () ->
                 task {
+                _.LogDebug(">>> Entering pane()")
                     do! ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync()
+                    _.LogDebug("<<< Exiting pane()")
                     let! window = AsyncServiceProvider.GlobalProvider.GetServiceAsync<SVsOutputWindow, IVsOutputWindow>()
 
                     window.CreatePane(ref fsharpOutputGuid, "F# Language Service", Convert.ToInt32 true, Convert.ToInt32 false)
@@ -56,7 +58,9 @@ module FSharpOutputPane =
 
     let private log logType msg =
         task {
+        _.LogDebug(">>> Entering log(logType={LogType},msg={Msg})", logType, msg)
             System.Diagnostics.Trace.TraceInformation(msg)
+            _.LogDebug("<<< Exiting log(logType={LogType},msg={Msg})", logType, msg)
             let! pane = pane.GetValueAsync()
 
             do! ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync()
@@ -77,6 +81,7 @@ module FSharpOutputPane =
     let logError msg = log LogType.Error msg
 
     let logMsgf msg =
+        _.LogDebug(">>> Entering logMsgf(msg={Msg})", msg)
         Printf.kprintf (log LogType.Message) msg
 
     let logInfof msg = Printf.kprintf (log LogType.Info) msg
@@ -84,9 +89,11 @@ module FSharpOutputPane =
     let logErrorf msg = Printf.kprintf (log LogType.Error) msg
 
     let logException (ex: Exception) =
+        _.LogDebug(">>> Entering logException(ex={Ex})", ex)
         logErrorf "Exception Message: %s\nStack Trace: %s" ex.Message ex.StackTrace
 
     let logExceptionWithContext (ex: Exception, context) =
+        _.LogDebug(">>> Entering logExceptionWithContext(ex={Ex},context={Context})", ex, context)
         logErrorf "Context: %s\nException Message: %s\nStack Trace: %s" context ex.Message ex.StackTrace
 
 module FSharpServiceTelemetry =
@@ -94,9 +101,13 @@ module FSharpServiceTelemetry =
     open System.Threading.Tasks
 
     let listen filter =
+        _.LogDebug(">>> Entering listen(filter={Filter})", filter)
         let indent (activity: Activity) =
+            _.LogDebug(">>> Entering indent(activity={Activity})", activity)
             let rec loop (activity: Activity) n =
+                _.LogDebug(">>> Entering loop(activity={Activity})", activity)
                 if activity.Parent <> null then
+                    _.LogDebug("<<< Exiting loop(activity={Activity})", activity)
                     loop (activity.Parent) (n + 1)
                 else
                     n
@@ -104,9 +115,11 @@ module FSharpServiceTelemetry =
             String.replicate (loop activity 0) "    "
 
         let collectTags (activity: Activity) =
+            _.LogDebug(">>> Entering collectTags(activity={Activity})", activity)
             [ for tag in activity.Tags -> $"{tag.Key}: {tag.Value}" ] |> String.concat ", "
 
         let listener =
+            _.LogDebug(">>> Entering listener()")
             new ActivityListener(
                 ShouldListenTo = (fun source -> source.Name = ActivityNames.FscSourceName),
                 Sample =
@@ -115,6 +128,9 @@ module FSharpServiceTelemetry =
                             ActivitySamplingResult.AllData
                         else
                             ActivitySamplingResult.None),
+                _.LogDebug("listener(): ActivityStarted → {ActivityStarted}", ActivityStarted)
+                _.LogDebug("listener(): ShouldListenTo → {ShouldListenTo}", ShouldListenTo)
+                _.LogDebug("<<< Exiting listener()")
                 ActivityStarted = (fun a -> FSharpOutputPane.logMsg $"{indent a}{a.OperationName}     {collectTags a}")
             )
 
@@ -122,7 +138,10 @@ module FSharpServiceTelemetry =
 
     let periodicallyDisplayMetrics =
         cancellableTask {
+        _.LogDebug(">>> Entering periodicallyDisplayMetrics()")
+        _.LogDebug("periodicallyDisplayMetrics(): _ → {_}", _)
             use _ = CacheMetrics.ListenToAll()
+            _.LogDebug("<<< Exiting periodicallyDisplayMetrics()")
             use _ = FSharp.Compiler.DiagnosticsLogger.StackGuardMetrics.Listen()
 
             while true do
@@ -137,11 +156,16 @@ module FSharpServiceTelemetry =
     open OpenTelemetry.Metrics
 
     let otelExport () =
+        _.LogDebug(">>> Entering otelExport()")
         // On Windows forwarding localhost to wsl2 docker container sometimes does not work. Use IP address instead.
+        _.LogDebug("<<< Exiting otelExport()")
         let otlpEndpoint = Uri("http://127.0.0.1:4317")
+        _.LogDebug("otelExport(): otlpEndpoint → {OtlpEndpoint}", otlpEndpoint)
 
         let meterProvider =
+            _.LogDebug(">>> Entering meterProvider()")
             // Configure OpenTelemetry metrics. Metrics can be viewed in Prometheus or other compatible tools.
+            _.LogDebug("<<< Exiting meterProvider()")
             OpenTelemetry.Sdk
                 .CreateMeterProviderBuilder()
                 .ConfigureResource(fun r -> r.AddService("F#") |> ignore)
@@ -154,7 +178,9 @@ module FSharpServiceTelemetry =
                 .Build()
 
         let tracerProvider =
+            _.LogDebug(">>> Entering tracerProvider()")
             // Configure OpenTelemetry export. Traces can be viewed in Jaeger or other compatible tools.
+            _.LogDebug("<<< Exiting tracerProvider()")
             OpenTelemetry.Sdk
                 .CreateTracerProviderBuilder()
                 .AddSource(ActivityNames.FscSourceName)

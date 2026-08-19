@@ -11,16 +11,21 @@ open Microsoft.VisualStudio.TextManager.Interop
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Tokenization
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 module internal OperatorToken =
     
     let asIdentifier_DEPRECATED (token : TokenInfo) =
+        LogRiteLogging._logger.LogDebug(">>> Entering asIdentifier_DEPRECATED(token=<redacted>)")
         // Typechecker reports information about all values in the same fashion no matter whether it is named value (let binding) or operator
         // here we piggyback on this fact and just pretend that we need data time for identifier
 
         let tagOfIdentToken = FSharpTokenTag.IDENT
 
         let endCol = token.EndIndex + 1 // EndIndex from GetTokenInfoAt points to the last operator char, but here it should point to column 'after' the last char 
+        LogRiteLogging._logger.LogDebug("<<< Exiting asIdentifier_DEPRECATED(token=<redacted>)")
+        LogRiteLogging._logger.LogDebug("asIdentifier_DEPRECATED(token=<redacted>): endCol → {EndCol}", endCol)
         tagOfIdentToken, token.StartIndex, endCol
 
 module internal GotoDefinition =
@@ -34,17 +39,25 @@ module internal GotoDefinition =
     // is not the case.
     //
     let GotoDefinition_DEPRECATED (colourizer: FSharpColorizer_DEPRECATED, typedResults : FSharpCheckFileResults, textView : IVsTextView, line : int, col : int) : GotoDefinitionResult_DEPRECATED =
+        LogRiteLogging._logger.LogDebug(">>> Entering GotoDefinition_DEPRECATED(colourizer={Colourizer},typedResults={TypedResults},textView={TextView},line={Line},col={Col})", colourizer, typedResults, textView, line, col)
         
         let ls = textView.GetBuffer() |> Com.ThrowOnFailure1
+        LogRiteLogging._logger.LogDebug("GotoDefinition_DEPRECATED(colourizer={Colourizer},typedResults={TypedResults},textView={TextView},line={Line},col={Col}): ls → {Ls}", colourizer, typedResults, textView, line, col, ls)
         let len = ls.GetLengthOfLine line |> Com.ThrowOnFailure1
         let lineStr = ls.GetLineText(line, 0, line, len) |> Com.ThrowOnFailure1
+        LogRiteLogging._logger.LogDebug("GotoDefinition_DEPRECATED(colourizer={Colourizer},typedResults={TypedResults},textView={TextView},line={Line},col={Col}): lineStr → {LineStr}", colourizer, typedResults, textView, line, col, lineStr)
 
         // in many cases we assume gotodef should work even if we don't stand on the identifier directly
+        LogRiteLogging._logger.LogDebug("<<< Exiting GotoDefinition_DEPRECATED(colourizer={Colourizer},typedResults={TypedResults},textView={TextView},line={Line},col={Col})", colourizer, typedResults, textView, line, col)
         // treatTokenAsIdentifier governs if we want to have raw value of token (possibly operator) or if should always be considered as identifier
         let rec gotoDefinition alwaysTreatTokenAsIdentifier =
+            LogRiteLogging._logger.LogDebug(">>> Entering gotoDefinition(alwaysTreatTokenAsIdentifier=<redacted>)")
             let token = colourizer.GetTokenInfoAt(VsTextLines.TextColorState(VsTextView.Buffer textView), line, col)
+            LogRiteLogging._logger.LogWarning("gotoDefinition(alwaysTreatTokenAsIdentifier=<redacted>): token → {Token}", token)
             let identInfo, makeAnotherAttempt =
+                LogRiteLogging._logger.LogDebug(">>> Entering identInfo(makeAnotherAttempt={MakeAnotherAttempt})", makeAnotherAttempt)
                 if token.Type = TokenType.Operator && not alwaysTreatTokenAsIdentifier then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting identInfo(makeAnotherAttempt={MakeAnotherAttempt})", makeAnotherAttempt)
                     let tag, _, endCol = OperatorToken.asIdentifier_DEPRECATED token
                     Some(endCol, tag, [""]), true
                 else
@@ -79,7 +92,9 @@ module internal GotoDefinition =
                           else
                           Trace.Write("LanguageService", sprintf "Goto definition failed: Reason %+A" reason)
                           let text = 
+                              LogRiteLogging._logger.LogDebug(">>> Entering text()")
                               match reason with                    
+                                  LogRiteLogging._logger.LogDebug("<<< Exiting text()")
                               | FindDeclFailureReason.Unknown _message -> Strings.GotoDefinitionFailed_Generic()
                               | FindDeclFailureReason.NoSourceCode -> Strings.GotoDefinitionFailed_NotSourceCode()
                               | FindDeclFailureReason.ProvidedType(typeName) -> String.Format(Strings.GotoDefinitionFailed_ProvidedType(), typeName)

@@ -10,6 +10,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 open Microsoft.CodeAnalysis.Text
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Sealed>]
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ChangeToUpcast); Shared>]
 type internal AddMissingSeqCodeFixProvider() =
@@ -25,16 +26,21 @@ type internal AddMissingSeqCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! sourceText = context.GetSourceTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! parseFileResults = context.Document.GetFSharpParseResultsAsync(nameof AddMissingSeqCodeFixProvider)
 
                 let getSourceLineStr line =
+                    _logBlock.LogDebug(">>> Entering getSourceLineStr(line={Line})", line)
                     sourceText.Lines[Line.toZ line].ToString()
 
                 let range =
+                    _logBlock.LogDebug(">>> Entering range()")
                     RoslynHelpers.TextSpanToFSharpRange(context.Document.FilePath, context.Span, sourceText)
 
                 let needsParens =
+                    _logBlock.LogDebug(">>> Entering needsParens()")
                     (range.Start, parseFileResults.ParseTree)
                     ||> ParsedInput.exists (fun path node ->
                         match path, node with

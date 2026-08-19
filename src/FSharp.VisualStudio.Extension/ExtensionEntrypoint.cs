@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.Extensibility;
 using System.Threading;
 using System;
 using Extension = Microsoft.VisualStudio.Extensibility.Extension;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Extension entrypoint for the VisualStudio.Extensibility extension.
@@ -12,6 +13,7 @@ using Extension = Microsoft.VisualStudio.Extensibility.Extension;
 [VisualStudioContribution]
 internal class ExtensionEntrypoint : Extension
 {
+private static readonly Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
     /// <inheritdoc/>
     public override ExtensionConfiguration ExtensionConfiguration => new()
@@ -27,8 +29,10 @@ internal class ExtensionEntrypoint : Extension
     /// <inheritdoc />
     protected override void InitializeServices(IServiceCollection serviceCollection)
     {
+		_logger.LogDebug(">>> Entering InitializeServices(serviceCollection={ServiceCollection})", serviceCollection);
         base.InitializeServices(serviceCollection);
 
         // You can configure dependency injection here by adding services to the serviceCollection.
+		_logger.LogDebug("<<< Exiting InitializeServices(serviceCollection={ServiceCollection})", serviceCollection);
     }
 }

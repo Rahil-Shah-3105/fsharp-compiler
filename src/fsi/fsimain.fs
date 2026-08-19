@@ -28,7 +28,9 @@ open FSharp.Compiler.Interactive.CtrlBreakHandlers
 open FSharp.Compiler.Interactive.Shell
 open FSharp.Compiler.Interactive.Shell.Settings
 open FSharp.Compiler.CodeAnalysis
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "55"
 #nowarn "40" // let rec on value 'fsiConfig'
 
@@ -52,11 +54,15 @@ let internal SetCurrentUICultureForThread (lcid: int option) =
     | None -> ()
 
     { new IDisposable with
+        LogRiteLogging._logger.LogDebug(">>> Entering SetCurrentUICultureForThread(lcid={Lcid})", lcid)
         member x.Dispose() =
+            LogRiteLogging._logger.LogDebug("<<< Exiting SetCurrentUICultureForThread(lcid={Lcid})", lcid)
+            LogRiteLogging._logger.LogDebug(">>> Entering Dispose()")
             Thread.CurrentThread.CurrentUICulture <- culture
     }
 
 let callStaticMethod (ty: Type) name args =
+    LogRiteLogging._logger.LogDebug(">>> Entering callStaticMethod(ty={Ty})", ty)
     ty.InvokeMember(
         name,
         (BindingFlags.InvokeMethod
@@ -66,6 +72,7 @@ let callStaticMethod (ty: Type) name args =
         null,
         null,
         Array.ofList args,
+        LogRiteLogging._logger.LogDebug("<<< Exiting callStaticMethod(ty={Ty})", ty)
         Globalization.CultureInfo.InvariantCulture
     )
 
@@ -93,8 +100,10 @@ type WinFormsEventLoop() =
 
     interface IEventLoop with
         member x.Run() =
+            LogRiteLogging._logger.LogDebug(">>> Entering Run()")
             restart <- false
             Application.Run()
+            LogRiteLogging._logger.LogDebug("<<< Exiting Run()")
             restart
 
         member x.Invoke(f: unit -> 'T) : 'T =

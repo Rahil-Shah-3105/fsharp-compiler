@@ -24,7 +24,9 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Diagnostics
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #nowarn "45" // This method will be made public in the underlying IL because it may implement an interface or override a method
 
 //
@@ -93,8 +95,10 @@ type internal FSharpSourceTestable_DEPRECATED
         let mutable isDisposed = false
         let lastDependencies = new Dictionary<string,uint32>()  // file name, cookie
         let fileChangeFlags = 
+            LogRiteLogging._logger.LogDebug(">>> Entering fileChangeFlags()")
             uint32 (_VSFILECHANGEFLAGS.VSFILECHG_Add ||| 
                     // _VSFILECHANGEFLAGS.VSFILECHG_Del ||| // don't listen for deletes - if a file (such as a 'Clean'ed project reference) is deleted, just keep using stale info
+            LogRiteLogging._logger.LogDebug("<<< Exiting fileChangeFlags()")
                     _VSFILECHANGEFLAGS.VSFILECHG_Time)
         
         let mutable needsVisualRefresh = true
@@ -102,6 +106,7 @@ type internal FSharpSourceTestable_DEPRECATED
         let mutable dirtyTime = 0
         
         let IncrementWithWrap(v:int) =
+            LogRiteLogging._logger.LogDebug(">>> Entering IncrementWithWrap(v={V})", v)
             if v = Int32.MaxValue then 0 else v + 1    
         
         interface IFSharpSource_DEPRECATED with 
@@ -117,11 +122,14 @@ type internal FSharpSourceTestable_DEPRECATED
                 and set(value) = dirtyTime <- value   
 
             member source.RecordChangeToView() = 
+                LogRiteLogging._logger.LogDebug(">>> Entering RecordChangeToView()")
                 needsVisualRefresh <- true
                 dirtyTime <- System.Environment.TickCount; // NOTE: If called fast enough, it is possible for dirtyTime to have the same value as it had before.
+                LogRiteLogging._logger.LogDebug("<<< Exiting RecordChangeToView()")
                 changeCount <- IncrementWithWrap(changeCount)
 
             member source.RecordViewRefreshed() = 
+                LogRiteLogging._logger.LogDebug(">>> Entering RecordViewRefreshed()")
                 needsVisualRefresh <- false
 
             member source.NeedsVisualRefresh = needsVisualRefresh
@@ -134,6 +142,7 @@ type internal FSharpSourceTestable_DEPRECATED
 
             /// returns true if the set of dependency files we're watching changes, false otherwise (except that it always returns false on the first call to this method on this object)
             member source.SetDependencyFiles(files) = 
+                LogRiteLogging._logger.LogDebug(">>> Entering SetDependencyFiles(files={Files})", files)
                 let changeEvents = source :> IVsFileChangeEvents
                 // Note that adding a new dependency for a file and then removing the old one (for that same file) risks missing notifications, 
                 // As a result, we compute the diffs, and only act on the diff.
@@ -142,6 +151,7 @@ type internal FSharpSourceTestable_DEPRECATED
                 let mutable cookiesToRemove = []
                 let mutable filesToRemove = []
                 let newFilesSet = new System.Collections.Generic.HashSet<string>(files)  // may do lots of .Contains() calls, so do this to avoid O(N^2)
+                LogRiteLogging._logger.LogDebug("SetDependencyFiles(files={Files}): newFilesSet → {NewFilesSet}", files, newFilesSet)
                 for key in lastDependencies.Keys do
                     if not( newFilesSet.Contains(key) ) then
                         filesToRemove <- key :: filesToRemove
@@ -154,6 +164,7 @@ type internal FSharpSourceTestable_DEPRECATED
                 let mutable filesToAdd = []
                 for file in files do
                     if not( lastDependencies.ContainsKey(file) ) then
+                        LogRiteLogging._logger.LogDebug("<<< Exiting SetDependencyFiles(files={Files})", files)
                         filesToAdd <- file :: filesToAdd
 
                 match filesToAdd, cookiesToRemove with
@@ -174,11 +185,14 @@ type internal FSharpSourceTestable_DEPRECATED
                                     for cookie in cookiesToRemove do
                                         Com.ThrowOnFailure0(vsFileWatch.UnadviseFileChange(cookie))
                             )
+                            LogRiteLogging._logger.LogDebug("SetDependencyFiles(files={Files}): cookie → {Cookie}", files, cookie)
+                            LogRiteLogging._logger.LogError("Exception in SetDependencyFiles(files={Files}): {Arg1}", files, _.Message)
                             true
                         
         // Hook file change events in dependency files.
         interface IVsFileChangeEvents with 
             member changes.FilesChanged(_count : uint32, _files: string [], changeFlags : uint32 []) = 
+                LogRiteLogging._logger.LogDebug(">>> Entering FilesChanged(_count={_count},_files={_files},changeFlags={ChangeFlags})", _count, _files, changeFlags)
                 let changeFlags = changeFlags |> Array.map int |> Array.map enum<_VSFILECHANGEFLAGS>
         
                 match projectSite with
@@ -186,19 +200,23 @@ type internal FSharpSourceTestable_DEPRECATED
                     depFileChange.DependencyFileChanged(currentFileName())
                     if changeFlags |> Array.exists (fun cf -> cf &&& (_VSFILECHANGEFLAGS.VSFILECHG_Add ||| _VSFILECHANGEFLAGS.VSFILECHG_Del) <> enum 0) then
                         depFileChange.DependencyFileCreated(projectSite)                               
-                | None -> ()
+                | None ->
+                  LogRiteLogging._logger.LogDebug("<<< Exiting FilesChanged(_count={_count},_files={_files},changeFlags={ChangeFlags})", _count, _files, changeFlags)
+                  ()
                 0
 
             member changes.DirectoryChanged(_directory: string) = 0
             
         interface IDisposable with
             member disp.Dispose() =         
+                LogRiteLogging._logger.LogDebug(">>> Entering Dispose()")
                 UIThread.MustBeCalledFromUIThread()
                 isDisposed <- true
                 match vsFileWatch with
                 |   null -> ()
                 |   _ ->
                     for KeyValue(_,cookie) in lastDependencies do
+                        LogRiteLogging._logger.LogDebug("<<< Exiting Dispose()")
                         vsFileWatch.UnadviseFileChange(cookie) |> ignore
                 lastDependencies.Clear()
 
@@ -282,13 +300,18 @@ type internal FSharpIntelliSenseToAppearAdornment_DEPRECATED(view: IWpfTextView,
                     this.CreateVisuals(line)
 
         member this.CreateVisuals(line : ITextViewLine) =
+            LogRiteLogging._logger.LogDebug(">>> Entering CreateVisuals(line={Line})", line)
             let textViewLines = view.TextViewLines
             let cursorPoint = cursorPoint.TranslateTo(line.Snapshot, PointTrackingMode.Positive)
+            LogRiteLogging._logger.LogDebug("<<< Exiting CreateVisuals(line={Line})", line)
+            LogRiteLogging._logger.LogDebug("CreateVisuals(line={Line}): cursorPoint → {CursorPoint}", line, cursorPoint)
             if line.ContainsBufferPosition(cursorPoint) then
                 let i = cursorPoint.Position
                 if view.TextSnapshot.Length <> 0 then  // if there are no characters in the buffer, then there is no character to text-relative adorn
                     let span = 
+                        LogRiteLogging._logger.LogDebug(">>> Entering span()")
                         // The cursor is just after e.g. the '.' they just pressed, so get character just before it...
+                        LogRiteLogging._logger.LogDebug("<<< Exiting span()")
                         if i-1 < 0 then
                             // ... unless we are at the very start of the buffer and there is no prior character
                             new SnapshotSpan(view.TextSnapshot, Span.FromBounds(i, i+1))
@@ -314,6 +337,7 @@ type internal FSharpIntelliSenseToAppearAdornment_DEPRECATED(view: IWpfTextView,
                     layer.AddAdornment(AdornmentPositioningBehavior.TextRelative, System.Nullable(span), tag, border, null) |> ignore
 
         member this.RemoveSelf() =
+            LogRiteLogging._logger.LogDebug(">>> Entering RemoveSelf()")
             layer.RemoveAdornmentsByTag(tag)
 
 /// Implements ISource, IVsTextLinesEvents, IVsHiddenTextClient, IVsUserDataEvents etc. via FSharpSourceBase_DEPRECATED by filling in the remaining functionality 
@@ -327,11 +351,15 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
         let mutable fileName = VsTextLines.GetFilename textLines
 
         let recolorizeWholeFile() = 
+            LogRiteLogging._logger.LogDebug(">>> Entering recolorizeWholeFile()")
             if source.ColorState<>null && textLines<>null then      // textlines is used by GetLineCount()
+                    LogRiteLogging._logger.LogDebug("<<< Exiting recolorizeWholeFile()")
                     source.ColorState.ReColorizeLines(0, source.GetLineCount() - 1) |> ignore
 
         let recolorizeLine(line:int) = 
+            LogRiteLogging._logger.LogDebug(">>> Entering recolorizeLine(line={Line})", line)
             if source.ColorState<>null && textLines<>null && line >= 0 && line < source.GetLineCount() then      // textlines is used by GetLineCount()
+                    LogRiteLogging._logger.LogDebug("<<< Exiting recolorizeLine(line={Line})", line)
                     source.ColorState.ReColorizeLines(line, line) |> ignore
 
         let iSource = new FSharpSourceTestable_DEPRECATED(recolorizeWholeFile,recolorizeLine,(fun () -> VsTextLines.GetFilename textLines),(fun () -> source.IsClosed),vsFileWatch, depFileChange) :> IFSharpSource_DEPRECATED
@@ -346,20 +374,26 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
             | None -> null
 
         member source.GetParseTree() : FSharpParseFileResults =
+            LogRiteLogging._logger.LogDebug(">>> Entering GetParseTree()")
+            LogRiteLogging._logger.LogDebug("GetParseTree(): ic → {Ic}", ic)
             // get our hands on lss.Parser (FSharpChecker)
+            LogRiteLogging._logger.LogDebug("<<< Exiting GetParseTree()")
             let ic : FSharpChecker = getInteractiveChecker() 
             let flags = 
+                LogRiteLogging._logger.LogDebug(">>> Entering flags()")
                 [|
                     match iSource.ProjectSite with
                     | Some pi -> 
                         yield! pi.CompilationOptions |> Array.filter(fun flag -> flag.StartsWith("--define:"))
                     | None -> ()
                     yield "--noframework"
+                    LogRiteLogging._logger.LogDebug("<<< Exiting flags()")
                     yield "--define:COMPILED"
 
                 |]
             // get a sync parse of the file
             let co, _ = 
+                LogRiteLogging._logger.LogDebug(">>> Entering co()")
                 { ProjectFileName = fileName + ".dummy.fsproj"
                   ProjectId = None
                   SourceFiles = [| fileName |]
@@ -370,6 +404,17 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                   LoadTime = new System.DateTime(2000,1,1)   // dummy data, just enough to get a parse
                   UnresolvedReferences = None
                   OriginalLoadReferences = []
+                  LogRiteLogging._logger.LogDebug("co(): OriginalLoadReferences → {OriginalLoadReferences}", OriginalLoadReferences)
+                  LogRiteLogging._logger.LogDebug("co(): OtherOptions → {OtherOptions}", OtherOptions)
+                  LogRiteLogging._logger.LogDebug("co(): LoadTime → {LoadTime}", LoadTime)
+                  LogRiteLogging._logger.LogDebug("co(): IsIncompleteTypeCheckEnvironment → {IsIncompleteTypeCheckEnvironment}", IsIncompleteTypeCheckEnvironment)
+                  LogRiteLogging._logger.LogDebug("co(): UnresolvedReferences → {UnresolvedReferences}", UnresolvedReferences)
+                  LogRiteLogging._logger.LogDebug("co(): ReferencedProjects → {ReferencedProjects}", ReferencedProjects)
+                  LogRiteLogging._logger.LogDebug("co(): UseScriptResolutionRules → {UseScriptResolutionRules}", UseScriptResolutionRules)
+                  LogRiteLogging._logger.LogDebug("co(): SourceFiles → {SourceFiles}", SourceFiles)
+                  LogRiteLogging._logger.LogDebug("co(): Stamp → {Stamp}", Stamp)
+                  LogRiteLogging._logger.LogDebug("co(): ProjectId → {ProjectId}", ProjectId)
+                  LogRiteLogging._logger.LogDebug("<<< Exiting co()")
                   Stamp = None }
                 |> ic.GetParsingOptionsFromProjectOptions
 
@@ -387,8 +432,10 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
         member val CancellationTokenSource : CancellationTokenSource = null with get, set
 
         member source.ResetFSharpIntelliSenseToAppearAdornment() =
+            LogRiteLogging._logger.LogDebug(">>> Entering ResetFSharpIntelliSenseToAppearAdornment()")
             UIThread.MustBeCalledFromUIThread()
             if source.CancellationTokenSource <> null && not source.CancellationTokenSource.IsCancellationRequested then
+                LogRiteLogging._logger.LogDebug("<<< Exiting ResetFSharpIntelliSenseToAppearAdornment()")
                 source.CancellationTokenSource.Cancel()
             match source.FSharpIntelliSenseToAppearAdornment_DEPRECATED with
             | None -> ()
@@ -397,9 +444,12 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                 source.FSharpIntelliSenseToAppearAdornment_DEPRECATED <- None
 
         member source.AttachFSharpIntelliSenseToAppearAdornment(wpfTextView, cursorPoint, completionWasExplicitlyRequested) =
+            LogRiteLogging._logger.LogDebug(">>> Entering AttachFSharpIntelliSenseToAppearAdornment(wpfTextView={WpfTextView},cursorPoint={CursorPoint},completionWasExplicitlyRequested={CompletionWasExplicitlyRequested})", wpfTextView, cursorPoint, completionWasExplicitlyRequested)
             UIThread.MustBeCalledFromUIThread()
             source.ResetFSharpIntelliSenseToAppearAdornment() 
             let cts = new CancellationTokenSource()
+            LogRiteLogging._logger.LogDebug("<<< Exiting AttachFSharpIntelliSenseToAppearAdornment(wpfTextView={WpfTextView},cursorPoint={CursorPoint},completionWasExplicitlyRequested={CompletionWasExplicitlyRequested})", wpfTextView, cursorPoint, completionWasExplicitlyRequested)
+            LogRiteLogging._logger.LogDebug("AttachFSharpIntelliSenseToAppearAdornment(wpfTextView={WpfTextView},cursorPoint={CursorPoint},completionWasExplicitlyRequested={CompletionWasExplicitlyRequested}): cts → {Cts}", wpfTextView, cursorPoint, completionWasExplicitlyRequested, cts)
             source.CancellationTokenSource <- cts
             let timeUntilPopup =
                 if not completionWasExplicitlyRequested then 
@@ -408,9 +458,13 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                     500 // they explicitly pressed Ctrl-J or Ctrl-space, so we should apply the 'loading...' adornment more aggressively
             let cancelableTask =
                 async {
+                LogRiteLogging._logger.LogDebug(">>> Entering cancelableTask()")
                     do! Async.Sleep(timeUntilPopup)  
+                    LogRiteLogging._logger.LogDebug(">>> Entering timeUntilPopup()")
                     UIThread.MustBeCalledFromUIThread()
+                    LogRiteLogging._logger.LogDebug("<<< Exiting cancelableTask()")
                     if source.FSharpIntelliSenseToAppearAdornment_DEPRECATED.IsNone then
+                        LogRiteLogging._logger.LogDebug("<<< Exiting timeUntilPopup()")
                         source.FSharpIntelliSenseToAppearAdornment_DEPRECATED <- Some <| new FSharpIntelliSenseToAppearAdornment_DEPRECATED(wpfTextView, cursorPoint, service.Site)
                         // reset if they move cursor, (ideally would only reset if moved out of 'applicative span', but for now, any movement cancels)
                         let rec caretSubscription : IDisposable = wpfTextView.Caret.PositionChanged.Subscribe(fun _ea -> source.ResetFSharpIntelliSenseToAppearAdornment(); caretSubscription.Dispose())
@@ -439,15 +493,22 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                 let toAdd = min lineLen !idx   // if we are in virtual whitespace after EOF, is illegal to get a snapshot point there
                 let cursorPoint = ss.GetLineFromLineNumber(!line).Start.Add(toAdd)
                 let completionWasExplicitlyRequested = 
+                    LogRiteLogging._logger.LogDebug(">>> Entering completionWasExplicitlyRequested()")
                     (reason=BackgroundRequestReason.DisplayMemberList) // Ctrl-J
                     || (reason=BackgroundRequestReason.CompleteWord) // Ctrl-space
+                    LogRiteLogging._logger.LogDebug("<<< Exiting completionWasExplicitlyRequested()")
                     // Note: BackgroundRequestReason.MemberSelect is when they pressed '.' and it auto-popped up
                 source.AttachFSharpIntelliSenseToAppearAdornment(wpfTextView, cursorPoint, completionWasExplicitlyRequested)
             let reason =
+                LogRiteLogging._logger.LogDebug(">>> Entering reason()")
                 if reason = BackgroundRequestReason.CompleteWord then
+                    LogRiteLogging._logger.LogDebug("<<< Exiting reason()")
                     let upi = source.GetParseTree()
+                    LogRiteLogging._logger.LogDebug("reason(): upi → {Upi}", upi)
                     let isBetweenDotAndIdent =
+                        LogRiteLogging._logger.LogDebug(">>> Entering isBetweenDotAndIdent()")
                         match ParsedInput.TryFindExpressionASTLeftOfDotLeftOfCursor(Position.fromZ !line !idx, upi.ParseTree) with
+                            LogRiteLogging._logger.LogDebug("<<< Exiting isBetweenDotAndIdent()")
                         | Some(_,isBetweenDotAndIdent) -> isBetweenDotAndIdent
                         | None -> false
                     if isBetweenDotAndIdent then
@@ -461,7 +522,9 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                 new BackgroundRequestResultHandler(source.HandleCompletionResponse)) |> ignore
 
         member source.HandleCompletionResponse(req) =
+            LogRiteLogging._logger.LogDebug(">>> Entering HandleCompletionResponse(req={Req})", req)
             match req with
+                LogRiteLogging._logger.LogDebug("<<< Exiting HandleCompletionResponse(req={Req})", req)
             | null -> source.ResetFSharpIntelliSenseToAppearAdornment()
             | _ when isNull req.View || isNull req.ResultIntellisenseInfo -> source.ResetFSharpIntelliSenseToAppearAdornment()
             | _ when (req.Timestamp <> source.ChangeCount) -> source.ResetFSharpIntelliSenseToAppearAdornment()
@@ -481,10 +544,13 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                           | null -> ()
                           | _ ->
                               let completeWord = (reason = BackgroundRequestReason.CompleteWord)
+                              LogRiteLogging._logger.LogDebug("HandleCompletionResponse(req={Req}): completeWord → {CompleteWord}", req, completeWord)
                               let line,idx =
+                                  LogRiteLogging._logger.LogDebug(">>> Entering line()")
                                   let mutable line = 0
                                   let mutable idx = 0
                                   req.View.GetCaretPos(&line, &idx) |> NativeMethods.ThrowOnFailure |> ignore
+                                  LogRiteLogging._logger.LogDebug("<<< Exiting line()")
                                   (line,idx)
                               if decls.GetCount("") > 0 && 
                                   (source.Service.Preferences.AutoListMembers || completeWord || reason = BackgroundRequestReason.DisplayMemberList) &&
@@ -495,17 +561,23 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
                   } |> Async.StartImmediate
 
         member _.PreFixupSpan(origSpan : TextSpan) =            
+            LogRiteLogging._logger.LogDebug(">>> Entering PreFixupSpan(origSpan={OrigSpan})", origSpan)
             let mutable span = new TextSpan(iEndIndex = origSpan.iEndIndex, iEndLine = origSpan.iEndLine, iStartIndex = origSpan.iStartIndex, iStartLine = origSpan.iStartLine)
             // if at start of next line, treat like end of previous line
+            LogRiteLogging._logger.LogDebug("PreFixupSpan(origSpan={OrigSpan}): span → {Span}", origSpan, span)
             if span.iEndIndex = 0 && not(span.iEndLine = span.iStartLine) then
+                LogRiteLogging._logger.LogDebug("<<< Exiting PreFixupSpan(origSpan={OrigSpan})", origSpan)
                 span.iEndLine <- span.iEndLine - 1
             span
             
         member source.PostFixupSpan(origSpan : TextSpan) =            
+            LogRiteLogging._logger.LogDebug(">>> Entering PostFixupSpan(origSpan={OrigSpan})", origSpan)
             let mutable span = new TextSpan(iEndIndex = origSpan.iEndIndex, iEndLine = origSpan.iEndLine, iStartIndex = origSpan.iStartIndex, iStartLine = origSpan.iStartLine)
             // move highlight to start & end of line
+            LogRiteLogging._logger.LogDebug("PostFixupSpan(origSpan={OrigSpan}): span → {Span}", origSpan, span)
             span.iStartIndex <- 0
             span.iEndIndex <- source.GetLine(span.iEndLine).Length
+            LogRiteLogging._logger.LogDebug("<<< Exiting PostFixupSpan(origSpan={OrigSpan})", origSpan)
             span
         
         override source.CommentLines(origSpan, lineComment) =
@@ -587,8 +659,10 @@ type internal FSharpSource_DEPRECATED(service:LanguageService_DEPRECATED, textLi
 module internal Source = 
         /// This is the ideal implementation of the Source concept abstracted from MLS.  
         let CreateSourceTestable_DEPRECATED (recolorizeWholeFile, recolorizeLine, fileName, isClosed, vsFileWatch, depFileChangeNotify) = 
+            LogRiteLogging._logger.LogDebug(">>> Entering CreateSourceTestable_DEPRECATED(recolorizeWholeFile={RecolorizeWholeFile},recolorizeLine={RecolorizeLine},fileName={FileName},isClosed={IsClosed},vsFileWatch={VsFileWatch},depFileChangeNotify={DepFileChangeNotify})", recolorizeWholeFile, recolorizeLine, fileName, isClosed, vsFileWatch, depFileChangeNotify)
             new FSharpSourceTestable_DEPRECATED(recolorizeWholeFile, recolorizeLine, fileName, isClosed, vsFileWatch, depFileChangeNotify) :> IFSharpSource_DEPRECATED
 
         let CreateSource_DEPRECATED(service, textLines, colorizer, vsFileWatch, depFileChangeNotify, getInteractiveChecker) =
+            LogRiteLogging._logger.LogDebug(">>> Entering CreateSource_DEPRECATED(service={Service},textLines={TextLines},colorizer={Colorizer},vsFileWatch={VsFileWatch},depFileChangeNotify={DepFileChangeNotify},getInteractiveChecker={GetInteractiveChecker})", service, textLines, colorizer, vsFileWatch, depFileChangeNotify, getInteractiveChecker)
             new FSharpSource_DEPRECATED(service, textLines, colorizer, vsFileWatch, depFileChangeNotify, getInteractiveChecker) :> IFSharpSource_DEPRECATED
                 

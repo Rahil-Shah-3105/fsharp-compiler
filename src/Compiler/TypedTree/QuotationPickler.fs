@@ -8,6 +8,7 @@ open FSharp.Compiler.IO
 open Internal.Utilities.Collections
 open Internal.Utilities.Library.Extras
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let mkRLinear mk (vs, body) = List.foldBack (fun v acc -> mk (v, acc)) vs body
 
 type TypeVarData = { tvName: string }
@@ -129,9 +130,11 @@ let mkQuoteRaw40 a = QuoteRawExpr a
 let mkCond (x1, x2, x3) = CombExpr(CondOp, [], [x1;x2;x3])
 
 let mkModuleValueApp (tcref, nm, isProp, tyargs, args: ExprData list) =
+    capturingLogger.LogDebug(">>> Entering mkModuleValueApp(tcref={Tcref},nm={Nm},isProp={IsProp},tyargs={Tyargs},args={Args})", tcref, nm, isProp, tyargs, args)
     CombExpr(ModuleValueOp(tcref, nm, isProp), tyargs, args)
 
 let mkModuleValueWApp (tcref, nm, isProp, nmW, nWitnesses, tyargs, args: ExprData list) =
+    capturingLogger.LogDebug(">>> Entering mkModuleValueWApp(tcref={Tcref},nm={Nm},isProp={IsProp},nmW={NmW},nWitnesses={NWitnesses},tyargs={Tyargs},args={Args})", tcref, nm, isProp, nmW, nWitnesses, tyargs, args)
     CombExpr(ModuleValueWOp(tcref, nm, isProp, nmW, nWitnesses), tyargs, args)
 
 let mkTuple (ty, x) = CombExpr(TupleMkOp, [ty], x)
@@ -147,7 +150,9 @@ let mkLetRecRaw e1 = CombExpr(LetRecOp, [], [e1])
 let mkLetRecCombRaw args = CombExpr(LetRecCombOp, [], args)
 
 let mkLetRec (ves, body) =
+     capturingLogger.LogDebug(">>> Entering mkLetRec(ves={Ves},body={Body})", ves, body)
      let vs, es = List.unzip ves
+     capturingLogger.LogDebug("<<< Exiting mkLetRec(ves={Ves},body={Body})", ves, body)
      mkLetRecRaw(mkRLinear mkLambda  (vs, mkLetRecCombRaw (body :: es)))
 
 let mkRecdMk (n, tys, args) = CombExpr(RecdMkOp n, tys, args)
@@ -264,14 +269,18 @@ module SimplePickle =
         member tbl.Count = tbl.rows.Length
 
         member tbl.Add x =
+            capturingLogger.LogDebug(">>> Entering Add(x={X})", x)
             let n = tbl.count
             tbl.count <- tbl.count + 1
             tbl.tbl.Add(x, n)
             tbl.rows <- x :: tbl.rows
+            capturingLogger.LogDebug("<<< Exiting Add(x={X})", x)
             n
 
         member tbl.FindOrAdd x =
+            capturingLogger.LogDebug(">>> Entering FindOrAdd(x={X})", x)
             if tbl.tbl.ContainsKey x then tbl.tbl[x]
+            capturingLogger.LogDebug("<<< Exiting FindOrAdd(x={X})", x)
             else tbl.Add x
 
         member tbl.Find x = tbl.tbl[x]
@@ -291,15 +300,19 @@ module SimplePickle =
     let p_unit () (_os: QuotationPickleOutState) = ()
 
     let prim_pint32 i st =
+        capturingLogger.LogDebug(">>> Entering prim_pint32(i={I},st={St})", i, st)
         p_byte (Bits.b0 i) st
         p_byte (Bits.b1 i) st
         p_byte (Bits.b2 i) st
+        capturingLogger.LogDebug("<<< Exiting prim_pint32(i={I},st={St})", i, st)
         p_byte (Bits.b3 i) st
 
     // compress integers according to the same scheme used by CLR metadata
     // This halves the size of pickled data
     let p_int32 n st =
+        capturingLogger.LogDebug(">>> Entering p_int32(n={N},st={St})", n, st)
         if n >= 0 &&  n <= 0x7F then
+            capturingLogger.LogDebug("<<< Exiting p_int32(n={N},st={St})", n, st)
             p_byte (Bits.b0 n) st
         else if n >= 0x80 && n <= 0x3FFF then
             p_byte  (0x80 ||| (n >>> 8)) st
@@ -309,19 +322,25 @@ module SimplePickle =
             prim_pint32 n st
 
     let p_bytes (s:byte[]) st =
+        capturingLogger.LogDebug(">>> Entering p_bytes(s={S})", s)
         let len = s.Length
         p_int32 len st
+        capturingLogger.LogDebug("<<< Exiting p_bytes(s={S})", s)
         st.os.EmitBytes s
 
     let p_memory (s:ReadOnlyMemory<byte>) st =
+        capturingLogger.LogDebug(">>> Entering p_memory(s={S})", s)
         let len = s.Length
         p_int32 len st
+        capturingLogger.LogDebug("<<< Exiting p_memory(s={S})", s)
         st.os.EmitMemory s
 
     let prim_pstring (s:string) st =
+        capturingLogger.LogDebug(">>> Entering prim_pstring(s={S})", s)
         let bytes = Encoding.UTF8.GetBytes s
         let len = bytes.Length
         p_int32 len st
+        capturingLogger.LogDebug("<<< Exiting prim_pstring(s={S})", s)
         st.os.EmitBytes bytes
 
     let p_int (c:int) st = p_int32 c st
@@ -337,7 +356,9 @@ module SimplePickle =
     let puint32 (x:uint32) st = p_int32 (int32 x) st
 
     let p_int64 i st =
+        capturingLogger.LogDebug(">>> Entering p_int64(i={I},st={St})", i, st)
         p_int32 (int32 (i &&& 0xFFFFFFFFL)) st
+        capturingLogger.LogDebug("<<< Exiting p_int64(i={I},st={St})", i, st)
         p_int32 (int32 (i >>> 32)) st
 
     let bits_of_float32 (x:float32) = BitConverter.ToInt32(BitConverter.GetBytes(x), 0)
@@ -365,25 +386,38 @@ module SimplePickle =
     let p_string s st = puniq st.ostrings s st
 
     let rec p_list f x st =
+        capturingLogger.LogDebug(">>> Entering p_list(f={F},x={X},st={St})", f, x, st)
         match x with
+            capturingLogger.LogDebug("<<< Exiting p_list(f={F},x={X},st={St})", f, x, st)
         | [] -> p_byte 0 st
         | h :: t -> p_byte 1 st; f h st; p_list f t st
 
     let pickle_obj p x =
+        capturingLogger.LogDebug(">>> Entering pickle_obj(p={P},x={X})", p, x)
         let st1 =
+            capturingLogger.LogDebug(">>> Entering st1()")
             { os = ByteBuffer.Create(PickleBufferCapacity, useArrayPool = true)
+            capturingLogger.LogDebug("st1(): ostrings → {Ostrings}", ostrings)
+            capturingLogger.LogDebug("<<< Exiting st1()")
               ostrings=Table<_>.Create() }
         let stringTab, phase1bytes =
             p x st1
+            capturingLogger.LogDebug(">>> Entering stringTab(phase1bytes={Phase1bytes})", phase1bytes)
+            capturingLogger.LogDebug("<<< Exiting stringTab(phase1bytes={Phase1bytes})", phase1bytes)
             st1.ostrings.AsList, st1.os.AsMemory()
 
         let phase2data = (stringTab, phase1bytes)
 
         let st2 =
+           capturingLogger.LogDebug(">>> Entering st2()")
            { os = ByteBuffer.Create(PickleBufferCapacity, useArrayPool = true)
+           capturingLogger.LogDebug("st2(): ostrings → {Ostrings}", ostrings)
+           capturingLogger.LogDebug("<<< Exiting st2()")
              ostrings=Table<_>.Create() }
         let phase2bytes =
             p_tup2 (p_list prim_pstring) p_memory phase2data st2
+            capturingLogger.LogDebug(">>> Entering phase2bytes()")
+            capturingLogger.LogDebug("<<< Exiting phase2bytes()")
             st2.os.AsMemory()
 
         let finalBytes = phase2bytes.ToArray()
@@ -396,18 +430,24 @@ open SimplePickle
 let p_assemblyref x st = p_string x st
 
 let p_NamedType x st =
+    capturingLogger.LogDebug(">>> Entering p_NamedType(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_NamedType(x={X},st={St})", x, st)
     | Idx n -> p_tup2 p_string p_assemblyref (string n, "") st
     | Named (nm, a) -> p_tup2 p_string p_assemblyref (nm, a) st
 
 let p_tycon x st =
+    capturingLogger.LogDebug(">>> Entering p_tycon(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_tycon(x={X},st={St})", x, st)
     | FunTyOp -> p_byte 1 st
     | NamedTyOp a -> p_byte 2 st; p_NamedType a st
     | ArrayTyOp a -> p_byte 3 st; p_int a st
 
 let rec p_type x st =
+    capturingLogger.LogDebug(">>> Entering p_type(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_type(x={X},st={St})", x, st)
     | VarType v -> p_byte 0 st; p_int v st
     | AppType(c, ts) -> p_byte 1 st; p_tup2 p_tycon p_types (c, ts) st
 
@@ -420,16 +460,21 @@ let p_recdFieldSpec v st = p_tup2 p_NamedType p_string v st
 let p_ucaseSpec v st = p_tup2 p_NamedType p_string v st
 
 let p_MethodData (a: MethodData) st =
+    capturingLogger.LogDebug(">>> Entering p_MethodData(a={A})", a)
     p_tup5 p_NamedType p_types p_type p_string p_int (a.Parent, a.ArgTypes, a.RetType, a.Name, a.NumGenericArgs) st
 
 let p_CtorData (a: CtorData) st =
+    capturingLogger.LogDebug(">>> Entering p_CtorData(a={A})", a)
     p_tup2 p_NamedType p_types (a.Parent, a.ArgTypes) st
 
 let p_PropInfoData a st =
+    capturingLogger.LogDebug(">>> Entering p_PropInfoData(a={A},st={St})", a, st)
     p_tup4 p_NamedType p_string p_type p_types a st
 
 let p_CombOp x st =
+    capturingLogger.LogDebug(">>> Entering p_CombOp(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_CombOp(x={X},st={St})", x, st)
     | CondOp -> p_byte 0 st
     | ModuleValueOp (x, y, z) ->
         p_byte 1 st
@@ -496,7 +541,9 @@ let p_CombOp x st =
         p_bool z st
 
 let rec p_expr x st =
+    capturingLogger.LogDebug(">>> Entering p_expr(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_expr(x={X},st={St})", x, st)
     | CombExpr(c, ts, args) -> p_byte 0 st; p_tup3 p_CombOp p_types (p_list p_expr) (c, ts, args) st
     | VarExpr v -> p_byte 1 st; p_int v st
     | LambdaExpr(v, e) -> p_byte 2 st; p_tup2 p_varDecl p_expr (v, e) st
@@ -519,7 +566,9 @@ type MethodBaseData =
 let pickle = pickle_obj p_expr
 
 let p_MethodBase x st =
+    capturingLogger.LogDebug(">>> Entering p_MethodBase(x={X},st={St})", x, st)
     match x with
+        capturingLogger.LogDebug("<<< Exiting p_MethodBase(x={X},st={St})", x, st)
     | ModuleDefn (md, None) ->
         p_byte 0 st
         p_NamedType md.Module st

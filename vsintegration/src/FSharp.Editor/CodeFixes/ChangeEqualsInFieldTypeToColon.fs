@@ -13,6 +13,7 @@ open FSharp.Compiler.Text
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.ChangeEqualsInFieldTypeToColon)>]
 type internal ChangeEqualsInFieldTypeToColonCodeFixProvider() =
     inherit CodeFixProvider()
@@ -21,7 +22,9 @@ type internal ChangeEqualsInFieldTypeToColonCodeFixProvider() =
 
     let isInRecord (document: Document) (range: range) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering isInRecord(document={Document})", document)
             let! parseResults = document.GetFSharpParseResultsAsync(nameof ChangeEqualsInFieldTypeToColonCodeFixProvider)
+            _logBlock.LogDebug("<<< Exiting isInRecord(document={Document})", document)
 
             return parseResults.IsPositionWithinRecordDefinition(range.Start)
         }
@@ -40,7 +43,9 @@ type internal ChangeEqualsInFieldTypeToColonCodeFixProvider() =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! spanText = context.GetSquigglyTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 if spanText <> "=" then
                     return ValueNone
@@ -54,9 +59,14 @@ type internal ChangeEqualsInFieldTypeToColonCodeFixProvider() =
 
                     else
                         let codeFix =
+                            _logBlock.LogDebug(">>> Entering codeFix()")
                             {
                                 Name = CodeFix.ChangeEqualsInFieldTypeToColon
                                 Message = SR.ChangeEqualsInFieldTypeToColon()
+                                _logBlock.LogDebug("codeFix(): Message → {Message}", Message)
+                                _logBlock.LogDebug("codeFix(): Changes → {Changes}", Changes)
+                                _logBlock.LogDebug("codeFix(): Name → {Name}", Name)
+                                _logBlock.LogDebug("<<< Exiting codeFix()")
                                 Changes = [ TextChange(TextSpan(context.Span.Start, context.Span.Length), ":") ]
                             }
 

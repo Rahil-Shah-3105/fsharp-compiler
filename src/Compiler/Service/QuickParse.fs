@@ -7,6 +7,7 @@ open Internal.Utilities.Library
 open FSharp.Compiler.Syntax
 open FSharp.Compiler.Tokenization
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Qualified long name.
 type PartialLongName =
     {
@@ -56,13 +57,17 @@ module QuickParse =
     // Adjusts the token tag for the given identifier
     // - if we're inside active pattern name (at the bar), correct the token TAG to be an identifier
     let CorrectIdentifierToken (tokenText: string) (tokenTag: int) =
+        capturingLogger.LogDebug(">>> Entering CorrectIdentifierToken(tokenText=<redacted>)")
         if tokenText.EndsWithOrdinal("|") then
+            capturingLogger.LogDebug("<<< Exiting CorrectIdentifierToken(tokenText=<redacted>)")
             FSharp.Compiler.Parser.tagOfToken (FSharp.Compiler.Parser.token.IDENT tokenText)
         else
             tokenTag
 
     let rec isValidStrippedName (name: ReadOnlySpan<char>) idx =
+        capturingLogger.LogDebug(">>> Entering isValidStrippedName(name={Name})", name)
         if idx = name.Length then false
+        capturingLogger.LogDebug("<<< Exiting isValidStrippedName(name={Name})", name)
         elif IsIdentifierPartCharacter name[idx] then true
         else isValidStrippedName name (idx + 1)
 
@@ -71,24 +76,30 @@ module QuickParse =
     // (Note, this doesn't have to be precise, because this is checked by background compiler,
     // but it has to be good enough to distinguish operators and active pattern names)
     let private isValidActivePatternName (name: string) =
+        capturingLogger.LogDebug(">>> Entering isValidActivePatternName(name={Name})", name)
 
         // Strip the surrounding bars (e.g. from "|xyz|_|") to get "xyz"
+        capturingLogger.LogDebug("<<< Exiting isValidActivePatternName(name={Name})", name)
         match name.StartsWithOrdinal("|"), name.EndsWithOrdinal("|_|"), name.EndsWithOrdinal("|") with
         | true, true, _ when name.Length > 4 -> isValidStrippedName (name.AsSpan(1, name.Length - 4)) 0
         | true, _, true when name.Length > 2 -> isValidStrippedName (name.AsSpan(1, name.Length - 2)) 0
         | _ -> false
 
     let GetCompleteIdentifierIslandImplAux (lineStr: string) (index: int) : (string * int * bool) option =
+        capturingLogger.LogDebug(">>> Entering GetCompleteIdentifierIslandImplAux(lineStr={LineStr})", lineStr)
         if index < 0 || index >= lineStr.Length then
+            capturingLogger.LogDebug("<<< Exiting GetCompleteIdentifierIslandImplAux(lineStr={LineStr})", lineStr)
             None
         else
             let fixup =
+                capturingLogger.LogDebug(">>> Entering fixup()")
                 match () with
                 // at a valid position, on a valid character
                 | _ when
                     (index < lineStr.Length)
                     && (lineStr[index] = '|' || IsIdentifierPartCharacter lineStr[index])
                     ->
+                    capturingLogger.LogDebug("<<< Exiting fixup()")
                     Some index
                 // Handle optional parameter syntax: if we're on '?' and the next char is an identifier, use the next position
                 | _ when
@@ -113,22 +124,29 @@ module QuickParse =
                 if IsIdentifierPartCharacter c then Some() else None
 
             let rec searchLeft p =
+                capturingLogger.LogDebug(">>> Entering searchLeft(p={P})", p)
                 match (p - 1), (p - 2) with
+                    capturingLogger.LogDebug("<<< Exiting searchLeft(p={P})", p)
                 | Char '|', Char '[' -> p // boundary of array declaration - stop
                 | Char '|', _
                 | Char IsLongIdentifierPartChar, _ -> searchLeft (p - 1) // allow normal chars and '.'s
                 | _ -> p
 
             let rec searchRight p =
+                capturingLogger.LogDebug(">>> Entering searchRight(p={P})", p)
                 match (p + 1), (p + 2) with
+                    capturingLogger.LogDebug("<<< Exiting searchRight(p={P})", p)
                 | Char '|', Char ']' -> p // boundary of array declaration - stop
                 | Char '|', _
                 | Char IsIdentifierPartChar, _ -> searchRight (p + 1) // allow only normal chars (stop at '.')
                 | _ -> p
 
             let tickColsOpt =
+                capturingLogger.LogDebug(">>> Entering tickColsOpt()")
                 let rec walkOutsideBackticks i =
+                    capturingLogger.LogDebug(">>> Entering walkOutsideBackticks(i={I})", i)
                     if i >= lineStr.Length then
+                        capturingLogger.LogDebug("<<< Exiting walkOutsideBackticks(i={I})", i)
                         None
                     else
                         match i, i + 1 with
@@ -181,7 +199,9 @@ module QuickParse =
                         Some(ident, pos, false))
 
     let GetCompleteIdentifierIslandImpl (lineStr: string | null) (index: int) : (string * int * bool) option =
+        capturingLogger.LogDebug(">>> Entering GetCompleteIdentifierIslandImpl(lineStr={LineStr})", lineStr)
         match lineStr with
+            capturingLogger.LogDebug("<<< Exiting GetCompleteIdentifierIslandImpl(lineStr={LineStr})", lineStr)
         | Null -> None
         | NonNull lineStr -> GetCompleteIdentifierIslandImplAux lineStr index
 
@@ -295,17 +315,22 @@ module QuickParse =
             let IsIdentifierStartCharacter pos = IsIdentifierPartCharacter pos
             let IsDot pos = lineStr[pos] = '.'
             let IsTick pos = lineStr[pos] = '`'
+            capturingLogger.LogDebug("<<< Exiting GetPartialLongNameExAux(lineStr={LineStr},index={Index})", lineStr, index)
 
             let IsEndOfComment pos =
+                capturingLogger.LogDebug(">>> Entering IsEndOfComment(pos={Pos})", pos)
                 pos < index - 1 && lineStr[pos] = '*' && lineStr[pos + 1] = ')'
 
             let IsStartOfComment pos =
+                capturingLogger.LogDebug(">>> Entering IsStartOfComment(pos={Pos})", pos)
                 pos < index - 1 && lineStr[pos] = '(' && lineStr[pos + 1] = '*'
 
             let IsWhitespace pos = Char.IsWhiteSpace(lineStr[pos])
 
             let rec SkipWhitespaceBeforeDotIdentifier (pos, ident, current, throwAwayNext, lastDotPos) =
+                capturingLogger.LogDebug(">>> Entering SkipWhitespaceBeforeDotIdentifier(pos={Pos},ident={Ident},current={Current},throwAwayNext={ThrowAwayNext},lastDotPos=<redacted>)", pos, ident, current, throwAwayNext)
                 if pos > index then
+                    capturingLogger.LogDebug("<<< Exiting SkipWhitespaceBeforeDotIdentifier(pos={Pos},ident={Ident},current={Current},throwAwayNext={ThrowAwayNext},lastDotPos=<redacted>)", pos, ident, current, throwAwayNext)
                     PartialLongName.Empty(index) // we're in whitespace after an identifier, if this is where the cursor is, there is no PLID here
                 elif IsWhitespace pos then
                     SkipWhitespaceBeforeDotIdentifier(pos + 1, ident, current, throwAwayNext, lastDotPos)
@@ -430,11 +455,14 @@ module QuickParse =
                 }
 
     let GetPartialLongNameEx (lineStr: string | null, index: int) : PartialLongName =
+        capturingLogger.LogDebug(">>> Entering GetPartialLongNameEx(lineStr={LineStr},index={Index})", lineStr, index)
         match lineStr with
+            capturingLogger.LogDebug("<<< Exiting GetPartialLongNameEx(lineStr={LineStr},index={Index})", lineStr, index)
         | Null -> PartialLongName.Empty(index)
         | NonNull lineStr -> GetPartialLongNameExAux(lineStr, index)
 
     let TokenNameEquals (tokenInfo: FSharpTokenInfo) (token2: string) =
+        capturingLogger.LogDebug(">>> Entering TokenNameEquals(tokenInfo=<redacted>)")
         String.Compare(tokenInfo.TokenName, token2, StringComparison.OrdinalIgnoreCase) = 0
 
     // The prefix of the sequence of token names to look for in TestMemberOrOverrideDeclaration, in reverse order
@@ -442,7 +470,9 @@ module QuickParse =
 
     /// Tests whether the user is typing something like "member x." or "override (*comment*) x."
     let TestMemberOrOverrideDeclaration (tokens: FSharpTokenInfo[]) =
+        capturingLogger.LogDebug(">>> Entering TestMemberOrOverrideDeclaration(tokens=<redacted>)")
         let filteredReversed =
+            capturingLogger.LogDebug(">>> Entering filteredReversed()")
             tokens
             |> Array.filter (fun tok ->
                 // cut out whitespaces\comments\access modifiers
@@ -450,6 +480,7 @@ module QuickParse =
                 && not (TokenNameEquals tok "whitespace")
                 && not (TokenNameEquals tok "private")
                 && not (TokenNameEquals tok "internal")
+                capturingLogger.LogDebug("<<< Exiting filteredReversed()")
                 && not (TokenNameEquals tok "public"))
             |> Array.rev
 

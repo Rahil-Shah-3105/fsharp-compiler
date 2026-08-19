@@ -45,11 +45,15 @@ param (
 )
 
 function Fail {
+Write-Host "[DEBUG] >>> Entering Fail()"
   Write-Host "> $($args[0])" -ForegroundColor 'Red'
+Write-Host "[DEBUG] <<< Exiting Fail()"
 }
 
 function Highlight {
+Write-Host "[DEBUG] >>> Entering Highlight()"
   Write-Host "> $($args[0])" -ForegroundColor 'Cyan'
+Write-Host "[DEBUG] <<< Exiting Highlight()"
 }
 
 $verbosity = 'verbose'

@@ -30,6 +30,7 @@ open Microsoft.VisualStudio.Text.Editor
 open Microsoft.VisualStudio
 open Microsoft.VisualStudio.OLE.Interop
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 type private FSharpGlyph = FSharp.Compiler.EditorServices.FSharpGlyph
 type private FSharpRoslynGlyph = Microsoft.CodeAnalysis.ExternalAccess.FSharp.FSharpGlyph
 
@@ -114,7 +115,10 @@ let subscribeToTextViewEvents (textView: IVsTextView, onChangeCaretHandler, onKi
                 cp.Advise(handler, &cookie)
 
                 { new IDisposable with
+                    _logBlock.LogDebug("subscribeToTextViewEvents(textView={TextView},onChangeCaretHandler={OnChangeCaretHandler},onKillFocus={OnKillFocus},onSetFocus={OnSetFocus}): handler → {Handler}", textView, onChangeCaretHandler, onKillFocus, onSetFocus, handler)
+                    _logBlock.LogError("Exception in subscribeToTextViewEvents(textView={TextView},onChangeCaretHandler={OnChangeCaretHandler},onKillFocus={OnKillFocus},onSetFocus={OnSetFocus}): {Arg4}", textView, onChangeCaretHandler, onKillFocus, onSetFocus, cpContainer.getMessage())
                     member _.Dispose() = cp.Unadvise(cookie)
+                _logBlock.LogDebug("<<< Exiting subscribeToTextViewEvents(textView={TextView},onChangeCaretHandler={OnChangeCaretHandler},onKillFocus={OnKillFocus},onSetFocus={OnSetFocus})", textView, onChangeCaretHandler, onKillFocus, onSetFocus)
                 }
             )
     | _ -> None
@@ -429,17 +433,20 @@ module IEnumerator =
               member _.Current = box (get ())
 
               member _.MoveNext() =
+                  _logBlock.LogDebug(">>> Entering MoveNext()")
                   if not started then
                       started <- true
 
                   curr <- ValueNone
 
                   while (curr.IsNone && e.MoveNext()) do
+                      _logBlock.LogDebug("<<< Exiting MoveNext()")
                       curr <- f e.Current
 
                   ValueOption.isSome curr
 
               member _.Reset() =
+                  _logBlock.LogDebug(">>> Entering Reset()")
                   raise (NotSupportedException("Reset is not supported"))
           interface System.IDisposable with
               member _.Dispose() = e.Dispose()

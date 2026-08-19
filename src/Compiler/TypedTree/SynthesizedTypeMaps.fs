@@ -7,6 +7,7 @@ open FSharp.Compiler.CompilerGeneratedNameMapState
 open FSharp.Compiler.GeneratedNames
 open FSharp.Compiler.Syntax.PrettyNaming
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// <summary>
 /// Provides stable compiler-generated names across hot reload sessions.
 ///
@@ -23,14 +24,20 @@ type FSharpSynthesizedTypeMaps() =
     let mutable usesRecordedSnapshot = false
 
     let makeHotReloadName (baseName: string) ordinal =
+        capturingLogger.LogDebug(">>> Entering makeHotReloadName(baseName={BaseName})", baseName)
         let suffix = if ordinal <= 0 then "hotreload" else $"hotreload-{ordinal}"
 
+        capturingLogger.LogDebug("<<< Exiting makeHotReloadName(baseName={BaseName})", baseName)
+        capturingLogger.LogDebug("makeHotReloadName(baseName={BaseName}): suffix → {Suffix}", baseName, suffix)
         CompilerGeneratedNameSuffix baseName suffix
 
     let createBucket (names: string[]) =
+        capturingLogger.LogDebug(">>> Entering createBucket(names={Names})", names)
         let bucket = ResizeArray<string>()
 
+        capturingLogger.LogDebug("createBucket(names={Names}): bucket → {Bucket}", names, bucket)
         for name in names do
+            capturingLogger.LogDebug("<<< Exiting createBucket(names={Names})", names)
             bucket.Add(name)
 
         bucket
@@ -38,20 +45,27 @@ type FSharpSynthesizedTypeMaps() =
     let computeName basicName index = makeHotReloadName basicName index
 
     let getOrAddBucket mapKey =
+        capturingLogger.LogDebug(">>> Entering getOrAddBucket(mapKey={MapKey})", mapKey)
         match buckets.TryGetValue mapKey with
+            capturingLogger.LogDebug("<<< Exiting getOrAddBucket(mapKey={MapKey})", mapKey)
         | true, bucket -> bucket
         | _ ->
             let bucket = ResizeArray<string>()
+            capturingLogger.LogDebug("getOrAddBucket(mapKey={MapKey}): bucket → {Bucket}", mapKey, bucket)
             buckets.Add(mapKey, bucket)
             bucket
 
     let tryGetHotReloadOrdinal (mapKey: string) (name: string) =
+        capturingLogger.LogDebug(">>> Entering tryGetHotReloadOrdinal(mapKey={MapKey})", mapKey)
         match TryNormalizeHotReloadReplayName name with
+            capturingLogger.LogDebug("<<< Exiting tryGetHotReloadOrdinal(mapKey={MapKey})", mapKey)
         | Some replayName when replayName.NormalizedBasicName = mapKey -> Some replayName.ReplayOrdinal
         | _ -> None
 
     let tryGetStableOrdinal (mapKey: string) (name: string) =
+        capturingLogger.LogDebug(">>> Entering tryGetStableOrdinal(mapKey={MapKey})", mapKey)
         match TryNormalizeHotReloadReplayName name with
+            capturingLogger.LogDebug("<<< Exiting tryGetStableOrdinal(mapKey={MapKey})", mapKey)
         | Some replayName when replayName.NormalizedBasicName = mapKey -> Some [ replayName.ReplayOrdinal ]
         | _ ->
             match TryNormalizeHotReloadGenerationName name with
@@ -59,8 +73,11 @@ type FSharpSynthesizedTypeMaps() =
             | _ -> None
 
     let canonicalizeSnapshotNames mapKey (names: string[]) =
+        capturingLogger.LogDebug(">>> Entering canonicalizeSnapshotNames(mapKey={MapKey},names={Names})", mapKey, names)
         let parsed =
             names
+            capturingLogger.LogDebug(">>> Entering parsed()")
+            capturingLogger.LogDebug("<<< Exiting parsed()")
             |> Array.mapi (fun index name -> index, name, tryGetHotReloadOrdinal mapKey name)
 
         if parsed |> Array.forall (fun (_, _, ordinalOpt) -> ordinalOpt.IsSome) then
@@ -68,10 +85,14 @@ type FSharpSynthesizedTypeMaps() =
             // Normalize pure hot-reload buckets so replay always starts at ordinal 0, then 1, etc.
             let sorted =
                 parsed
+                capturingLogger.LogDebug(">>> Entering sorted()")
+                capturingLogger.LogDebug("<<< Exiting sorted()")
                 |> Array.sortBy (fun (index, _, ordinalOpt) -> struct (ordinalOpt.Value, index))
 
             let ordinalsAreDistinct =
                 let ordinals = sorted |> Array.map (fun (_, _, ordinalOpt) -> ordinalOpt.Value)
+                capturingLogger.LogDebug(">>> Entering ordinalsAreDistinct()")
+                capturingLogger.LogDebug("<<< Exiting ordinalsAreDistinct()")
                 (Array.distinct ordinals).Length = ordinals.Length
 
             if ordinalsAreDistinct && sorted.Length > 0 then
@@ -81,15 +102,21 @@ type FSharpSynthesizedTypeMaps() =
                 // GetOrAddName produced for that slot originally, so replay positions
                 // are exact.
                 let maxOrdinal =
+                    capturingLogger.LogDebug(">>> Entering maxOrdinal()")
                     sorted |> Array.map (fun (_, _, ordinalOpt) -> ordinalOpt.Value) |> Array.max
 
                 let namesByOrdinal =
+                    capturingLogger.LogDebug(">>> Entering namesByOrdinal()")
                     sorted
-                    |> Array.map (fun (_, name, ordinalOpt) -> ordinalOpt.Value, name)
+                    |> Array.map (fun (_, name, ordinalOpt) ->
+                      capturingLogger.LogDebug("<<< Exiting namesByOrdinal()")
+                      ordinalOpt.Value, name)
                     |> Map.ofArray
 
                 let replayFillBasicName =
+                    capturingLogger.LogDebug(">>> Entering replayFillBasicName()")
                     let rawBasicNames =
+                        capturingLogger.LogDebug(">>> Entering rawBasicNames()")
                         sorted
                         |> Array.choose (fun (_, name, _) ->
                             let rawBasicName = GetBasicNameOfPossibleCompilerGeneratedName name
@@ -97,6 +124,7 @@ type FSharpSynthesizedTypeMaps() =
                             if String.Equals(SynthesizedNameMapKey rawBasicName, mapKey, StringComparison.Ordinal) then
                                 Some rawBasicName
                             else
+                                capturingLogger.LogDebug("<<< Exiting rawBasicNames()")
                                 None)
                         |> Array.distinct
 
@@ -112,16 +140,23 @@ type FSharpSynthesizedTypeMaps() =
                 sorted |> Array.map (fun (_, name, _) -> name)
         else
             let parsed =
+                capturingLogger.LogDebug(">>> Entering parsed()")
                 names
+                capturingLogger.LogDebug("<<< Exiting parsed()")
                 |> Array.mapi (fun index name -> index, name, tryGetStableOrdinal mapKey name)
 
             if parsed |> Array.forall (fun (_, _, ordinalOpt) -> ordinalOpt.IsSome) then
                 let sorted =
+                    capturingLogger.LogDebug(">>> Entering sorted()")
                     parsed
+                    capturingLogger.LogDebug("<<< Exiting sorted()")
                     |> Array.sortBy (fun (index, _, ordinalOpt) -> struct (ordinalOpt.Value, index))
 
                 let ordinalsAreDistinct =
+                    capturingLogger.LogDebug(">>> Entering ordinalsAreDistinct()")
                     let ordinals = sorted |> Array.map (fun (_, _, ordinalOpt) -> ordinalOpt.Value)
+                    capturingLogger.LogDebug("<<< Exiting ordinalsAreDistinct()")
+                    capturingLogger.LogDebug("ordinalsAreDistinct(): ordinals → {Ordinals}", ordinals)
                     (Array.distinct ordinals).Length = ordinals.Length
 
                 if ordinalsAreDistinct then
@@ -132,19 +167,23 @@ type FSharpSynthesizedTypeMaps() =
                 names
 
     let nameMapKeyFromSnapshotName (name: string) =
+        capturingLogger.LogDebug(">>> Entering nameMapKeyFromSnapshotName(name={Name})", name)
         GetBasicNameOfPossibleCompilerGeneratedName name |> SynthesizedNameMapKey
 
     /// Validates that a generated name belongs to the normalized map key.
     let validateName mapKey (name: string) index =
+        capturingLogger.LogDebug(">>> Entering validateName(mapKey={MapKey},name={Name})", mapKey, name)
         // Snapshots can contain legacy/basic synthesized names, for example
         // "@_instance", alongside hot-reload-managed names. Accept both forms so
         // existing sessions restore.
         let actualKey = nameMapKeyFromSnapshotName name
 
+        capturingLogger.LogDebug("<<< Exiting validateName(mapKey={MapKey},name={Name})", mapKey, name)
         if not (String.Equals(actualKey, mapKey, StringComparison.Ordinal)) then
             invalidArg "snapshot" $"Name '{name}' at index {index} belongs to normalized key '{actualKey}', not snapshot key '{mapKey}'"
 
     let loadSnapshotCore canonicalize (snapshot: seq<struct (string * string[])>) =
+        capturingLogger.LogDebug(">>> Entering loadSnapshotCore(canonicalize={Canonicalize},snapshot={Snapshot})", canonicalize, snapshot)
         lock syncLock (fun () ->
             buckets.Clear()
             ordinals.Clear()
@@ -200,6 +239,7 @@ type FSharpSynthesizedTypeMaps() =
                 ordinals[mapKey] <- 0)
 
     member _.GetOrAddName(basicName: string) =
+        capturingLogger.LogDebug(">>> Entering GetOrAddName(basicName={BasicName})", basicName)
         lock syncLock (fun () ->
             let mapKey = SynthesizedNameMapKey basicName
             let bucket = getOrAddBucket mapKey
@@ -228,17 +268,21 @@ type FSharpSynthesizedTypeMaps() =
 
     /// <summary>Resets allocation state so subsequent edits reuse the original name ordering.</summary>
     member _.BeginSession() =
+        capturingLogger.LogDebug(">>> Entering BeginSession()")
         lock syncLock (fun () ->
             for KeyValue(key, _) in buckets do
+                capturingLogger.LogDebug("<<< Exiting BeginSession()")
                 ordinals[key] <- 0)
 
     /// <summary>Captures the current stable names grouped by compiler-generated base name.</summary>
     member _.Snapshot: seq<struct (string * string[])> =
+        capturingLogger.LogDebug(">>> Entering Snapshot(string={String})", string)
         lock syncLock (fun () ->
             buckets
             |> Seq.map (fun (KeyValue(key, bucket)) -> struct (key, bucket.ToArray()))
             |> Seq.sortWith (fun struct (left, _) struct (right, _) -> StringComparer.Ordinal.Compare(left, right))
             |> Seq.toArray
+            capturingLogger.LogDebug("<<< Exiting Snapshot(string={String})", string)
             :> seq<struct (string * string[])>)
 
     member _.UsesRecordedSnapshot = lock syncLock (fun () -> usesRecordedSnapshot)
@@ -261,6 +305,8 @@ type FSharpSynthesizedTypeMaps() =
 
 /// <summary>Retrieves a stable compiler-generated name or falls back to the provided generator.</summary>
 let nextName (mapOpt: ICompilerGeneratedNameMap option) basicName generate =
+    capturingLogger.LogDebug(">>> Entering nextName(mapOpt={MapOpt})", mapOpt)
     match mapOpt with
+        capturingLogger.LogDebug("<<< Exiting nextName(mapOpt={MapOpt})", mapOpt)
     | Some map -> map.GetOrAddName basicName
     | None -> generate ()

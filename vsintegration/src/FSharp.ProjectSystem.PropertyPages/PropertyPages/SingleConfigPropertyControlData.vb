@@ -8,6 +8,7 @@ Imports System.ComponentModel
 Imports System.Diagnostics
 Imports System.Drawing
 Imports System.Windows.Forms
+Imports Microsoft.Extensions.Logging
 
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
@@ -34,6 +35,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
     ''' <remarks></remarks>
     Friend Class SingleConfigPropertyControlData
         Inherits PropertyControlData
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Private Const ReleaseConfigName As String = "Release"
         Private Const DebugConfigName As String = "Debug"
@@ -198,6 +200,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Function SimplifiedConfigsMode() As Boolean
+			_logger.LogDebug(">>> Entering SimplifiedConfigsMode()")
+			_logger.LogDebug("<<< Exiting SimplifiedConfigsMode()")
             Return False
         End Function
 

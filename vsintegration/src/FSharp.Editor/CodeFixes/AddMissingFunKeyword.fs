@@ -12,6 +12,7 @@ open Microsoft.CodeAnalysis.CodeFixes
 
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeFixProvider(FSharpConstants.FSharpLanguageName, Name = CodeFix.AddMissingFunKeyword); Shared>]
 type internal AddMissingFunKeywordCodeFixProvider [<ImportingConstructor>] () =
     inherit CodeFixProvider()
@@ -19,8 +20,11 @@ type internal AddMissingFunKeywordCodeFixProvider [<ImportingConstructor>] () =
     static let title = SR.AddMissingFunKeyword()
 
     let adjustPosition (sourceText: SourceText) (span: TextSpan) =
+        _logBlock.LogDebug(">>> Entering adjustPosition(sourceText={SourceText})", sourceText)
         let rec loop ch pos =
+            _logBlock.LogDebug(">>> Entering loop(ch={Ch},pos={Pos})", ch, pos)
             if not (Char.IsWhiteSpace(ch)) then
+                _logBlock.LogDebug("<<< Exiting loop(ch={Ch},pos={Pos})", ch, pos)
                 pos
             else
                 loop sourceText[pos] (pos - 1)
@@ -44,7 +48,9 @@ type internal AddMissingFunKeywordCodeFixProvider [<ImportingConstructor>] () =
     interface IFSharpCodeFixProvider with
         member _.GetCodeFixIfAppliesAsync context =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering GetCodeFixIfAppliesAsync(context={Context})", context)
                 let! textOfError = context.GetSquigglyTextAsync()
+                _logBlock.LogDebug("<<< Exiting GetCodeFixIfAppliesAsync(context={Context})", context)
 
                 if textOfError <> "->" then
                     return ValueNone
@@ -76,6 +82,9 @@ type internal AddMissingFunKeywordCodeFixProvider [<ImportingConstructor>] () =
                         |> ValueOption.map (fun intendedArgSpan ->
                             {
                                 Name = CodeFix.AddMissingFunKeyword
+                                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Name → {Name}", context, Name)
+                                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Message → {Message}", context, Message)
+                                _logBlock.LogDebug("GetCodeFixIfAppliesAsync(context={Context}): Changes → {Changes}", context, Changes)
                                 Message = title
                                 Changes = [ TextChange(TextSpan(intendedArgSpan.Start, 0), "fun ") ]
                             })

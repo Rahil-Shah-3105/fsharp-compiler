@@ -7,6 +7,7 @@ Imports System.ComponentModel.Design
 Imports System.Diagnostics
 Imports System.Runtime.InteropServices
 Imports Microsoft.VisualStudio.Shell
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.DesignerFramework
 
@@ -24,6 +25,7 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
     '**************************************************************************
     Friend Class DesignerMenuCommand
         Inherits OleMenuCommand
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         '= PUBLIC =============================================================
         ';Properties
@@ -62,12 +64,16 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   which refreshes the status of all the menus the designer knows about.
         '**************************************************************************
         Public Overrides Sub Invoke()
+			_logger.LogDebug(">>> Entering Invoke()")
             MyBase.Invoke()
 
             If Not (m_RootDesigner Is Nothing) Then
                 ' Refresh the status of all the menus for the current designer.
                 m_RootDesigner.RefreshMenuStatus()
             End If
+			_logger.LogDebug("<<< Exiting Invoke()")
+			_logger.LogDebug(">>> Entering Invoke(inArg={InArg},outArg={OutArg})", inArg, outArg)
+			_logger.LogDebug("<<< Exiting Invoke(inArg={InArg},outArg={OutArg})", inArg, outArg)
         End Sub 'Invoke
 
         Public Overrides Sub Invoke(ByVal inArg As Object, ByVal outArg As System.IntPtr)
@@ -77,6 +83,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
                 ' Refresh the status of all the menus for the current designer.
                 m_RootDesigner.RefreshMenuStatus()
             End If
+			_logger.LogDebug(">>> Entering Invoke(inArg={InArg})", inArg)
+			_logger.LogDebug("<<< Exiting Invoke(inArg={InArg})", inArg)
         End Sub
 
         Public Overrides Sub Invoke(ByVal inArg As Object)
@@ -117,21 +125,31 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
                         Optional ByVal CommandVisibleHandler As CheckCommandStatusHandler = Nothing, _
                         Optional ByVal AlwaysCheckStatus As Boolean = False, _
                         Optional ByVal CommandText As String = Nothing)
+						_logger.LogDebug(">>> Entering New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5})", RootDesigner, CommandID, _, _, _, _, _, _)
 
             MyBase.New(CommandHandler, CommandID)
 
             Me.m_RootDesigner = RootDesigner
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.m_RootDesigner → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.m_RootDesigner)
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.m_CommandEnabledHandler → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.m_CommandEnabledHandler)
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.m_CommandCheckedHandler → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.m_CommandCheckedHandler)
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.m_CommandVisibleHandler → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.m_CommandVisibleHandler)
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.m_AlwaysCheckStatus → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.m_AlwaysCheckStatus)
             Me.m_CommandEnabledHandler = CommandEnabledHandler
             Me.m_CommandCheckedHandler = CommandCheckedHandler
             Me.m_CommandVisibleHandler = CommandVisibleHandler
             Me.m_AlwaysCheckStatus = AlwaysCheckStatus
             If CommandText <> "" Then
                 Me.Text = CommandText
+				_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Me.Text → {Arg8}", RootDesigner, CommandID, _, _, _, _, _, _, Me.Text)
             End If
             Visible = True
+			_logger.LogDebug("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Visible → {Visible}", RootDesigner, CommandID, _, _, _, _, _, _, Visible)
+			_logger.LogInformation("New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5}): Enabled → {Enabled}", RootDesigner, CommandID, _, _, _, _, _, _, Enabled)
             Enabled = True
 
             RefreshStatus()
+			_logger.LogDebug("<<< Exiting New(RootDesigner={RootDesigner},CommandID={CommandID},_={_},_={_1},_={_2},_={_3},_={_4},_={_5})", RootDesigner, CommandID, _, _, _, _, _, _)
         End Sub 'New
 
         ';Methods
@@ -144,8 +162,11 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Refresh the status of the command.
         '**************************************************************************
         Friend Sub RefreshStatus()
+			_logger.LogDebug(">>> Entering RefreshStatus()")
+			_logger.LogDebug("RefreshStatus(): m_StatusValid → {M_StatusValid}", m_StatusValid)
             m_StatusValid = False
             OnCommandChanged(EventArgs.Empty)
+			_logger.LogDebug("<<< Exiting RefreshStatus()")
         End Sub 'RefreshStatus
 
         '= PROTECTED ==========================================================
@@ -159,16 +180,22 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         '   Calls the command status handlers (if any) to set the status of the command.
         '**************************************************************************
         Private Sub UpdateStatus()
+			_logger.LogDebug(">>> Entering UpdateStatus()")
             If Not (Me.m_CommandEnabledHandler Is Nothing) Then
                 Enabled = m_CommandEnabledHandler(Me)
+				_logger.LogInformation("UpdateStatus(): Enabled → {Enabled}", Enabled)
             End If
             If Not (Me.m_CommandCheckedHandler Is Nothing) Then
                 Checked = m_CommandCheckedHandler(Me)
+				_logger.LogDebug("UpdateStatus(): Checked → {Checked}", Checked)
             End If
             If Not (Me.m_CommandVisibleHandler Is Nothing) Then
                 Visible = m_CommandVisibleHandler(Me)
+				_logger.LogDebug("UpdateStatus(): Visible → {Visible}", Visible)
             End If
             m_StatusValid = True
+			_logger.LogDebug("UpdateStatus(): m_StatusValid → {M_StatusValid}", m_StatusValid)
+			_logger.LogDebug("<<< Exiting UpdateStatus()")
         End Sub 'UpdateStatus
 
         Private m_RootDesigner As BaseRootDesigner ' Pointer to the RootDesigner allowing refreshing all menu commands.
@@ -228,6 +255,8 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
                 Dim items As String() = m_getter()
                 Marshal.GetNativeVariantForObject(items, e.OutValue)
             End If
+			_logger.LogDebug(">>> Entering InstanceCommandHandler(e={E})", e)
+			_logger.LogDebug("<<< Exiting InstanceCommandHandler(e={E})", e)
         End Sub
 
         ''' <summary>
@@ -340,7 +369,9 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <param name="Command">The command to add</param>
         ''' <remarks></remarks>
         Public Sub Add(ByVal Id As Integer, ByVal Command As MenuCommand)
+			_logger.LogDebug(">>> Entering Add(Id={Id},Command={Command})", Id, Command)
             m_commands(Id) = Command
+			_logger.LogDebug("<<< Exiting Add(Id={Id},Command={Command})", Id, Command)
         End Sub
 
         ''' <summary>
@@ -360,13 +391,16 @@ Namespace Microsoft.VisualStudio.Editors.DesignerFramework
         ''' <param name="CommandToCheck"></param>
         ''' <remarks>Will uncheck all commands if the command passed in was not in the group...</remarks>
         Public Sub Check(ByVal CommandToCheck As MenuCommand)
+			_logger.LogDebug(">>> Entering Check(CommandToCheck={CommandToCheck})", CommandToCheck)
             For Each Command As MenuCommand In m_commands.Values
                 If Command Is CommandToCheck Then
                     Command.Checked = True
+					_logger.LogDebug("Check(CommandToCheck={CommandToCheck}): Command.Checked → {Arg1}", CommandToCheck, Command.Checked)
                 Else
                     Command.Checked = False
                 End If
             Next
+			_logger.LogDebug("<<< Exiting Check(CommandToCheck={CommandToCheck})", CommandToCheck)
         End Sub
 
         ''' <summary>

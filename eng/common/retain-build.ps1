@@ -12,8 +12,10 @@ Set-StrictMode -Version 2.0
 function Get-AzDOHeaders(
     [string] $token)
 {
+	Write-Host "[DEBUG] >>> Entering Get-AzDOHeaders($token=<redacted>)"
     $base64AuthInfo = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":${token}"))
     $headers = @{"Authorization"="Basic $base64AuthInfo"}
+	Write-Host "[DEBUG] <<< Exiting Get-AzDOHeaders($token=<redacted>)"
     return $headers
 }
 
@@ -21,6 +23,9 @@ function Update-BuildRetention(
     [string] $azdoOrgUri,
     [string] $azdoProject,
     [int] $buildId,
+	Write-Host "[DEBUG] >>> Entering Update-BuildRetention($azdoOrgUri=$azdoOrgUri,$azdoProject=$azdoProject,$buildId=$buildId,$token=<redacted>)"
+	$__logStart = [DateTime]::Now
+	Write-Host "[DEBUG] <<< Exiting Update-BuildRetention($azdoOrgUri=$azdoOrgUri,$azdoProject=$azdoProject,$buildId=$buildId,$token=<redacted>)"
     [string] $token)
 {
     $headers = Get-AzDOHeaders -token $token
@@ -42,4 +47,5 @@ function Update-BuildRetention(
 }
 
 Update-BuildRetention -azdoOrgUri $azdoOrgUri -azdoProject $azdoProject -buildId $buildId -token $token
+Write-Host "[INFO] Update-BuildRetention($azdoOrgUri,$azdoProject,$buildId,<redacted>)=$azdoOrgUri,$azdoProject,$buildId,<redacted>: external service call $azdoOrgUri took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
 exit 0

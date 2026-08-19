@@ -15,6 +15,7 @@ using System.Collections.ObjectModel;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// Defines abstract package.
     /// </summary>
@@ -40,6 +41,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         protected override void Initialize()
         {
+			Scope.LogDebug(">>> Entering Initialize()");
             base.Initialize();
 
             // Subscribe to the solution events
@@ -51,10 +53,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             {
                 solutionListener.Init();
             }
+			Scope.LogDebug("<<< Exiting Initialize()");
         }
 
         protected override void Dispose(bool disposing)
         {
+			Scope.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing);
             // Unadvise solution listeners.
             try
             {
@@ -71,6 +75,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 base.Dispose(disposing);
             }
+			Scope.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing);
         }
     }
 }

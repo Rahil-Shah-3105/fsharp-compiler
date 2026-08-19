@@ -24,6 +24,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
     [CLSCompliant(false), ComVisible(true)]
     public class OAProperties : EnvDTE.Properties
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         private NodeProperties target;
         private Dictionary<string, EnvDTE.Property> properties = new Dictionary<string, EnvDTE.Property>(StringComparer.OrdinalIgnoreCase);
 
@@ -62,10 +63,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
 
         internal OAProperties(NodeProperties target)
         {
+			Scope.LogDebug(">>> Entering OAProperties(target={Target})", target);
             System.Diagnostics.Debug.Assert(target != null);
 
             this.target = target;
+			Scope.LogDebug("OAProperties(target={Target}): target → {Target1}", target, target);
+			Scope.LogDebug("OAProperties(target={Target}): this.target → {Arg1}", target, this.target);
             this.AddPropertiesFromType(target.GetType());
+			Scope.LogDebug("<<< Exiting OAProperties(target={Target})", target);
         }
 
         /// <summary>
@@ -108,6 +113,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>An enumerator. </returns>
         public IEnumerator GetEnumerator()
         {
+			Scope.LogDebug(">>> Entering GetEnumerator()");
             if (this.properties == null)
             {
                 yield return null;
@@ -120,11 +126,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
             }
 
             IEnumerator enumerator = this.properties.Values.GetEnumerator();
+			Scope.LogDebug("GetEnumerator(): enumerator → {Enumerator}", enumerator);
 
             while (enumerator.MoveNext())
             {
                 yield return enumerator.Current;
             }
+			Scope.LogDebug("<<< Exiting GetEnumerator()");
         }
 
         /// <summary>
@@ -134,6 +142,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <returns>A Property object.</returns>
         public virtual EnvDTE.Property Item(object index)
         {
+			Scope.LogDebug(">>> Entering Item(index={Index})", index);
             if (index is string)
             {
                 string indexAsString = (string)index;
@@ -145,15 +154,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
             else if (index is int)
             {
                 int realIndex = (int)index - 1;
+				Scope.LogDebug("Item(index={Index}): realIndex → {RealIndex}", index, realIndex);
                 if (realIndex >= 0 && realIndex < this.properties.Count)
                 {
                     IEnumerator enumerator = this.properties.Values.GetEnumerator();
+					Scope.LogDebug("Item(index={Index}): enumerator → {Enumerator}", index, enumerator);
 
                     int i = 0;
                     while (enumerator.MoveNext())
                     {
                         if (i++ == realIndex)
                         {
+							Scope.LogDebug("<<< Exiting Item(index={Index})", index);
                             return (EnvDTE.Property)enumerator.Current;
                         }
                     }
@@ -174,6 +186,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="targetType">The type of NodeProperties the we should filter on</param>
         public void AddPropertiesFromType(Type targetType)
         {
+			Scope.LogDebug(">>> Entering AddPropertiesFromType(targetType={TargetType})", targetType);
             Debug.Assert(targetType != null);
 
             // If the type is not COM visible, we do not expose any of the properties
@@ -187,8 +200,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                 if (!IsInMap(propertyInfo) && IsComVisible(propertyInfo) && IsAutomationVisible(propertyInfo))
                 {
                     AddProperty(propertyInfo);
+					Scope.LogDebug(">>> Entering IsComVisible(targetType={TargetType})", targetType);
+					Scope.LogDebug("<<< Exiting IsComVisible(targetType={TargetType})", targetType);
                 }
             }
+			Scope.LogDebug("<<< Exiting AddPropertiesFromType(targetType={TargetType})", targetType);
         }
 
         /// <summary>
@@ -197,16 +213,21 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
         /// <param name="propertyInfo">The property to be associated with an OAProperty object</param>
         public virtual void AddProperty(PropertyInfo propertyInfo)
         {
+			Scope.LogDebug(">>> Entering AddProperty(propertyInfo={PropertyInfo})", propertyInfo);
             this.properties.Add(propertyInfo.Name, new OAProperty(this, propertyInfo));
+			Scope.LogDebug("<<< Exiting AddProperty(propertyInfo={PropertyInfo})", propertyInfo);
         }
 
         private bool IsInMap(PropertyInfo propertyInfo)
         {
+			Scope.LogDebug(">>> Entering IsInMap(propertyInfo={PropertyInfo})", propertyInfo);
+			Scope.LogDebug("<<< Exiting IsInMap(propertyInfo={PropertyInfo})", propertyInfo);
             return this.properties.ContainsKey(propertyInfo.Name);
         }
 
         private bool IsAutomationVisible(PropertyInfo propertyInfo)
         {
+			Scope.LogDebug(">>> Entering IsAutomationVisible(propertyInfo={PropertyInfo})", propertyInfo);
             object[] customAttributesOnProperty = propertyInfo.GetCustomAttributes(typeof(AutomationBrowsableAttribute), true);
 
             foreach (AutomationBrowsableAttribute attr in customAttributesOnProperty)
@@ -216,11 +237,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     return false;
                 }
             }
+			Scope.LogDebug("<<< Exiting IsAutomationVisible(propertyInfo={PropertyInfo})", propertyInfo);
             return true;
         }
 
         private bool IsComVisible(Type targetType)
         {
+			Scope.LogDebug(">>> Entering IsComVisible(targetType={TargetType})", targetType);
             object[] customAttributesOnProperty = targetType.GetCustomAttributes(typeof(ComVisibleAttribute), true);
 
             foreach (ComVisibleAttribute attr in customAttributesOnProperty)
@@ -230,6 +253,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     return false;
                 }
             }
+			Scope.LogDebug("<<< Exiting IsComVisible(targetType={TargetType})", targetType);
             return true;
         }
 
@@ -244,6 +268,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem.Automation
                     return false;
                 }
             }
+			Scope.LogDebug("<<< Exiting IsComVisible(propertyInfo={PropertyInfo})", propertyInfo);
             return true;
         }
     }

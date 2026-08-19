@@ -75,6 +75,7 @@ open FSharp.Compiler.OverloadResolutionRules
 #if !NO_TYPEPROVIDERS
 open FSharp.Compiler.TypeProviders
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 //-------------------------------------------------------------------------
 // Generate type variables and record them in within the scope of the
@@ -86,29 +87,37 @@ open FSharp.Compiler.TypeProviders
 let compgenId = mkSynId range0 unassignedTyparName
 
 let NewCompGenTypar (kind, rigid, staticReq, dynamicReq, error) = 
+    capturingLogger.LogDebug(">>> Entering NewCompGenTypar(kind={Kind},rigid={Rigid},staticReq={StaticReq},dynamicReq={DynamicReq},error={Error})", kind, rigid, staticReq, dynamicReq, error)
     Construct.NewTypar(kind, rigid, SynTypar(compgenId, staticReq, true), error, dynamicReq, [], false, false) 
     
 let AnonTyparId m = mkSynId m unassignedTyparName
 
 let NewAnonTypar (kind, m, rigid, var, dyn) = 
+    capturingLogger.LogDebug(">>> Entering NewAnonTypar(kind={Kind},m={M},rigid={Rigid},var={Var},dyn={Dyn})", kind, m, rigid, var, dyn)
     Construct.NewTypar (kind, rigid, SynTypar(AnonTyparId m, var, true), false, dyn, [], false, false)
     
 let NewNamedInferenceMeasureVar (_m, rigid, var, id) = 
+    capturingLogger.LogDebug(">>> Entering NewNamedInferenceMeasureVar(_m={_m},rigid={Rigid},var={Var},id={Id})", _m, rigid, var, id)
     Construct.NewTypar(TyparKind.Measure, rigid, SynTypar(id, var, false), false, TyparDynamicReq.No, [], false, false) 
 
 let NewInferenceMeasurePar () =
+    capturingLogger.LogDebug(">>> Entering NewInferenceMeasurePar()")
     NewCompGenTypar (TyparKind.Measure, TyparRigidity.Flexible, TyparStaticReq.None, TyparDynamicReq.No, false)
 
 let NewErrorTypar () =
+    capturingLogger.LogDebug(">>> Entering NewErrorTypar()")
     NewCompGenTypar (TyparKind.Type, TyparRigidity.Flexible, TyparStaticReq.None, TyparDynamicReq.No, true)
     
 let NewErrorType () =
+    capturingLogger.LogDebug(">>> Entering NewErrorType()")
     mkTyparTy (NewErrorTypar ())
 
 let FreshenTypar (g: TcGlobals) rigid (tp: Typar) =
+    capturingLogger.LogDebug(">>> Entering FreshenTypar(g={G})", g)
     let clearStaticReq = g.langVersion.SupportsFeature LanguageFeature.InterfacesWithAbstractStaticMembers
     let staticReq = if clearStaticReq then TyparStaticReq.None else tp.StaticReq
     let dynamicReq = if rigid = TyparRigidity.Rigid then TyparDynamicReq.Yes else TyparDynamicReq.No
+    capturingLogger.LogDebug("<<< Exiting FreshenTypar(g={G})", g)
     NewCompGenTypar (tp.Kind, rigid, staticReq, dynamicReq, false)
 
 // QUERY: should 'rigid' ever really be 'true'? We set this when we know
@@ -119,16 +128,21 @@ let FreshenTypar (g: TcGlobals) rigid (tp: Typar) =
 let FreshenAndFixupTypars g m rigid fctps tinst tpsorig =
     let tps = tpsorig |> List.map (FreshenTypar g rigid)
     let renaming, tinst = FixupNewTypars m fctps tinst tpsorig tps
+    capturingLogger.LogDebug("<<< Exiting FreshenAndFixupTypars(g={G},m={M},rigid={Rigid},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig})", g, m, rigid, fctps, tinst, tpsorig)
+    capturingLogger.LogDebug("FreshenAndFixupTypars(g={G},m={M},rigid={Rigid},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig}): tps → {Tps}", g, m, rigid, fctps, tinst, tpsorig, tps)
     tps, renaming, tinst
 
 let FreshenTypeInst g m tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshenTypeInst(g={G},m={M},tpsorig={Tpsorig})", g, m, tpsorig)
     FreshenAndFixupTypars g m TyparRigidity.Flexible [] [] tpsorig
 
 let FreshMethInst g m fctps tinst tpsorig =
+    capturingLogger.LogDebug(">>> Entering FreshMethInst(g={G},m={M},fctps={Fctps},tinst={Tinst},tpsorig={Tpsorig})", g, m, fctps, tinst, tpsorig)
     FreshenAndFixupTypars g m TyparRigidity.Flexible fctps tinst tpsorig
 
 let FreshenMethInfo m (minfo: MethInfo) =
     let _, _, tpTys = FreshMethInst minfo.TcGlobals m (minfo.GetFormalTyparsOfDeclaringType()) minfo.DeclaringTypeInst minfo.FormalMethodTypars
+    capturingLogger.LogDebug("<<< Exiting FreshenMethInfo(m={M},minfo={Minfo})", m, minfo)
     tpTys
 
 //-------------------------------------------------------------------------
@@ -227,7 +241,9 @@ type OverallTy =
 
     /// Represents a point where no subsumption/widening is possible
     member x.Commit = 
+        capturingLogger.LogDebug(">>> Entering Commit()")
         match x with 
+          capturingLogger.LogDebug("<<< Exiting Commit()")
         | MustEqual ty -> ty
         | MustConvertTo (_, ty) -> ty
 
@@ -304,21 +320,27 @@ type ConstraintSolverState =
           WarnWhenUsingWithoutNullOnAWithNullTarget = None }
 
     member this.PushPostInferenceCheck (preDefaults, check) =
+        capturingLogger.LogDebug(">>> Entering PushPostInferenceCheck(preDefaults={PreDefaults},check={Check})", preDefaults, check)
         if preDefaults then
+            capturingLogger.LogDebug("<<< Exiting PushPostInferenceCheck(preDefaults={PreDefaults},check={Check})", preDefaults, check)
             this.PostInferenceChecksPreDefaults.Add check
         else
             this.PostInferenceChecksFinal.Add check
 
     member this.PopPostInferenceCheck preDefaults =
+        capturingLogger.LogDebug(">>> Entering PopPostInferenceCheck(preDefaults={PreDefaults})", preDefaults)
         if preDefaults then
+            capturingLogger.LogDebug("<<< Exiting PopPostInferenceCheck(preDefaults={PreDefaults})", preDefaults)
             this.PostInferenceChecksPreDefaults.RemoveAt(this.PostInferenceChecksPreDefaults.Count-1)
         else
             this.PostInferenceChecksFinal.RemoveAt(this.PostInferenceChecksPreDefaults.Count-1)
 
     member this.GetPostInferenceChecksPreDefaults() =
+        capturingLogger.LogDebug(">>> Entering GetPostInferenceChecksPreDefaults()")
         this.PostInferenceChecksPreDefaults.ToArray() :> seq<_>
 
     member this.GetPostInferenceChecksFinal() =
+        capturingLogger.LogDebug(">>> Entering GetPostInferenceChecksFinal()")
         this.PostInferenceChecksFinal.ToArray() :> seq<_>
 
 type ConstraintSolverEnv = 
@@ -370,6 +392,7 @@ let MakeConstraintSolverEnv contextInfo css m denv =
       DisplayEnv = denv
       IsSpeculativeForMethodOverloading = false
       IsSupportsNullFlex = false
+      capturingLogger.LogDebug("<<< Exiting MakeConstraintSolverEnv(contextInfo={ContextInfo},css={Css},m={M},denv={Denv})", contextInfo, css, m, denv)
       ExtraRigidTypars = emptyFreeTypars
     }
 
@@ -386,7 +409,9 @@ let stripMemberAccessOnNullableCtx (csenv: ConstraintSolverEnv) =
 /// infinite equations such as
 ///    'a = 'a list
 let rec occursCheck g un ty =
+    capturingLogger.LogDebug(">>> Entering occursCheck(g={G},un={Un},ty={Ty})", g, un, ty)
     match stripTyEqns g ty with
+      capturingLogger.LogDebug("<<< Exiting occursCheck(g={G},un={Un},ty={Ty})", g, un, ty)
     | TType_ucase(_, l)
     | TType_app (_, l, _) 
     | TType_anon(_, l)
@@ -417,13 +442,17 @@ type PermitWeakResolution =
     member x.Permit = match x with Yes -> true | No -> false
 
 let rec isNativeIntegerTy g ty =
+    capturingLogger.LogDebug(">>> Entering isNativeIntegerTy(g={G},ty={Ty})", g, ty)
     typeEquivAux EraseMeasures g g.nativeint_ty ty || 
     typeEquivAux EraseMeasures g g.unativeint_ty ty ||
+    capturingLogger.LogDebug("<<< Exiting isNativeIntegerTy(g={G},ty={Ty})", g, ty)
     (isEnumTy g ty && isNativeIntegerTy g (underlyingTypeOfEnumTy g ty))
 
 let rec IsIntegerOrIntegerEnumTy g ty =
+    capturingLogger.LogDebug(">>> Entering IsIntegerOrIntegerEnumTy(g={G},ty={Ty})", g, ty)
     isSignedIntegerTy g ty || 
     isUnsignedIntegerTy g ty || 
+    capturingLogger.LogDebug("<<< Exiting IsIntegerOrIntegerEnumTy(g={G},ty={Ty})", g, ty)
     (isEnumTy g ty && IsIntegerOrIntegerEnumTy g (underlyingTypeOfEnumTy g ty))
     
 let isStringTy g ty = typeEquiv g g.string_ty ty 
@@ -450,7 +479,9 @@ let IsBitwiseOpType g ty = IsIntegerOrIntegerEnumTy g ty || (isEnumTy g ty)
 /// For weak resolution, require a relevant primitive on one side.
 /// For strong resolution, a variable type is permitted.
 let IsBinaryOpOtherArgType g permitWeakResolution ty = 
+    capturingLogger.LogDebug(">>> Entering IsBinaryOpOtherArgType(g={G},permitWeakResolution={PermitWeakResolution},ty={Ty})", g, permitWeakResolution, ty)
     match permitWeakResolution with 
+      capturingLogger.LogDebug("<<< Exiting IsBinaryOpOtherArgType(g={G},permitWeakResolution={PermitWeakResolution},ty={Ty})", g, permitWeakResolution, ty)
     | PermitWeakResolution.No -> 
         not (isTyparTy g ty) 
 
@@ -458,6 +489,7 @@ let IsBinaryOpOtherArgType g permitWeakResolution ty =
 
 /// Checks the argument type for a built-in solution to a get_Sign constraint.
 let IsSignType g ty =
+    capturingLogger.LogDebug(">>> Entering IsSignType(g={G},ty={Ty})", g, ty)
     isSignedIntegerTy g ty || isFpTy g ty || isDecimalTy g ty
 
 type TraitConstraintSolution = 
@@ -468,6 +500,7 @@ type TraitConstraintSolution =
     | TTraitSolvedAnonRecdProp of anonRecdTypeInfo: AnonRecdTypeInfo * typeInst: TypeInst * index: int
 
 let BakedInTraitConstraintNames =
+    capturingLogger.LogDebug(">>> Entering BakedInTraitConstraintNames()")
     [ "op_Division" ; "op_Multiply"; "op_Addition" 
       "op_Equality" ; "op_Inequality"; "op_GreaterThan" ; "op_LessThan"; "op_LessThanOrEqual"; "op_GreaterThanOrEqual"
       "op_Subtraction"; "op_Modulus"
@@ -478,6 +511,7 @@ let BakedInTraitConstraintNames =
       "op_OnesComplement"; "Abs"; "Sqrt"; "Sin"; "Cos"; "Tan"
       "Sinh";  "Cosh"; "Tanh"; "Atan"; "Acos"; "Asin"; "Exp"; "Ceiling"; "Floor"; "Round"; "Log10"; "Log"; "Sqrt"
       "Truncate"; "op_Explicit"
+      capturingLogger.LogDebug("<<< Exiting BakedInTraitConstraintNames()")
       "Pow"; "Atan2" ]
     |> set
     
@@ -499,43 +533,60 @@ type OptionalTrace =
     member x.HasTrace = match x with NoTrace -> false | WithTrace _ -> true
 
     member t.Exec f undo = 
+        capturingLogger.LogDebug(">>> Entering Exec(f={F},undo={Undo})", f, undo)
         match t with        
+          capturingLogger.LogDebug("<<< Exiting Exec(f={F},undo={Undo})", f, undo)
         | WithTrace trace -> trace.Push f undo; f()
         | NoTrace -> f()
 
     member t.AddFromReplay source =
+        capturingLogger.LogDebug(">>> Entering AddFromReplay(source={Source})", source)
         source.actions |> List.rev |>
+        capturingLogger.LogDebug("<<< Exiting AddFromReplay(source={Source})", source)
             match t with        
             | WithTrace trace -> List.iter (fun (action, undo) -> trace.Push action undo; action())
             | NoTrace         -> List.iter (fun (action, _   ) -> action())
 
     member t.CollectThenUndoOrCommit predicate f =
+        capturingLogger.LogDebug(">>> Entering CollectThenUndoOrCommit(predicate={Predicate},f={F})", predicate, f)
         let newTrace = Trace.New()
         let res = f newTrace
+        capturingLogger.LogDebug("CollectThenUndoOrCommit(predicate={Predicate},f={F}): newTrace → {NewTrace}", predicate, f, newTrace)
         match predicate res, t with
         | false, _           -> newTrace.Undo()
         | true, WithTrace t -> t.actions <- newTrace.actions @ t.actions
-        | true, NoTrace     -> ()
+        | true, NoTrace     ->
+          capturingLogger.LogDebug("<<< Exiting CollectThenUndoOrCommit(predicate={Predicate},f={F})", predicate, f)
+          ()
         res
 
 let CollectThenUndo f = 
+    capturingLogger.LogDebug(">>> Entering CollectThenUndo(f={F})", f)
     let trace = Trace.New()
     let res = f trace
+    capturingLogger.LogDebug("CollectThenUndo(f={F}): trace → {Trace}", f, trace)
     trace.Undo()
+    capturingLogger.LogDebug("<<< Exiting CollectThenUndo(f={F})", f)
     res
 
 let FilterEachThenUndo f meths = 
+    capturingLogger.LogDebug(">>> Entering FilterEachThenUndo(f={F},meths={Meths})", f, meths)
     meths 
     |> List.choose (fun calledMeth -> 
         let trace = Trace.New()        
         let res = f trace calledMeth
         trace.Undo()
         match CheckNoErrorsAndGetWarnings res with 
-        | None -> None 
+        | None ->
+          capturingLogger.LogDebug("FilterEachThenUndo(f={F},meths={Meths}): trace → {Trace}", f, meths, trace)
+          capturingLogger.LogDebug("<<< Exiting FilterEachThenUndo(f={F},meths={Meths})", f, meths)
+          None
         | Some (warns, res) -> Some (calledMeth, warns, trace, res))
 
 let ShowAccessDomain ad =
+    capturingLogger.LogDebug(">>> Entering ShowAccessDomain(ad={Ad})", ad)
     match ad with 
+      capturingLogger.LogDebug("<<< Exiting ShowAccessDomain(ad={Ad})", ad)
     | AccessibleFromEverywhere -> "public" 
     | AccessibleFrom _ -> "accessible"
     | AccessibleFromSomeFSharpCode -> "public, protected or internal" 
@@ -575,7 +626,9 @@ exception AbortForFailedMemberConstraintResolution
 
 /// This is used internally in method overload resolution
 let IgnoreFailedMemberConstraintResolution f1 f2 =
+    capturingLogger.LogDebug(">>> Entering IgnoreFailedMemberConstraintResolution(f1={F1},f2={F2})", f1, f2)
     TryD 
+    capturingLogger.LogDebug("<<< Exiting IgnoreFailedMemberConstraintResolution(f1={F1},f2={F2})", f1, f2)
         f1
         (function
          | AbortForFailedMemberConstraintResolution -> CompleteD
@@ -595,7 +648,9 @@ let IgnoreFailedMemberConstraintResolution f1 f2 =
 /// To ensure soundness, we double-check the constraint at the end of inference
 /// with 'ErrorOnFailedMemberConstraintResolution' set to false.
 let PostponeOnFailedMemberConstraintResolution (csenv: ConstraintSolverEnv) (trace: OptionalTrace) f1 f2 =
+    capturingLogger.LogDebug(">>> Entering PostponeOnFailedMemberConstraintResolution(csenv={Csenv})", csenv)
     TryD 
+    capturingLogger.LogDebug("<<< Exiting PostponeOnFailedMemberConstraintResolution(csenv={Csenv})", csenv)
         (fun () ->
             let csenv = { csenv with ErrorOnFailedMemberConstraintResolution = true }
             f1 csenv)
@@ -627,6 +682,7 @@ let localAbortD = ErrorD LocallyAbortOperationThatLosesAbbrevs
 
 /// Return true if we would rather unify this variable v1 := v2 than vice versa
 let PreferUnifyTypar (v1: Typar) (v2: Typar) =
+    capturingLogger.LogDebug(">>> Entering PreferUnifyTypar(v1={V1})", v1)
     match v1.Rigidity, v2.Rigidity with 
     // Rigid > all
     | TyparRigidity.Rigid, _ -> false
@@ -647,7 +703,9 @@ let PreferUnifyTypar (v1: Typar) (v2: Typar) =
     | TyparRigidity.Anon, TyparRigidity.WillBeRigid -> true
     | TyparRigidity.Anon, TyparRigidity.WarnIfNotRigid -> true
     | TyparRigidity.Anon, TyparRigidity.Anon -> true
-    | TyparRigidity.Anon, TyparRigidity.Flexible -> false
+    | TyparRigidity.Anon, TyparRigidity.Flexible ->
+      capturingLogger.LogDebug("<<< Exiting PreferUnifyTypar(v1={V1})", v1)
+      false
     // Prefer to unify away Flexible in favour of Rigid, WarnIfNotRigid or Anon
     | TyparRigidity.Flexible, TyparRigidity.Rigid -> true
     | TyparRigidity.Flexible, TyparRigidity.WillBeRigid -> true
@@ -670,8 +728,11 @@ let PreferUnifyTypar (v1: Typar) (v2: Typar) =
 /// Reorder a list of (variable, exponent) pairs so that a variable that is Preferred
 /// is at the head of the list, if possible
 let FindPreferredTypar vs =
+    capturingLogger.LogDebug(">>> Entering FindPreferredTypar(vs={Vs})", vs)
     let rec find vs = 
+        capturingLogger.LogDebug(">>> Entering find(vs={Vs})", vs)
         match vs with
+          capturingLogger.LogDebug("<<< Exiting find(vs={Vs})", vs)
         | [] -> vs
         | (v: Typar, e) :: vs ->
             match find vs with
@@ -683,20 +744,24 @@ let FindPreferredTypar vs =
     find vs
   
 let SubstMeasure (r: Typar) ms = 
+    capturingLogger.LogDebug(">>> Entering SubstMeasure(r={R})", r)
     if r.Rigidity = TyparRigidity.Rigid then error(InternalError("SubstMeasure: rigid", r.Range))
     if r.Kind = TyparKind.Type then error(InternalError("SubstMeasure: kind=type", r.Range))
 
+    capturingLogger.LogDebug("<<< Exiting SubstMeasure(r={R})", r)
     match r.typar_solution with
     | None -> r.typar_solution <- Some (TType_measure ms)
     | Some _ -> error(InternalError("already solved", r.Range))
 
 let rec TransactStaticReq (csenv: ConstraintSolverEnv) (trace: OptionalTrace) (tpr: Typar) req = 
+    capturingLogger.LogDebug(">>> Entering TransactStaticReq(csenv={Csenv})", csenv)
     let m = csenv.m
     let g = csenv.g
 
     // Prior to feature InterfacesWithAbstractStaticMembers the StaticReq must match the
     // declared StaticReq. With feature InterfacesWithAbstractStaticMembers it is inferred
     // from the finalized constraints on the type variable.
+    capturingLogger.LogDebug("<<< Exiting TransactStaticReq(csenv={Csenv})", csenv)
     if not (g.langVersion.SupportsFeature LanguageFeature.InterfacesWithAbstractStaticMembers) && tpr.Rigidity.ErrorIfUnified && tpr.StaticReq <> req then
         ErrorD(ConstraintSolverError(RichText.mkText (FSComp.SR.csTypeCannotBeResolvedAtCompileTime(tpr.Name)), m, m)) 
     else
@@ -727,12 +792,16 @@ and SolveTypStaticReq (csenv: ConstraintSolverEnv) trace req ty =
             | ValueNone -> CompleteD
       
 let TransactDynamicReq (trace: OptionalTrace) (tpr: Typar) req = 
+    capturingLogger.LogDebug(">>> Entering TransactDynamicReq(trace={Trace})", trace)
     let orig = tpr.DynamicReq
     trace.Exec (fun () -> tpr.SetDynamicReq req) (fun () -> tpr.SetDynamicReq orig)
+    capturingLogger.LogDebug("<<< Exiting TransactDynamicReq(trace={Trace})", trace)
     CompleteD
 
 let SolveTypDynamicReq (csenv: ConstraintSolverEnv) trace req ty =
+    capturingLogger.LogDebug(">>> Entering SolveTypDynamicReq(csenv={Csenv})", csenv)
     match req with 
+      capturingLogger.LogDebug("<<< Exiting SolveTypDynamicReq(csenv={Csenv})", csenv)
     | TyparDynamicReq.No -> CompleteD
     | TyparDynamicReq.Yes -> 
         match tryAnyParTy csenv.g ty with
@@ -741,12 +810,16 @@ let SolveTypDynamicReq (csenv: ConstraintSolverEnv) trace req ty =
         | _ -> CompleteD
 
 let TransactIsCompatFlex (trace: OptionalTrace) (tpr: Typar) req = 
+    capturingLogger.LogDebug(">>> Entering TransactIsCompatFlex(trace={Trace})", trace)
     let orig = tpr.IsCompatFlex
     trace.Exec (fun () -> tpr.SetIsCompatFlex req) (fun () -> tpr.SetIsCompatFlex orig)
+    capturingLogger.LogDebug("<<< Exiting TransactIsCompatFlex(trace={Trace})", trace)
     CompleteD
 
 let SolveTypIsCompatFlex (csenv: ConstraintSolverEnv) trace req ty =
+    capturingLogger.LogDebug(">>> Entering SolveTypIsCompatFlex(csenv={Csenv})", csenv)
     if req then 
+        capturingLogger.LogDebug("<<< Exiting SolveTypIsCompatFlex(csenv={Csenv})", csenv)
         match tryAnyParTy csenv.g ty with
         | ValueSome tpr when not tpr.IsCompatFlex -> TransactIsCompatFlex trace tpr req
         | _ -> CompleteD
@@ -755,7 +828,9 @@ let SolveTypIsCompatFlex (csenv: ConstraintSolverEnv) trace req ty =
 
 let SubstMeasureWarnIfRigid (csenv: ConstraintSolverEnv) trace (v: Typar) ms =
     trackErrors {
+    capturingLogger.LogDebug(">>> Entering SubstMeasureWarnIfRigid(csenv={Csenv})", csenv)
         if v.Rigidity.WarnIfUnified && not (isAnyParTy csenv.g (TType_measure ms)) then
+          capturingLogger.LogDebug("<<< Exiting SubstMeasureWarnIfRigid(csenv={Csenv})", csenv)
             // NOTE: we grab the name eagerly to make sure the type variable prints as a type variable 
             let tpnmOpt = if v.IsCompilerGenerated then None else Some v.Name
             do! SolveTypStaticReq csenv trace v.StaticReq (TType_measure ms)
@@ -772,7 +847,10 @@ let SubstMeasureWarnIfRigid (csenv: ConstraintSolverEnv) trace (v: Typar) ms =
     }
 
 let IsRigid (csenv: ConstraintSolverEnv) (tp: Typar) =
+    capturingLogger.LogDebug(">>> Entering IsRigid(csenv={Csenv})", csenv)
     tp.Rigidity = TyparRigidity.Rigid
+    capturingLogger.LogDebug("IsRigid(csenv={Csenv}): tp.Rigidity → {Arg1}", csenv, tp.Rigidity)
+    capturingLogger.LogDebug("<<< Exiting IsRigid(csenv={Csenv})", csenv)
     || csenv.ExtraRigidTypars.Contains tp
 
 /// Imperatively unify the unit-of-measure expression ms against 1.
@@ -782,9 +860,12 @@ let IsRigid (csenv: ConstraintSolverEnv) (tp: Typar) =
 /// - ms has the form v^e * ms' for some non-rigid variable v, non-zero exponent e, and measure expression ms'
 ///   the most general unifier is then simply v := ms' ^ -(1/e)
 let UnifyMeasureWithOne (csenv: ConstraintSolverEnv) trace ms = 
+    capturingLogger.LogDebug(">>> Entering UnifyMeasureWithOne(csenv={Csenv})", csenv)
     // Gather the rigid and non-rigid unit variables in this measure expression together with their exponents
     let rigidVars, nonRigidVars = 
+        capturingLogger.LogDebug(">>> Entering rigidVars(nonRigidVars={NonRigidVars})", nonRigidVars)
         ListMeasureVarOccsWithNonZeroExponents ms
+        capturingLogger.LogDebug("<<< Exiting rigidVars(nonRigidVars={NonRigidVars})", nonRigidVars)
         |> List.partition (fun (v, _) -> IsRigid csenv v) 
 
     // If there is at least one non-rigid variable v with exponent e, then we can unify 
@@ -801,25 +882,32 @@ let UnifyMeasureWithOne (csenv: ConstraintSolverEnv) trace ms =
     
 /// Imperatively unify unit-of-measure expression ms1 against ms2
 let UnifyMeasures (csenv: ConstraintSolverEnv) trace ms1 ms2 = 
+    capturingLogger.LogDebug(">>> Entering UnifyMeasures(csenv={Csenv})", csenv)
     UnifyMeasureWithOne csenv trace (Measure.Prod(ms1, Measure.Inv ms2, (unionRanges ms1.Range ms2.Range)))
 
 /// Simplify a unit-of-measure expression ms that forms part of a type scheme. 
 /// We make substitutions for vars, which are the (remaining) bound variables
 ///   in the scheme that we wish to simplify. 
 let SimplifyMeasure g vars ms =
+    capturingLogger.LogDebug(">>> Entering SimplifyMeasure(g={G},vars={Vars},ms={Ms})", g, vars, ms)
     let rec simp vars = 
+        capturingLogger.LogDebug(">>> Entering simp(vars={Vars})", vars)
         match FindPreferredTypar (List.filter (fun (_, e) -> SignRational e<>0) (List.map (fun v -> (v, MeasureVarExponent v ms)) vars)) with
+          capturingLogger.LogDebug("<<< Exiting simp(vars={Vars})", vars)
         | [] -> 
           (vars, None)
 
         | (v, e) :: vs -> 
           let newvar = if v.IsCompilerGenerated then NewAnonTypar (TyparKind.Measure, v.Range, TyparRigidity.Flexible, v.StaticReq, v.DynamicReq)
+          capturingLogger.LogDebug("simp(vars={Vars}): newvar → {Newvar}", vars, newvar)
                                                 else NewNamedInferenceMeasureVar (v.Range, TyparRigidity.Flexible, v.StaticReq, v.Id)
           let remainingvars = ListSet.remove typarEq v vars
           let newvarExpr = if SignRational e < 0 then Measure.Inv (Measure.Var newvar) else Measure.Var newvar
+          capturingLogger.LogDebug("simp(vars={Vars}): newvarExpr → {NewvarExpr}", vars, newvarExpr)
           let nonZeroCon = ListMeasureConOccsWithNonZeroExponents g false ms
           let nonZeroVar = ListMeasureVarOccsWithNonZeroExponents ms
           let newms =
+              capturingLogger.LogDebug(">>> Entering newms()")
               ProdMeasures [
                   for c, e' in nonZeroCon do
                       Measure.RationalPower (Measure.Const(c, ms.Range), NegRational (DivRational e' e)) 
@@ -979,6 +1067,7 @@ let CheckWarnIfRigid (csenv: ConstraintSolverEnv) ty1 (r: Typar) ty =
 /// Propagate all effects of adding this constraint, e.g. to solve other variables 
 let rec SolveTyparEqualsTypePart1 (csenv: ConstraintSolverEnv) m2 (trace: OptionalTrace) ty1 r ty =
     trackErrors {
+    capturingLogger.LogDebug(">>> Entering SolveTyparEqualsTypePart1(csenv={Csenv})", csenv)
         // The types may still be equivalent due to abbreviations, which we are trying not to eliminate 
         if typeEquiv csenv.g ty1 ty then () else
         // The famous 'occursCheck' check to catch "infinite types" like 'a = list<'a> - see also https://github.com/dotnet/fsharp/issues/1170
@@ -989,6 +1078,7 @@ let rec SolveTyparEqualsTypePart1 (csenv: ConstraintSolverEnv) m2 (trace: Option
         // We may need to make use of the equation when solving the constraints. 
         // Record a entry in the undo trace if one is provided 
         trace.Exec (fun () -> r.typar_solution <- Some ty) (fun () -> r.typar_solution <- None)
+    capturingLogger.LogDebug("<<< Exiting SolveTyparEqualsTypePart1(csenv={Csenv})", csenv)
     }  
 
 and SolveTyparEqualsTypePart2 (csenv: ConstraintSolverEnv) ndeep m2 (trace: OptionalTrace) (r: Typar) ty =
@@ -1210,16 +1300,20 @@ and SolveAnonInfoEqualsAnonInfo (csenv: ConstraintSolverEnv) m2 (anonInfo1: Anon
                         CompletelyDifferent(first, second)
                 
                 let quotedNames names =
+                    capturingLogger.LogDebug(">>> Entering quotedNames(names={Names})", names)
                     names
                     |> List.map (fun name ->
                         RichText.concat
                             [ RichText.mkPunctuation "'"
                               RichText.mkRecordField name
+                            capturingLogger.LogDebug("<<< Exiting quotedNames(names={Names})", names)
                               RichText.mkPunctuation "'" ])
                     |> RichText.concatWith (RichText.mkText ", ")
 
                 let message =
+                    capturingLogger.LogDebug(">>> Entering message()")
                     match anonInfo1.SortedNames, anonInfo2.SortedNames with
+                      capturingLogger.LogDebug("<<< Exiting message()")
                     | Subset missingFields ->
                         match missingFields with
                         | [missingField] ->
@@ -1452,7 +1546,9 @@ and SolveTypeEqualsTypeEqns csenv ndeep m2 trace cxsln origl1 origl2 =
            | [], [] -> CompleteD
            | h1 :: t1, h2 :: t2 when t1.Length = t2.Length ->
                trackErrors {
+               capturingLogger.LogDebug(">>> Entering loop(l1={L1},l2={L2})", l1, l2)
                    do! SolveTypeEqualsTypeKeepAbbrevsWithCxsln csenv ndeep m2 trace cxsln h1 h2
+                   capturingLogger.LogDebug("<<< Exiting loop(l1={L1},l2={L2})", l1, l2)
                    do! loop t1 t2
                }
            | _ ->
@@ -1480,8 +1576,11 @@ and SolveTypeEqualsTypeWithContravarianceEqns (csenv:ConstraintSolverEnv) ndeep 
            | [], [], [] -> CompleteD
            | h1 :: t1, h2 :: t2, hTp :: tTps when t1.Length = t2.Length && t1.Length = tTps.Length ->
                trackErrors {
+               capturingLogger.LogDebug(">>> Entering loop(l1={L1},l2={L2},tps={Tps})", l1, l2, tps)
                     let h1 =
+                      capturingLogger.LogDebug("<<< Exiting loop(l1={L1},l2={L2},tps={Tps})", l1, l2, tps)
                         // For contravariant typars (`<in T> in C#'), if the required type is WithNull, the actual type can have any nullness it wants
+                        capturingLogger.LogDebug(">>> Entering h1()")
                         // Without this added logic, their nullness would be forced to be equal.
                         // Special case: IEquatable<T> is treated as contravariant for nullness purposes to match C# behavior
                         if (isContravariant hTp || isIEquatableContravariantForNullness) && (nullnessOfTy csenv.g h2).TryEvaluate() = ValueSome NullnessInfo.WithNull  then                            

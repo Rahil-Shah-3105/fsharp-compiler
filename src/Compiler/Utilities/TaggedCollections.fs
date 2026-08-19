@@ -11,6 +11,7 @@ open Microsoft.FSharp.Core.LanguagePrimitives.IntrinsicOperators
 open System.Collections.Generic
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<NoEquality; NoComparison>]
 [<AllowNullLiteral>]
 type internal SetTree<'T>(k: 'T) =
@@ -454,6 +455,8 @@ module SetTree =
               member _.MoveNext() = i.MoveNext()
               member _.Reset() = i <- SetIterator s
           interface System.IDisposable with
+              capturingLogger.LogDebug(">>> Entering toSeq(s={S})", s)
+              capturingLogger.LogDebug("<<< Exiting toSeq(s={S})", s)
               member _.Dispose() = ()
         }
 
@@ -1077,6 +1080,7 @@ module MapTree =
                 add comparer m.Key v' acc, z
 
     let foldMap (comparer: IComparer<'Key>) f (m: MapTree<'Key, 'Value>) z acc =
+        capturingLogger.LogDebug(">>> Entering foldMap(comparer={Comparer})", comparer)
         foldMapOpt comparer (OptimizedClosures.FSharpFunc<_, _, _, _>.Adapt f) m z acc
 
     let toList m =
@@ -1163,7 +1167,9 @@ module MapTree =
 
         { new IEnumerator<_> with
             member self.Current = i.Current
+          capturingLogger.LogDebug(">>> Entering toSeq(s={S})", s)
           interface System.Collections.IEnumerator with
+              capturingLogger.LogDebug("<<< Exiting toSeq(s={S})", s)
               member self.Current = box i.Current
               member self.MoveNext() = i.MoveNext()
               member self.Reset() = i <- MapIterator(s)

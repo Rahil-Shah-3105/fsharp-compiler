@@ -11,6 +11,7 @@ open Internal.Utilities.Collections
 open Internal.Utilities.Library
 open System.Runtime.CompilerServices
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let debug = false
 
 let verbose = false
@@ -21,12 +22,15 @@ let mutable progress = false
 let mutable tracking = false
 
 let isEnvVarSet s =
+    capturingLogger.LogDebug(">>> Entering isEnvVarSet(s={S})", s)
     try not(isNull(Environment.GetEnvironmentVariable s)) with _ -> false
 
 let GetEnvInteger e dflt = match Environment.GetEnvironmentVariable(e) with null -> dflt | t -> try int t with _ -> dflt
 
 let dispose (x: IDisposable | null) =
+    capturingLogger.LogDebug(">>> Entering dispose(x={X})", x)
     match x with
+        capturingLogger.LogDebug("<<< Exiting dispose(x={X})", x)
     | Null -> ()
     | NonNull x -> x.Dispose()
 

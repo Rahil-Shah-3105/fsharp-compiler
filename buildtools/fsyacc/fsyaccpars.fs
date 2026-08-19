@@ -12,6 +12,7 @@ open FSharp.Text.Parsing.ParseHelpers
 open FsLexYacc.FsYacc
 open FsLexYacc.FsYacc.AST
 
+logger = new NullLogger()
 # 18 "fsyaccpars.fs"
 // This type is the type of tokens accepted by the parser
 type token = 
@@ -74,7 +75,9 @@ type nonTerminalId =
 
 // This function maps tokens to integer indexes
 let tagOfToken (t:token) = 
+  logger.LogDebug(">>> Entering tagOfToken(t={T})", t)
   match t with
+    logger.LogDebug("<<< Exiting tagOfToken(t={T})", t)
   | TOKEN _ -> 0 
   | TYPE _ -> 1 
   | BAR  -> 2 
@@ -96,7 +99,9 @@ let tagOfToken (t:token) =
 
 // This function maps integer indexes to symbolic token ids
 let tokenTagToTokenId (tokenIdx:int) = 
+  logger.LogDebug(">>> Entering tokenTagToTokenId(tokenIdx=<redacted>)")
   match tokenIdx with
+    logger.LogDebug("<<< Exiting tokenTagToTokenId(tokenIdx=<redacted>)")
   | 0 -> TOKEN_TOKEN 
   | 1 -> TOKEN_TYPE 
   | 2 -> TOKEN_BAR 
@@ -121,7 +126,9 @@ let tokenTagToTokenId (tokenIdx:int) =
 
 /// This function maps production indexes returned in syntax errors to strings representing the non terminal that would be produced by that production
 let prodIdxToNonTerminal (prodIdx:int) = 
+  logger.LogDebug(">>> Entering prodIdxToNonTerminal(prodIdx={ProdIdx})", prodIdx)
   match prodIdx with
+    logger.LogDebug("<<< Exiting prodIdxToNonTerminal(prodIdx={ProdIdx})", prodIdx)
     | 0 -> NONTERM__startspec 
     | 1 -> NONTERM_spec 
     | 2 -> NONTERM_headeropt 
@@ -158,7 +165,9 @@ let _fsyacc_tagOfErrorTerminal = 18
 
 // This function gets the name of a token as a string
 let token_to_string (t:token) = 
+  logger.LogDebug(">>> Entering token_to_string(t={T})", t)
   match t with 
+    logger.LogDebug("<<< Exiting token_to_string(t={T})", t)
   | TOKEN _ -> "TOKEN" 
   | TYPE _ -> "TYPE" 
   | BAR  -> "BAR" 
@@ -180,7 +189,9 @@ let token_to_string (t:token) =
 
 // This function gets the data carried by a token as an object
 let _fsyacc_dataOfToken (t:token) = 
+  logger.LogDebug(">>> Entering _fsyacc_dataOfToken(t={T})", t)
   match t with 
+    logger.LogDebug("<<< Exiting _fsyacc_dataOfToken(t={T})", t)
   | TOKEN _fsyacc_x -> Microsoft.FSharp.Core.Operators.box _fsyacc_x 
   | TYPE _fsyacc_x -> Microsoft.FSharp.Core.Operators.box _fsyacc_x 
   | BAR  -> (null : System.Object) 

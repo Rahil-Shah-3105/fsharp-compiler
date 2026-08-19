@@ -16,14 +16,19 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Position
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module SourceFileImpl =
     let IsSignatureFile (file: string) =
+        capturingLogger.LogDebug(">>> Entering IsSignatureFile(file={File})", file)
         let ext = Path.GetExtension file
+        capturingLogger.LogDebug("<<< Exiting IsSignatureFile(file={File})", file)
         0 = String.Compare(".fsi", ext, StringComparison.OrdinalIgnoreCase)
 
     /// Additional #defines that should be in place when editing a file in a file editor such as VS.
     let GetImplicitConditionalDefinesForEditing (isInteractive: bool) =
+        capturingLogger.LogDebug(">>> Entering GetImplicitConditionalDefinesForEditing(isInteractive={IsInteractive})", isInteractive)
         if isInteractive then
+            capturingLogger.LogDebug("<<< Exiting GetImplicitConditionalDefinesForEditing(isInteractive={IsInteractive})", isInteractive)
             [ "INTERACTIVE"; "EDITING" ] // This is still used by the foreground parse
         else
             [ "COMPILED"; "EDITING" ]
@@ -184,11 +189,16 @@ type OpenStatementInsertionPoint =
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Entity =
     let getRelativeNamespace (targetNs: ShortIdents) (sourceNs: ShortIdents) =
+        capturingLogger.LogDebug(">>> Entering getRelativeNamespace(targetNs={TargetNs})", targetNs)
         let rec loop index =
+            capturingLogger.LogDebug(">>> Entering loop(index={Index})", index)
             if index > targetNs.Length - 1 then sourceNs[index..]
+            capturingLogger.LogDebug("<<< Exiting loop(index={Index})", index)
             // target namespace is not a full parent of source namespace, keep the source ns as is
             elif index > sourceNs.Length - 1 then sourceNs
             elif targetNs[index] = sourceNs[index] then loop (index + 1)
+            capturingLogger.LogDebug(">>> Entering loop(max={Max},i={I})", max, i)
+            capturingLogger.LogDebug("<<< Exiting loop(max={Max},i={I})", max, i)
             else sourceNs[index..]
 
         if sourceNs.Length = 0 || targetNs.Length = 0 then
@@ -197,8 +207,11 @@ module Entity =
             loop 0
 
     let cutAutoOpenModules (autoOpenParent: ShortIdents option) (candidateNs: ShortIdents) =
+        capturingLogger.LogDebug(">>> Entering cutAutoOpenModules(autoOpenParent={AutoOpenParent})", autoOpenParent)
         let nsCount =
+            capturingLogger.LogDebug(">>> Entering nsCount()")
             match autoOpenParent with
+                capturingLogger.LogDebug("<<< Exiting nsCount()")
             | Some parent when parent.Length > 0 -> min (parent.Length - 1) candidateNs.Length
             | _ -> candidateNs.Length
 
@@ -265,6 +278,8 @@ module Entity =
                             if fullRelativeName.Length > 1 && fullRelativeName.Length >= identCount then
                                 fullRelativeName[0 .. fullRelativeName.Length - identCount]
                             else
+                                capturingLogger.LogDebug(">>> Entering qualifier()")
+                                capturingLogger.LogDebug("<<< Exiting qualifier()")
                                 fullRelativeName
 
                         Some
@@ -284,14 +299,18 @@ module ParsedInput =
     let emptyStringSet = HashSet<string>()
 
     let GetRangeOfExprLeftOfDot (pos: pos, parsedInput) =
+        capturingLogger.LogDebug(">>> Entering GetRangeOfExprLeftOfDot(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let CheckLongIdent (longIdent: LongIdent) =
+            capturingLogger.LogDebug(">>> Entering CheckLongIdent(longIdent={LongIdent})", longIdent)
             // find the longest prefix before the "pos" dot
             let mutable r = (List.head longIdent).idRange
+            capturingLogger.LogDebug("CheckLongIdent(longIdent={LongIdent}): r → {R}", longIdent, r)
             let mutable couldBeBeforeFront = true
 
             for i in longIdent do
                 if posGeq pos i.idRange.End then
                     r <- unionRanges r i.idRange
+                    capturingLogger.LogDebug("<<< Exiting CheckLongIdent(longIdent={LongIdent})", longIdent)
                     couldBeBeforeFront <- false
 
             couldBeBeforeFront, r
@@ -411,24 +430,31 @@ module ParsedInput =
 
                     | SynExpr.Const(SynConst.Double _, range) -> Some range
 
-                    | _ -> defaultTraverse expr
+                    | _ ->
+                      defaultTraverse expr
             }
 
         SyntaxTraversal.Traverse(pos, parsedInput, visitor)
 
     /// searches for the expression island suitable for the evaluation by the debugger
     let TryFindExpressionIslandInPosition (pos: pos, parsedInput) =
+        capturingLogger.LogDebug(">>> Entering TryFindExpressionIslandInPosition(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let getLidParts (lid: LongIdent) =
+            capturingLogger.LogDebug(">>> Entering getLidParts(lid={Lid})", lid)
             lid
             |> Seq.takeWhile (fun i -> posGeq pos i.idRange.Start)
-            |> Seq.map (fun i -> i.idText)
+            |> Seq.map (fun i ->
+              capturingLogger.LogDebug("<<< Exiting getLidParts(lid={Lid})", lid)
+              i.idText)
             |> Seq.toList
 
         // tries to locate simple expression island
         // foundCandidate = false  means that we are looking for the candidate expression
         // foundCandidate = true - we found candidate (DotGet) and now drill down to the left part
         let rec TryGetExpression foundCandidate expr =
+            capturingLogger.LogDebug(">>> Entering TryGetExpression(foundCandidate={FoundCandidate},expr={Expr})", foundCandidate, expr)
             match expr with
+                capturingLogger.LogDebug("<<< Exiting TryGetExpression(foundCandidate={FoundCandidate},expr={Expr})", foundCandidate, expr)
             | SynExpr.Paren(e, _, _, _) when foundCandidate -> TryGetExpression foundCandidate e
 
             | SynExpr.LongIdent(_isOptional, SynLongIdent(lid, _, _), _altNameRefCell, _m) -> getLidParts lid |> Some
@@ -460,25 +486,32 @@ module ParsedInput =
         SyntaxTraversal.Traverse(pos, parsedInput, visitor)
 
     let traverseLidOrElse pos (optExprIfLeftOfLongId: SynExpr option) (SynLongIdent(lid, dots, _) as lidwd) =
+        capturingLogger.LogDebug(">>> Entering traverseLidOrElse(pos={Pos},optExprIfLeftOfLongId={OptExprIfLeftOfLongId},as={As},lidwd={Lidwd})", pos, optExprIfLeftOfLongId, as, lidwd)
         let resultIfLeftOfLongId =
+            capturingLogger.LogDebug(">>> Entering resultIfLeftOfLongId()")
             match optExprIfLeftOfLongId with
+                capturingLogger.LogDebug("<<< Exiting resultIfLeftOfLongId()")
             | None -> None
             | Some e -> Some(e.Range.End, posGeq lidwd.Range.Start pos)
 
         let dotSearch =
+            capturingLogger.LogDebug(">>> Entering dotSearch()")
             dots
             |> List.mapi (fun i x -> i, x)
             |> List.rev
+            capturingLogger.LogDebug("<<< Exiting dotSearch()")
             |> List.tryFind (fun (_, m) -> posGt pos m.Start)
 
         match dotSearch with
         | None -> resultIfLeftOfLongId
         | Some(n, _) ->
             let flag =
+                capturingLogger.LogDebug(">>> Entering flag()")
                 // foo.$
                 (lid.Length = n + 1)
                 ||
                 // foo.$bar
+                capturingLogger.LogDebug("<<< Exiting flag()")
                 posGeq lid[n + 1].idRange.Start pos
 
             Some(lid[n].idRange.End, flag)
@@ -496,7 +529,9 @@ module ParsedInput =
     // would return None
     // TODO would be great to unify this with GetRangeOfExprLeftOfDot above, if possible, as they are similar
     let TryFindExpressionASTLeftOfDotLeftOfCursor (pos, parsedInput) =
+        capturingLogger.LogDebug(">>> Entering TryFindExpressionASTLeftOfDotLeftOfCursor(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let dive x = SyntaxTraversal.dive x
+        capturingLogger.LogDebug("<<< Exiting TryFindExpressionASTLeftOfDotLeftOfCursor(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let pick x = SyntaxTraversal.pick pos x
 
         let visitor =
@@ -608,17 +643,21 @@ module ParsedInput =
         SyntaxTraversal.Traverse(pos, parsedInput, visitor)
 
     let GetEntityKind (pos: pos, parsedInput: ParsedInput) : EntityKind option =
+        capturingLogger.LogDebug(">>> Entering GetEntityKind(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let (|ConstructorPats|) pats =
             match pats with
             | SynArgPats.Pats ps -> ps
+            capturingLogger.LogDebug("<<< Exiting GetEntityKind(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
             | SynArgPats.NamePatPairs(pats = xs) -> xs |> List.map _.Pattern
 
         let inline isPosInRange range = rangeContainsPos range pos
 
         let inline ifPosInRange range f =
+            capturingLogger.LogDebug(">>> Entering inline(ifPosInRange={IfPosInRange},range={Range},f={F})", ifPosInRange, range, f)
             if isPosInRange range then f () else None
 
         let rec walkImplFileInput (file: ParsedImplFileInput) =
+            capturingLogger.LogDebug(">>> Entering walkImplFileInput(file={File})", file)
             List.tryPick (walkSynModuleOrNamespace true) file.Contents
 
         and walkSynModuleOrNamespace isTopLevel inp =
@@ -753,6 +792,7 @@ module ParsedInput =
                     |> Option.orElseWith (fun () -> Some(EntityKind.FunctionOrValue false))
                 | firstDotRange :: _ ->
                     let firstPartRange =
+                        capturingLogger.LogDebug(">>> Entering firstPartRange()")
                         mkRange "" r.Start (mkPos firstDotRange.StartLine (firstDotRange.StartColumn - 1))
 
                     if isPosInRange firstPartRange then
@@ -1025,7 +1065,9 @@ module ParsedInput =
             | _ -> None
 
         let rec getKind isClass isInterface isStruct attrs =
+            capturingLogger.LogDebug(">>> Entering getKind(isClass={IsClass},isInterface={IsInterface},isStruct={IsStruct},attrs={Attrs})", isClass, isInterface, isStruct, attrs)
             match attrs with
+                capturingLogger.LogDebug("<<< Exiting getKind(isClass={IsClass},isInterface={IsInterface},isStruct={IsStruct},attrs={Attrs})", isClass, isInterface, isStruct, attrs)
             | [] -> isClass, isInterface, isStruct
             | SynAttr "Class" :: xs -> getKind true isInterface isStruct xs
             | SynAttr "AbstractClass" :: xs -> getKind true isInterface isStruct xs
@@ -1041,10 +1083,13 @@ module ParsedInput =
         | _ -> Invalid
 
     let GetCompletionContextForInheritSynMember (compInfo, typeDefnKind: SynTypeDefnKind, completionPath) =
+        capturingLogger.LogDebug(">>> Entering GetCompletionContextForInheritSynMember(compInfo=<redacted>,typeDefnKind={TypeDefnKind},completionPath={CompletionPath})", typeDefnKind, completionPath)
 
+        capturingLogger.LogDebug("<<< Exiting GetCompletionContextForInheritSynMember(compInfo=<redacted>,typeDefnKind={TypeDefnKind},completionPath={CompletionPath})", typeDefnKind, completionPath)
         let (SynComponentInfo(attributes = Attributes synAttributes)) = compInfo
 
         let success k =
+            capturingLogger.LogDebug(">>> Entering success(k={K})", k)
             Some(CompletionContext.Inherit(k, completionPath))
 
         // if kind is specified - take it
@@ -1088,7 +1133,9 @@ module ParsedInput =
 
     // checks if we are in a range operator
     let isAtRangeOp (p: SyntaxVisitorPath) =
+        capturingLogger.LogDebug(">>> Entering isAtRangeOp(p={P})", p)
         match p with
+            capturingLogger.LogDebug("<<< Exiting isAtRangeOp(p={P})", p)
         | SyntaxNode.SynExpr(SynExpr.IndexRange _) :: _ -> true
         | _ -> false
 
@@ -1098,23 +1145,31 @@ module ParsedInput =
         | _ -> None
 
     let posAfterRangeAndBetweenSpaces (lineStr: string) (m: range) pos =
+        capturingLogger.LogDebug(">>> Entering posAfterRangeAndBetweenSpaces(lineStr={LineStr})", lineStr)
         let rec loop max i =
             if i >= lineStr.Length || i >= max then true
             elif Char.IsWhiteSpace lineStr[i] then loop max (i + 1)
+            capturingLogger.LogDebug(">>> Entering loop(elements={Elements},commas={Commas})", elements, commas)
+            capturingLogger.LogDebug("<<< Exiting loop(elements={Elements},commas={Commas})", elements, commas)
             else false
 
         posGt pos m.End && pos.Line = m.End.Line && loop pos.Column m.End.Column
 
     let rangeContainsPosOrIsSpacesBetweenRangeAndPos (lineStr: string) m pos =
+        capturingLogger.LogDebug(">>> Entering rangeContainsPosOrIsSpacesBetweenRangeAndPos(lineStr={LineStr})", lineStr)
         rangeContainsPos m pos
+        capturingLogger.LogDebug("<<< Exiting rangeContainsPosOrIsSpacesBetweenRangeAndPos(lineStr={LineStr})", lineStr)
         // pos is before m
         || posLt pos m.Start
         || posAfterRangeAndBetweenSpaces lineStr m pos
 
     let findSetters argList =
+        capturingLogger.LogDebug(">>> Entering findSetters(argList={ArgList})", argList)
         match argList with
+            capturingLogger.LogDebug("<<< Exiting findSetters(argList={ArgList})", argList)
         | SynExpr.Paren(SynExpr.Tuple(false, parameters, _, _), _, _, _) ->
             let setters = HashSet()
+            capturingLogger.LogDebug("findSetters(argList={ArgList}): setters → {Setters}", argList, setters)
 
             for p in parameters do
                 match p with
@@ -1125,18 +1180,24 @@ module ParsedInput =
         | _ -> emptyStringSet
 
     let endOfLastIdent (lid: SynLongIdent) =
+        capturingLogger.LogDebug(">>> Entering endOfLastIdent(lid={Lid})", lid)
         let last = List.last lid.LongIdent
+        capturingLogger.LogDebug("<<< Exiting endOfLastIdent(lid={Lid})", lid)
         last.idRange.End
 
     let lastIdentOfSynLongIdent (lid: SynLongIdent) = List.last lid.LongIdent
 
     let endOfClosingTokenOrLastIdent (mClosing: range option) (lid: SynLongIdent) =
+        capturingLogger.LogDebug(">>> Entering endOfClosingTokenOrLastIdent(mClosing={MClosing})", mClosing)
         match mClosing with
+            capturingLogger.LogDebug("<<< Exiting endOfClosingTokenOrLastIdent(mClosing={MClosing})", mClosing)
         | Some m -> m.End
         | None -> endOfLastIdent lid
 
     let endOfClosingTokenOrIdent (mClosing: range option) (id: Ident) =
+        capturingLogger.LogDebug(">>> Entering endOfClosingTokenOrIdent(mClosing={MClosing})", mClosing)
         match mClosing with
+            capturingLogger.LogDebug("<<< Exiting endOfClosingTokenOrIdent(mClosing={MClosing})", mClosing)
         | Some m -> m.End
         | None -> id.idRange.End
 
@@ -1168,8 +1229,10 @@ module ParsedInput =
         | _ -> None
 
     let isOnTheRightOfComma pos (elements: SynExpr list) (commas: range list) current =
+        capturingLogger.LogDebug(">>> Entering isOnTheRightOfComma(pos={Pos},elements={Elements},commas={Commas})", pos, elements, commas)
         let rec loop elements (commas: range list) =
             match elements with
+                capturingLogger.LogDebug("<<< Exiting loop(elements={Elements},commas={Commas})", elements, commas)
             | x :: xs ->
                 match commas with
                 | c :: cs ->
@@ -1203,12 +1266,15 @@ module ParsedInput =
         | _ -> None
 
     let rec parseLidAux pos plid (parts: Ident list) (dots: range list) =
+        capturingLogger.LogDebug(">>> Entering parseLidAux(pos={Pos},plid={Plid},parts={Parts},dots={Dots})", pos, plid, parts, dots)
         match parts, dots with
+            capturingLogger.LogDebug("<<< Exiting parseLidAux(pos={Pos},plid={Plid},parts={Parts},dots={Dots})", pos, plid, parts, dots)
         | [], _ -> Some(plid, None)
         | x :: xs, ds ->
             if rangeContainsPos x.idRange pos then
                 // pos lies with the range of current identifier
                 let s = x.idText.Substring(0, pos.Column - x.idRange.Start.Column)
+                capturingLogger.LogDebug("parseLidAux(pos={Pos},plid={Plid},parts={Parts},dots={Dots}): s → {S}", pos, plid, parts, dots, s)
                 let residue = if s.Length <> 0 then Some s else None
                 Some(plid, residue)
             elif posGt x.idRange.Start pos then
@@ -1230,28 +1296,37 @@ module ParsedInput =
                         None
 
     let parseLid pos (SynLongIdent(lid, dots, _)) =
+        capturingLogger.LogDebug(">>> Entering parseLid(pos={Pos})", pos)
         match parseLidAux pos [] lid dots with
+            capturingLogger.LogDebug("<<< Exiting parseLid(pos={Pos})", pos)
         | Some(parts, residue) -> Some((List.rev parts), residue)
         | None -> None
 
     /// Try to determine completion context at the given position within in an attribute using approximate analysis based on line text matching
     let TryGetCompletionContextOfAttributes (pos: pos, lineStr: string) : CompletionContext option =
+        capturingLogger.LogDebug(">>> Entering TryGetCompletionContextOfAttributes(pos={Pos},lineStr={LineStr})", pos, lineStr)
         // Uncompleted attribute applications are not presented in the AST in any way. So, we have to parse source string.
         let cutLeadingAttributes (str: string) =
+            capturingLogger.LogDebug(">>> Entering cutLeadingAttributes(str={Str})", str)
             // cut off leading attributes, i.e. we cut "[<A1; A2; >]" to " >]"
+            capturingLogger.LogDebug("<<< Exiting cutLeadingAttributes(str={Str})", str)
             match str.LastIndexOf ';' with
             | -1 -> str
             | idx when idx < str.Length -> str[idx + 1 ..].TrimStart()
             | _ -> ""
 
         let isLongIdent (lid: string) =
+            capturingLogger.LogDebug(">>> Entering isLongIdent(lid={Lid})", lid)
             lid |> Seq.forall (fun c -> IsIdentifierPartCharacter c || c = '.' || c = ':') // ':' may occur in "[<type: AnAttribute>]"
 
         // match the most nested paired [< and >] first
         let matches =
+            capturingLogger.LogDebug(">>> Entering matches()")
             insideAttributeApplicationRegex.Matches lineStr
             |> Seq.cast<Match>
-            |> Seq.filter (fun m -> m.Index <= pos.Column && m.Index + m.Length >= pos.Column)
+            |> Seq.filter (fun m ->
+              capturingLogger.LogDebug("<<< Exiting matches()")
+              m.Index <= pos.Column && m.Index + m.Length >= pos.Column)
             |> Seq.toArray
 
         if matches.Length > 0 then
@@ -1297,7 +1372,9 @@ module ParsedInput =
     // let f (SingleCase (v1, v| )) =
     //
     let rec TryGetCompletionContextInPattern suppressIdentifierCompletions (pat: SynPat) previousContext pos =
+        capturingLogger.LogDebug(">>> Entering TryGetCompletionContextInPattern(suppressIdentifierCompletions={SuppressIdentifierCompletions},pat={Pat})", suppressIdentifierCompletions, pat)
         match pat with
+            capturingLogger.LogDebug("<<< Exiting TryGetCompletionContextInPattern(suppressIdentifierCompletions={SuppressIdentifierCompletions},pat={Pat})", suppressIdentifierCompletions, pat)
         | SynPat.LongIdent(longDotId = id) when rangeContainsPos id.Range pos -> Some(CompletionContext.Pattern PatternContext.Other)
         | SynPat.LongIdent(argPats = SynArgPats.NamePatPairs(pats = pats; range = mPairs); longDotId = caseId; range = m) when
             rangeContainsPos m pos
@@ -1896,7 +1973,10 @@ module ParsedInput =
                     match synType with
                     | SynType.FromParseError(range = m) when rangeContainsPosOrIsSpacesBetweenRangeAndPos lineStr m pos ->
                         Some(CompletionContext.Inherit(InheritanceContext.Interface, ([], None)))
-                    | _ -> None
+                    | _ ->
+                      capturingLogger.LogDebug(">>> Entering visitor()")
+                      capturingLogger.LogDebug("<<< Exiting visitor()")
+                      None
             }
 
         let ctxt = SyntaxTraversal.Traverse(pos, parsedInput, visitor)
@@ -1910,7 +1990,9 @@ module ParsedInput =
 
     /// Check if we are at an "open" declaration
     let GetFullNameOfSmallestModuleOrNamespaceAtPoint (pos: pos, parsedInput: ParsedInput) =
+        capturingLogger.LogDebug(">>> Entering GetFullNameOfSmallestModuleOrNamespaceAtPoint(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
         let mutable path = []
+        capturingLogger.LogDebug("<<< Exiting GetFullNameOfSmallestModuleOrNamespaceAtPoint(pos={Pos},parsedInput={ParsedInput})", pos, parsedInput)
 
         let visitor =
             { new SyntaxVisitorBase<bool>() with
@@ -1935,14 +2017,21 @@ module ParsedInput =
 
     /// Returns all `Ident`s and `LongIdent`s found in an untyped AST.
     let getLongIdents (parsedInput: ParsedInput) : IDictionary<pos, LongIdent> =
+        capturingLogger.LogDebug(">>> Entering getLongIdents(parsedInput={ParsedInput})", parsedInput)
         let identsByEndPos = Dictionary<pos, LongIdent>()
+        capturingLogger.LogDebug("<<< Exiting getLongIdents(parsedInput={ParsedInput})", parsedInput)
+        capturingLogger.LogDebug("getLongIdents(parsedInput={ParsedInput}): identsByEndPos → {IdentsByEndPos}", parsedInput, identsByEndPos)
 
         let addLongIdent (longIdent: LongIdent) =
+            capturingLogger.LogDebug(">>> Entering addLongIdent(longIdent={LongIdent})", longIdent)
             for ident in longIdent do
+                capturingLogger.LogDebug("<<< Exiting addLongIdent(longIdent={LongIdent})", longIdent)
                 identsByEndPos[ident.idRange.End] <- longIdent
 
         let addLongIdentWithDots (SynLongIdent(longIdent, lids, _) as value) =
+            capturingLogger.LogDebug(">>> Entering addLongIdentWithDots(lids={Lids})", lids)
             match longIdent with
+                capturingLogger.LogDebug("<<< Exiting addLongIdentWithDots(lids={Lids})", lids)
             | [] -> ()
             | [ _ ] as idents -> identsByEndPos[value.Range.End] <- idents
             | idents ->
@@ -1952,6 +2041,7 @@ module ParsedInput =
                 identsByEndPos[value.Range.End] <- idents
 
         let addIdent (ident: Ident) =
+            capturingLogger.LogDebug(">>> Entering addIdent(ident={Ident})", ident)
             identsByEndPos[ident.idRange.End] <- [ ident ]
 
         let rec walkImplFileInput (file: ParsedImplFileInput) =
@@ -2269,7 +2359,9 @@ module ParsedInput =
                     typeDefn
 
                 let isTypeExtensionOrAlias =
+                    capturingLogger.LogDebug(">>> Entering isTypeExtensionOrAlias()")
                     match repr with
+                        capturingLogger.LogDebug("<<< Exiting isTypeExtensionOrAlias()")
                     | SynTypeDefnSigRepr.Simple(SynTypeDefnSimpleRepr.TypeAbbrev _, _)
                     | SynTypeDefnSigRepr.ObjectModel(SynTypeDefnKind.Abbrev, _, _)
                     | SynTypeDefnSigRepr.ObjectModel(kind = SynTypeDefnKind.Augmentation _) -> true
@@ -2389,8 +2481,10 @@ module ParsedInput =
         upcast identsByEndPos
 
     let GetLongIdentAt parsedInput pos =
+        capturingLogger.LogDebug(">>> Entering GetLongIdentAt(parsedInput={ParsedInput},pos={Pos})", parsedInput, pos)
         let idents = getLongIdents parsedInput
 
+        capturingLogger.LogDebug("<<< Exiting GetLongIdentAt(parsedInput={ParsedInput},pos={Pos})", parsedInput, pos)
         match idents.TryGetValue pos with
         | true, idents -> Some idents
         | _ -> None
@@ -2402,26 +2496,37 @@ module ParsedInput =
         }
 
     let tryFindNearestPointAndModules currentLine (ast: ParsedInput) (insertionPoint: OpenStatementInsertionPoint) =
+        capturingLogger.LogDebug(">>> Entering tryFindNearestPointAndModules(currentLine={CurrentLine},ast={Ast},insertionPoint={InsertionPoint})", currentLine, ast, insertionPoint)
         // We ignore all diagnostics during this operation
         //
         // Based on an initial review, no diagnostics should be generated.  However the code should be checked more closely.
         use _ignoreAllDiagnostics = new DiagnosticsScope(false)
+        capturingLogger.LogDebug("tryFindNearestPointAndModules(currentLine={CurrentLine},ast={Ast},insertionPoint={InsertionPoint}): _ignoreAllDiagnostics → {_ignoreAllDiagnostics}", currentLine, ast, insertionPoint, _ignoreAllDiagnostics)
 
         let mutable result = None
+        capturingLogger.LogDebug("tryFindNearestPointAndModules(currentLine={CurrentLine},ast={Ast},insertionPoint={InsertionPoint}): result → {Result}", currentLine, ast, insertionPoint, result)
         let mutable ns = None
         let modules = ResizeArray<FSharpModule>()
+        capturingLogger.LogDebug("tryFindNearestPointAndModules(currentLine={CurrentLine},ast={Ast},insertionPoint={InsertionPoint}): modules → {Modules}", currentLine, ast, insertionPoint, modules)
 
+        capturingLogger.LogDebug("<<< Exiting tryFindNearestPointAndModules(currentLine={CurrentLine},ast={Ast},insertionPoint={InsertionPoint})", currentLine, ast, insertionPoint)
         let inline longIdentToIdents ident = ident |> Seq.map string |> Seq.toArray
 
         let addModule (longIdent: LongIdent, range: range) =
             modules.Add
                 {
+                capturingLogger.LogDebug(">>> Entering addModule(longIdent={LongIdent},range={Range})", longIdent, range)
+                capturingLogger.LogDebug("addModule(longIdent={LongIdent},range={Range}): Idents → {Idents}", longIdent, range, Idents)
+                capturingLogger.LogDebug("addModule(longIdent={LongIdent},range={Range}): Range → {Range1}", longIdent, range, Range)
                     Idents = longIdentToIdents longIdent
+                    capturingLogger.LogDebug("<<< Exiting addModule(longIdent={LongIdent},range={Range})", longIdent, range)
                     Range = range
                 }
 
         let doRange kind (scope: LongIdent) line col =
+            capturingLogger.LogDebug(">>> Entering doRange(kind={Kind},scope={Scope})", kind, scope)
             if line <= currentLine then
+                capturingLogger.LogDebug("<<< Exiting doRange(kind={Kind},scope={Scope})", kind, scope)
                 match result, insertionPoint with
                 | None, _ ->
                     result <-
@@ -2432,6 +2537,7 @@ module ParsedInput =
                             },
                             mkPos line col,
                             false
+                        capturingLogger.LogDebug("doRange(kind={Kind},scope={Scope}): Kind → {Kind1}", kind, scope, Kind)
                         )
                 | Some(_, _, true), _ -> ()
                 | Some(oldScope, oldPos, false), OpenStatementInsertionPoint.TopLevel when kind <> OpenDeclaration ->
@@ -2455,7 +2561,9 @@ module ParsedInput =
                     | _ -> ()
 
         let getMinColumn decls =
+            capturingLogger.LogDebug(">>> Entering getMinColumn(decls={Decls})", decls)
             match decls with
+                capturingLogger.LogDebug("<<< Exiting getMinColumn(decls={Decls})", decls)
             | [] -> None
             | firstDecl :: _ ->
                 match firstDecl with
@@ -2491,7 +2599,9 @@ module ParsedInput =
 
                 // Use trivia to get the actual module/namespace keyword line, which excludes attributes
                 let startLine =
+                    capturingLogger.LogDebug(">>> Entering startLine()")
                     match trivia.LeadingKeyword with
+                        capturingLogger.LogDebug("<<< Exiting startLine()")
                     | SynModuleOrNamespaceLeadingKeyword.Module moduleRange -> moduleRange.StartLine
                     | SynModuleOrNamespaceLeadingKeyword.Namespace namespaceRange -> namespaceRange.StartLine - 1
                     | SynModuleOrNamespaceLeadingKeyword.None ->
@@ -2499,7 +2609,9 @@ module ParsedInput =
                         if isModule then range.StartLine else range.StartLine - 1
 
                 let scopeKind =
+                    capturingLogger.LogDebug(">>> Entering scopeKind()")
                     match isModule, parent with
+                        capturingLogger.LogDebug("<<< Exiting scopeKind()")
                     | true, [] -> TopModule
                     | true, _ -> NestedModule
                     | _ -> Namespace
@@ -2519,11 +2631,14 @@ module ParsedInput =
                 if range.EndLine >= currentLine then
                     // Use trivia to get the actual module keyword line, which excludes attributes
                     let moduleKeywordLine =
+                        capturingLogger.LogDebug(">>> Entering moduleKeywordLine()")
                         match trivia.ModuleKeyword with
+                            capturingLogger.LogDebug("<<< Exiting moduleKeywordLine()")
                         | Some moduleKeywordRange -> moduleKeywordRange.StartLine
                         | None -> range.StartLine // Fallback if trivia unavailable
 
                     let moduleBodyIndentation =
+                        capturingLogger.LogDebug(">>> Entering moduleBodyIndentation()")
                         getMinColumn decls |> Option.defaultValue (range.StartColumn + 4)
 
                     doRange NestedModule fullIdent moduleKeywordLine moduleBodyIndentation
@@ -2537,15 +2652,20 @@ module ParsedInput =
         | ParsedInput.ImplFile input -> walkImplFileInput input
 
         let res =
+            capturingLogger.LogDebug(">>> Entering res()")
             result
             |> Option.map (fun (scope, pos, _) ->
                 let ns = ns |> Option.map longIdentToIdents
+                capturingLogger.LogDebug("<<< Exiting res()")
                 scope, ns, mkPos (pos.Line + 1) pos.Column)
 
         let modules =
+            capturingLogger.LogDebug(">>> Entering modules()")
             modules
             |> Seq.filter (fun x -> x.Range.EndLine < currentLine)
-            |> Seq.sortBy (fun x -> -x.Idents.Length)
+            |> Seq.sortBy (fun x ->
+              capturingLogger.LogDebug("<<< Exiting modules()")
+              -x.Idents.Length)
             |> Seq.toList
 
         res, modules
@@ -2572,6 +2692,7 @@ module ParsedInput =
         (insertionPoint: OpenStatementInsertionPoint)
         =
         let res, modules =
+            capturingLogger.LogDebug(">>> Entering res(modules={Modules})", modules)
             tryFindNearestPointAndModules currentLine parsedInput insertionPoint
 
         fun
@@ -2589,6 +2710,7 @@ module ParsedInput =
             | None -> [||]
             | Some(scope, ns, pos) ->
                 let entities =
+                    capturingLogger.LogDebug(">>> Entering entities()")
                     Entity.tryCreate (
                         ns,
                         scope.ShortIdents,
@@ -2596,6 +2718,7 @@ module ParsedInput =
                         requiresQualifiedAccessParent,
                         autoOpenParent,
                         entityNamespace,
+                        capturingLogger.LogDebug("<<< Exiting entities()")
                         entity
                     )
 
@@ -2604,14 +2727,18 @@ module ParsedInput =
 
     /// Corrects insertion line number based on kind of scope and text surrounding the insertion point.
     let AdjustInsertionPoint (getLineStr: int -> string) ctx =
+        capturingLogger.LogDebug(">>> Entering AdjustInsertionPoint(getLineStr={GetLineStr})", getLineStr)
         let line =
+            capturingLogger.LogDebug(">>> Entering line()")
             match ctx.ScopeKind with
+                capturingLogger.LogDebug("<<< Exiting line()")
             | ScopeKind.TopModule ->
                 if ctx.Pos.Line > 1 then
                     // it's an implicit module without any open declarations
                     let line = getLineStr (ctx.Pos.Line - 2)
 
                     let isImplicitTopLevelModule =
+                        capturingLogger.LogDebug(">>> Entering isImplicitTopLevelModule()")
                         not (line.StartsWithOrdinal("module") && not (line.EndsWithOrdinal("=")))
 
                     if isImplicitTopLevelModule then 1 else ctx.Pos.Line
@@ -2659,7 +2786,11 @@ module ParsedInput =
             | _ ->
                 // we failed to find insertion point because ast is empty for some reason, return top left point in this case
                 {
+                capturingLogger.LogDebug(">>> Entering ctx()")
+                capturingLogger.LogDebug("ctx(): Pos → {Pos}", Pos)
                     ScopeKind = ScopeKind.TopModule
+                    capturingLogger.LogDebug("<<< Exiting ctx()")
+                    capturingLogger.LogDebug("ctx(): ScopeKind → {ScopeKind}", ScopeKind)
                     Pos = mkPos 1 0
                 }
 
@@ -2667,14 +2798,18 @@ module ParsedInput =
         match parsedInput with
         | ParsedInput.ImplFile impl when impl.IsScript ->
             let isReferenceOrLoad =
+                capturingLogger.LogDebug(">>> Entering isReferenceOrLoad()")
                 function
+                    capturingLogger.LogDebug("<<< Exiting isReferenceOrLoad()")
                 | "r"
                 | "reference"
                 | "load" -> true
                 | _ -> false
 
             let lastReferenceLine =
+                capturingLogger.LogDebug(">>> Entering lastReferenceLine()")
                 match impl.Contents with
+                    capturingLogger.LogDebug("<<< Exiting lastReferenceLine()")
                 | SynModuleOrNamespace(decls = decls) :: _ ->
                     decls
                     |> List.takeWhile (function

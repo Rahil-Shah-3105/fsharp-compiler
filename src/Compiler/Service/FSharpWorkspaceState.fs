@@ -14,6 +14,7 @@ open Internal.Utilities.Collections
 open Internal.Utilities.DependencyGraph
 open Internal.Utilities.Library
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 #nowarn "57"
 
 /// Types for the workspace graph. These should not be accessed directly, rather through the
@@ -57,52 +58,74 @@ module internal WorkspaceGraphTypes =
     module internal WorkspaceNode =
 
         let projectConfig value =
+            capturingLogger.LogDebug(">>> Entering projectConfig(value={Value})", value)
             match value with
-            | WorkspaceNodeValue.ProjectConfig p -> Some p
+                capturingLogger.LogDebug("<<< Exiting projectConfig(value={Value})", value)
+            | WorkspaceNodeValue.ProjectConfig p ->
+              capturingLogger.LogDebug(">>> Entering projectConfig()")
+              Some p
             | _ -> None
 
         let projectSnapshot value =
+            capturingLogger.LogDebug(">>> Entering projectSnapshot(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting projectSnapshot(value={Value})", value)
             | WorkspaceNodeValue.ProjectSnapshot p -> Some p
             | _ -> None
 
         let projectWithoutFiles value =
+            capturingLogger.LogDebug(">>> Entering projectWithoutFiles(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting projectWithoutFiles(value={Value})", value)
             | WorkspaceNodeValue.ProjectWithoutFiles(p, refs) -> Some(p, refs)
             | _ -> None
 
         let sourceFile value =
+            capturingLogger.LogDebug(">>> Entering sourceFile(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting sourceFile(value={Value})", value)
             | WorkspaceNodeValue.SourceFile f -> Some f
             | _ -> None
 
         let referenceOnDisk value =
+            capturingLogger.LogDebug(">>> Entering referenceOnDisk(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting referenceOnDisk(value={Value})", value)
             | WorkspaceNodeValue.ReferenceOnDisk r -> Some r
             | _ -> None
 
         let projectConfigKey value =
+            capturingLogger.LogDebug(">>> Entering projectConfigKey(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting projectConfigKey(value={Value})", value)
             | WorkspaceNodeKey.ProjectConfig p -> Some p
             | _ -> None
 
         let projectSnapshotKey value =
+            capturingLogger.LogDebug(">>> Entering projectSnapshotKey(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting projectSnapshotKey(value={Value})", value)
             | WorkspaceNodeKey.ProjectSnapshot p -> Some p
             | _ -> None
 
         let projectWithoutFilesKey value =
+            capturingLogger.LogDebug(">>> Entering projectWithoutFilesKey(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting projectWithoutFilesKey(value={Value})", value)
             | WorkspaceNodeKey.ProjectWithoutFiles x -> Some x
             | _ -> None
 
         let sourceFileKey value =
+            capturingLogger.LogDebug(">>> Entering sourceFileKey(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting sourceFileKey(value={Value})", value)
             | WorkspaceNodeKey.SourceFile f -> Some f
             | _ -> None
 
         let referenceOnDiskKey value =
+            capturingLogger.LogDebug(">>> Entering referenceOnDiskKey(value={Value})", value)
             match value with
+                capturingLogger.LogDebug("<<< Exiting referenceOnDiskKey(value={Value})", value)
             | WorkspaceNodeKey.ReferenceOnDisk r -> Some r
             | _ -> None
 
@@ -125,7 +148,8 @@ module internal WorkspaceDependencyGraphExtensions =
         static member AddFiles(this: IDependencyGraph<_, _>, files: seq<string * FSharpFileSnapshot>) =
             let ids =
                 files
-                |> Seq.map (fun (file, snapshot) -> WorkspaceNodeKey.SourceFile file, WorkspaceNodeValue.SourceFile(snapshot))
+                |> Seq.map (fun (file, snapshot) ->
+                  WorkspaceNodeKey.SourceFile file, WorkspaceNodeValue.SourceFile(snapshot))
                 |> this.AddList
 
             GraphBuilder(this, ids, _.UnpackMany(WorkspaceNode.sourceFile), ())
@@ -134,7 +158,10 @@ module internal WorkspaceDependencyGraphExtensions =
         static member AddReferencesOnDisk(this: IDependencyGraph<_, _>, references: seq<ReferenceOnDisk>) =
             let ids =
                 references
-                |> Seq.map (fun r -> WorkspaceNodeKey.ReferenceOnDisk r.Path, WorkspaceNodeValue.ReferenceOnDisk r)
+                |> Seq.map (fun r ->
+                  capturingLogger.LogDebug(">>> Entering ids()")
+                  capturingLogger.LogDebug("<<< Exiting ids()")
+                  WorkspaceNodeKey.ReferenceOnDisk r.Path, WorkspaceNodeValue.ReferenceOnDisk r)
                 |> this.AddList
 
             GraphBuilder(this, ids, _.UnpackMany(WorkspaceNode.referenceOnDisk), ())
@@ -246,34 +273,46 @@ type FSharpWorkspaceFiles internal (depGraph: IThreadSafeDependencyGraph<_, _>) 
 
     /// Indicates that a file has been opened and has the given content. Any updates to the file should be done through `Files.Edit`.
     member _.Open(file: Uri, content) =
+        capturingLogger.LogDebug(">>> Entering Open(file={File},content={Content})", file, content)
         use _ = Activity.start "Files.Open" [ Activity.Tags.fileName, file.LocalPath ]
 
+        capturingLogger.LogDebug("Open(file={File},content={Content}): _ → {_}", file, content, _)
         openFiles.AddOrUpdate(file.LocalPath, content, (fun _ _ -> content)) |> ignore
+        capturingLogger.LogDebug("<<< Exiting Open(file={File},content={Content})", file, content)
         depGraph.AddOrUpdateFile(file.LocalPath, FSharpFileSnapshot.CreateFromString(file.LocalPath, content))
 
     /// Indicates that a file has been changed and now has the given content. If it wasn't previously open it is considered open now.
     member _.Edit(file: Uri, content) =
+        capturingLogger.LogDebug(">>> Entering Edit(file={File},content={Content})", file, content)
         use _ = Activity.start "Files.Edit" [ Activity.Tags.fileName, file.LocalPath ]
 
+        capturingLogger.LogDebug("Edit(file={File},content={Content}): _ → {_}", file, content, _)
         openFiles.AddOrUpdate(file.LocalPath, content, (fun _ _ -> content)) |> ignore
+        capturingLogger.LogDebug("<<< Exiting Edit(file={File},content={Content})", file, content)
         depGraph.AddOrUpdateFile(file.LocalPath, FSharpFileSnapshot.CreateFromString(file.LocalPath, content))
 
     /// Indicates that a file has been closed. Any changes that were not saved to disk are undone and any further reading
     /// of the file's contents will be from the filesystem.
     member _.Close(file: Uri) =
+        capturingLogger.LogDebug(">>> Entering Close(file={File})", file)
         use _ = Activity.start "Files.Close" [ Activity.Tags.fileName, file.LocalPath ]
 
+        capturingLogger.LogDebug("Close(file={File}): _ → {_}", file, _)
         openFiles.TryRemove(file.LocalPath) |> ignore
 
         // The file may have had changes that weren't saved to disk and are therefore undone by closing it.
+        capturingLogger.LogDebug("<<< Exiting Close(file={File})", file)
         depGraph.AddOrUpdateFile(file.LocalPath, FSharpFileSnapshot.CreateFromFileSystem(file.LocalPath))
 
     /// Returns file paths for all source files of the given project.
     member _.OfProject(projectIdentifier: FSharpProjectIdentifier) =
+        capturingLogger.LogDebug(">>> Entering OfProject(projectIdentifier={ProjectIdentifier})", projectIdentifier)
         depGraph.GetFilesOf projectIdentifier |> Seq.map _.FileName
 
     member internal _.GetFileContentIfOpen(path: string) =
+        capturingLogger.LogDebug(">>> Entering internal(string={String})", string)
         match openFiles.TryGetValue(path) with
+            capturingLogger.LogDebug("<<< Exiting internal(string={String})", string)
         | true, content -> Some content
         | false, _ -> None
 
@@ -285,8 +324,11 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
     let outputPathMap = ConcurrentDictionary<string, FSharpProjectIdentifier>()
 
     let createFileSnapshot path =
+        capturingLogger.LogDebug(">>> Entering createFileSnapshot(path={Path})", path)
         files.GetFileContentIfOpen path
-        |> Option.map (fun content -> FSharpFileSnapshot.CreateFromString(path, content))
+        |> Option.map (fun content ->
+          capturingLogger.LogDebug("<<< Exiting createFileSnapshot(path={Path})", path)
+          FSharpFileSnapshot.CreateFromString(path, content))
         |> Option.defaultWith (fun () -> FSharpFileSnapshot.CreateFromFileSystem path)
 
     member val internal Debug_DumpGraphOnEveryChange: string option = None with get, set
@@ -295,15 +337,19 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
 
     member internal this.Debug_DumpMermaid(path) =
         let content =
+            capturingLogger.LogDebug(">>> Entering content()")
             depGraph.Debug_RenderMermaid (function
                 // Collapse all reference on disk nodes into one. Otherwise the graph is too big to render.
-                | WorkspaceGraphTypes.WorkspaceNodeKey.ReferenceOnDisk _ -> WorkspaceGraphTypes.WorkspaceNodeKey.ReferenceOnDisk "..."
+                | WorkspaceGraphTypes.WorkspaceNodeKey.ReferenceOnDisk _ ->
+                  capturingLogger.LogDebug("<<< Exiting content()")
+                  WorkspaceGraphTypes.WorkspaceNodeKey.ReferenceOnDisk "..."
                 | x -> x)
 
         File.WriteAllText(path, content)
 
     /// Adds or updates an F# project in the workspace. Project is identified by the project file and output path or FSharpProjectIdentifier.
     member this.AddOrUpdate(projectConfig: ProjectConfig, sourceFilePaths: string seq) =
+        capturingLogger.LogDebug(">>> Entering AddOrUpdate(projectConfig={ProjectConfig},sourceFilePaths={SourceFilePaths})", projectConfig, sourceFilePaths)
 
         use _ =
             Activity.start
@@ -320,13 +366,17 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
         outputPathMap.AddOrUpdate(projectIdentifier.OutputFileName, (fun _ -> projectIdentifier), (fun _ _ -> projectIdentifier))
         |> ignore
 
+        capturingLogger.LogDebug("<<< Exiting AddOrUpdate(projectConfig={ProjectConfig},sourceFilePaths={SourceFilePaths})", projectConfig, sourceFilePaths)
         // Find any referenced projects that we aleady know about
         let projectReferences =
+            capturingLogger.LogDebug(">>> Entering projectReferences()")
             projectConfig.ReferencesOnDisk
             |> Seq.choose (fun ref ->
                 match outputPathMap.TryGetValue ref.Path with
                 | true, projectIdentifier -> Some projectIdentifier
-                | _ -> None)
+                | _ ->
+                  capturingLogger.LogDebug("<<< Exiting projectReferences()")
+                  None)
             |> Set
 
         depGraph.Transact(fun depGraph ->
@@ -381,32 +431,40 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
     member this.AddOrUpdate(projectPath: string, outputPath, compilerArgs) =
 
         let directoryPath =
+            capturingLogger.LogDebug(">>> Entering directoryPath()")
             Path.GetDirectoryName(projectPath) |> Option.ofObj |> Option.defaultValue ""
 
         let fsharpFileExtensions = set [| ".fs"; ".fsi"; ".fsx" |]
 
         let isFSharpFile (file: string) =
+            capturingLogger.LogDebug(">>> Entering isFSharpFile(file={File})", file)
             file.Length > 0
             && file[0] <> '-'
+            capturingLogger.LogDebug("<<< Exiting isFSharpFile(file={File})", file)
             && Set.exists (fun (ext: string) -> file.EndsWith(ext, StringComparison.Ordinal)) fsharpFileExtensions
 
         let isReference: string -> bool = _.StartsWith("-r:")
 
         let referencesOnDisk =
+            capturingLogger.LogDebug(">>> Entering referencesOnDisk()")
             compilerArgs |> Seq.filter isReference |> Seq.map _.Substring(3)
 
         let otherOptions =
+            capturingLogger.LogDebug(">>> Entering otherOptions()")
             compilerArgs
             |> Seq.filter (not << isReference)
             |> Seq.filter (not << isFSharpFile)
+            capturingLogger.LogDebug("<<< Exiting otherOptions()")
             |> Seq.toList
 
         let sourceFiles =
+            capturingLogger.LogDebug(">>> Entering sourceFiles()")
             compilerArgs
             |> Seq.choose (fun (line: string) ->
                 if not (isFSharpFile line) then
                     None
                 else
+                    capturingLogger.LogDebug("<<< Exiting sourceFiles()")
                     Some(Path.Combine(directoryPath, line)))
 
         this.AddOrUpdate(projectPath, outputPath, sourceFiles, referencesOnDisk, otherOptions)
@@ -419,6 +477,7 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
         this.AddOrUpdate(projectConfig, sourceFiles)
 
     member this.Update(projectIdentifier, newSourceFiles) =
+        capturingLogger.LogDebug(">>> Entering Update(projectIdentifier={ProjectIdentifier},newSourceFiles={NewSourceFiles})", projectIdentifier, newSourceFiles)
 
         let newSourceFiles = newSourceFiles |> Seq.cache
 
@@ -428,6 +487,7 @@ type FSharpWorkspaceProjects internal (depGraph: IThreadSafeDependencyGraph<_, _
                 [
                     Activity.Tags.project, !!projectIdentifier.ToString()
                     "sourceFiles", newSourceFiles |> String.concat "; "
+                capturingLogger.LogDebug("<<< Exiting Update(projectIdentifier={ProjectIdentifier},newSourceFiles={NewSourceFiles})", projectIdentifier, newSourceFiles)
                 ]
 
         depGraph.Transact(fun depGraph ->

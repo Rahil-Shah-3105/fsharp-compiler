@@ -8,11 +8,13 @@ open System.ComponentModel.Composition
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<Export(typeof<AssemblyContentProvider>); Composition.Shared>]
 type internal AssemblyContentProvider() =
     let entityCache = EntityCache()
 
     member _.GetAllEntitiesInProjectAndReferencedAssemblies(fileCheckResults: FSharpCheckFileResults) =
+        _logBlock.LogDebug(">>> Entering GetAllEntitiesInProjectAndReferencedAssemblies(fileCheckResults={FileCheckResults})", fileCheckResults)
         [|
             yield! AssemblyContent.GetAssemblySignatureContent AssemblyContentType.Full fileCheckResults.PartialAssemblySignature
             // FCS sometimes returns several FSharpAssembly for single referenced assembly.

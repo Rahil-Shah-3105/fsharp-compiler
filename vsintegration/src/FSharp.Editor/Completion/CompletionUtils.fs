@@ -12,13 +12,16 @@ open System.Globalization
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Syntax.PrettyNaming
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module internal CompletionUtils =
 
     let private isLetterChar (cat: UnicodeCategory) =
+        _logBlock.LogDebug(">>> Entering isLetterChar(cat={Cat})", cat)
         // letter-character:
         //   A Unicode character of classes Lu, Ll, Lt, Lm, Lo, or Nl
         //   A Unicode-escape-sequence representing a character of classes Lu, Ll, Lt, Lm, Lo, or Nl
 
+        _logBlock.LogDebug("<<< Exiting isLetterChar(cat={Cat})", cat)
         match cat with
         | UnicodeCategory.UppercaseLetter
         | UnicodeCategory.LowercaseLetter
@@ -30,10 +33,12 @@ module internal CompletionUtils =
 
     /// Defines a set of helper methods to classify Unicode characters.
     let private isIdentifierStartCharacter (ch: char) =
+        _logBlock.LogDebug(">>> Entering isIdentifierStartCharacter(ch={Ch})", ch)
         // identifier-start-character:
         //   letter-character
         //   _ (the underscore character U+005F)
 
+        _logBlock.LogDebug("<<< Exiting isIdentifierStartCharacter(ch={Ch})", ch)
         if ch < 'a' then // '\u0061'
             if ch < 'A' then // '\u0041'
                 false
@@ -51,6 +56,7 @@ module internal CompletionUtils =
 
     /// Returns true if the Unicode character can be a part of an identifier.
     let private isIdentifierPartCharacter (ch: char) =
+        _logBlock.LogDebug(">>> Entering isIdentifierPartCharacter(ch={Ch})", ch)
         // identifier-part-character:
         //   letter-character
         //   decimal-digit-character
@@ -58,6 +64,7 @@ module internal CompletionUtils =
         //   combining-character
         //   formatting-character
 
+        _logBlock.LogDebug("<<< Exiting isIdentifierPartCharacter(ch={Ch})", ch)
         if ch < 'a' then // '\u0061'
             if ch < 'A' then // '\u0041'
                 ch >= '0' // '\u0030'
@@ -72,6 +79,7 @@ module internal CompletionUtils =
 
         else
             let cat = CharUnicodeInfo.GetUnicodeCategory(ch)
+            _logBlock.LogDebug("isIdentifierPartCharacter(ch={Ch}): cat → {Cat}", ch, cat)
 
             isLetterChar (cat)
             || match cat with
@@ -83,10 +91,12 @@ module internal CompletionUtils =
                | _ -> false
 
     let isStartingNewWord (sourceText, position) =
+        _logBlock.LogDebug(">>> Entering isStartingNewWord(sourceText={SourceText},position={Position})", sourceText, position)
         FSharpCommonCompletionUtilities.IsStartingNewWord(
             sourceText,
             position,
             (fun ch -> isIdentifierStartCharacter ch),
+            _logBlock.LogDebug("<<< Exiting isStartingNewWord(sourceText={SourceText},position={Position})", sourceText, position)
             (fun ch -> isIdentifierPartCharacter ch)
         )
 
@@ -110,6 +120,7 @@ module internal CompletionUtils =
         classifiedSpans.Count = 0
         || // we should provide completion at the start of empty line, where there are no tokens at all
         let result =
+            _logBlock.LogDebug(">>> Entering result()")
             classifiedSpans.Exists(fun classifiedSpan ->
                 classifiedSpan.TextSpan.IntersectsWith triggerPosition
                 && (match classifiedSpan.ClassificationType with
@@ -118,13 +129,17 @@ module internal CompletionUtils =
                     | ClassificationTypeNames.ExcludedCode
                     | ClassificationTypeNames.Operator
                     | ClassificationTypeNames.NumericLiteral -> false
-                    | _ -> true) // anything else is a valid classification type
+                    | _ ->
+                      _logBlock.LogDebug("<<< Exiting result()")
+                      true) // anything else is a valid classification type
             ) in
 
         result
 
     let inline getKindPriority kind =
+        _logBlock.LogDebug(">>> Entering inline(getKindPriority={GetKindPriority},kind={Kind})", getKindPriority, kind)
         match kind with
+            _logBlock.LogDebug("<<< Exiting inline(getKindPriority={GetKindPriority},kind={Kind})", getKindPriority, kind)
         | CompletionItemKind.SuggestedName
         | CompletionItemKind.CustomOperation -> 0
         | CompletionItemKind.Property -> 1
@@ -132,7 +147,9 @@ module internal CompletionUtils =
         | CompletionItemKind.Method(isExtension = false) -> 3
         | CompletionItemKind.Event -> 4
         | CompletionItemKind.Argument -> 5
-        | CompletionItemKind.Other -> 6
+        | CompletionItemKind.Other ->
+          _logBlock.LogDebug(">>> Entering inline(isBacktickIdentifier={IsBacktickIdentifier},classifiedSpan={ClassifiedSpan})", isBacktickIdentifier, classifiedSpan)
+          6
         | CompletionItemKind.Method(isExtension = true) -> 7
 
     /// Indicates the text span to be replaced by a committed completion list item.
@@ -142,6 +159,7 @@ module internal CompletionUtils =
 
         // Gets connected identifier-part characters backward and forward from caret.
         let getIdentifierChars () =
+            _logBlock.LogDebug(">>> Entering getIdentifierChars()")
             let mutable startIndex = caretIndex
             let mutable endIndex = caretIndex
 
@@ -150,6 +168,7 @@ module internal CompletionUtils =
 
             if startIndex <> caretIndex then
                 while endIndex < sourceText.Length && IsIdentifierPartCharacter sourceText.[endIndex] do
+                    _logBlock.LogDebug("<<< Exiting getIdentifierChars()")
                     endIndex <- endIndex + 1
 
             TextSpan.FromBounds(startIndex, endIndex)
@@ -178,11 +197,16 @@ module internal CompletionUtils =
             Tokenizer.classifySpans (documentId, sourceText, line.Span, Some filePath, defines, langVersion, classifiedSpans, ct)
 
             let inline isBacktickIdentifier (classifiedSpan: ClassifiedSpan) =
+                _logBlock.LogDebug(">>> Entering inline(isBacktickIdentifier={IsBacktickIdentifier},classifiedSpan={ClassifiedSpan})", isBacktickIdentifier, classifiedSpan)
                 classifiedSpan.ClassificationType = ClassificationTypeNames.Identifier
+                _logBlock.LogDebug("inline(isBacktickIdentifier={IsBacktickIdentifier},classifiedSpan={ClassifiedSpan}): classifiedSpan.ClassificationType → {Arg2}", isBacktickIdentifier, classifiedSpan, classifiedSpan.ClassificationType)
+                _logBlock.LogDebug("<<< Exiting inline(isBacktickIdentifier={IsBacktickIdentifier},classifiedSpan={ClassifiedSpan})", isBacktickIdentifier, classifiedSpan)
                 && Tokenizer.isDoubleBacktickIdent (sourceText.ToString(classifiedSpan.TextSpan))
 
             let inline isUnclosedBacktick (classifiedSpan: ClassifiedSpan) =
                 classifiedSpan.ClassificationType = ClassificationTypeNames.Identifier
+                _logBlock.LogDebug("inline(isUnclosedBacktick={IsUnclosedBacktick},classifiedSpan={ClassifiedSpan}): classifiedSpan.ClassificationType → {Arg2}", isUnclosedBacktick, classifiedSpan, classifiedSpan.ClassificationType)
+                _logBlock.LogDebug("<<< Exiting inline(isUnclosedBacktick={IsUnclosedBacktick},classifiedSpan={ClassifiedSpan})", isUnclosedBacktick, classifiedSpan)
                 && sourceText.ToString(classifiedSpan.TextSpan).StartsWith "``"
 
             match

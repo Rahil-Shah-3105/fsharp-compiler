@@ -19,16 +19,20 @@ open Microsoft.CodeAnalysis.Host
 open Microsoft.CodeAnalysis.Host.Mef
 open Microsoft.CodeAnalysis.Classification
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<AutoOpen>]
 module BraceCompletionSessionProviderHelpers =
 
     let inline tryGetCaretPoint (buffer: ITextBuffer) (session: IBraceCompletionSession) =
+        _logBlock.LogDebug(">>> Entering inline(tryGetCaretPoint={TryGetCaretPoint},buffer={Buffer},session={Session})", tryGetCaretPoint, buffer, session)
+        _logBlock.LogDebug(">>> Entering inline(tryGetCaretPosition={TryGetCaretPosition},session={Session})", tryGetCaretPosition, session)
         ValueOption.ofNullable (session.TextView.Caret.Position.Point.GetPoint(buffer, PositionAffinity.Predecessor))
 
     let inline tryGetCaretPosition (session: IBraceCompletionSession) =
         tryGetCaretPoint session.SubjectBuffer session
 
     let tryInsertAdditionalBracePair (session: IBraceCompletionSession) openingChar closingChar =
+        _logBlock.LogDebug(">>> Entering tryInsertAdditionalBracePair(session={Session})", session)
         let sourceCode = session.TextView.TextSnapshot
         let position = session.TextView.Caret.Position.BufferPosition.Position
         let start = position - 2
@@ -435,7 +439,9 @@ type VerticalBarCompletionSession() =
         (* This is for [| |] and {| |} , since the implementation deals with chars only. 
            We have to test if there is a { or [ before the cursor position and insert the closing '|'. *)
         member _.CheckOpeningPoint(session, _cancellationToken) =
+        _logBlock.LogDebug(">>> Entering CheckOpeningPoint(session={Session},_cancellationToken=<redacted>)", session)
             tryInsertAdditionalBracePair session CurlyBrackets.OpenCharacter CurlyBrackets.CloseCharacter
+            _logBlock.LogDebug("<<< Exiting CheckOpeningPoint(session={Session},_cancellationToken=<redacted>)", session)
             || tryInsertAdditionalBracePair session SquareBrackets.OpenCharacter SquareBrackets.CloseCharacter
 
 type AngleBracketCompletionSession() =
@@ -572,6 +578,7 @@ type BraceCompletionSessionProvider
         member _.TryCreateSession(textView, openingPoint, openingBrace, closingBrace, session) =
             session <-
                 maybe {
+                _logBlock.LogDebug(">>> Entering TryCreateSession(textView={TextView},openingPoint={OpeningPoint},openingBrace={OpeningBrace},closingBrace={ClosingBrace},session={Session})", textView, openingPoint, openingBrace, closingBrace, session)
                     let! document =
                         openingPoint.Snapshot.GetOpenDocumentInCurrentContextWithChanges()
                         |> ValueOption.ofObj
@@ -583,6 +590,7 @@ type BraceCompletionSessionProvider
                         |> ValueOption.ofObj
 
                     let undoHistory =
+                        _logBlock.LogDebug(">>> Entering undoHistory()")
                         undoManager.GetTextBufferUndoManager(textView.TextBuffer).TextBufferUndoHistory
 
                     return

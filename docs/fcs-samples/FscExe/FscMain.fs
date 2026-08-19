@@ -10,7 +10,9 @@ open System.Runtime.CompilerServices
 open FSharp.Compiler.SourceCodeServices
 open FSharp.Compiler.AbstractIL.Library
 open FSharp.Compiler.ErrorLogger
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 #if RESIDENT_COMPILER
 type TypeInThisAssembly() = member x.Dummy = 1
 
@@ -29,8 +31,10 @@ module FSharpResidentCompiler =
     type private OutputCollector() = 
         let output = ResizeArray()
         let outWriter isOut = 
+            LogRiteLogging._logger.LogDebug(">>> Entering outWriter(isOut={IsOut})", isOut)
             { new TextWriter() with 
                  member x.Write(c:char) = lock output (fun () -> output.Add (isOut, (try Some Console.ForegroundColor with _ -> None) ,c)) 
+                 LogRiteLogging._logger.LogDebug("<<< Exiting outWriter(isOut={IsOut})", isOut)
                  member x.Encoding = Encoding.UTF8 }
         do Console.SetOut (outWriter true)
         do Console.SetError (outWriter false)
@@ -77,6 +81,7 @@ module FSharpResidentCompiler =
                        })
 
         member x.Run() = 
+            LogRiteLogging._logger.LogDebug("<<< Exiting Run()")
             while serverExists do 
                if !progress then printfn "server: startup thread sleeping..." 
                System.Threading.Thread.Sleep 1000
@@ -126,6 +131,7 @@ module FSharpResidentCompiler =
                 // Detect the absence of the channel via the exception. Probably not the best way.
                 // Different exceptions get thrown here on Mono and Windows.
                 let client = FSharpCompilationServer.ConnectToServer()
+                LogRiteLogging._logger.LogDebug("clientOpt(): client → {Client}", client)
                 try 
                     if !progress then printfn "client: attempting to connect to existing service (1)"
                     client.Ping() |> ignore
@@ -134,9 +140,14 @@ module FSharpResidentCompiler =
                 with _ ->
                     if !progress then printfn "client: error while creating client, starting client instead"
                     let procInfo =
+                        LogRiteLogging._logger.LogDebug(">>> Entering procInfo()")
                         ProcessStartInfo(FileName=fscServerExe,
                                          Arguments = "/server",
                                          CreateNoWindow = true,
+                                         LogRiteLogging._logger.LogDebug("procInfo(): UseShellExecute → {UseShellExecute}", UseShellExecute)
+                                         LogRiteLogging._logger.LogDebug("procInfo(): Arguments → {Arguments}", Arguments)
+                                         LogRiteLogging._logger.LogDebug("procInfo(): CreateNoWindow → {CreateNoWindow}", CreateNoWindow)
+                                         LogRiteLogging._logger.LogDebug("<<< Exiting procInfo()")
                                          UseShellExecute = false)
                     let cmdProcess = new Process(StartInfo=procInfo)
 
@@ -148,7 +159,9 @@ module FSharpResidentCompiler =
                      
                     // Create the client proxy and attempt to connect to the server
                     let rec tryAccessServer nRemaining =
+                        LogRiteLogging._logger.LogDebug(">>> Entering tryAccessServer(nRemaining={NRemaining})", nRemaining)
                         if !progress then printfn "client: trying to access server, nRemaining = '%d'" nRemaining
+                        LogRiteLogging._logger.LogDebug("<<< Exiting tryAccessServer(nRemaining={NRemaining})", nRemaining)
                         if nRemaining = 0 then 
                             // Failed to connect to server, give up 
                             None
@@ -162,6 +175,7 @@ module FSharpResidentCompiler =
                             // Different exceptions get thrown here on Mono and Windows.
                             with _ (* System.Runtime.Remoting.RemotingException *) ->
                                 // Sleep a bit
+                                LogRiteLogging._logger.LogError("Exception in tryAccessServer(nRemaining={NRemaining}): {Arg1}", nRemaining, _.Message)
                                 System.Threading.Thread.Sleep 50
                                 tryAccessServer (nRemaining - 1)
 
@@ -204,6 +218,8 @@ module FSharpResidentCompiler =
 module Driver = 
     let main argv = 
         let inline hasArgument name args = 
+            LogRiteLogging._logger.LogDebug(">>> Entering inline(hasArgument={HasArgument},name={Name},args={Args})", hasArgument, name, args)
+            LogRiteLogging._logger.LogDebug(">>> Entering inline(stripArgument={StripArgument},name={Name},args={Args})", stripArgument, name, args)
             args |> Array.exists (fun x -> x = ("--" + name) || x = ("/" + name))
         let inline stripArgument name args = 
             args |> Array.filter (fun x -> x <> ("--" + name) && x <> ("/" + name))
@@ -211,6 +227,9 @@ module Driver =
         // Check for --pause as the very first step so that a compiler can be attached here.
         if hasArgument "pause" argv then 
             System.Console.WriteLine("Press any key to continue...")
+            LogRiteLogging._logger.LogDebug(">>> Entering main(argv={Argv})", argv)
+            LogRiteLogging._logger.LogDebug("<<< Exiting main(argv={Argv})", argv)
+            LogRiteLogging._logger.LogError("Exception in main(argv={Argv}): {Arg1}", argv, e.Message)
             System.Console.ReadKey() |> ignore
       
 #if RESIDENT_COMPILER
@@ -236,11 +255,14 @@ do ()
 
 [<EntryPoint>]
 let main(argv) =
+    LogRiteLogging._logger.LogDebug(">>> Entering main(argv={Argv})", argv)
     System.Runtime.GCSettings.LatencyMode <- System.Runtime.GCLatencyMode.Batch
     use unwindBuildPhase = PushThreadBuildPhaseUntilUnwind BuildPhase.Parameter
 
+    LogRiteLogging._logger.LogDebug("<<< Exiting main(argv={Argv})", argv)
     try 
         Driver.main(Array.append [| "fsc.exe" |] argv); 
     with e -> 
+        LogRiteLogging._logger.LogError("Exception in main(argv={Argv}): {Arg1}", argv, e.Message)
         errorRecovery e FSharp.Compiler.Range.range0; 
         1

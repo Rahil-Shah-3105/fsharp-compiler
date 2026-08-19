@@ -9,6 +9,7 @@ open FSharp.Compiler.TypedTree
 open FSharp.Compiler.TypedTreeBasics
 open FSharp.Compiler.TypedTreeOps
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type ObserverVisibility =
     | PublicOnly
     | PublicAndInternal
@@ -21,9 +22,11 @@ module internal HashingPrimitives =
     /// FNV-1a 32-bit over UTF-16 code units – deterministic across processes
     /// (unlike String.GetHashCode which is randomized in .NET 6+).
     let hashStableString (s: string) : Hash =
+        capturingLogger.LogDebug(">>> Entering hashStableString(s={S})", s)
         let mutable h = 2166136261u
 
         for c in s do
+            capturingLogger.LogDebug("<<< Exiting hashStableString(s={S})", s)
             h <- (h ^^^ uint32 c) * 16777619u
 
         int h

@@ -25,6 +25,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [ComVisible(true)]
     public class FolderNode : HierarchyNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         /// <summary>
         /// Constructor for the FolderNode
         /// </summary>
@@ -34,6 +35,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal FolderNode(ProjectNode root, string relativePath, ProjectElement element)
             : base(root, element)
         {
+			Scope.LogDebug(">>> Entering FolderNode(root={Root},relativePath={RelativePath},element={Element})", root, relativePath, element);
+			Scope.LogDebug("<<< Exiting FolderNode(root={Root},relativePath={RelativePath},element={Element})", root, relativePath, element);
             this.VirtualNodeName = relativePath.TrimEnd('\\');
         }
 
@@ -51,12 +54,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return new FolderNodeProperties(this);
         }
 
         public override void DeleteFromStorage(string path)
         {
+			Scope.LogDebug(">>> Entering DeleteFromStorage(path={Path})", path);
             this.DeleteFolder(path);
+			Scope.LogDebug("<<< Exiting DeleteFromStorage(path={Path})", path);
         }
 
         /// <summary>
@@ -65,8 +72,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An instance of the Automation.OAFolderNode type if succeeded</returns>
         public override object GetAutomationObject()
         {
+			Scope.LogDebug(">>> Entering GetAutomationObject()");
             if (this.ProjectMgr == null || this.ProjectMgr.IsClosed)
             {
+			Scope.LogDebug("<<< Exiting GetAutomationObject()");
                 return null;
             }
 
@@ -75,6 +84,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override object GetIconHandle(bool open)
         {
+			Scope.LogDebug(">>> Entering GetIconHandle(open={Open})", open);
+			Scope.LogDebug("<<< Exiting GetIconHandle(open={Open})", open);
             return this.ProjectMgr.ImageHandler.GetIconHandle(open ? (int)ProjectNode.ImageName.OpenFolder : (int)ProjectNode.ImageName.Folder);
         }
 
@@ -85,6 +96,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>VSConstants.S_OK, if succeeded</returns>
         public override int SetEditLabel(string label)
         {
+			Scope.LogDebug(">>> Entering SetEditLabel(label={Label})", label);
             if (String.Compare(Path.GetFileName(this.Url.TrimEnd('\\')), label, StringComparison.Ordinal) == 0)
             {
                 // Label matches current Name
@@ -108,6 +120,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 //Refresh the properties in the properties window
                 IVsUIShell shell = this.ProjectMgr.GetService(typeof(SVsUIShell)) as IVsUIShell;
+				Scope.LogDebug("SetEditLabel(label={Label}): shell → {Shell}", label, shell);
                 Debug.Assert(shell != null, "Could not get the ui shell from the project");
                 ErrorHandler.ThrowOnFailure(shell.RefreshPropertyBrowser(0));
 
@@ -117,6 +130,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (Exception e)
             {
+				Scope.LogError("Exception in SetEditLabel(label={Label}): {Arg1}", label, e.Message);
+			Scope.LogDebug("<<< Exiting SetEditLabel(label={Label})", label);
                 throw new InvalidOperationException(String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.RenameFolder, CultureInfo.CurrentUICulture), e.Message));
             }
             return VSConstants.S_OK;
@@ -160,8 +175,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override string GetMkDocument()
         {
+			Scope.LogDebug(">>> Entering GetMkDocument()");
             Debug.Assert(this.Url != null, "No url specified for this node");
 
+			Scope.LogDebug("<<< Exiting GetMkDocument()");
             return this.Url;
         }
 
@@ -173,6 +190,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="flags">The flags that are associated to the files.</param>
         public override void GetSccFiles(System.Collections.Generic.IList<string> files, System.Collections.Generic.IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering GetSccFiles(files={Files},flags={Flags})", files, flags);
+			Scope.LogDebug("<<< Exiting GetSccFiles(files={Files},flags={Flags})", files, flags);
             return;
         }
 
@@ -186,6 +205,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "scc")]
         public override void GetSccSpecialFiles(string sccFile, IList<string> files, IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
             if (this.ExcludeNodeFromScc)
             {
                 return;
@@ -193,6 +213,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (files == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
                 throw new ArgumentNullException("files");
             }
 
@@ -203,6 +224,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (string.IsNullOrEmpty(sccFile))
             {
+				Scope.LogWarning("Throwing ArgumentException from GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
+			Scope.LogDebug("<<< Exiting GetSccSpecialFiles(sccFile={SccFile},files={Files},flags={Flags})", sccFile, files, flags);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "sccFile");
             }
         }
@@ -212,14 +235,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override void UpdateSccStateIcons()
         {
+			Scope.LogDebug(">>> Entering UpdateSccStateIcons()");
             for (HierarchyNode child = this.FirstChild; child != null; child = child.NextSibling)
             {
                 child.UpdateSccStateIcons();
             }
+			Scope.LogDebug("<<< Exiting UpdateSccStateIcons()");
         }
 
         internal override int QueryStatusOnNode(Guid cmdGroup, uint cmd, IntPtr pCmdText, ref QueryStatusResult result)
         {
+			Scope.LogDebug(">>> Entering QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
             if (cmdGroup == VsMenus.guidStandardCommandSet97)
             {
                 switch ((VsCommands)cmd)
@@ -254,6 +280,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+			Scope.LogDebug("<<< Exiting QueryStatusOnNode(cmdGroup={CmdGroup},cmd={Cmd},pCmdText={PCmdText},result={Result})", cmdGroup, cmd, pCmdText, result);
                 return (int)OleConstants.OLECMDERR_E_UNKNOWNGROUP;
             }
             return base.QueryStatusOnNode(cmdGroup, cmd, pCmdText, ref result);
@@ -261,6 +288,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public bool CanOpenFolderInExplorer()
         {
+			Scope.LogDebug(">>> Entering CanOpenFolderInExplorer()");
+			Scope.LogDebug(">>> Entering OpenFolderInExplorer()");
+			Scope.LogDebug("<<< Exiting OpenFolderInExplorer()");
+			Scope.LogDebug("<<< Exiting CanOpenFolderInExplorer()");
             return Directory.Exists(this.Url);
         }
 
@@ -272,6 +303,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override int ExecCommandOnNode(Guid cmdGroup, uint cmd, uint nCmdexecopt, IntPtr pvaIn, IntPtr pvaOut)
         {
+			Scope.LogDebug(">>> Entering ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             if (cmdGroup == VsMenus.guidStandardCommandSet2K)
             {
                 if ((VsCommands2K) cmd == VsMenus.OpenFolderInExplorerCmdId)
@@ -281,13 +313,16 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ExecCommandOnNode(cmdGroup={CmdGroup},cmd={Cmd},nCmdexecopt={NCmdexecopt},pvaIn={PvaIn},pvaOut={PvaOut})", cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
             return base.ExecCommandOnNode(cmdGroup, cmd, nCmdexecopt, pvaIn, pvaOut);
         }
 
         public override bool CanDeleteItem(__VSDELETEITEMOPERATION deleteOperation)
         {
+			Scope.LogDebug(">>> Entering CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
             if (deleteOperation == __VSDELETEITEMOPERATION.DELITEMOP_DeleteFromStorage)
             {
+			Scope.LogDebug("<<< Exiting CanDeleteItem(deleteOperation={DeleteOperation})", deleteOperation);
                 return this.ProjectMgr.CanProjectDeleteItems;
             }
             return false;
@@ -300,8 +335,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="path">Path to the folder to delete</param>
         public virtual void DeleteFolder(string path)
         {
+			Scope.LogDebug(">>> Entering DeleteFolder(path={Path})", path);
             if (Directory.Exists(path))
                 Directory.Delete(path, true);
+				Scope.LogDebug("<<< Exiting DeleteFolder(path={Path})", path);
         }
 
         /// <summary>
@@ -310,6 +347,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public virtual void CreateDirectory()
         {
+			Scope.LogDebug(">>> Entering CreateDirectory()");
             try
             {
                 if (Directory.Exists(this.Url) == false)
@@ -320,7 +358,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             //TODO - this should not digest all exceptions.
             catch (System.Exception e)
             {
+				Scope.LogError("Exception in CreateDirectory(): {Arg0}", e.Message);
                 CCITracing.Trace(e);
+			Scope.LogDebug("<<< Exiting CreateDirectory()");
                 throw;
             }
         }
@@ -332,8 +372,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual void CreateDirectory(string newName)
         {
+			Scope.LogDebug(">>> Entering CreateDirectory(newName={NewName})", newName);
             if (String.IsNullOrEmpty(newName))
             {
+				Scope.LogWarning("Throwing ArgumentException from CreateDirectory(newName={NewName})", newName);
                 throw new ArgumentException(SR.GetString(SR.ParameterCannotBeNullOrEmpty, CultureInfo.CurrentUICulture), "newName");
             }
 
@@ -343,6 +385,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 char[] dummy = new char[1];
                 dummy[0] = Path.DirectorySeparatorChar;
                 string oldDir = this.Url;
+				Scope.LogDebug("CreateDirectory(newName={NewName}): oldDir → {OldDir}", newName, oldDir);
                 oldDir = oldDir.TrimEnd(dummy);
                 string strNewDir = Path.Combine(Path.GetDirectoryName(oldDir), newName);
 
@@ -350,6 +393,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 {
                     if (Directory.Exists(strNewDir))
                     {
+						Scope.LogWarning("Throwing InvalidOperationException from CreateDirectory(newName={NewName})", newName);
                         throw new InvalidOperationException(SR.GetString(SR.DirectoryExistError, CultureInfo.CurrentUICulture));
                     }
                     Directory.CreateDirectory(strNewDir);
@@ -358,7 +402,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             //TODO - this should not digest all exceptions.
             catch (System.Exception e)
             {
+				Scope.LogError("Exception in CreateDirectory(newName={NewName}): {Arg1}", newName, e.Message);
                 CCITracing.Trace(e);
+			Scope.LogDebug("<<< Exiting CreateDirectory(newName={NewName})", newName);
                 throw;
             }
         }
@@ -370,6 +416,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public virtual void RenameDirectory(string newPath)
         {
+			Scope.LogDebug(">>> Entering RenameDirectory(newPath={NewPath})", newPath);
             if (Directory.Exists(this.Url))
             {
                 if (Directory.Exists(newPath))
@@ -380,10 +427,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 Directory.Move(this.Url, newPath);
             }
+			Scope.LogDebug("<<< Exiting RenameDirectory(newPath={NewPath})", newPath);
         }
 
         private void RenameFolder(string newName)
         {
+			Scope.LogDebug(">>> Entering RenameFolder(newName={NewName})", newName);
             string newPath = Path.Combine(this.Parent.VirtualNodeName, newName);
             string newFullPath = Path.Combine(this.ProjectMgr.ProjectFolder, newPath);
 
@@ -413,6 +462,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             this.VirtualNodeName = newPath;
+			Scope.LogDebug("RenameFolder(newName={NewName}): this.VirtualNodeName → {Arg1}", newName, this.VirtualNodeName);
 
             this.ItemNode.Rename(VirtualNodeName);
 
@@ -426,12 +476,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 else
                 {
                     FolderNode childFolderNode = (FolderNode)child;
+					Scope.LogDebug("RenameFolder(newName={NewName}): childFolderNode → {ChildFolderNode}", newName, childFolderNode);
                     childFolderNode.RenameFolder(childFolderNode.Caption);
                 }
             }
 
             // Some of the previous operation may have changed the selection so set it back to us
             IVsUIHierarchyWindow uiWindow = UIHierarchyUtilities.GetUIHierarchyWindow(this.ProjectMgr.Site, SolutionExplorer);
+			Scope.LogDebug("RenameFolder(newName={NewName}): uiWindow → {UiWindow}", newName, uiWindow);
+			Scope.LogDebug("<<< Exiting RenameFolder(newName={NewName})", newName);
             ErrorHandler.ThrowOnFailure(uiWindow.ExpandItem(this.ProjectMgr.InteropSafeIVsUIHierarchy, this.ID, EXPANDFLAGS.EXPF_SelectItem));
 
         }
@@ -443,6 +496,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>S_OK</returns>
         private int ShowErrorMessage(string resourceName, string parameter)
         {
+			Scope.LogDebug(">>> Entering ShowErrorMessage(resourceName={ResourceName},parameter={Parameter})", resourceName, parameter);
             // Most likely the cause of:
             // A file or folder with the name '{0}' already exists on disk at this location. Please choose another name.
             // -or-
@@ -459,6 +513,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             else
             {
+				Scope.LogWarning("Throwing InvalidOperationException from ShowErrorMessage(resourceName={ResourceName},parameter={Parameter})", resourceName, parameter);
+			Scope.LogDebug("<<< Exiting ShowErrorMessage(resourceName={ResourceName},parameter={Parameter})", resourceName, parameter);
                 throw new InvalidOperationException(errorMessage);
             }
         }

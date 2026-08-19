@@ -5,6 +5,7 @@ Imports Microsoft.VisualStudio.Editors.PropertyPages
 Imports System
 Imports System.Diagnostics
 Imports VB = Microsoft.VisualBasic
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.Common
 
@@ -17,6 +18,7 @@ Namespace Microsoft.VisualStudio.Editors.Common
         E.g.:
 
       Friend Class Switches
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         .
         .
         .
@@ -39,8 +41,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
         <Conditional("DEBUG")> _
         Public Shared Sub Trace(ByVal Message As String, ByVal ParamArray FormatArguments() As Object)
+			_logger.LogDebug(">>> Entering Trace(Message={Message})", Message)
             #If DEBUG Then 'NOTE: The Conditional("DEBUG") attribute keeps callsites from compiling a call
                            '  to the function, but it does *not* keep the function body from getting compiled
+						_logger.LogDebug("<<< Exiting Trace(Message={Message})", Message)
             Debug.WriteLineIf(Switches.FileWatcher.TraceVerbose, "FileWatcher: " & String.Format(Message, FormatArguments))
             #End If
         End Sub
@@ -345,18 +349,21 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Shared Function Format(ByVal Message As String, ByVal ParamArray FormatArguments() As Object) As String
+			_logger.LogDebug(">>> Entering Format(Message={Message})", Message)
             If FormatArguments Is Nothing OrElse FormatArguments.Length = 0 Then
                 Return Message
             Else
                 Try
                     Return String.Format(Message, FormatArguments)
                 Catch ex As FormatException
+					_logger.LogError("Exception in Format(Message={Message}): {Arg1}", Message, ex.getMessage())
                     'If there was an exception trying to format (e.g., the Message contained the {} characters), just
                     '  return the string - this stuff is only for debug 
                     Return Message
                 End Try
             End If
 
+			_logger.LogDebug("<<< Exiting Format(Message={Message})", Message)
             Return String.Empty
         End Function
 #End If
@@ -370,11 +377,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <returns></returns>
         ''' <remarks></remarks>
         Private Shared Function FormatWin32Message(ByVal msg As System.Windows.Forms.Message) As String
+			_logger.LogDebug(">>> Entering FormatWin32Message(msg={Msg})", msg)
             Dim str As New System.Text.StringBuilder()
             Dim MsgType As String = Nothing
             Select Case msg.Msg
                 Case win.WM_KEYDOWN
                     MsgType = "WM_KEYDOWN"
+					_logger.LogDebug("FormatWin32Message(msg={Msg}): MsgType → {MsgType}", msg, MsgType)
                 Case win.WM_KEYUP
                     MsgType = "WM_KEYUP"
                 Case win.WM_SETFOCUS
@@ -396,12 +405,15 @@ Namespace Microsoft.VisualStudio.Editors.Common
             'Get the HWND's text
             Dim WindowText As New String(" "c, 30)
             Dim CharsCopied As Integer = Interop.NativeMethods.GetWindowText(msg.HWnd, WindowText, WindowText.Length)
+			_logger.LogDebug("FormatWin32Message(msg={Msg}): CharsCopied → {CharsCopied}", msg, CharsCopied)
             If CharsCopied > 0 Then
                 WindowText = WindowText.Substring(0, CharsCopied)
+				_logger.LogDebug("FormatWin32Message(msg={Msg}): WindowText → {WindowText}", msg, WindowText)
                 str.Append(" """ & WindowText & """")
             End If
 
             str.Append("}")
+			_logger.LogDebug("<<< Exiting FormatWin32Message(msg={Msg})", msg)
             Return str.ToString()
         End Function
 #End If
@@ -413,24 +425,31 @@ Namespace Microsoft.VisualStudio.Editors.Common
 #End If
 
         Friend Shared Function TimeCode() As String
+		_logger.LogDebug(">>> Entering TimeCode()")
 #If DEBUG Then
             If Not m_FirstTimeCodeTaken Then
                 ResetTimeCode()
             End If
 
             Dim ts As TimeSpan = Microsoft.VisualBasic.Now.Subtract(m_TimeCodeStart)
+			_logger.LogDebug("TimeCode(): ts → {Ts}", ts)
             Return ts.TotalSeconds.ToString("0000.00000") & VB.vbTab
             'Return n.ToString("hh:mm:ss.") & Microsoft.VisualBasic.Format(n.Millisecond, "000") & VB.vbTab
 #Else
             Return ""
 #End If
+		_logger.LogDebug("<<< Exiting TimeCode()")
         End Function
 
         <Conditional("DEBUG")> _
         Friend Shared Sub ResetTimeCode()
+		_logger.LogDebug(">>> Entering ResetTimeCode()")
 #If DEBUG Then
             m_TimeCodeStart = VB.Now
+			_logger.LogDebug("ResetTimeCode(): m_TimeCodeStart → {M_TimeCodeStart}", m_TimeCodeStart)
+			_logger.LogDebug("ResetTimeCode(): m_FirstTimeCodeTaken → {M_FirstTimeCodeTaken}", m_FirstTimeCodeTaken)
             m_FirstTimeCodeTaken = True
+			_logger.LogDebug("<<< Exiting ResetTimeCode()")
 #End If
         End Sub
 
@@ -445,8 +464,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
             Inherits Switch
 
             Public Sub New(ByVal DisplayName As String, ByVal Description As String)
+				_logger.LogDebug(">>> Entering New(DisplayName={DisplayName},Description={Description})", DisplayName, Description)
                 MyBase.New(DisplayName, Description)
                 Debug.Assert(GetType(System.Enum).IsAssignableFrom(GetType(T)), "EnumSwitch() requires an Enum as a type parameter")
+				_logger.LogDebug("<<< Exiting New(DisplayName={DisplayName},Description={Description})", DisplayName, Description)
             End Sub
 
             ''' <summary>
@@ -602,6 +623,8 @@ Namespace Microsoft.VisualStudio.Editors.Common
                 TracePDPerf(Message)
             End If
 #End If
+		_logger.LogDebug(">>> Entering TracePDPerfBegin(e={E},Message={Message})", e, Message)
+		_logger.LogDebug("<<< Exiting TracePDPerfBegin(e={E},Message={Message})", e, Message)
         End Sub
 
         <Conditional("DEBUG")> _
@@ -661,14 +684,18 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <remarks></remarks>
         <Conditional("DEBUG")>
         Public Shared Sub TracePDMessageRouting(ByVal TraceLevel As TraceLevel, ByVal Message As String, ByVal msg As System.Windows.Forms.Message)
+		_logger.LogDebug(">>> Entering TracePDMessageRouting(TraceLevel={TraceLevel},Message={Message},msg={Msg})", TraceLevel, Message, msg)
 #If DEBUG Then
             If PDMessageRouting.Level >= TraceLevel Then
                 Dim FormattedMessage As String = FormatWin32Message(msg)
                 If FormattedMessage IsNot Nothing Then
                     Trace.WriteLine("PDMessageRouting: " & Message & ": " & FormattedMessage)
                 End If
+				_logger.LogDebug("<<< Exiting TracePDMessageRouting(TraceLevel={TraceLevel},Message={Message},msg={Msg})", TraceLevel, Message, msg)
             End If
 #End If
+		_logger.LogDebug(">>> Entering TracePDMessageRouting(TraceLevel={TraceLevel},Message={Message})", TraceLevel, Message)
+		_logger.LogDebug("<<< Exiting TracePDMessageRouting(TraceLevel={TraceLevel},Message={Message})", TraceLevel, Message)
         End Sub
 
 
@@ -691,7 +718,9 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <remarks></remarks>
         <Conditional("DEBUG")> _
         Public Shared Sub TracePDAccessModifierCombobox(ByVal traceLevel As TraceLevel, ByVal message As String)
+		_logger.LogDebug(">>> Entering TracePDAccessModifierCombobox(traceLevel={TraceLevel},message={Message})", traceLevel, message)
 #If DEBUG Then
+			_logger.LogDebug("<<< Exiting TracePDAccessModifierCombobox(traceLevel={TraceLevel},message={Message})", traceLevel, message)
             trace.WriteLineIf(PDAccessModifierCombobox.Level >= tracelevel,"PDAccessModifierCombobox: " & message)
 #End If
         End Sub
@@ -705,7 +734,9 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <remarks></remarks>
         <Conditional("DEBUG")> _
         Public Overloads Shared Sub TraceSDSerializeSettings(ByVal tracelevel As TraceLevel, ByVal message As String)
+		_logger.LogDebug(">>> Entering TraceSDSerializeSettings(tracelevel={Tracelevel},message={Message})", tracelevel, message)
 #If DEBUG Then
+			_logger.LogDebug("<<< Exiting TraceSDSerializeSettings(tracelevel={Tracelevel},message={Message})", tracelevel, message)
             Trace.WriteLineIf(SDSerializeSettings.Level >= tracelevel, message)
 #End If
         End Sub
@@ -738,9 +769,13 @@ Namespace Microsoft.VisualStudio.Editors.Common
         ''' <remarks></remarks>
         <Conditional("DEBUG")> _
         Public Overloads Shared Sub TraceWCFConfigFileChangeWatch(ByVal tracelevel As TraceLevel, ByVal formatString As String, ByVal ParamArray parameters() As Object)
+		_logger.LogDebug(">>> Entering TraceWCFConfigFileChangeWatch(tracelevel={Tracelevel},formatString={FormatString})", tracelevel, formatString)
 #If DEBUG Then
+			_logger.LogDebug("<<< Exiting TraceWCFConfigFileChangeWatch(tracelevel={Tracelevel},formatString={FormatString})", tracelevel, formatString)
             Trace.WriteLineIf(WCF_Config_FileChangeWatch.Level >= tracelevel, String.Format(formatString, parameters))
 #End If
+		_logger.LogDebug(">>> Entering TraceWCFConfigFileChangeWatch(tracelevel={Tracelevel},message={Message})", tracelevel, message)
+		_logger.LogDebug("<<< Exiting TraceWCFConfigFileChangeWatch(tracelevel={Tracelevel},message={Message})", tracelevel, message)
         End Sub
 
 
@@ -768,8 +803,10 @@ Namespace Microsoft.VisualStudio.Editors.Common
 
         <Conditional("DEBUG")> _
         Public Shared Sub TraceMyExtensibility(ByVal traceLevel As TraceLevel, ByVal message As String)
+		_logger.LogDebug(">>> Entering TraceMyExtensibility(traceLevel={TraceLevel},message={Message})", traceLevel, message)
 #If DEBUG Then
             Trace.WriteLineIf(MyExtensibilityTraceSwitch.Level >= traceLevel, string.Format("MyExtensibility {0} {1}: ", Date.Now.ToLongDateString(), Date.Now.ToLongTimeString()))
+			_logger.LogDebug("<<< Exiting TraceMyExtensibility(traceLevel={TraceLevel},message={Message})", traceLevel, message)
             Trace.WriteLineIf(MyExtensibilityTraceSwitch.Level >= traceLevel, message)
 #End If
         End Sub

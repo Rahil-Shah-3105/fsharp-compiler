@@ -8,6 +8,7 @@ open System.Runtime.CompilerServices
 
 open FSharp.Compiler.DiagnosticsLogger
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type AsyncLazyState<'t> =
     | Initial of computation: Async<'t>
     | Running of initialComputation: Async<'t> * work: Task<'t> * CancellationTokenSource * requestCount: int
@@ -24,17 +25,22 @@ type AsyncLazy<'t> private (initial: AsyncLazyState<'t>, cancelUnawaited: bool, 
     let mutable state = initial
     // This should remain the only function that mutates the state.
     let withStateUpdate f =
+        capturingLogger.LogDebug(">>> Entering withStateUpdate(f={F})", f)
         lock stateUpdateSync
+        capturingLogger.LogDebug("<<< Exiting withStateUpdate(f={F})", f)
         <| fun () ->
             let next, result = f state
             state <- next
             result
 
     let updateState f =
+        capturingLogger.LogDebug(">>> Entering updateState(f={F})", f)
         withStateUpdate <| fun prev -> f prev, ()
 
     let cancelIfUnawaited cancelUnawaited =
+        capturingLogger.LogDebug(">>> Entering cancelIfUnawaited(cancelUnawaited={CancelUnawaited})", cancelUnawaited)
         function
+            capturingLogger.LogDebug("<<< Exiting cancelIfUnawaited(cancelUnawaited={CancelUnawaited})", cancelUnawaited)
         | Running(computation, _, cts, 0) when cancelUnawaited ->
             // To keep state updates fast we don't actually wait for the work to cancel.
             // This means single execution is not strictly enforced.
@@ -43,12 +49,15 @@ type AsyncLazy<'t> private (initial: AsyncLazyState<'t>, cancelUnawaited: bool, 
         | state -> state
 
     let afterRequest =
+        capturingLogger.LogDebug(">>> Entering afterRequest()")
         function
+            capturingLogger.LogDebug("<<< Exiting afterRequest()")
         | Running(c, work, cts, count) -> Running(c, work, cts, count - 1) |> cancelIfUnawaited cancelUnawaited
         | state -> state // Nothing more to do if state already transitioned.
 
     let detachable (work: Task<'t>) =
         async {
+            capturingLogger.LogDebug("<<< Exiting detachable(work={Work})", work)
             try
                 let! ct = Async.CancellationToken
                 // Using ContinueWith with a CancellationToken allows detaching from the running 'work' task.
@@ -57,6 +66,7 @@ type AsyncLazy<'t> private (initial: AsyncLazyState<'t>, cancelUnawaited: bool, 
             with :? TaskCanceledException ->
                 ()
             // If we're here it means there was no cancellation and the 'work' task has completed.
+            capturingLogger.LogError("Exception in detachable(work={Work}): {Arg1}", work, state.Message)
             return! work |> Async.AwaitTask
         }
 
@@ -68,6 +78,9 @@ type AsyncLazy<'t> private (initial: AsyncLazyState<'t>, cancelUnawaited: bool, 
                     Completed t.Result
                 with exn ->
                     if cacheException then Faulted exn else Initial computation
+            capturingLogger.LogDebug(">>> Entering onComplete(t={T})", t)
+            capturingLogger.LogError("Exception in onComplete(t={T}): {Arg1}", t, exn.Message)
+            capturingLogger.LogDebug("<<< Exiting onComplete(t={T})", t)
             | state -> state
 
         t.Result
@@ -93,6 +106,7 @@ type AsyncLazy<'t> private (initial: AsyncLazyState<'t>, cancelUnawaited: bool, 
 
     member _.Request() =
         async {
+        capturingLogger.LogDebug(">>> Entering Request()")
             try
                 return! withStateUpdate request
             finally
@@ -211,23 +225,37 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
                 | CacheEvent.Collected -> logK JobEvent.Collected
                 | CacheEvent.Weakened -> logK JobEvent.Weakened
                 | CacheEvent.Strengthened -> logK JobEvent.Strengthened
-                | CacheEvent.Cleared -> logK JobEvent.Cleared)
+                | CacheEvent.Cleared ->
+                  capturingLogger.LogDebug("cache(): keepWeakly → {KeepWeakly}", keepWeakly)
+                  capturingLogger.LogDebug("cache(): keepStrongly → {KeepStrongly}", keepStrongly)
+                  capturingLogger.LogDebug("<<< Exiting cache()")
+                  logK JobEvent.Cleared)
         )
 
     member _.Get(key: ICacheKey<_, _>, computation) =
         let key =
+            capturingLogger.LogDebug(">>> Entering Get(key={Key},computation={Computation})", key, computation)
             {
+            capturingLogger.LogDebug(">>> Entering key()")
                 Label = key.GetLabel()
                 Key = key.GetKey()
+                capturingLogger.LogWarning("key(): Key → {Key}", Key)
+                capturingLogger.LogDebug("key(): Version → {Version}", Version)
+                capturingLogger.LogDebug("key(): Label → {Label}", Label)
+                capturingLogger.LogDebug("<<< Exiting key()")
                 Version = key.GetVersion()
+            capturingLogger.LogDebug("<<< Exiting Get(_key={_key},computation={Computation})", _key, computation)
             }
 
         let wrappedComputation =
             Async.TryCancelled(
                 async {
+            capturingLogger.LogDebug(">>> Entering wrappedComputation()")
                     let sw = Stopwatch.StartNew()
+                    capturingLogger.LogDebug("wrappedComputation(): sw → {Sw}", sw)
                     log Started key
                     let logger = CapturingDiagnosticsLogger "cache"
+                    capturingLogger.LogDebug("wrappedComputation(): logger → {Logger}", logger)
                     SetThreadDiagnosticsLoggerNoUnwind logger
 
                     match! computation |> Async.Catch with
@@ -237,20 +265,27 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
                         return Result.Ok result, logger
                     | Choice2Of2 exn ->
                         log Failed key
+                        capturingLogger.LogDebug("<<< Exiting wrappedComputation()")
                         return Result.Error exn, logger
                 },
                 fun _ -> log Canceled key
             )
 
         let getOrAdd () =
+            capturingLogger.LogDebug(">>> Entering getOrAdd()")
             let cached, otherVersions = cache.GetAll(key.Key, key.Version)
+            capturingLogger.LogDebug("<<< Exiting getOrAdd()")
 
             let countHit v =
+                capturingLogger.LogDebug(">>> Entering countHit(v={V})", v)
                 Interlocked.Increment &hits |> ignore
+                capturingLogger.LogDebug("<<< Exiting countHit(v={V})", v)
                 v
 
             let cacheSetNewJob () =
+                capturingLogger.LogDebug(">>> Entering cacheSetNewJob()")
                 let job =
+                    capturingLogger.LogDebug(">>> Entering job()")
                     Job(wrappedComputation, cancelUnawaited = cancelUnawaitedJobs, cacheException = false)
 
                 cache.Set(key.Key, key.Version, key.Label, job)
@@ -279,7 +314,9 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
         }
 
     member _.TryGet(key: 'TKey, predicate: 'TVersion -> bool) : 'TValue option =
+        capturingLogger.LogDebug(">>> Entering TryGet(key={Key},predicate={Predicate})", key, predicate)
         lock cache
+        capturingLogger.LogDebug("<<< Exiting TryGet(key={Key},predicate={Predicate})", key, predicate)
         <| fun () ->
             cache.GetAll(key)
             |> Seq.tryPick (fun (version, job) ->
@@ -290,6 +327,7 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
     member _.Clear() = lock cache cache.Clear
 
     member _.Clear predicate =
+        capturingLogger.LogDebug(">>> Entering Clear(predicate={Predicate})", predicate)
         lock cache <| fun () -> cache.Clear predicate
 
     member val Event = event.Publish
@@ -299,11 +337,16 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
     member this.Count = lock cache <| fun () -> cache.Count
 
     member this.DebuggerDisplay =
+        capturingLogger.LogDebug(">>> Entering DebuggerDisplay()")
 
+        capturingLogger.LogDebug("<<< Exiting DebuggerDisplay()")
         let cachedJobs = cache.GetValues() |> Seq.map (fun (_, _, job) -> job)
+        capturingLogger.LogDebug("DebuggerDisplay(): cachedJobs → {CachedJobs}", cachedJobs)
 
         let jobStateName =
+            capturingLogger.LogDebug(">>> Entering jobStateName()")
             function
+                capturingLogger.LogDebug("<<< Exiting jobStateName()")
             | Initial _ -> nameof Initial
             | Running _ -> nameof Running
             | Completed _ -> nameof Completed
@@ -312,16 +355,22 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
         let valueStats = cachedJobs |> Seq.countBy (_.State >> jobStateName) |> Map
 
         let getStat key =
+            capturingLogger.LogDebug(">>> Entering getStat(key={Key})", key)
             valueStats.TryFind key |> Option.defaultValue 0
 
         let running =
+            capturingLogger.LogDebug(">>> Entering running()")
             let count = getStat "Running"
+            capturingLogger.LogDebug("<<< Exiting running()")
+            capturingLogger.LogDebug("running(): count → {Count}", count)
             if count > 0 then $" Running {count}" else ""
 
         let finished = eventCounts[Finished].Value
 
         let avgDuration =
+            capturingLogger.LogDebug(">>> Entering avgDuration()")
             if finished = 0 then
+                capturingLogger.LogDebug("<<< Exiting avgDuration()")
                 ""
             else
                 $"| Avg: %.0f{float duration / float finished} ms"
@@ -329,7 +378,9 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
         let requests = eventCounts[Requested].Value
 
         let hitRatio =
+            capturingLogger.LogDebug(">>> Entering hitRatio()")
             if requests = 0 then
+                capturingLogger.LogDebug("<<< Exiting hitRatio()")
                 ""
             else
                 $" (%.0f{float hits / (float requests) * 100.0} %%)"
@@ -339,11 +390,14 @@ type internal AsyncMemoize<'TKey, 'TVersion, 'TValue
 
         let stats =
             seq {
+            capturingLogger.LogDebug(">>> Entering stats()")
                 if faulted + failed > 0 then
+                    capturingLogger.LogDebug("<<< Exiting stats()")
                     " (_!_) "
 
                 for j in eventCounts.Keys do
                     let count = eventCounts[j].Value
+                    capturingLogger.LogDebug("stats(): count → {Count}", count)
                     if count > 0 then $"| {j}: {count}" else ""
 
                 $"| hits: {hits}{hitRatio} "

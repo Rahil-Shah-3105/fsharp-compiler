@@ -43,14 +43,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// is currently in rename mode or not. If it is return the pivotTreeView 
         public static HierarchyNode TryRenameAndReturnNode ( ProjectNode root, Guid solutionHierarchyNode, UInt32 id,Func<string> getEditLabel )
         {
+			Scope.LogDebug(">>> Entering TryRenameAndReturnNode(root={Root},solutionHierarchyNode={SolutionHierarchyNode},id={Id},getEditLabel={GetEditLabel})", root, solutionHierarchyNode, id, getEditLabel);
             var window = UIHierarchyUtilities.GetUIHierarchyWindow ( root.Site, solutionHierarchyNode );
             if ( window is SolutionNavigatorPane )
             {
                 var snp = (SolutionNavigatorPane) window;
+				Scope.LogDebug("TryRenameAndReturnNode(root={Root},solutionHierarchyNode={SolutionHierarchyNode},id={Id},getEditLabel={GetEditLabel}): snp → {Snp}", root, solutionHierarchyNode, id, getEditLabel, snp);
                 var tree = snp?.Navigator?.TreeView;
                 if ( tree != null && tree.IsInRenameMode )
                 {
                     var oldName = getEditLabel();
+					Scope.LogDebug("TryRenameAndReturnNode(root={Root},solutionHierarchyNode={SolutionHierarchyNode},id={Id},getEditLabel={GetEditLabel}): oldName → {OldName}", root, solutionHierarchyNode, id, getEditLabel, oldName);
                     // if tree is in rename mode now - commit renaming
                     // since rename is implemented via remove\add set of operations - after renaming we need to fetch node that corresponds to the current one
 
@@ -67,6 +70,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     return node;
                 }
             }
+			Scope.LogDebug("<<< Exiting TryRenameAndReturnNode(root={Root},solutionHierarchyNode={SolutionHierarchyNode},id={Id},getEditLabel={GetEditLabel})", root, solutionHierarchyNode, id, getEditLabel);
             return null;
         }
     }
@@ -79,12 +83,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public FSharpCoreVersion(string version, string description)
         {
+			Scope.LogDebug(">>> Entering FSharpCoreVersion(version={Version},description={Description})", version, description);
             Version = version;
             Description = description;
+			Scope.LogDebug("FSharpCoreVersion(version={Version},description={Description}): Version → {Version1}", version, description, Version);
+			Scope.LogDebug("FSharpCoreVersion(version={Version},description={Description}): Description → {Description1}", version, description, Description);
+			Scope.LogDebug("<<< Exiting FSharpCoreVersion(version={Version},description={Description})", version, description);
         }
 
         public override string ToString()
         {
+			Scope.LogDebug(">>> Entering ToString()");
+			Scope.LogDebug("<<< Exiting ToString()");
             return Description;
         }
     }
@@ -108,6 +118,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "msbuild")]
         public static string GetMsBuildPath(IServiceProvider serviceProvider)
         {
+			Scope.LogDebug(">>> Entering GetMsBuildPath(serviceProvider={ServiceProvider})", serviceProvider);
+			Scope.LogDebug("<<< Exiting GetMsBuildPath(serviceProvider={ServiceProvider})", serviceProvider);
+			Scope.LogDebug("<<< Exiting GetMsBuildPath(serviceProvider={ServiceProvider},version={Version})", serviceProvider, version);
             return GetMsBuildPath(serviceProvider, defaultMSBuildVersion);
         }
 
@@ -143,6 +156,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             if (string.IsNullOrEmpty(msBuildPath))
             {
+				[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
                 string error = SR.GetString(SR.ErrorMsBuildRegistration, CultureInfo.CurrentUICulture);
                 throw new FileLoadException(error);
             }
@@ -156,12 +170,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if visual studio is in design mode</returns>
         public static bool IsVisualStudioInDesignMode(IServiceProvider site)
         {
+			Scope.LogDebug(">>> Entering IsVisualStudioInDesignMode(site={Site})", site);
             IVsMonitorSelection selectionMonitor = site.GetService(typeof(IVsMonitorSelection)) as IVsMonitorSelection;
             uint cookie = 0;
+			Scope.LogDebug("IsVisualStudioInDesignMode(site={Site}): selectionMonitor → {SelectionMonitor}", site, selectionMonitor);
             int active = 0;
             Guid designContext = VSConstants.UICONTEXT_DesignMode;
             ErrorHandler.ThrowOnFailure(selectionMonitor.GetCmdUIContextCookie(ref designContext, out cookie));
             ErrorHandler.ThrowOnFailure(selectionMonitor.IsCmdUIContextActive(cookie, out active));
+			Scope.LogDebug("<<< Exiting IsVisualStudioInDesignMode(site={Site})", site);
             return active != 0;
         }
 
@@ -172,12 +189,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the extensibility object is executing an automation function.</returns>
         public static bool IsInAutomationFunction(IServiceProvider serviceProvider)
         {
+			Scope.LogDebug(">>> Entering IsInAutomationFunction(serviceProvider={ServiceProvider})", serviceProvider);
             if (serviceProvider == null)
             {
+				Scope.LogWarning("Throwing ArgumentException from IsInAutomationFunction(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new ArgumentException("serviceProvider");
             }
 
             IVsExtensibility3 extensibility = serviceProvider.GetService(typeof(EnvDTE.IVsExtensibility)) as IVsExtensibility3;
+			Scope.LogDebug("IsInAutomationFunction(serviceProvider={ServiceProvider}): extensibility → {Extensibility}", serviceProvider, extensibility);
 
             if (extensibility == null)
             {
@@ -185,6 +205,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             int inAutomation = 0;
             ErrorHandler.ThrowOnFailure(extensibility.IsInAutomationFunction(out inAutomation));
+			Scope.LogDebug("<<< Exiting IsInAutomationFunction(serviceProvider={ServiceProvider})", serviceProvider);
             return inAutomation != 0;
         }
 
@@ -195,6 +216,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A semicolon delimited string, or null</returns>
         public static string CreateSemicolonDelimitedListOfStringFromGuids(Guid[] guids)
         {
+			Scope.LogDebug(">>> Entering CreateSemicolonDelimitedListOfStringFromGuids(guids={Guids})", guids);
             if (guids == null || guids.Length == 0)
             {
                 return null;
@@ -203,12 +225,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Create a StringBuilder with a pre-allocated buffer big enough for the
             // final string. 39 is the length of a GUID in the "B" form plus the final ';'
             StringBuilder stringList = new StringBuilder(39 * guids.Length);
+			Scope.LogDebug("CreateSemicolonDelimitedListOfStringFromGuids(guids={Guids}): stringList → {StringList}", guids, stringList);
             for (int i = 0; i < guids.Length; i++)
             {
                 stringList.Append(guids[i].ToString("B"));
                 stringList.Append(";");
             }
 
+			Scope.LogDebug("<<< Exiting CreateSemicolonDelimitedListOfStringFromGuids(guids={Guids})", guids);
             return stringList.ToString().TrimEnd(';');
         }
 
@@ -220,12 +244,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Array of Guids</returns>
         public static Guid[] GuidsArrayFromSemicolonDelimitedStringOfGuids(string guidList)
         {
+			Scope.LogDebug(">>> Entering GuidsArrayFromSemicolonDelimitedStringOfGuids(guidList={GuidList})", guidList);
             if (guidList == null)
             {
                 return null;
             }
 
             List<Guid> guids = new List<Guid>();
+			Scope.LogDebug("GuidsArrayFromSemicolonDelimitedStringOfGuids(guidList={GuidList}): guids → {Guids}", guidList, guids);
             string[] guidsStrings = guidList.Split(';');
             foreach (string guid in guidsStrings)
             {
@@ -233,6 +259,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     guids.Add(new Guid(guid.Trim(curlyBraces)));
             }
 
+			Scope.LogDebug("<<< Exiting GuidsArrayFromSemicolonDelimitedStringOfGuids(guidList={GuidList})", guidList);
             return guids.ToArray();
         }
 
@@ -245,6 +272,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <exception cref="InvalidOperationException">In case of failure an InvalidOperationException is thrown.</exception>
         public static void ValidateFileName(IServiceProvider serviceProvider, string filePath)
         {
+			Scope.LogDebug(">>> Entering ValidateFileName(serviceProvider={ServiceProvider},filePath={FilePath})", serviceProvider, filePath);
             string errorMessage = String.Empty;
             if (String.IsNullOrEmpty(filePath))
             {
@@ -291,8 +319,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 else
                 {
+					Scope.LogWarning("Throwing InvalidOperationException from ValidateFileName(serviceProvider={ServiceProvider},filePath={FilePath})", serviceProvider, filePath);
                     throw new InvalidOperationException(errorMessage);
                 }
+			Scope.LogDebug("<<< Exiting ValidateFileName(serviceProvider={ServiceProvider},filePath={FilePath})", serviceProvider, filePath);
             }
 
         }
@@ -306,8 +336,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1709:IdentifiersShouldBeCasedCorrectly", MessageId = "CALPOLESTR")]
         public static CALPOLESTR CreateCALPOLESTR(IList<string> strings)
         {
+			Scope.LogDebug(">>> Entering CreateCALPOLESTR(strings={Strings})", strings);
             CALPOLESTR calpolStr = new CALPOLESTR();
 
+			Scope.LogDebug("CreateCALPOLESTR(strings={Strings}): calpolStr → {CalpolStr}", strings, calpolStr);
             if (strings != null)
             {
                 // Demand unmanaged permissions in order to access unmanaged memory.
@@ -316,19 +348,23 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 calpolStr.cElems = (uint)strings.Count;
 
                 int size = Marshal.SizeOf(typeof(IntPtr));
+				Scope.LogDebug("CreateCALPOLESTR(strings={Strings}): size → {Size}", strings, size);
 
                 calpolStr.pElems = Marshal.AllocCoTaskMem(strings.Count * size);
 
                 IntPtr ptr = calpolStr.pElems;
+				Scope.LogDebug("CreateCALPOLESTR(strings={Strings}): ptr → {Ptr}", strings, ptr);
 
                 foreach (string aString in strings)
                 {
                     IntPtr tempPtr = Marshal.StringToCoTaskMemUni(aString);
+					Scope.LogDebug("CreateCALPOLESTR(strings={Strings}): tempPtr → {TempPtr}", strings, tempPtr);
                     Marshal.WriteIntPtr(ptr, tempPtr);
                     ptr = new IntPtr(ptr.ToInt64() + size);
                 }
             }
 
+			Scope.LogDebug("<<< Exiting CreateCALPOLESTR(strings={Strings})", strings);
             return calpolStr;
         }
 
@@ -341,8 +377,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1709:IdentifiersShouldBeCasedCorrectly", MessageId = "CADWORD")]
         public static CADWORD CreateCADWORD(IList<tagVsSccFilesFlags> flags)
         {
+			Scope.LogDebug(">>> Entering CreateCADWORD(flags={Flags})", flags);
             CADWORD cadWord = new CADWORD();
 
+			Scope.LogDebug("CreateCADWORD(flags={Flags}): cadWord → {CadWord}", flags, cadWord);
             if (flags != null)
             {
                 // Demand unmanaged permissions in order to access unmanaged memory.
@@ -351,10 +389,12 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 cadWord.cElems = (uint)flags.Count;
 
                 int size = Marshal.SizeOf(typeof(UInt32));
+				Scope.LogDebug("CreateCADWORD(flags={Flags}): size → {Size}", flags, size);
 
                 cadWord.pElems = Marshal.AllocCoTaskMem(flags.Count * size);
 
                 IntPtr ptr = cadWord.pElems;
+				Scope.LogDebug("CreateCADWORD(flags={Flags}): ptr → {Ptr}", flags, ptr);
 
                 foreach (tagVsSccFilesFlags flag in flags)
                 {
@@ -363,6 +403,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting CreateCADWORD(flags={Flags})", flags);
             return cadWord;
         }
 
@@ -373,17 +414,24 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>An ImageList object representing the images from the given stream</returns>
         public static ImageList GetImageList(Stream imageStream)
         {
+			Scope.LogDebug(">>> Entering GetImageList(imageStream={ImageStream})", imageStream);
             ImageList ilist = new ImageList();
 
+			Scope.LogDebug("GetImageList(imageStream={ImageStream}): ilist → {Ilist}", imageStream, ilist);
             if (imageStream == null)
             {
                 return ilist;
             }
             ilist.ColorDepth = ColorDepth.Depth24Bit;
+			Scope.LogDebug("GetImageList(imageStream={ImageStream}): ilist.ColorDepth → {Arg1}", imageStream, ilist.ColorDepth);
             ilist.ImageSize = new Size(16, 16);
             Bitmap bitmap = new Bitmap(imageStream);
+			Scope.LogDebug("GetImageList(imageStream={ImageStream}): bitmap → {Bitmap}", imageStream, bitmap);
             ilist.Images.AddStrip(bitmap);
             ilist.TransparentColor = Color.Magenta;
+			Scope.LogDebug("GetImageList(imageStream={ImageStream}): ilist.TransparentColor → {Arg1}", imageStream, ilist.TransparentColor);
+			Scope.LogDebug("<<< Exiting GetImageList(imageStream={ImageStream})", imageStream);
+			Scope.LogDebug("<<< Exiting GetImageList(imageListAsPointer={ImageListAsPointer})", imageListAsPointer);
             return ilist;
         }
 
@@ -441,12 +489,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>The name of the active configuration.</returns>        
         public static string GetActiveConfigurationName(EnvDTE.Project automationObject)
         {
+			Scope.LogDebug(">>> Entering GetActiveConfigurationName(automationObject={AutomationObject})", automationObject);
             if (automationObject == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from GetActiveConfigurationName(automationObject={AutomationObject})", automationObject);
                 throw new ArgumentNullException("automationObject");
             }
 
             string currentConfigName = string.Empty;
+			Scope.LogDebug("GetActiveConfigurationName(automationObject={AutomationObject}): currentConfigName → {CurrentConfigName}", automationObject, currentConfigName);
             if (automationObject.ConfigurationManager != null)
             {
                 EnvDTE.Configuration activeConfig = automationObject.ConfigurationManager.ActiveConfiguration;
@@ -455,6 +506,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     currentConfigName = activeConfig.ConfigurationName;
                 }
             }
+			Scope.LogDebug("<<< Exiting GetActiveConfigurationName(automationObject={AutomationObject})", automationObject);
             return currentConfigName;
 
         }
@@ -471,9 +523,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         [SuppressMessage("Microsoft.Naming", "CA1720:IdentifiersShouldNotContainTypeNames", MessageId = "obj")]
         public static bool IsSameComObject(object obj1, object obj2)
         {
+			Scope.LogDebug(">>> Entering IsSameComObject(obj1={Obj1},obj2={Obj2})", obj1, obj2);
             bool isSame = false;
             IntPtr unknown1 = IntPtr.Zero;
+			Scope.LogDebug("IsSameComObject(obj1={Obj1},obj2={Obj2}): unknown1 → {Unknown1}", obj1, obj2, unknown1);
             IntPtr unknown2 = IntPtr.Zero;
+			Scope.LogDebug("IsSameComObject(obj1={Obj1},obj2={Obj2}): unknown2 → {Unknown2}", obj1, obj2, unknown2);
+			Scope.LogDebug("IsSameComObject(obj1={Obj1},obj2={Obj2}): isSame → {IsSame}", obj1, obj2, isSame);
             try
             {
                 // If we have 2 null, then they are not COM objects and as such "it's not the same COM object"
@@ -499,6 +555,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             }
 
+			Scope.LogDebug("<<< Exiting IsSameComObject(obj1={Obj1},obj2={Obj2})", obj1, obj2);
             return isSame;
         }
 
@@ -509,8 +566,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Pointer to the IUnknown interface of the object.</returns>
         public static IntPtr QueryInterfaceIUnknown(object objToQuery)
         {
+			Scope.LogDebug(">>> Entering QueryInterfaceIUnknown(objToQuery={ObjToQuery})", objToQuery);
             bool releaseIt = false;
             IntPtr unknown = IntPtr.Zero;
+			Scope.LogDebug("QueryInterfaceIUnknown(objToQuery={ObjToQuery}): unknown → {Unknown}", objToQuery, unknown);
+			Scope.LogDebug("QueryInterfaceIUnknown(objToQuery={ObjToQuery}): releaseIt → {ReleaseIt}", objToQuery, releaseIt);
             IntPtr result;
             try
             {
@@ -539,6 +599,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             }
 
+			Scope.LogDebug("<<< Exiting QueryInterfaceIUnknown(objToQuery={ObjToQuery})", objToQuery);
             return result;
         }
 
@@ -549,6 +610,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if file name is invalid</returns>
         public static bool ContainsInvalidFileNameChars(string name)
         {
+			Scope.LogDebug(">>> Entering ContainsInvalidFileNameChars(name={Name})", name);
             if (String.IsNullOrEmpty(name))
             {
                 return true;
@@ -559,16 +621,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (Path.IsPathRooted(name) && !name.StartsWith(@"\\", StringComparison.Ordinal))
                 {
                     string root = Path.GetPathRoot(name);
+					Scope.LogWarning("ContainsInvalidFileNameChars(name={Name}): root → {Root}", name, root);
                     name = name.Substring(root.Length);
+					Scope.LogDebug("ContainsInvalidFileNameChars(name={Name}): name → {Name1}", name, name);
                 }
             }
             // The Path methods used by ContainsInvalidFileNameChars return argument exception if the filePath contains invalid characters.
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in ContainsInvalidFileNameChars(name={Name}): {Arg1}", name, ArgumentException.getMessage());
                 return true;
             }
 
             Microsoft.VisualStudio.Shell.Url uri = new Microsoft.VisualStudio.Shell.Url(name);
+			Scope.LogDebug("ContainsInvalidFileNameChars(name={Name}): uri → {Uri}", name, uri);
 
             // This might be confusing bur Url.IsFile means that the uri represented by the name is either absolute or relative.
             if (uri.IsFile)
@@ -603,6 +669,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
 
 
+			Scope.LogDebug("<<< Exiting ContainsInvalidFileNameChars(name={Name})", name);
                 return IsFilePartInValid(name);
             }
 
@@ -614,6 +681,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>True if the file is valid.</returns>
         public static bool IsFileNameInvalid(string fileName)
         {
+			Scope.LogDebug(">>> Entering IsFileNameInvalid(fileName={FileName})", fileName);
             if (String.IsNullOrEmpty(fileName))
             {
                 return true;
@@ -621,6 +689,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             if (IsFileNameAllGivenCharacter('.', fileName) || IsFileNameAllGivenCharacter(' ', fileName))
             {
+			Scope.LogDebug("<<< Exiting IsFileNameInvalid(fileName={FileName})", fileName);
                 return true;
             }
 
@@ -640,6 +709,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public static object ConvertToType<T>(T value, Type typeToConvert, CultureInfo culture)
             where T : struct
         {
+			Scope.LogDebug(">>> Entering ConvertToType(value={Value},typeToConvert={TypeToConvert},culture={Culture})", value, typeToConvert, culture);
             EnumConverter converter = GetEnumConverter<T>();
             if (converter == null)
             {
@@ -650,6 +720,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 return converter.ConvertTo(null, culture, value, typeToConvert);
             }
 
+			Scope.LogDebug("<<< Exiting ConvertToType(value={Value},typeToConvert={TypeToConvert},culture={Culture})", value, typeToConvert, culture);
             return null;
         }
 
@@ -663,8 +734,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public static Nullable<T> ConvertFromType<T>(string value, CultureInfo culture)
             where T : struct
         {
+			Scope.LogDebug(">>> Entering ConvertFromType(value={Value},culture={Culture})", value, culture);
             Nullable<T> returnValue = new Nullable<T>();
 
+			Scope.LogDebug("ConvertFromType(value={Value},culture={Culture}): returnValue → {ReturnValue}", value, culture, returnValue);
             returnValue = returnValue.GetValueOrDefault();
 
             if (value == null)
@@ -673,6 +746,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             EnumConverter converter = GetEnumConverter<T>();
+			Scope.LogDebug("ConvertFromType(value={Value},culture={Culture}): converter → {Converter}", value, culture, converter);
             if (converter == null)
             {
                 return returnValue;
@@ -681,6 +755,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (converter.CanConvertFrom(value.GetType()))
             {
                 object converted = converter.ConvertFrom(null, culture, value);
+				Scope.LogDebug("ConvertFromType(value={Value},culture={Culture}): converted → {Converted}", value, culture, converted);
 
                 if (converted != null && (converted is T))
                 {
@@ -688,6 +763,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting ConvertFromType(value={Value},culture={Culture})", value, culture);
             return returnValue;
         }
 
@@ -701,12 +777,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         public static string SetStringValueFromConvertedEnum<T>(T enumValue, CultureInfo culture)
             where T : struct
         {
+			Scope.LogDebug(">>> Entering SetStringValueFromConvertedEnum(enumValue={EnumValue},culture={Culture})", enumValue, culture);
             object convertToType = ConvertToType<T>(enumValue, typeof(string), culture);
             if (convertToType == null || !(convertToType is string))
             {
                 return String.Empty;
             }
 
+			Scope.LogDebug("<<< Exiting SetStringValueFromConvertedEnum(enumValue={EnumValue},culture={Culture})", enumValue, culture);
             return (string)convertToType;
         }
 
@@ -719,20 +797,25 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A loaded msbuild project.</returns>
         public static Microsoft.Build.Evaluation.Project InitializeMsBuildProject(Microsoft.Build.Evaluation.ProjectCollection buildEngine, string fullProjectPath, IDictionary<String,String> globalProperties)
         {
+			Scope.LogDebug(">>> Entering InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties})", buildEngine, fullProjectPath, globalProperties);
             if (buildEngine == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties})", buildEngine, fullProjectPath, globalProperties);
                 throw new ArgumentNullException("buildEngine");
             }
 
             if (String.IsNullOrEmpty(fullProjectPath))
             {
+				Scope.LogWarning("Throwing ArgumentException from InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties})", buildEngine, fullProjectPath, globalProperties);
                 throw new ArgumentException(SR.GetString(SR.InvalidParameter, CultureInfo.CurrentUICulture), "fullProjectPath");
             }
 
             // Check if the project already has been loaded with the fullProjectPath. If yes return the build project associated to it.
             var prjs = new List<Microsoft.Build.Evaluation.Project>(buildEngine.GetLoadedProjects(fullProjectPath));
+			Scope.LogDebug("InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties}): prjs → {Prjs}", buildEngine, fullProjectPath, globalProperties, prjs);
             System.Diagnostics.Debug.Assert(prjs.Count <= 1, string.Format("more than one loaded project with same filename '{0}'", fullProjectPath));
             Microsoft.Build.Evaluation.Project buildProject = prjs.Count == 0 ? null : prjs[0];
+			Scope.LogDebug("InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties}): buildProject → {BuildProject}", buildEngine, fullProjectPath, globalProperties, buildProject);
 
             if (buildProject == null)
             {
@@ -742,8 +825,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 };
                 buildProject = buildEngine.LoadProject(fullProjectPath, lclGlobalProperties, null);
                 buildProject.IsBuildEnabled = true;
+				Scope.LogDebug("InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties}): buildProject.IsBuildEnabled → {Arg3}", buildEngine, fullProjectPath, globalProperties, buildProject.IsBuildEnabled);
             }
 
+			Scope.LogDebug("<<< Exiting InitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties})", buildEngine, fullProjectPath, globalProperties);
             return buildProject;
         }
 
@@ -756,6 +841,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>A loaded msbuild project.</returns>
         public static Microsoft.Build.Evaluation.Project ReinitializeMsBuildProject(Microsoft.Build.Evaluation.ProjectCollection buildEngine, string fullProjectPath, IDictionary<String,String> globalProperties, Microsoft.Build.Evaluation.Project exitingBuildProject)
         {
+			Scope.LogDebug(">>> Entering ReinitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties},exitingBuildProject={ExitingBuildProject})", buildEngine, fullProjectPath, globalProperties, exitingBuildProject);
             // If we have a build project that has been loaded with another file unload it.
             try
             {
@@ -768,16 +854,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Is there a way to figure out that a project was unloaded?
             catch (InvalidOperationException)
             {
+			Scope.LogError("Exception in ReinitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties},exitingBuildProject={ExitingBuildProject}): {Arg4}", buildEngine, fullProjectPath, globalProperties, exitingBuildProject, InvalidOperationException.getMessage());
             }
 
+			Scope.LogDebug("<<< Exiting ReinitializeMsBuildProject(buildEngine={BuildEngine},fullProjectPath={FullProjectPath},globalProperties={GlobalProperties},exitingBuildProject={ExitingBuildProject})", buildEngine, fullProjectPath, globalProperties, exitingBuildProject);
             return Utilities.InitializeMsBuildProject(buildEngine, fullProjectPath, globalProperties);
         }
 
         public static Microsoft.Build.Evaluation.ProjectCollection InitializeMsBuildEngine(Microsoft.Build.Evaluation.ProjectCollection existingEngine)
         {
+			Scope.LogDebug(">>> Entering InitializeMsBuildEngine(existingEngine={ExistingEngine})", existingEngine);
             if (existingEngine == null)
             {
                 Microsoft.Build.Evaluation.ProjectCollection buildEngine = Microsoft.Build.Evaluation.ProjectCollection.GlobalProjectCollection;
+			Scope.LogDebug("<<< Exiting InitializeMsBuildEngine(existingEngine={ExistingEngine})", existingEngine);
                 return buildEngine;
             }
 
@@ -792,6 +882,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         private static EnumConverter GetEnumConverter<T>()
             where T : struct
         {
+			Scope.LogDebug(">>> Entering GetEnumConverter()");
             object[] attributes = typeof(T).GetCustomAttributes(typeof(PropertyPageTypeConverterAttribute), true);
 
             // There should be only one PropertyPageTypeConverterAttribute defined on T
@@ -800,6 +891,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 Debug.Assert(attributes[0] is PropertyPageTypeConverterAttribute, "The returned attribute must be an attribute is PropertyPageTypeConverterAttribute");
                 PropertyPageTypeConverterAttribute converterAttribute = (PropertyPageTypeConverterAttribute)attributes[0];
+				Scope.LogDebug("GetEnumConverter(): converterAttribute → {ConverterAttribute}", converterAttribute);
 
                 if (converterAttribute.ConverterType.IsSubclassOf(typeof(EnumConverter)))
                 {
@@ -807,6 +899,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
             }
 
+			Scope.LogDebug("<<< Exiting GetEnumConverter()");
             return null;
         }
 
@@ -815,11 +908,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private static bool IsFileNameAllGivenCharacter(char c, string fileName)
         {
+			Scope.LogDebug(">>> Entering IsFileNameAllGivenCharacter(c={C},fileName={FileName})", c, fileName);
             // A valid file name cannot be all "c" .
             int charFound = 0;
             for (charFound = 0; charFound < fileName.Length && fileName[charFound] == c; ++charFound) ;
             if (charFound >= fileName.Length)
             {
+			Scope.LogDebug("<<< Exiting IsFileNameAllGivenCharacter(c={C},fileName={FileName})", c, fileName);
                 return true;
             }
 
@@ -833,20 +928,26 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         private static bool IsFilePartInValid(string filePart)
         {
+			Scope.LogDebug(">>> Entering IsFilePartInValid(filePart={FilePart})", filePart);
             if (String.IsNullOrEmpty(filePart))
             {
                 return true;
             }
             String reservedName = "(\\b(nul|con|aux|prn)\\b)|(\\b((com|lpt)[0-9])\\b)";
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): reservedName → {ReservedName}", filePart, reservedName);
             String invalidChars = @"([/?:&\\*<>|#%" + '\"' + "])";
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): invalidChars → {InvalidChars}", filePart, invalidChars);
             String regexToUseForFileName = reservedName + "|" + invalidChars;
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): regexToUseForFileName → {RegexToUseForFileName}", filePart, regexToUseForFileName);
             String fileNameToVerify = filePart;
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): fileNameToVerify → {FileNameToVerify}", filePart, fileNameToVerify);
 
             // Define a regular expression that covers all characters that are not in the safe character sets.
             // It is compiled for performance.
 
             // The filePart might still be a file and extension. If it is like that then we must check them separately, since different rules apply
             string extension = String.Empty;
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): extension → {Extension}", filePart, extension);
             try
             {
                 extension = Path.GetExtension(filePart);
@@ -854,6 +955,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // We catch the ArgumentException because we want this method to return true if the filename is not valid. FilePart could be for example #�&%"�&"% and that would throw ArgumentException on GetExtension
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in IsFilePartInValid(filePart={FilePart}): {Arg1}", filePart, ArgumentException.getMessage());
                 return true;
             }
 
@@ -862,6 +964,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // Check the extension first
                 String regexToUseForExtension = invalidChars;
                 Regex unsafeCharactersRegex = new Regex(regexToUseForExtension, RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+				Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): unsafeCharactersRegex → {UnsafeCharactersRegex}", filePart, unsafeCharactersRegex);
                 bool isMatch = unsafeCharactersRegex.IsMatch(extension);
                 if (isMatch)
                 {
@@ -885,6 +988,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             Regex unsafeFileNameCharactersRegex = new Regex(regexToUseForFileName, RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+			Scope.LogDebug("IsFilePartInValid(filePart={FilePart}): unsafeFileNameCharactersRegex → {UnsafeFileNameCharactersRegex}", filePart, unsafeFileNameCharactersRegex);
+			Scope.LogDebug("<<< Exiting IsFilePartInValid(filePart={FilePart})", filePart);
             return unsafeFileNameCharactersRegex.IsMatch(fileNameToVerify);
         }
 
@@ -895,12 +1000,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="target">Directory to copy to</param>
         public static void RecursivelyCopyDirectory(string source, string target)
         {
+			Scope.LogDebug(">>> Entering RecursivelyCopyDirectory(source={Source},target={Target})", source, target);
             // Make sure it doesn't already exist
             if (Directory.Exists(target))
+				Scope.LogWarning("Throwing ApplicationException from RecursivelyCopyDirectory(source={Source},target={Target})", source, target);
                 throw new ApplicationException(String.Format(CultureInfo.CurrentCulture, SR.GetString(SR.FileOrFolderAlreadyExists, CultureInfo.CurrentUICulture), target));
 
             Directory.CreateDirectory(target);
             DirectoryInfo directory = new DirectoryInfo(source);
+			Scope.LogDebug("RecursivelyCopyDirectory(source={Source},target={Target}): directory → {Directory}", source, target, directory);
 
             // Copy files
             foreach (FileInfo file in directory.GetFiles())
@@ -927,14 +1035,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Canonicalized file name.</returns>
         public static string CanonicalizeFileName(string anyFileName)
         {
+			Scope.LogDebug(">>> Entering CanonicalizeFileName(anyFileName={AnyFileName})", anyFileName);
             // Get absolute path
             // Note: this will not handle UNC paths
             FileInfo fileInfo = new FileInfo(anyFileName);
+			Scope.LogDebug("CanonicalizeFileName(anyFileName={AnyFileName}): fileInfo → {FileInfo}", anyFileName, fileInfo);
             string fullPath = fileInfo.FullName;
+			Scope.LogDebug("CanonicalizeFileName(anyFileName={AnyFileName}): fullPath → {FullPath}", anyFileName, fullPath);
 
             // Cast to upper-case
             fullPath = fullPath.ToUpper(CultureInfo.CurrentCulture);
 
+			Scope.LogDebug("<<< Exiting CanonicalizeFileName(anyFileName={AnyFileName})", anyFileName);
             return fullPath;
         }
 
@@ -945,12 +1057,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>Canonicalized file name if possible, otherwise returns input unchanged</returns>
         public static string CanonicalizeFileNameNoThrow(string anyFileName)
         {
+			Scope.LogDebug(">>> Entering CanonicalizeFileNameNoThrow(anyFileName={AnyFileName})", anyFileName);
             try
             {
                 return CanonicalizeFileName(anyFileName);
             }
             catch { }
+			Scope.LogError("Exception in CanonicalizeFileNameNoThrow(anyFileName={AnyFileName}): {Arg1}", anyFileName, ArgumentException.Message);
 
+			Scope.LogDebug("<<< Exiting CanonicalizeFileNameNoThrow(anyFileName={AnyFileName})", anyFileName);
             return anyFileName;
         }
 
@@ -961,12 +1076,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the file is a template file</returns>
         public static bool IsTemplateFile(string fileName)
         {
+			Scope.LogDebug(">>> Entering IsTemplateFile(fileName={FileName})", fileName);
             if (String.IsNullOrEmpty(fileName))
             {
                 return false;
             }
 
             string extension = Path.GetExtension(fileName);
+			Scope.LogDebug("IsTemplateFile(fileName={FileName}): extension → {Extension}", fileName, extension);
+			Scope.LogDebug("<<< Exiting IsTemplateFile(fileName={FileName})", fileName);
             return (String.Compare(extension, ".vstemplate", StringComparison.OrdinalIgnoreCase) == 0 || string.Compare(extension, ".vsz", StringComparison.OrdinalIgnoreCase) == 0);
         }
 
@@ -978,16 +1096,20 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if successful.</returns>
         public static bool TryGetActiveConfigurationAndPlatform(System.IServiceProvider serviceProvider, Guid projectId, out ConfigCanonicalName configCanonicalName)
         {
+			Scope.LogDebug(">>> Entering TryGetActiveConfigurationAndPlatform(serviceProvider={ServiceProvider},projectId={ProjectId})", serviceProvider, projectId);
             if (serviceProvider == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from TryGetActiveConfigurationAndPlatform(serviceProvider={ServiceProvider},projectId={ProjectId})", serviceProvider, projectId);
                 throw new ArgumentNullException("serviceProvider");
             }
 
             IVsSolutionBuildManager5 solutionBuildManager = serviceProvider.GetService(typeof(SVsSolutionBuildManager)) as IVsSolutionBuildManager5;
+			Scope.LogDebug("TryGetActiveConfigurationAndPlatform(serviceProvider={ServiceProvider},projectId={ProjectId}): solutionBuildManager → {SolutionBuildManager}", serviceProvider, projectId, solutionBuildManager);
 
             if (solutionBuildManager == null)
             {
                 configCanonicalName = new ConfigCanonicalName();
+				Scope.LogDebug("TryGetActiveConfigurationAndPlatform(serviceProvider={ServiceProvider},projectId={ProjectId}): configCanonicalName → {ConfigCanonicalName}", serviceProvider, projectId, configCanonicalName);
                 return false;
             }
 
@@ -996,6 +1118,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             configCanonicalName = new ConfigCanonicalName(canonicalName);
 
+			Scope.LogDebug("<<< Exiting TryGetActiveConfigurationAndPlatform(serviceProvider={ServiceProvider},projectId={ProjectId})", serviceProvider, projectId);
             return true;
         }
 
@@ -1007,6 +1130,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if successful.</returns>
         public static bool TryGetConfigurationAndPlatform(IVsCfg config, out ConfigCanonicalName configCanonicalName)
         {
+		Scope.LogDebug(">>> Entering TryGetConfigurationAndPlatform(config={Config})", config);
 
             string configName = null;
             config.get_DisplayName(out configName);
@@ -1014,11 +1138,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (configName == null)
             {
                 configCanonicalName = new ConfigCanonicalName();
+				Scope.LogDebug("TryGetConfigurationAndPlatform(config={Config}): configCanonicalName → {ConfigCanonicalName}", config, configCanonicalName);
                 return false;
             }
 
             configCanonicalName = new ConfigCanonicalName(configName);
 
+			Scope.LogDebug("<<< Exiting TryGetConfigurationAndPlatform(config={Config})", config);
             return true;
         }
 
@@ -1030,20 +1156,25 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns>true if the shell is in command line mode. false otherwise.</returns>
         public static bool IsShellInCommandLineMode(System.IServiceProvider serviceProvider)
         {
+			Scope.LogDebug(">>> Entering IsShellInCommandLineMode(serviceProvider={ServiceProvider})", serviceProvider);
             if (serviceProvider == null)
             {
+				Scope.LogWarning("Throwing ArgumentNullException from IsShellInCommandLineMode(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new ArgumentNullException("serviceProvider");
             }
 
             IVsShell shell = serviceProvider.GetService(typeof(SVsShell)) as IVsShell;
+			Scope.LogDebug("IsShellInCommandLineMode(serviceProvider={ServiceProvider}): shell → {Shell}", serviceProvider, shell);
             if (shell == null)
             {
+				Scope.LogWarning("Throwing InvalidOperationException from IsShellInCommandLineMode(serviceProvider={ServiceProvider})", serviceProvider);
                 throw new InvalidOperationException();
             }
 
             object isInCommandLineModeAsObject;
             ErrorHandler.ThrowOnFailure(shell.GetProperty((int)__VSSPROPID.VSSPROPID_IsInCommandLineMode, out isInCommandLineModeAsObject));
 
+			Scope.LogDebug("<<< Exiting IsShellInCommandLineMode(serviceProvider={ServiceProvider})", serviceProvider);
 			return ((bool)isInCommandLineModeAsObject);
 		}
 	}

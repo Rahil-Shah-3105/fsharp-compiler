@@ -70,6 +70,9 @@ $ErrorActionPreference = 'Stop'
 $api = "https://dev.azure.com/$Org/$Project/_apis/build"
 
 function Resolve-BuildId([int]$pr) {
+	Write-Host "[DEBUG] >>> Entering Resolve-BuildId()"
+	Write-Host "[INFO] Resolve-BuildId(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+	$__logStart = [DateTime]::Now
     $url = "$api/builds?definitions=$Definition&reasonFilter=pullRequest&statusFilter=completed&`$top=100&api-version=7.1"
     $builds = (Invoke-RestMethod -Uri $url).value |
         Where-Object { $_.triggerInfo.'pr.number' -eq "$pr" }

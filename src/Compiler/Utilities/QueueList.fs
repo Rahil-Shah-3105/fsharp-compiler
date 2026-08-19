@@ -5,6 +5,7 @@ namespace Internal.Utilities.Collections
 open System.Collections
 open System.Collections.Generic
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 /// Iterable functional collection with O(1) append-1 time. Useful for data structures where elements get added at the
 /// end but the collection must occasionally be iterated. Iteration is slower and may allocate because
 /// a suffix of elements is stored in reverse order.
@@ -17,7 +18,9 @@ type internal QueueList<'T>(firstElementsIn: 'T list, lastElementsRevIn: 'T list
 
     // Compute the contents after pushing.
     let firstElements =
+        capturingLogger.LogDebug(">>> Entering firstElements()")
         if push then
+            capturingLogger.LogDebug("<<< Exiting firstElements()")
             List.append firstElementsIn (List.rev lastElementsRevIn)
         else
             firstElementsIn
@@ -27,6 +30,7 @@ type internal QueueList<'T>(firstElementsIn: 'T list, lastElementsRevIn: 'T list
 
     // Compute the last elements on demand.
     let lastElements () =
+        capturingLogger.LogDebug(">>> Entering lastElements()")
         if push then [] else List.rev lastElementsRev
 
     static let empty = QueueList<'T>([], [], 0)

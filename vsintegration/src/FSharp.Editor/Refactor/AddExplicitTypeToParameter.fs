@@ -16,6 +16,7 @@ open Microsoft.CodeAnalysis.CodeRefactorings
 open Microsoft.CodeAnalysis.CodeActions
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<ExportCodeRefactoringProvider(FSharpConstants.FSharpLanguageName, Name = "AddExplicitTypeToParameter"); Shared>]
 type internal FSharpAddExplicitTypeToParameterRefactoring [<ImportingConstructor>] () =
     inherit CodeRefactoringProvider()
@@ -57,8 +58,11 @@ type internal FSharpAddExplicitTypeToParameterRefactoring [<ImportingConstructor
                 )
 
             let isValidParameterWithoutTypeAnnotation (funcOrValue: FSharpMemberOrFunctionOrValue) (symbolUse: FSharpSymbolUse) =
+                _logBlock.LogDebug(">>> Entering isValidParameterWithoutTypeAnnotation(funcOrValue={FuncOrValue})", funcOrValue)
                 let isLambdaIfFunction =
+                    _logBlock.LogDebug(">>> Entering isLambdaIfFunction()")
                     funcOrValue.IsFunction
+                    _logBlock.LogDebug("<<< Exiting isLambdaIfFunction()")
                     && parseFileResults.IsBindingALambdaAtPosition symbolUse.Range.Start
 
                 (funcOrValue.IsValue || isLambdaIfFunction)
@@ -77,14 +81,19 @@ type internal FSharpAddExplicitTypeToParameterRefactoring [<ImportingConstructor
                 let! symbolSpan = RoslynHelpers.TryFSharpRangeToTextSpan(sourceText, symbolUse.Range)
 
                 let alreadyWrappedInParens =
+                    _logBlock.LogDebug(">>> Entering alreadyWrappedInParens()")
                     let rec leftLoop ch pos =
+                        _logBlock.LogDebug(">>> Entering leftLoop(ch={Ch},pos={Pos})", ch, pos)
                         if not (Char.IsWhiteSpace(ch)) then
+                            _logBlock.LogDebug("<<< Exiting leftLoop(ch={Ch},pos={Pos})", ch, pos)
                             ch = '('
                         else
                             leftLoop sourceText.[pos - 1] (pos - 1)
 
                     let rec rightLoop ch pos =
+                        _logBlock.LogDebug(">>> Entering rightLoop(ch={Ch},pos={Pos})", ch, pos)
                         if not (Char.IsWhiteSpace(ch)) then
+                            _logBlock.LogDebug("<<< Exiting rightLoop(ch={Ch},pos={Pos})", ch, pos)
                             ch = ')'
                         else
                             rightLoop sourceText.[pos + 1] (pos + 1)
@@ -94,7 +103,9 @@ type internal FSharpAddExplicitTypeToParameterRefactoring [<ImportingConstructor
                     hasLeftParen && hasRightParen
 
                 let getChangedText (sourceText: SourceText) =
+                    _logBlock.LogDebug(">>> Entering getChangedText(sourceText={SourceText})", sourceText)
                     if alreadyWrappedInParens then
+                        _logBlock.LogDebug("<<< Exiting getChangedText(sourceText={SourceText})", sourceText)
                         sourceText.WithChanges(TextChange(TextSpan(symbolSpan.End, 0), ": " + typeString))
                     else
                         sourceText
@@ -106,7 +117,9 @@ type internal FSharpAddExplicitTypeToParameterRefactoring [<ImportingConstructor
                         title,
                         (fun (cancellationToken: CancellationToken) ->
                             async {
+                                _logBlock.LogDebug(">>> Entering codeAction()")
                                 let! sourceText = context.Document.GetTextAsync(cancellationToken) |> Async.AwaitTask
+                                _logBlock.LogDebug("<<< Exiting codeAction()")
                                 return context.Document.WithText(getChangedText sourceText)
                             }
                             |> RoslynHelpers.StartAsyncAsTask(cancellationToken)),

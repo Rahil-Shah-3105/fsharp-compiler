@@ -17,6 +17,7 @@ open FSharp.Compiler.ParseHelpers
 open FSharp.Compiler.Parser
 open FSharp.Compiler.UnicodeLexing
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 let forceDebug = false
 
 let stringOfPos (pos: Position) = sprintf "(%d:%d)" pos.Line pos.Column
@@ -68,7 +69,9 @@ type Context =
     | CtxtMatchClauses of bool * Position
 
     member c.StartPos =
+        capturingLogger.LogDebug(">>> Entering StartPos()")
         match c with
+            capturingLogger.LogDebug("<<< Exiting StartPos()")
         | CtxtNamespaceHead (p, _) | CtxtModuleHead (p, _, _, _) | CtxtException p | CtxtModuleBody (p, _) | CtxtNamespaceBody p
         | CtxtLetDecl (_, p) | CtxtDo p | CtxtInterfaceHead p | CtxtTypeDefns(p, _) | CtxtParen (_, p) | CtxtMemberHead p | CtxtMemberBody p
         | CtxtWithAsLet p
@@ -116,6 +119,7 @@ and LexingModuleAttributes = LexingModuleAttributes | NotLexingModuleAttributes
 
 
 let isInfix token =
+    capturingLogger.LogDebug(">>> Entering isInfix(token=<redacted>)")
     match token with
     | COMMA
     | BAR_BAR
@@ -135,6 +139,7 @@ let isInfix token =
     //     let f x = (x =
     //                   let a = 1 // no #light block started here, parentheses or 'in' needed
     //                   a + x)
+    capturingLogger.LogDebug("<<< Exiting isInfix(token=<redacted>)")
     // LESS | GREATER | EQUALS
 
     | INFIX_AT_HAT_OP _
@@ -151,7 +156,9 @@ let isInfix token =
     | _ -> false
 
 let infixTokenLength token =
+    capturingLogger.LogDebug(">>> Entering infixTokenLength(token=<redacted>)")
     match token with
+        capturingLogger.LogDebug("<<< Exiting infixTokenLength(token=<redacted>)")
     | COMMA -> 1
     | AMP -> 1
     | OR -> 1
@@ -200,6 +207,7 @@ let (|TokenRExprParen|_|) token =
 /// Determine the tokens that may align with the 'if' of an 'if/then/elif/else' without closing
 /// the construct
 let rec isIfBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isIfBlockContinuator(token=<redacted>)")
     match token with
     // The following tokens may align with the "if" without closing the "if", e.g.
     //    if ...
@@ -211,7 +219,9 @@ let rec isIfBlockContinuator token =
     //    if ... then (
     //    ) elif begin
     //    end else ...
-    | END | RPAREN -> true
+    | END | RPAREN ->
+      capturingLogger.LogDebug("<<< Exiting isIfBlockContinuator(token=<redacted>)")
+      true
     // The following arise during reprocessing of the inserted tokens, e.g. when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isIfBlockContinuator token
@@ -221,11 +231,14 @@ let rec isIfBlockContinuator token =
 /// Determine the token that may align with the 'match' of a 'match/with' without closing
 /// the construct
 let rec isMatchBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isMatchBlockContinuator(token=<redacted>)")
     match token with
     // These tokens may align with the "match" without closing the construct, e.g.
     //         match ...
     //         with ...
-    | WITH -> true
+    | WITH ->
+      capturingLogger.LogDebug("<<< Exiting isMatchBlockContinuator(token=<redacted>)")
+      true
     // The following arise during reprocessing of the inserted tokens when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isMatchBlockContinuator token
@@ -234,29 +247,36 @@ let rec isMatchBlockContinuator token =
 /// Determine the token that may align with the 'try' of a 'try/with' or 'try/finally' without closing
 /// the construct
 let rec isTryBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isTryBlockContinuator(token=<redacted>)")
     match token with
     // These tokens may align with the "try" without closing the construct, e.g.
     //         try ...
     //         with ...
-    | FINALLY | WITH -> true
+    | FINALLY | WITH ->
+      capturingLogger.LogDebug("<<< Exiting isTryBlockContinuator(token=<redacted>)")
+      true
     // The following arise during reprocessing of the inserted tokens when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isTryBlockContinuator token
     | _ -> false
 
 let rec isThenBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isThenBlockContinuator(token=<redacted>)")
     match token with
+        capturingLogger.LogDebug("<<< Exiting isThenBlockContinuator(token=<redacted>)")
     // The following arise during reprocessing of the inserted tokens when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isThenBlockContinuator token
     | _ -> false
 
 let rec isDoContinuator token =
+    capturingLogger.LogDebug(">>> Entering isDoContinuator(token=<redacted>)")
     match token with
     // These tokens may align with the "for" without closing the construct, e.g.
     //                       for ...
     //                          do
     //                             ...
+    capturingLogger.LogDebug("<<< Exiting isDoContinuator(token=<redacted>)")
     //                          done *)
     | DONE -> true
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true // The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -264,10 +284,12 @@ let rec isDoContinuator token =
     | _ -> false
 
 let rec isInterfaceContinuator token =
+    capturingLogger.LogDebug(">>> Entering isInterfaceContinuator(token=<redacted>)")
     match token with
     // These tokens may align with the token "interface" without closing the construct, e.g.
     //                       interface ... with
     //                         ...
+    capturingLogger.LogDebug("<<< Exiting isInterfaceContinuator(token=<redacted>)")
     //                       end
     | END -> true
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true // The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -275,17 +297,20 @@ let rec isInterfaceContinuator token =
     | _ -> false
 
 let rec isNamespaceContinuator token =
+    capturingLogger.LogDebug(">>> Entering isNamespaceContinuator(token=<redacted>)")
     match token with
     // These tokens end the construct, e.g.
     //     namespace A.B.C
     //     ...
     //     namespace <-- here
+    capturingLogger.LogDebug("<<< Exiting isNamespaceContinuator(token=<redacted>)")
     //     ....
     | EOF _ | NAMESPACE -> false
     | ODUMMY token -> isNamespaceContinuator token
     | _ -> true // anything else is a namespace continuator
 
 let rec isTypeContinuator token =
+    capturingLogger.LogDebug(">>> Entering isTypeContinuator(token=<redacted>)")
     match token with
     // The following tokens may align with the token "type" without closing the construct, e.g.
     //     type X =
@@ -306,16 +331,19 @@ let rec isTypeContinuator token =
     //     end
     | RBRACE _ | WITH | BAR | AND | END -> true
 
+    capturingLogger.LogDebug("<<< Exiting isTypeContinuator(token=<redacted>)")
     // The following arise during reprocessing of the inserted tokens when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isTypeContinuator token
     | _ -> false
 
 let rec isForLoopContinuator token =
+    capturingLogger.LogDebug(">>> Entering isForLoopContinuator(token=<redacted>)")
     match token with
     // This token may align with the "for" without closing the construct, e.g.
     //                      for ... do
     //                          ...
+    capturingLogger.LogDebug("<<< Exiting isForLoopContinuator(token=<redacted>)")
     //                       done
     | DONE -> true
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true// The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -323,10 +351,12 @@ let rec isForLoopContinuator token =
     | _ -> false
 
 let rec isWhileBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isWhileBlockContinuator(token=<redacted>)")
     match token with
     // This token may align with the "while" without closing the construct, e.g.
     //                       while ... do
     //                          ...
+    capturingLogger.LogDebug("<<< Exiting isWhileBlockContinuator(token=<redacted>)")
     //                       done
     | DONE -> true
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true // The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -334,9 +364,11 @@ let rec isWhileBlockContinuator token =
     | _ -> false
 
 let rec isLetContinuator token =
+    capturingLogger.LogDebug(">>> Entering isLetContinuator(token=<redacted>)")
     match token with
     // This token may align with the "let" without closing the construct, e.g.
     //                       let ...
+    capturingLogger.LogDebug("<<< Exiting isLetContinuator(token=<redacted>)")
     //                       and ...
     | AND -> true
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true // The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -344,6 +376,7 @@ let rec isLetContinuator token =
     | _ -> false
 
 let rec isTypeSeqBlockElementContinuator token =
+    capturingLogger.LogDebug(">>> Entering isTypeSeqBlockElementContinuator(token=<redacted>)")
     match token with
     // A sequence of items separated by '|' counts as one sequence block element, e.g.
     // type x =
@@ -358,6 +391,7 @@ let rec isTypeSeqBlockElementContinuator token =
     //       |} []          <-- BAR_RBRACE here should not trigger OBLOCKSEP for '[]'
     //   type T =
     //       {| Id: int
+    capturingLogger.LogDebug("<<< Exiting isTypeSeqBlockElementContinuator(token=<redacted>)")
     //       |} seq         <-- BAR_RBRACE here should not trigger OBLOCKSEP for 'seq'
     | BAR_RBRACE -> true
     | OBLOCKBEGIN | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true // The following arise during reprocessing of the inserted tokens when we hit a DONE
@@ -366,6 +400,7 @@ let rec isTypeSeqBlockElementContinuator token =
 
 // Work out when a token doesn't terminate a single item in a sequence definition
 let rec isSeqBlockElementContinuator token =
+    capturingLogger.LogDebug(">>> Entering isSeqBlockElementContinuator(token=<redacted>)")
     isInfix token ||
           // Infix tokens may align with the first column of a sequence block without closing a sequence element and starting a new one
           // e.g.
@@ -388,24 +423,29 @@ let rec isSeqBlockElementContinuator token =
     // See dotnet/fsharp#15171.
     | GREATER true -> true
 
+    capturingLogger.LogDebug("<<< Exiting isSeqBlockElementContinuator(token=<redacted>)")
     // The following arise during reprocessing of the inserted tokens when we hit a DONE
     | ORIGHT_BLOCK_END _ | OBLOCKEND _ | ODECLEND (_, _) -> true
     | ODUMMY token -> isSeqBlockElementContinuator token
     | _ -> false
 
 let rec isWithAugmentBlockContinuator token =
+    capturingLogger.LogDebug(">>> Entering isWithAugmentBlockContinuator(token=<redacted>)")
     match token with
     // This token may align with "with" of an augmentation block without closing the construct, e.g.
     //                       interface Foo
     //                          with
     //                             member ...
+    capturingLogger.LogDebug("<<< Exiting isWithAugmentBlockContinuator(token=<redacted>)")
     //                          end
     | END -> true
     | ODUMMY token -> isWithAugmentBlockContinuator token
     | _ -> false
 
 let isAtomicExprEndToken token =
+    capturingLogger.LogDebug(">>> Entering isAtomicExprEndToken(token=<redacted>)")
     match token with
+        capturingLogger.LogDebug("<<< Exiting isAtomicExprEndToken(token=<redacted>)")
     | IDENT _
     | INT8 _ | INT16 _ | INT32 _ | INT64 _ | NATIVEINT _
     | UINT8 _ | UINT16 _ | UINT32 _ | UINT64 _ | UNATIVEINT _
@@ -419,7 +459,9 @@ let isAtomicExprEndToken token =
 // give a 'begin' token, does an 'end' token match?
 //--------------------------------------------------------------------------
 let parenTokensBalance token1 token2 =
+    capturingLogger.LogDebug(">>> Entering parenTokensBalance(token1=<redacted>,token2=<redacted>)")
     match token1, token2 with
+        capturingLogger.LogDebug("<<< Exiting parenTokensBalance(token1=<redacted>,token2=<redacted>)")
     | LPAREN, RPAREN
     | LBRACE _, RBRACE _
     | LBRACE_BAR, BAR_RBRACE
@@ -483,7 +525,9 @@ type TokenTupPool() =
     let stack = Stack(10)
 
     member pool.Rent() =
+        capturingLogger.LogDebug(">>> Entering Rent()")
         if stack.Count = 0 then
+            capturingLogger.LogDebug("<<< Exiting Rent()")
             if currentPoolSize < maxSize then
                 stack.Push(TokenTup(Unchecked.defaultof<_>, Unchecked.defaultof<_>, Unchecked.defaultof<_>))
                 currentPoolSize <- currentPoolSize + 1
@@ -495,9 +539,11 @@ type TokenTupPool() =
             stack.Pop()
 
     member _.Return(x: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering Return(x={X})", x)
         x.Token <- Unchecked.defaultof<_>
         x.LexbufState <- Unchecked.defaultof<_>
         x.LastTokenPos <- Unchecked.defaultof<_>
+        capturingLogger.LogDebug("<<< Exiting Return(x={X})", x)
         if stack.Count >= maxSize then
             assert false
         else
@@ -505,22 +551,28 @@ type TokenTupPool() =
 
     /// Returns a token 'tok' with the same position as this token
     member pool.UseLocation(x: TokenTup, tok) =
+        capturingLogger.LogDebug(">>> Entering UseLocation(x={X},tok={Tok})", x, tok)
         let tokState = x.LexbufState
         let tokTup = pool.Rent()
+        capturingLogger.LogDebug("UseLocation(x={X},tok={Tok}): tokTup → {TokTup}", x, tok, tokTup)
         tokTup.Token <- tok
         tokTup.LexbufState <- LexbufState(tokState.StartPos, tokState.EndPos, false)
         tokTup.LastTokenPos <- x.LastTokenPos
+        capturingLogger.LogDebug("<<< Exiting UseLocation(x={X},tok={Tok})", x, tok)
         tokTup
 
     /// Returns a token 'tok' with the same position as this token, except that
     /// it is shifted by specified number of characters from the left and from the right
     /// Note: positive value means shift to the right in both cases
     member pool.UseShiftedLocation(x: TokenTup, tok, shiftLeft, shiftRight) =
+        capturingLogger.LogDebug(">>> Entering UseShiftedLocation(x={X},tok={Tok},shiftLeft={ShiftLeft},shiftRight={ShiftRight})", x, tok, shiftLeft, shiftRight)
         let tokState = x.LexbufState
         let tokTup = pool.Rent()
+        capturingLogger.LogDebug("UseShiftedLocation(x={X},tok={Tok},shiftLeft={ShiftLeft},shiftRight={ShiftRight}): tokTup → {TokTup}", x, tok, shiftLeft, shiftRight, tokTup)
         tokTup.Token <- tok
         tokTup.LexbufState <- LexbufState(tokState.StartPos.ShiftColumnBy shiftLeft, tokState.EndPos.ShiftColumnBy shiftRight, false)
         tokTup.LastTokenPos <- x.LastTokenPos
+        capturingLogger.LogDebug("<<< Exiting UseShiftedLocation(x={X},tok={Tok},shiftLeft={ShiftLeft},shiftRight={ShiftRight})", x, tok, shiftLeft, shiftRight)
         tokTup
 
 //----------------------------------------------------------------------------
@@ -550,7 +602,9 @@ let (|TyparsCloseOp|_|) (txt: string) =
             let afterAngles = txt.AsSpan angles
 
             let afterOp =
+                capturingLogger.LogDebug(">>> Entering afterOp()")
                 match afterAngles with
+                    capturingLogger.LogDebug("<<< Exiting afterOp()")
                 | Equals "." -> ValueSome DOT
                 | Equals "]" -> ValueSome RBRACK
                 | Equals "-" -> ValueSome MINUS
@@ -633,26 +687,34 @@ type LexFilterImpl (
     // Make sure we don't report 'eof' when inserting a token, and set the positions to the
     // last reported token position
     let lexbufStateForInsertedDummyTokens (lastTokenStartPos, lastTokenEndPos) =
+        capturingLogger.LogDebug(">>> Entering lexbufStateForInsertedDummyTokens(lastTokenStartPos=<redacted>,lastTokenEndPos=<redacted>)")
         LexbufState(lastTokenStartPos, lastTokenEndPos, false)
 
     let getLexbufState() =
+        capturingLogger.LogDebug(">>> Entering getLexbufState()")
         LexbufState(lexbuf.StartPos, lexbuf.EndPos, lexbuf.IsPastEndOfStream)
 
     let setLexbufState (p: LexbufState) =
+        capturingLogger.LogDebug(">>> Entering setLexbufState(p={P})", p)
         lexbuf.StartPos <- p.StartPos
         lexbuf.EndPos <- p.EndPos
+        capturingLogger.LogDebug("<<< Exiting setLexbufState(p={P})", p)
         lexbuf.IsPastEndOfStream <- p.PastEOF
 
     let posOfTokenTup (tokenTup: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering posOfTokenTup(tokenTup=<redacted>)")
         match tokenTup.Token with
         // EOF token is processed as if on column -1
+        capturingLogger.LogDebug("<<< Exiting posOfTokenTup(tokenTup=<redacted>)")
         // This forces the closure of all contexts.
         | EOF _ -> tokenTup.LexbufState.StartPos.ColumnMinusOne, tokenTup.LexbufState.EndPos.ColumnMinusOne
         | _ -> tokenTup.LexbufState.StartPos, tokenTup.LexbufState.EndPos
 
     let startPosOfTokenTup (tokenTup: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering startPosOfTokenTup(tokenTup=<redacted>)")
         match tokenTup.Token with
         // EOF token is processed as if on column -1
+        capturingLogger.LogDebug("<<< Exiting startPosOfTokenTup(tokenTup=<redacted>)")
         // This forces the closure of all contexts.
         | EOF _ -> tokenTup.LexbufState.StartPos.ColumnMinusOne
         | _ -> tokenTup.LexbufState.StartPos
@@ -672,16 +734,20 @@ type LexFilterImpl (
     let mutable savedLexbufState = Unchecked.defaultof<LexbufState>
     let mutable haveLexbufState = false
     let runWrappedLexerInConsistentLexbufState() =
+        capturingLogger.LogDebug(">>> Entering runWrappedLexerInConsistentLexbufState()")
         let state = if haveLexbufState then savedLexbufState else getLexbufState()
         setLexbufState state
+        capturingLogger.LogDebug("runWrappedLexerInConsistentLexbufState(): state → {State}", state)
         let lastTokenEnd = state.EndPos
         let token = lexer lexbuf
+        capturingLogger.LogWarning("runWrappedLexerInConsistentLexbufState(): token → {Token}", token)
 
         XmlDocStore.AddGrabPoint(lexbuf)
 
         // Now we've got the token, remember the lexbuf state, associating it with the token
         // and remembering it as the last observed lexbuf state for the wrapped lexer function.
         let tokenLexbufState = getLexbufState()
+        capturingLogger.LogDebug("runWrappedLexerInConsistentLexbufState(): tokenLexbufState → {TokenLexbufState}", tokenLexbufState)
         savedLexbufState <- tokenLexbufState
         haveLexbufState <- true
 
@@ -696,9 +762,11 @@ type LexFilterImpl (
         | _ -> XmlDocStore.SetLastNonCommentTokenLine lexbuf tokenLexbufState.EndPos.Line
 
         let tokenTup = pool.Rent()
+        capturingLogger.LogDebug("runWrappedLexerInConsistentLexbufState(): tokenTup → {TokenTup}", tokenTup)
         tokenTup.Token <- token
         tokenTup.LexbufState <- tokenLexbufState
         tokenTup.LastTokenPos <- lastTokenEnd
+        capturingLogger.LogDebug("<<< Exiting runWrappedLexerInConsistentLexbufState()")
         tokenTup
 
     //----------------------------------------------------------------------------
@@ -712,8 +780,11 @@ type LexFilterImpl (
     let delayTokenNoProcessing tokenTup = delayToken tokenTup; tokensThatNeedNoProcessingCount <- tokensThatNeedNoProcessingCount + 1
 
     let popNextTokenTup() =
+        capturingLogger.LogDebug(">>> Entering popNextTokenTup()")
         if delayedStack.Count > 0 then
+            capturingLogger.LogDebug("<<< Exiting popNextTokenTup()")
             let tokenTup = delayedStack.Pop()
+            capturingLogger.LogDebug("popNextTokenTup(): tokenTup → {TokenTup}", tokenTup)
             if debug then dprintf "popNextTokenTup: delayed token, tokenStartPos = %a\n" outputPos (startPosOfTokenTup tokenTup)
             tokenTup
         else
@@ -733,23 +804,29 @@ type LexFilterImpl (
     let mutable prevWasAtomicEnd = false
 
     let peekInitial() =
+        capturingLogger.LogDebug(">>> Entering peekInitial()")
         // Forget the lexbuf state we might have saved from previous input
         haveLexbufState <- false
         let initialLookaheadTokenTup = popNextTokenTup()
+        capturingLogger.LogDebug("peekInitial(): initialLookaheadTokenTup → {InitialLookaheadTokenTup}", initialLookaheadTokenTup)
         if debug then dprintf "first token: initialLookaheadTokenLexbufState = %a\n" outputPos (startPosOfTokenTup initialLookaheadTokenTup)
 
         delayToken initialLookaheadTokenTup
         initialized <- true
         offsideStack <- CtxtSeqBlock(FirstInSeqBlock, startPosOfTokenTup initialLookaheadTokenTup, NoAddBlockEnd) :: offsideStack
+        capturingLogger.LogDebug("<<< Exiting peekInitial()")
         initialLookaheadTokenTup
 
     let reportDiagnostic reportF (s: TokenTup) msg =
+        capturingLogger.LogDebug(">>> Entering reportDiagnostic(reportF={ReportF},s={S})", reportF, s)
         reportF (IndentationProblem(msg, mkSynRange (startPosOfTokenTup s) s.LexbufState.EndPos))
 
     let warn (s: TokenTup) msg =
+        capturingLogger.LogDebug(">>> Entering warn(s={S})", s)
         reportDiagnostic warning s msg
 
     let error (s: TokenTup) msg =
+        capturingLogger.LogDebug(">>> Entering error(s={S})", s)
         reportDiagnostic errorR s msg
 
     // 'query { join x in ys ... }'
@@ -758,8 +835,11 @@ type LexFilterImpl (
     // 'query { for ... do
     //          join x in ys ... }'
     let detectJoinInCtxt stack =
+        capturingLogger.LogDebug(">>> Entering detectJoinInCtxt(stack={Stack})", stack)
         let rec check s =
+               capturingLogger.LogDebug(">>> Entering check(s={S})", s)
                match s with
+                   capturingLogger.LogDebug("<<< Exiting check(s={S})", s)
                | CtxtParen(LBRACE _, _) :: _ -> true
                | (CtxtSeqBlock _ | CtxtDo _ | CtxtFor _) :: rest -> check rest
                | _ -> false
@@ -779,7 +859,9 @@ type LexFilterImpl (
     //let indexerNotationWithoutDot = lexbuf.SupportsFeature LanguageFeature.IndexerNotationWithoutDot
 
     let tryPushCtxt strict ignoreIndent tokenTup (newCtxt: Context) =
+        capturingLogger.LogDebug(">>> Entering tryPushCtxt(strict={Strict},ignoreIndent={IgnoreIndent},tokenTup=<redacted>,newCtxt={NewCtxt})", strict, ignoreIndent, newCtxt)
         let rec undentationLimit strict stack =
+            capturingLogger.LogDebug(">>> Entering undentationLimit(strict={Strict},stack={Stack})", strict, stack)
             match newCtxt, stack with
             | _, [] -> PositionWithColumn(newCtxt.StartPos, -1)
 
@@ -990,6 +1072,7 @@ type LexFilterImpl (
 
             // These contexts all require indentation by at least one space
             | _, (CtxtInterfaceHead _ | CtxtNamespaceHead _ | CtxtModuleHead _ | CtxtException _ | CtxtModuleBody (_, false) | CtxtIf _ | CtxtWithAsLet _ | CtxtLetDecl _ | CtxtMemberHead _ | CtxtMemberBody _ as limitCtxt :: _)
+            capturingLogger.LogDebug("<<< Exiting undentationLimit(strict={Strict},stack={Stack})", strict, stack)
                       -> PositionWithColumn(limitCtxt.StartPos, limitCtxt.StartCol + 1)
 
             // These contexts can have their contents exactly aligning
@@ -997,6 +1080,7 @@ type LexFilterImpl (
                       -> PositionWithColumn(limitCtxt.StartPos, limitCtxt.StartCol)
 
         let isCorrectIndent =
+            capturingLogger.LogDebug(">>> Entering isCorrectIndent()")
             if ignoreIndent then true else
 
             match newCtxt with
@@ -1004,6 +1088,7 @@ type LexFilterImpl (
             // always already pushed a SeqBlock at this position.
             | CtxtVanilla _
             // String interpolation inner expressions are not limited (e.g. multiline strings)
+            capturingLogger.LogDebug("<<< Exiting isCorrectIndent()")
             | CtxtParen((INTERP_STRING_BEGIN_PART _ | INTERP_STRING_PART _),_) -> true
             | _ ->
                 let p1 = undentationLimit true offsideStack
@@ -1028,10 +1113,13 @@ type LexFilterImpl (
         true
 
     let pushCtxt tokenTup newCtxt =
+        capturingLogger.LogDebug(">>> Entering pushCtxt(tokenTup=<redacted>,newCtxt={NewCtxt})", newCtxt)
         tryPushCtxt false false tokenTup newCtxt |> ignore
 
     let rec popCtxt() =
+        capturingLogger.LogDebug(">>> Entering popCtxt()")
         match offsideStack with
+            capturingLogger.LogDebug("<<< Exiting popCtxt()")
         | [] -> ()
         | h :: rest ->
             if debug then dprintf "<-- popping Context(%A), stack = %A\n" h rest
@@ -1045,7 +1133,9 @@ type LexFilterImpl (
     let replaceCtxt p ctxt = popCtxt(); pushCtxt p ctxt
 
     let replaceCtxtIgnoreIndent p ctxt =
+        capturingLogger.LogDebug(">>> Entering replaceCtxtIgnoreIndent(p={P},ctxt={Ctxt})", p, ctxt)
         popCtxt()
+        capturingLogger.LogDebug("<<< Exiting replaceCtxtIgnoreIndent(p={P},ctxt={Ctxt})", p, ctxt)
         tryPushCtxt false true p ctxt |> ignore
 
     //----------------------------------------------------------------------------
@@ -1053,11 +1143,16 @@ type LexFilterImpl (
     //--------------------------------------------------------------------------
 
     let peekNextTokenTup() =
+        capturingLogger.LogDebug(">>> Entering peekNextTokenTup()")
         let tokenTup = popNextTokenTup()
         delayToken tokenTup
+        capturingLogger.LogDebug("<<< Exiting peekNextTokenTup()")
+        capturingLogger.LogDebug("peekNextTokenTup(): tokenTup → {TokenTup}", tokenTup)
         tokenTup
 
     let peekNextToken() =
+        capturingLogger.LogDebug(">>> Entering peekNextToken()")
+        capturingLogger.LogDebug("<<< Exiting peekNextToken()")
         peekNextTokenTup().Token
 
      //----------------------------------------------------------------------------
@@ -1065,31 +1160,45 @@ type LexFilterImpl (
      //--------------------------------------------------------------------------
 
     let isAdjacent (leftTokenTup: TokenTup) rightTokenTup =
+        capturingLogger.LogDebug(">>> Entering isAdjacent(leftTokenTup=<redacted>)")
         let lparenStartPos = startPosOfTokenTup rightTokenTup
         let tokenEndPos = leftTokenTup.LexbufState.EndPos
+        capturingLogger.LogDebug("<<< Exiting isAdjacent(leftTokenTup=<redacted>)")
         (tokenEndPos = lparenStartPos)
 
     let nextTokenIsAdjacentLBrack (tokenTup: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering nextTokenIsAdjacentLBrack(tokenTup=<redacted>)")
         let lookaheadTokenTup = peekNextTokenTup()
+        capturingLogger.LogDebug("<<< Exiting nextTokenIsAdjacentLBrack(tokenTup=<redacted>)")
+        capturingLogger.LogDebug("nextTokenIsAdjacentLBrack(tokenTup=<redacted>): lookaheadTokenTup → {LookaheadTokenTup}", lookaheadTokenTup)
         match lookaheadTokenTup.Token with
         | LBRACK -> isAdjacent tokenTup lookaheadTokenTup
         | _ -> false
 
     let nextTokenIsAdjacentLParen (tokenTup: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering nextTokenIsAdjacentLParen(tokenTup=<redacted>)")
         let lookaheadTokenTup = peekNextTokenTup()
+        capturingLogger.LogDebug("<<< Exiting nextTokenIsAdjacentLParen(tokenTup=<redacted>)")
+        capturingLogger.LogDebug("nextTokenIsAdjacentLParen(tokenTup=<redacted>): lookaheadTokenTup → {LookaheadTokenTup}", lookaheadTokenTup)
         match lookaheadTokenTup.Token with
         | LPAREN -> isAdjacent tokenTup lookaheadTokenTup
         | _ -> false
 
     let nextTokenIsAdjacent firstTokenTup =
+        capturingLogger.LogDebug(">>> Entering nextTokenIsAdjacent(firstTokenTup=<redacted>)")
         let lookaheadTokenTup = peekNextTokenTup()
+        capturingLogger.LogDebug("<<< Exiting nextTokenIsAdjacent(firstTokenTup=<redacted>)")
+        capturingLogger.LogDebug("nextTokenIsAdjacent(firstTokenTup=<redacted>): lookaheadTokenTup → {LookaheadTokenTup}", lookaheadTokenTup)
         isAdjacent firstTokenTup lookaheadTokenTup
 
     let peekAdjacentTypars indentation (tokenTup: TokenTup) =
+        capturingLogger.LogDebug(">>> Entering peekAdjacentTypars(indentation={Indentation},tokenTup=<redacted>)", indentation)
         let lookaheadTokenTup = peekNextTokenTup()
         match lookaheadTokenTup.Token with
+            capturingLogger.LogDebug("peekAdjacentTypars(indentation={Indentation},tokenTup=<redacted>): lookaheadTokenTup → {LookaheadTokenTup}", indentation, lookaheadTokenTup)
         | INFIX_COMPARE_OP "</"
         | INFIX_COMPARE_OP "<^"
+        capturingLogger.LogDebug("<<< Exiting peekAdjacentTypars(indentation={Indentation},tokenTup=<redacted>)", indentation)
         // NOTE: this is "<@"
         | LQUOTE ("<@ @>", false)
         | LESS _ ->
@@ -1097,8 +1206,10 @@ type LexFilterImpl (
             if isAdjacent tokenTup lookaheadTokenTup then
                 let mutable stack = []
                 let rec scanAhead nParen =
+                    capturingLogger.LogDebug(">>> Entering scanAhead(nParen={NParen})", nParen)
                     let lookaheadTokenTup = popNextTokenTup()
                     let lookaheadToken = lookaheadTokenTup.Token
+                    capturingLogger.LogDebug("scanAhead(nParen={NParen}): lookaheadTokenTup → {LookaheadTokenTup}", nParen, lookaheadTokenTup)
                     stack <- (lookaheadTokenTup, true) :: stack
                     let lookaheadTokenStartPos = startPosOfTokenTup lookaheadTokenTup
                     match lookaheadToken with
@@ -1113,6 +1224,7 @@ type LexFilterImpl (
                     | GREATER _ | GREATER_RBRACK | GREATER_BAR_RBRACK | GREATER_BAR_RBRACE ->
                         let nParen = nParen - 1
                         let hasAfterOp = (match lookaheadToken with GREATER _ -> false | _ -> true)
+                        capturingLogger.LogDebug("scanAhead(nParen={NParen}): hasAfterOp → {HasAfterOp}", nParen, hasAfterOp)
                         if nParen > 0 then
                             // Don't smash the token if there is an after op and we're in a nested paren
                             stack <- (lookaheadTokenTup, not hasAfterOp) :: stack.Tail
@@ -1123,6 +1235,7 @@ type LexFilterImpl (
                             // and insert a HIGH_PRECEDENCE_PAREN_APP
                             if not hasAfterOp && nextTokenIsAdjacentLParen lookaheadTokenTup then
                                 let dotTokenTup = peekNextTokenTup()
+                                capturingLogger.LogDebug("scanAhead(nParen={NParen}): dotTokenTup → {DotTokenTup}", nParen, dotTokenTup)
                                 stack <- (pool.UseLocation(dotTokenTup, HIGH_PRECEDENCE_PAREN_APP), false) :: stack
                             true
                     | INFIX_COMPARE_OP (TyparsCloseOp(greaters, afterOp)) ->
@@ -1185,6 +1298,7 @@ type LexFilterImpl (
                     | DOT | UNDERSCORE | EQUALS
                     | IDENT _ | COMMA | RARROW | HASH
                     | STAR | QUOTE ->
+                        capturingLogger.LogDebug("<<< Exiting scanAhead(nParen={NParen})", nParen)
                         scanAhead nParen
 
 
@@ -1259,13 +1373,18 @@ type LexFilterImpl (
     //--------------------------------------------------------------------------
 
     let returnToken (tokenLexbufState: LexbufState) tok =
+        capturingLogger.LogDebug(">>> Entering returnToken(tokenLexbufState=<redacted>)")
         setLexbufState tokenLexbufState
         prevWasAtomicEnd <- isAtomicExprEndToken tok
+        capturingLogger.LogDebug("<<< Exiting returnToken(tokenLexbufState=<redacted>)")
+        capturingLogger.LogDebug(">>> Entering returnToken(tokenLexbufState=<redacted>,token=<redacted>)")
+        capturingLogger.LogDebug("<<< Exiting returnToken(tokenLexbufState=<redacted>,token=<redacted>)")
         tok
 
     let rec suffixExists p l = match l with [] -> false | _ :: t -> p t || suffixExists p t
 
     let tokenBalancesHeadContext token stack =
+        capturingLogger.LogDebug(">>> Entering tokenBalancesHeadContext(token=<redacted>,stack={Stack})", stack)
         match token, stack with
         | END, CtxtWithAsAugment _ :: _
         | (ELSE | ELIF), CtxtIf _ :: _
@@ -1287,6 +1406,7 @@ type LexFilterImpl (
         // 'query { for ... do
         //          join x in ys ... }'
         | IN, stack when detectJoinInCtxt stack ->
+            capturingLogger.LogDebug("<<< Exiting tokenBalancesHeadContext(token=<redacted>,stack={Stack})", stack)
             true
 
         // NOTE: ;; does not terminate a 'namespace' body.
@@ -1310,22 +1430,31 @@ type LexFilterImpl (
 
 
     let rec hwTokenFetch useBlockRule =
+        capturingLogger.LogDebug(">>> Entering hwTokenFetch(useBlockRule={UseBlockRule})", useBlockRule)
         let tokenTup = popNextTokenTup()
         let tokenReplaced = rulesForBothSoftWhiteAndHardWhite tokenTup
+        capturingLogger.LogDebug("hwTokenFetch(useBlockRule={UseBlockRule}): tokenTup → {TokenTup}", useBlockRule, tokenTup)
         if tokenReplaced then hwTokenFetch useBlockRule else
 
         let tokenStartPos = (startPosOfTokenTup tokenTup)
+        capturingLogger.LogDebug("hwTokenFetch(useBlockRule={UseBlockRule}): tokenStartPos → {TokenStartPos}", useBlockRule, tokenStartPos)
         let token = tokenTup.Token
+        capturingLogger.LogWarning("hwTokenFetch(useBlockRule={UseBlockRule}): token → {Token}", useBlockRule, token)
         let tokenLexbufState = tokenTup.LexbufState
+        capturingLogger.LogDebug("<<< Exiting hwTokenFetch(useBlockRule={UseBlockRule})", useBlockRule)
         let tokenStartCol = tokenStartPos.Column
 
         let isSameLine() =
+            capturingLogger.LogDebug(">>> Entering isSameLine()")
             match token with
+                capturingLogger.LogDebug("<<< Exiting isSameLine()")
             | EOF _ -> false
             | _ -> (startPosOfTokenTup (peekNextTokenTup())).Line = tokenStartPos.Line
 
         let isControlFlowOrNotSameLine() =
+            capturingLogger.LogDebug(">>> Entering isControlFlowOrNotSameLine()")
             match token with
+                capturingLogger.LogDebug("<<< Exiting isControlFlowOrNotSameLine()")
             | EOF _ -> false
             | _ ->
                 not (isSameLine()) ||
@@ -1333,16 +1462,23 @@ type LexFilterImpl (
 
         // Look for '=' or '.Id.id.id = ' after an identifier
         let rec isLongIdentEquals token =
+            capturingLogger.LogDebug(">>> Entering isLongIdentEquals(token=<redacted>)")
             match token with
+                capturingLogger.LogDebug("<<< Exiting isLongIdentEquals(token=<redacted>)")
             | GLOBAL
             | IDENT _ ->
                 let rec loop() =
+                    capturingLogger.LogDebug(">>> Entering loop()")
                     let tokenTup = popNextTokenTup()
+                    capturingLogger.LogDebug("loop(): tokenTup → {TokenTup}", tokenTup)
                     let res =
+                        capturingLogger.LogDebug(">>> Entering res()")
                         match tokenTup.Token with
+                            capturingLogger.LogDebug("<<< Exiting res()")
                         | EOF _ -> false
                         | DOT ->
                             let tokenTup = popNextTokenTup()
+                            capturingLogger.LogDebug("res(): tokenTup → {TokenTup}", tokenTup)
                             let res =
                                 match tokenTup.Token with
                                 | EOF _ -> false
@@ -1359,30 +1495,42 @@ type LexFilterImpl (
             | _ -> false
 
         let reprocess() =
+            capturingLogger.LogDebug(">>> Entering reprocess()")
             delayToken tokenTup
+            capturingLogger.LogDebug("<<< Exiting reprocess()")
             hwTokenFetch useBlockRule
 
         let reprocessWithoutBlockRule() =
+            capturingLogger.LogDebug(">>> Entering reprocessWithoutBlockRule()")
             delayToken tokenTup
+            capturingLogger.LogDebug("<<< Exiting reprocessWithoutBlockRule()")
             hwTokenFetch false
 
         let getLastTokenEndRange () =
+            capturingLogger.LogDebug(">>> Entering getLastTokenEndRange()")
             let lastTokenPos = tokenTup.LastTokenPos
+            capturingLogger.LogDebug("<<< Exiting getLastTokenEndRange()")
             mkSynRange lastTokenPos lastTokenPos
 
         let insertTokenFromPrevPosToCurrentPos tok =
+            capturingLogger.LogDebug(">>> Entering insertTokenFromPrevPosToCurrentPos(tok={Tok})", tok)
             delayToken tokenTup
             if debug then dprintf "inserting %+A\n" tok
             // span of inserted token lasts from the col + 1 of the prev token
+            capturingLogger.LogDebug("<<< Exiting insertTokenFromPrevPosToCurrentPos(tok={Tok})", tok)
             // to the beginning of current token
             let lastTokenPos =
+                capturingLogger.LogDebug(">>> Entering lastTokenPos()")
                 let pos = tokenTup.LastTokenPos
+                capturingLogger.LogDebug("<<< Exiting lastTokenPos()")
                 pos.ShiftColumnBy 1
             returnToken (lexbufStateForInsertedDummyTokens (lastTokenPos, tokenTup.LexbufState.StartPos)) tok
 
         let insertToken tok =
+            capturingLogger.LogDebug(">>> Entering insertToken(tok={Tok})", tok)
             delayToken tokenTup
             if debug then dprintf "inserting %+A\n" tok
+            capturingLogger.LogDebug("<<< Exiting insertToken(tok={Tok})", tok)
             returnToken (lexbufStateForInsertedDummyTokens (startPosOfTokenTup tokenTup, tokenTup.LexbufState.EndPos)) tok
 
         // Check if we're inappropriately inside a type definition for constructs that shouldn't be there
@@ -1398,11 +1546,15 @@ type LexFilterImpl (
         // Note: We don't check 'let' bindings as they can be valid in classes with constructors
         // Note: Constructs at the same column level are NOT nested (e.g., type A = A type B = B on same line)
         let checkForInvalidDeclsInTypeDefn keyword =
+            capturingLogger.LogDebug(">>> Entering checkForInvalidDeclsInTypeDefn(keyword={Keyword})", keyword)
             if lexbuf.SupportsFeature LanguageFeature.ErrorOnInvalidDeclsInTypeDefinitions then
+                capturingLogger.LogDebug("<<< Exiting checkForInvalidDeclsInTypeDefn(keyword={Keyword})", keyword)
                 // Skip validation if we're inside a parenthesis context
                 // This avoids false positives with inline IL: (# "unbox.any !0" type ('T) x : 'T #)
                 let rec hasParenContext stack =
+                capturingLogger.LogDebug(">>> Entering hasParenContext(stack={Stack})", stack)
                     match stack with
+                        capturingLogger.LogDebug("<<< Exiting hasParenContext(stack={Stack})", stack)
                     | [] -> false
                     | CtxtParen _ :: _ -> true
                     | CtxtSeqBlock _ :: rest 
@@ -1413,7 +1565,9 @@ type LexFilterImpl (
                 if not (hasParenContext offsideStack) then
                     // Find the nearest type definition context and check if we're inappropriately nested
                     let rec checkNesting stack typeDefnsSeen =
+                        capturingLogger.LogDebug(">>> Entering checkNesting(stack={Stack},typeDefnsSeen={TypeDefnsSeen})", stack, typeDefnsSeen)
                         match stack with
+                            capturingLogger.LogDebug("<<< Exiting checkNesting(stack={Stack},typeDefnsSeen={TypeDefnsSeen})", stack, typeDefnsSeen)
                         | [] -> 
                             // We've traversed the whole stack without finding issues
                             false
@@ -1432,7 +1586,9 @@ type LexFilterImpl (
                                 // We're indented inside the type - this might be invalid
                                 // But first check if we're in a valid member/augmentation context
                                 let rec isInMemberContext s =
+                                    capturingLogger.LogDebug(">>> Entering isInMemberContext(s={S})", s)
                                     match s with
+                                        capturingLogger.LogDebug("<<< Exiting isInMemberContext(s={S})", s)
                                     | [] -> false
                                     | CtxtMemberHead _ :: _ 
                                     | CtxtMemberBody _ :: _ -> true
@@ -1463,7 +1619,9 @@ type LexFilterImpl (
                     
                     if checkNesting offsideStack false then
                         let errorMessage = 
+                            capturingLogger.LogDebug(">>> Entering errorMessage()")
                             match keyword with
+                                capturingLogger.LogDebug("<<< Exiting errorMessage()")
                             | "TYPE" -> 
                                 FSComp.SR.lexfltInvalidNestedTypeDefinition()
                             | "MODULE" -> 
@@ -1479,6 +1637,7 @@ type LexFilterImpl (
 
         let isSemiSemi = match token with SEMICOLON_SEMICOLON -> true | _ -> false
         let relaxWhitespace2OffsideRule =
+            capturingLogger.LogDebug(">>> Entering relaxWhitespace2OffsideRule()")
             // Offside rule for CtxtLetDecl (in types or modules) / CtxtMemberHead / CtxtTypeDefns... (given RelaxWhitespace2)
             // This should not be applied to contexts with optional closing tokens! (CtxtFun, CtxtFunction, CtxtDo, CtxtMemberBody, CtxtSeqBlock etc)
             // let (         member Foo (       for x in (       while (
@@ -1503,6 +1662,7 @@ type LexFilterImpl (
             //     ...
             // ) = ...
             // ODUMMY is a context closer token, after its context is closed
+            capturingLogger.LogDebug("<<< Exiting relaxWhitespace2OffsideRule()")
             match token with
             | ODUMMY TokenRExprParen -> relaxWhitespace2
             | _ -> false
@@ -1516,7 +1676,9 @@ type LexFilterImpl (
         //
         // It is impossible to decide for sure if we're in one of those two cases, so we must err conservatively if we might be.
         let thereIsACtxtMemberBodyOnTheStackAndWeShouldPopStackForUpcomingMember ctxtStack =
+            capturingLogger.LogDebug(">>> Entering thereIsACtxtMemberBodyOnTheStackAndWeShouldPopStackForUpcomingMember(ctxtStack={CtxtStack})", ctxtStack)
             // a 'member' starter keyword is coming; should we pop?
+            capturingLogger.LogDebug("<<< Exiting thereIsACtxtMemberBodyOnTheStackAndWeShouldPopStackForUpcomingMember(ctxtStack={CtxtStack})", ctxtStack)
             if not(List.exists (function CtxtMemberBody _ -> true | _ -> false) ctxtStack) then
                 false // no member currently on the stack, nothing to pop
             else
@@ -1529,7 +1691,9 @@ type LexFilterImpl (
                     true
 
         let endTokenForACtxt ctxt =
+            capturingLogger.LogDebug(">>> Entering endTokenForACtxt(ctxt={Ctxt})", ctxt)
             match ctxt with
+                capturingLogger.LogDebug("<<< Exiting endTokenForACtxt(ctxt={Ctxt})", ctxt)
             | CtxtFun _
             | CtxtMatchClauses _
             | CtxtWithAsLet _ ->
@@ -1558,8 +1722,10 @@ type LexFilterImpl (
         // Balancing rule. Every 'done' terminates all surrounding blocks up to a CtxtDo, and will be swallowed by
         // terminating the corresponding CtxtDo in the rule below.
         let tokenForcesHeadContextClosure token stack =
+            capturingLogger.LogDebug(">>> Entering tokenForcesHeadContextClosure(token=<redacted>,stack={Stack})", stack)
             not (isNil stack) &&
             match token with
+                capturingLogger.LogDebug("<<< Exiting tokenForcesHeadContextClosure(token=<redacted>,stack={Stack})", stack)
             | EOF _ -> true
             | SEMICOLON_SEMICOLON -> not (tokenBalancesHeadContext token stack)
             | TokenRExprParen
@@ -1583,14 +1749,17 @@ type LexFilterImpl (
         // a TYPE or MODULE. So the lexfilter helps out by looking ahead for these tokens and (1) closing expression contexts and (2) inserting extra 'coming soon' tokens
         // that the expression rules in the FsYacc parser can 'shift' to make progress parsing the incomplete expressions, without using the 'recover' action.
         let insertComingSoonTokens(keywordName, comingSoon, isHere) =
+            capturingLogger.LogDebug(">>> Entering insertComingSoonTokens(keywordName={KeywordName},comingSoon={ComingSoon},isHere={IsHere})", keywordName, comingSoon, isHere)
             // compiling the source for FSharp.Core.dll uses unconventional syntax like
             //     (# "unbox.any !0" type ('T) x : 'T #)
             // where the type keyword is used inside an expression, so we must exempt FSharp.Core from some extra failed-parse-diagnostics-recovery-processing of the 'type' keyword
             let mutable effectsToDo = []
+            capturingLogger.LogDebug("<<< Exiting insertComingSoonTokens(keywordName={KeywordName},comingSoon={ComingSoon},isHere={IsHere})", keywordName, comingSoon, isHere)
             if not compilingFSharpCore then
                 // ... <<< code with unmatched ( or [ or { or [| >>> ... "type" ...
                 // We want a TYPE or MODULE keyword to close any currently-open "expression" contexts, as though there were close delimiters in the file, so:
                 let rec nextOuterMostInterestingContextIsNamespaceOrModule offsideStack =
+                    capturingLogger.LogDebug(">>> Entering nextOuterMostInterestingContextIsNamespaceOrModule(offsideStack={OffsideStack})", offsideStack)
                     match offsideStack with
                     // next outermost is namespace or module
                     | _ :: (CtxtNamespaceBody _ | CtxtModuleBody _) :: _ -> true
@@ -1598,7 +1767,9 @@ type LexFilterImpl (
                     // and these can legally contain type definitions, so ignore this combo as uninteresting and recurse deeper
                     | _ :: CtxtParen((BEGIN|STRUCT), _) :: CtxtSeqBlock _ :: _ -> nextOuterMostInterestingContextIsNamespaceOrModule(offsideStack.Tail.Tail)
                     // at the top of the stack there is an implicit module
-                    | _ :: [] -> true
+                    | _ :: [] ->
+                      capturingLogger.LogDebug("<<< Exiting nextOuterMostInterestingContextIsNamespaceOrModule(offsideStack={OffsideStack})", offsideStack)
+                      true
                     // anything else is a non-namespace/module
                     | _ -> false
                 while not offsideStack.IsEmpty && not(nextOuterMostInterestingContextIsNamespaceOrModule offsideStack) &&
@@ -1641,6 +1812,8 @@ type LexFilterImpl (
             for i in 1..6 do
                 delayTokenNoProcessing (pool.UseLocation(tokenTup, comingSoon))
             for e in List.rev effectsToDo do
+                capturingLogger.LogDebug(">>> Entering insertComingSoonTokens(comingSoon={ComingSoon},isHere={IsHere})", comingSoon, isHere)
+                capturingLogger.LogDebug("<<< Exiting insertComingSoonTokens(comingSoon={ComingSoon},isHere={IsHere})", comingSoon, isHere)
                 e() // push any END tokens after pushing the TYPE_IS_HERE and TYPE_COMING_SOON stuff, so that they come before those in the token stream
 
         let returnToken tokenLexbufState token =
@@ -2388,7 +2561,9 @@ type LexFilterImpl (
             | PUBLIC | PRIVATE | INTERNAL | INLINE ->
 
                 let offsidePos =
+                    capturingLogger.LogDebug(">>> Entering offsidePos()")
                     if lookaheadTokenStartPos.Column > tokenTup.LexbufState.EndPos.Column then
+                        capturingLogger.LogDebug("<<< Exiting offsidePos()")
                         // This detects:
                         //    { new Foo
                         //      with M() = 1
@@ -2429,9 +2604,12 @@ type LexFilterImpl (
                 //
                 // and in this case push a CtxtSeqBlock to cover the sequence
                 let isFollowedByLongIdentEqualsOrDotDotDot =
+                    capturingLogger.LogDebug(">>> Entering isFollowedByLongIdentEqualsOrDotDotDot()")
                     let tokenTup = popNextTokenTup()
                     let res = isLongIdentEquals tokenTup.Token || match tokenTup.Token with DOT_DOT_DOT -> true | _ -> false
+                    capturingLogger.LogDebug("isFollowedByLongIdentEqualsOrDotDotDot(): tokenTup → {TokenTup}", tokenTup)
                     delayToken tokenTup
+                    capturingLogger.LogDebug("<<< Exiting isFollowedByLongIdentEqualsOrDotDotDot()")
                     res
 
                 if isFollowedByLongIdentEqualsOrDotDotDot then
@@ -2643,7 +2821,9 @@ type LexFilterImpl (
         let dotTokenTup = peekNextTokenTup()
         if debug then dprintf "inserting HIGH_PRECEDENCE_PAREN_APP at dotTokenPos = %a\n" outputPos (startPosOfTokenTup dotTokenTup)
         let hpa =
+            capturingLogger.LogDebug(">>> Entering hpa()")
             if nextTokenIsAdjacentLParen tokenTup then
+                capturingLogger.LogDebug("<<< Exiting hpa()")
                 HIGH_PRECEDENCE_PAREN_APP
             elif nextTokenIsAdjacentLBrack tokenTup then
                 HIGH_PRECEDENCE_BRACK_APP
@@ -2717,11 +2897,15 @@ type LexFilterImpl (
                       not (prevWasAtomicEnd && (tokenTup.LastTokenPos = startPosOfTokenTup tokenTup))) ->
 
               let plus =
+                  capturingLogger.LogDebug(">>> Entering plus()")
                   match tokenTup.Token with
+                      capturingLogger.LogDebug("<<< Exiting plus()")
                   | PLUS_MINUS_OP s -> (s = "+")
                   | _ -> false
               let plusOrMinus =
+                  capturingLogger.LogDebug(">>> Entering plusOrMinus()")
                   match tokenTup.Token with
+                      capturingLogger.LogDebug("<<< Exiting plusOrMinus()")
                   | PLUS_MINUS_OP s -> (s = "+")
                   | MINUS -> true
                   | _ -> false
@@ -2729,17 +2913,23 @@ type LexFilterImpl (
 
               /// Merge the location of the prefix token and the literal
               let delayMergedToken tok =
+                  capturingLogger.LogDebug(">>> Entering delayMergedToken(tok={Tok})", tok)
                   let rented = pool.Rent()
                   rented.Token <- tok
+                  capturingLogger.LogDebug("delayMergedToken(tok={Tok}): rented → {Rented}", tok, rented)
                   rented.LexbufState <- LexbufState(tokenTup.LexbufState.StartPos, nextTokenTup.LexbufState.EndPos, nextTokenTup.LexbufState.PastEOF)
                   rented.LastTokenPos <- tokenTup.LastTokenPos
                   delayToken(rented)
                   pool.Return nextTokenTup
+                  capturingLogger.LogDebug("<<< Exiting delayMergedToken(tok={Tok})", tok)
                   pool.Return tokenTup
 
               let noMerge() =
+                  capturingLogger.LogDebug(">>> Entering noMerge()")
                   let tokenName =
+                      capturingLogger.LogDebug(">>> Entering tokenName()")
                       match tokenTup.Token with
+                          capturingLogger.LogDebug("<<< Exiting tokenName()")
                       | PLUS_MINUS_OP s
                       | PERCENT_OP s -> s
                       | AMP -> "&"
@@ -2793,7 +2983,9 @@ type LexFilterImpl (
 
          if pushed || useFallback then
              let addBlockBegin =
+                 capturingLogger.LogDebug(">>> Entering addBlockBegin()")
                  match addBlockEnd with
+                     capturingLogger.LogDebug("<<< Exiting addBlockBegin()")
                  | AddBlockEnd -> true
                  | _ -> false
 
@@ -2828,8 +3020,11 @@ type LexFilter (compilingFSharpCore, lexer, lexbuf: Lexbuf, debug) =
     let delayToken tok = delayedStack.Push tok
 
     let popNextToken() =
+        capturingLogger.LogDebug(">>> Entering popNextToken()")
         if delayedStack.Count > 0 then
+            capturingLogger.LogDebug("<<< Exiting popNextToken()")
             let tokenTup = delayedStack.Pop()
+            capturingLogger.LogDebug("popNextToken(): tokenTup → {TokenTup}", tokenTup)
             tokenTup
         else
             inner.GetToken()
@@ -2843,7 +3038,10 @@ type LexFilter (compilingFSharpCore, lexer, lexbuf: Lexbuf, debug) =
     member _.LexBuffer = inner.LexBuffer
 
     member lexer.GetToken () =
+        capturingLogger.LogDebug(">>> Entering GetToken()")
         let token = popNextToken()
+        capturingLogger.LogDebug("<<< Exiting GetToken()")
+        capturingLogger.LogWarning("GetToken(): token → {Token}", token)
         match token with
         | RBRACE _ ->
             insertComingSoonTokens RBRACE_COMING_SOON RBRACE_IS_HERE

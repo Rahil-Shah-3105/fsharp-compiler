@@ -1,3 +1,4 @@
+Imports Microsoft.Extensions.Logging
 ' Copyright (c) Microsoft Corporation.  All Rights Reserved.  See License.txt in the project root for license information.
 
 '
@@ -19,6 +20,7 @@ Option Compare Binary
 Namespace Microsoft.VisualStudio.Editors.Common
 
     Friend NotInheritable Class HelpKeywords
+	Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
 
         Friend Const FBProjPropDebug As String = "fs.ProjectPropertiesDebug"
         Friend Const FSProjPropApplication As String = "fs.ProjectPropertiesApplication"
@@ -108,6 +110,7 @@ Namespace FSharpPropPages.Microsoft.VisualStudio.Editors.SettingsDesigner
 
         ' Can't create this guy!
         Private Sub New()
+		_logger.LogDebug(">>> Entering New()")
         End Sub
     End Class
 

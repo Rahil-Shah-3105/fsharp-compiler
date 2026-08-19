@@ -31,11 +31,16 @@ open Microsoft.VisualStudio.FSharp.Editor.Telemetry
 open Microsoft.VisualStudio.Telemetry
 open Microsoft.VisualStudio.Threading
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module private Symbol =
     let fullName (root: ISymbol) : string =
+        _logBlock.LogDebug(">>> Entering fullName(root={Root})", root)
         let rec inner parts (sym: ISymbol) =
+            _logBlock.LogDebug(">>> Entering inner(parts={Parts},sym={Sym})", parts, sym)
             match sym with
-            | null -> parts
+            | null ->
+              _logBlock.LogDebug("<<< Exiting inner(parts={Parts},sym={Sym})", parts, sym)
+              parts
             // TODO: do we have any other terminating cases?
             | sym when sym.Kind = SymbolKind.NetModule || sym.Kind = SymbolKind.Assembly -> parts
             | sym when sym.MetadataName <> "" -> inner (sym.MetadataName :: parts) sym.ContainingSymbol
@@ -45,8 +50,11 @@ module private Symbol =
 
 module private FindDeclExternalType =
     let rec tryOfRoslynType (typesym: ITypeSymbol) : FindDeclExternalType option =
+        _logBlock.LogDebug(">>> Entering tryOfRoslynType(typesym={Typesym})", typesym)
         match typesym with
+            _logBlock.LogDebug("<<< Exiting tryOfRoslynType(typesym={Typesym})", typesym)
         | :? IPointerTypeSymbol as ptrparam ->
+            _logBlock.LogError("Exception in tryOfRoslynType(typesym={Typesym}): {Arg1}", typesym, ptrparam.getMessage())
             tryOfRoslynType ptrparam.PointedAtType
             |> Option.map FindDeclExternalType.Pointer
         | :? IArrayTypeSymbol as arrparam -> tryOfRoslynType arrparam.ElementType |> Option.map FindDeclExternalType.Array
@@ -64,25 +72,34 @@ module private FindDeclExternalType =
 module private FindDeclExternalParam =
 
     let tryOfRoslynParameter (param: IParameterSymbol) : FindDeclExternalParam option =
+        _logBlock.LogDebug(">>> Entering tryOfRoslynParameter(param={Param})", param)
         FindDeclExternalType.tryOfRoslynType param.Type
+        _logBlock.LogDebug("<<< Exiting tryOfRoslynParameter(param={Param})", param)
         |> Option.map (fun ty -> FindDeclExternalParam.Create(ty, param.RefKind <> RefKind.None))
 
     let tryOfRoslynParameters (paramSyms: ImmutableArray<IParameterSymbol>) : FindDeclExternalParam list option =
+        _logBlock.LogDebug(">>> Entering tryOfRoslynParameters(paramSyms={ParamSyms})", paramSyms)
         paramSyms |> Seq.map tryOfRoslynParameter |> Seq.toList |> Option.ofOptionList
 
 module private ExternalSymbol =
     let rec ofRoslynSymbol (symbol: ISymbol) : (ISymbol * FindDeclExternalSymbol) list =
+        _logBlock.LogDebug(">>> Entering ofRoslynSymbol(symbol={Symbol})", symbol)
         let container = Symbol.fullName symbol.ContainingSymbol
 
+        _logBlock.LogDebug("<<< Exiting ofRoslynSymbol(symbol={Symbol})", symbol)
         match symbol with
         | :? INamedTypeSymbol as typesym ->
+            _logBlock.LogError("Exception in ofRoslynSymbol(symbol={Symbol}): {Arg1}", symbol, typesym.getMessage())
             let fullTypeName = Symbol.fullName typesym
 
             let constructors =
+                _logBlock.LogDebug(">>> Entering constructors()")
                 typesym.InstanceConstructors
                 |> Seq.choose<_, ISymbol * FindDeclExternalSymbol> (fun methsym ->
                     FindDeclExternalParam.tryOfRoslynParameters methsym.Parameters
-                    |> Option.map (fun args -> upcast methsym, FindDeclExternalSymbol.Constructor(fullTypeName, args)))
+                    |> Option.map (fun args ->
+                      _logBlock.LogDebug("<<< Exiting constructors()")
+                      upcast methsym, FindDeclExternalSymbol.Constructor(fullTypeName, args)))
                 |> List.ofSeq
 
             (symbol, FindDeclExternalSymbol.Type fullTypeName) :: constructors
@@ -121,12 +138,18 @@ type internal FSharpGoToDefinitionResult =
 type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
     let rec areTypesEqual (ty1: FSharpType) (ty2: FSharpType) =
+        _logBlock.LogDebug(">>> Entering areTypesEqual(ty1={Ty1})", ty1)
+        _logBlock.LogDebug("areTypesEqual(ty1={Ty1}): ty1 → {Ty11}", ty1, ty1)
         let ty1 = ty1.StripAbbreviations()
+        _logBlock.LogDebug("<<< Exiting areTypesEqual(ty1={Ty1})", ty1)
         let ty2 = ty2.StripAbbreviations()
 
+        _logBlock.LogDebug("areTypesEqual(ty1={Ty1}): ty2 → {Ty2}", ty1, ty2)
         let generic =
+            _logBlock.LogDebug(">>> Entering generic()")
             ty1.IsGenericParameter && ty2.IsGenericParameter
             || (ty1.GenericArguments.Count = ty2.GenericArguments.Count
+            _logBlock.LogDebug("<<< Exiting generic()")
                 && (ty1.GenericArguments, ty2.GenericArguments) ||> Seq.forall2 areTypesEqual)
 
         if generic then
@@ -137,7 +160,9 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
             namesEqual && accessPathsEqual
 
     let tryFindExternalSymbolUse (targetSymbolUse: FSharpSymbolUse) (x: FSharpSymbolUse) =
+        _logBlock.LogDebug(">>> Entering tryFindExternalSymbolUse(targetSymbolUse={TargetSymbolUse})", targetSymbolUse)
         match x.Symbol, targetSymbolUse.Symbol with
+            _logBlock.LogDebug("<<< Exiting tryFindExternalSymbolUse(targetSymbolUse={TargetSymbolUse})", targetSymbolUse)
         | (:? FSharpEntity as symbol1), (:? FSharpEntity as symbol2) when x.IsFromDefinition -> symbol1.DisplayName = symbol2.DisplayName
 
         | (:? FSharpMemberOrFunctionOrValue as symbol1), (:? FSharpMemberOrFunctionOrValue as symbol2) ->
@@ -163,6 +188,9 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
                     pg1.Length = pg2.Length
                     && ((pg1, pg2) ||> Seq.forall2 (fun p1 p2 -> areTypesEqual p1.Type p2.Type))))
+            _logBlock.LogDebug("tryFindExternalSymbolUse(targetSymbolUse={TargetSymbolUse}): pg1 → {Pg1}", targetSymbolUse, pg1)
+            _logBlock.LogDebug("tryFindExternalSymbolUse(targetSymbolUse={TargetSymbolUse}): pg1.Length → {Arg1}", targetSymbolUse, pg1.Length)
+            _logBlock.LogDebug("tryFindExternalSymbolUse(targetSymbolUse={TargetSymbolUse}): symbol1.DisplayName → {Arg1}", targetSymbolUse, symbol1.DisplayName)
             && areTypesEqual symbol1.ReturnParameter.Type symbol2.ReturnParameter.Type
         | (:? FSharpField as symbol1), (:? FSharpField as symbol2) when x.IsFromDefinition ->
             symbol1.DisplayName = symbol2.DisplayName
@@ -178,10 +206,14 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
     /// find the corresponding textSpan and INavigableItem for the range
     let rangeToNavigableItem (range: range, document: Document) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering rangeToNavigableItem(range={Range},document={Document})", range, document)
             let fileName =
+                _logBlock.LogDebug(">>> Entering fileName()")
                 try
+                    _logBlock.LogDebug("<<< Exiting fileName()")
                     System.IO.Path.GetFullPath range.FileName
                 with _ ->
+                    _logBlock.LogError("Exception in fileName(): {Arg0}", _.Message)
                     range.FileName
 
             let refDocumentIds = document.Project.Solution.GetDocumentIdsWithFilePath fileName
@@ -200,8 +232,11 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
         }
 
     member _.TryGetExternalDeclarationAsync(targetSymbolUse: FSharpSymbolUse, metadataReferences: seq<MetadataReference>) =
+        _logBlock.LogDebug(">>> Entering TryGetExternalDeclarationAsync(targetSymbolUse={TargetSymbolUse},metadataReferences={MetadataReferences})", targetSymbolUse, metadataReferences)
         let textOpt =
+            _logBlock.LogDebug(">>> Entering textOpt()")
             match targetSymbolUse.Symbol with
+                _logBlock.LogDebug("<<< Exiting textOpt()")
             | :? FSharpEntity as symbol -> symbol.TryGetMetadataText() |> Option.map (fun text -> text, symbol.DisplayName)
             | :? FSharpMemberOrFunctionOrValue as symbol ->
                 symbol.ApparentEnclosingEntity
@@ -211,6 +246,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                 match symbol.DeclaringEntity with
                 | Some entity ->
                     let text = entity.TryGetMetadataText()
+                    _logBlock.LogDebug("textOpt(): text → {Text}", text)
 
                     match text with
                     | Some text -> Some(text, entity.DisplayName)
@@ -229,13 +265,16 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                 do! ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken)
 
                 let tmpProjInfo, tmpDocInfo =
+                    _logBlock.LogDebug(">>> Entering tmpProjInfo(tmpDocInfo={TmpDocInfo})", tmpDocInfo)
                     MetadataAsSource.generateTemporaryDocument (
                         AssemblyIdentity(targetSymbolUse.Symbol.Assembly.QualifiedName),
                         fileName,
+                        _logBlock.LogDebug("<<< Exiting tmpProjInfo(tmpDocInfo={TmpDocInfo})", tmpDocInfo)
                         metadataReferences
                     )
 
                 let tmpShownDocOpt =
+                    _logBlock.LogDebug(">>> Entering tmpShownDocOpt()")
                     metadataAsSource.ShowDocument(tmpProjInfo, tmpDocInfo.FilePath, SourceText.From(text.ToString()))
 
                 match tmpShownDocOpt with
@@ -251,6 +290,8 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
                         symbols
                         |> Seq.tryFindV (tryFindExternalSymbolUse targetSymbolUse)
+                        _logBlock.LogDebug(">>> Entering r()")
+                        _logBlock.LogDebug("<<< Exiting r()")
                         |> ValueOption.map (fun x -> x.Range)
 
                     let! span =
@@ -278,8 +319,11 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
         | ValueNone -> CancellableTask.singleton None
         | ValueSome originTextSpan ->
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering private(originRange={OriginRange},sourceText={SourceText},preferSignature=<redacted>,bool={Bool})", originRange, sourceText, bool)
                 let userOpName = "FindSymbolHelper"
+                _logBlock.LogDebug("private(originRange={OriginRange},sourceText={SourceText},preferSignature=<redacted>,bool={Bool}): userOpName → {UserOpName}", originRange, sourceText, bool, userOpName)
 
+                _logBlock.LogDebug("<<< Exiting private(originRange={OriginRange},sourceText={SourceText},preferSignature=<redacted>,bool={Bool})", originRange, sourceText, bool)
                 let position = originTextSpan.Start
                 let! lexerSymbol = originDocument.TryFindFSharpLexerSymbolAsync(position, SymbolLookupKind.Greedy, false, false, userOpName)
 
@@ -289,6 +333,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                     let textLinePos = sourceText.Lines.GetLinePosition position
                     let fcsTextLineNumber = Line.fromZ textLinePos.Line
                     let lineText = (sourceText.Lines.GetLineFromPosition position).ToString()
+                    _logBlock.LogDebug("private(originRange={OriginRange},sourceText={SourceText},preferSignature=<redacted>,bool={Bool}): lineText → {LineText}", originRange, sourceText, bool, lineText)
                     let idRange = lexerSymbol.Ident.idRange
 
                     let! ct = CancellableTask.getCancellationToken ()
@@ -296,6 +341,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                     let! _, checkFileResults = originDocument.GetFSharpParseAndCheckResultsAsync(nameof (GoToDefinition))
 
                     let fsSymbolUse =
+                        _logBlock.LogDebug(">>> Entering fsSymbolUse()")
                         checkFileResults.GetSymbolUseAtLocation(fcsTextLineNumber, idRange.EndColumn, lineText, lexerSymbol.FullIsland)
 
                     match fsSymbolUse with
@@ -322,6 +368,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                     let! _, checkFileResults = implDoc.GetFSharpParseAndCheckResultsAsync(userOpName)
 
                                     let symbolUses =
+                                        _logBlock.LogDebug(">>> Entering symbolUses()")
                                         checkFileResults.GetUsesOfSymbolInFile(symbol, cancellationToken = ct)
 
                                     let implSymbol = Array.tryHeadV symbolUses
@@ -337,6 +384,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                         | ValueSome implTextSpan -> return Some(FSharpGoToDefinitionNavigableItem(implDoc, implTextSpan))
                         else
                             let targetDocument =
+                                _logBlock.LogDebug(">>> Entering targetDocument()")
                                 originDocument.Project.Solution.TryGetDocumentFromFSharpRange fsSymbolUse.Range
 
                             match targetDocument with
@@ -351,6 +399,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
     /// recursive type definitions, where the first its usage may not be the declaration.
     member _.FindSymbolDeclarationInDocument(targetSymbolUse: FSharpSymbolUse, document: Document) =
         asyncMaybe {
+        _logBlock.LogDebug(">>> Entering FindSymbolDeclarationInDocument(targetSymbolUse={TargetSymbolUse},document={Document})", targetSymbolUse, document)
             let filePath = document.FilePath
             let! ct = Async.CancellationToken |> liftAsync
 
@@ -404,10 +453,13 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                         idRange.EndColumn,
                         textLineString,
                         lexerSymbol.FullIsland,
+                        _logBlock.LogDebug(">>> Entering declarations()")
+                        _logBlock.LogDebug("<<< Exiting declarations()")
                         preferSignature
                     )
 
                 let targetSymbolUse =
+                    _logBlock.LogDebug(">>> Entering targetSymbolUse()")
                     checkFileResults.GetSymbolUseAtLocation(fcsTextLineNumber, idRange.EndColumn, lineText, lexerSymbol.FullIsland)
 
                 match targetSymbolUse with
@@ -417,7 +469,9 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                     match declarations with
                     | FindDeclResult.ExternalDecl(assembly, targetExternalSym) ->
                         let projectOpt =
+                            _logBlock.LogDebug(">>> Entering projectOpt()")
                             originDocument.Project.Solution.Projects
+                            _logBlock.LogDebug("<<< Exiting projectOpt()")
                             |> Seq.tryFindV (fun p -> p.AssemblyName.Equals(assembly, StringComparison.OrdinalIgnoreCase))
 
                         match projectOpt with
@@ -427,7 +481,9 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                             let roslynSymbols = Seq.collect ExternalSymbol.ofRoslynSymbol symbols
 
                             let symbol =
+                                _logBlock.LogDebug(">>> Entering symbol()")
                                 Seq.tryPickV
+                                _logBlock.LogDebug("<<< Exiting symbol()")
                                     (fun (sym, externalSym) ->
                                         if externalSym = targetExternalSym then
                                             ValueSome sym
@@ -436,8 +492,11 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                     roslynSymbols
 
                             let location =
+                                _logBlock.LogDebug(">>> Entering location()")
                                 symbol
-                                |> ValueOption.map (fun s -> s.Locations)
+                                |> ValueOption.map (fun s ->
+                                  _logBlock.LogDebug("<<< Exiting location()")
+                                  s.Locations)
                                 |> ValueOption.bind Seq.tryHeadV
 
                             match location with
@@ -473,6 +532,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                     return ValueNone
                                 else
                                     let implDocument =
+                                        _logBlock.LogDebug(">>> Entering implDocument()")
                                         originDocument.Project.Solution.TryGetDocumentFromPath implFilePath
 
                                     match implDocument with
@@ -486,6 +546,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                             let! implSourceText = implDocument.GetTextAsync(cancellationToken)
 
                                             let implTextSpan =
+                                                _logBlock.LogDebug(">>> Entering implTextSpan()")
                                                 RoslynHelpers.TryFSharpRangeToTextSpan(implSourceText, targetRange)
 
                                             match implTextSpan with
@@ -496,17 +557,20 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
                             else // jump from implementation to the corresponding signature
                                 let declarations =
+                                    _logBlock.LogDebug(">>> Entering declarations()")
                                     checkFileResults.GetDeclarationLocation(
                                         fcsTextLineNumber,
                                         idRange.EndColumn,
                                         textLineString,
                                         lexerSymbol.FullIsland,
+                                        _logBlock.LogDebug("<<< Exiting declarations()")
                                         true
                                     )
 
                                 match declarations with
                                 | FindDeclResult.DeclFound targetRange ->
                                     let sigDocument =
+                                        _logBlock.LogDebug(">>> Entering sigDocument()")
                                         originDocument.Project.Solution.TryGetDocumentFromPath targetRange.FileName
 
                                     match sigDocument with
@@ -545,13 +609,16 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                     else // we need to get an FSharpSymbol from the targetRange found in the signature
                                         // that symbol will be used to find the destination in the corresponding implementation file
                                         let implFilePath =
+                                            _logBlock.LogDebug(">>> Entering implFilePath()")
                                             // Bugfix: apparently sigDocument not always is a signature file
+                                            _logBlock.LogDebug("<<< Exiting implFilePath()")
                                             if isSignatureFile sigDocument.FilePath then
                                                 Path.ChangeExtension(sigDocument.FilePath, "fs")
                                             else
                                                 sigDocument.FilePath
 
                                         let implDocument =
+                                            _logBlock.LogDebug(">>> Entering implDocument()")
                                             originDocument.Project.Solution.TryGetDocumentFromPath implFilePath
 
                                         match implDocument with
@@ -565,6 +632,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                                                 let! implSourceText = implDocument.GetTextAsync(cancellationToken)
 
                                                 let implTextSpan =
+                                                    _logBlock.LogDebug(">>> Entering implTextSpan()")
                                                     RoslynHelpers.TryFSharpRangeToTextSpan(implSourceText, targetRange)
 
                                                 match implTextSpan with
@@ -577,31 +645,40 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
     /// find the declaration location (signature file/.fsi) of the target symbol if possible, fall back to definition
     member this.FindDeclarationOfSymbolAtRange(targetDocument: Document, symbolRange: range, targetSource: SourceText) =
+        _logBlock.LogDebug(">>> Entering FindDeclarationOfSymbolAtRange(targetDocument={TargetDocument},symbolRange={SymbolRange},targetSource={TargetSource})", targetDocument, symbolRange, targetSource)
         this.FindSymbolHelper(targetDocument, symbolRange, targetSource, preferSignature = true)
 
     /// find the definition location (implementation file/.fs) of the target symbol
     member this.FindDefinitionOfSymbolAtRange(targetDocument: Document, symbolRange: range, targetSourceText: SourceText) =
+        _logBlock.LogDebug(">>> Entering FindDefinitionOfSymbolAtRange(targetDocument={TargetDocument},symbolRange={SymbolRange},targetSourceText={TargetSourceText})", targetDocument, symbolRange, targetSourceText)
         this.FindSymbolHelper(targetDocument, symbolRange, targetSourceText, preferSignature = false)
 
     /// Construct a task that will return a navigation target for the implementation definition of the symbol
     /// at the provided position in the document.
     member this.FindDefinitionAsync(originDocument: Document, position: int) =
+        _logBlock.LogDebug(">>> Entering FindDefinitionAsync(originDocument={OriginDocument},position={Position})", originDocument, position)
         this.FindDefinitionAtPosition(originDocument, position)
 
     /// Navigate to the position of the textSpan in the provided document
     /// used by quickinfo link navigation when the tooltip contains the correct destination range.
     member _.TryNavigateToTextSpan(document: Document, textSpan: TextSpan, cancellationToken: CancellationToken) =
+        _logBlock.LogDebug(">>> Entering TryNavigateToTextSpan(document={Document},textSpan={TextSpan},cancellationToken=<redacted>)", document, textSpan)
         let navigableItem = FSharpGoToDefinitionNavigableItem(document, textSpan)
+        _logBlock.LogDebug("<<< Exiting TryNavigateToTextSpan(document={Document},textSpan={TextSpan},cancellationToken=<redacted>)", document, textSpan)
+        _logBlock.LogDebug("TryNavigateToTextSpan(document={Document},textSpan={TextSpan},cancellationToken=<redacted>): navigableItem → {NavigableItem}", document, textSpan, navigableItem)
         let workspace = document.Project.Solution.Workspace
 
         let navigationService =
+            _logBlock.LogDebug(">>> Entering navigationService()")
             workspace.Services.GetService<IFSharpDocumentNavigationService>()
 
         navigationService.TryNavigateToSpan(workspace, navigableItem.Document.Id, navigableItem.SourceSpan, cancellationToken)
         |> ignore
 
     member _.NavigateToItem(navigableItem: FSharpNavigableItem, cancellationToken: CancellationToken) =
+        _logBlock.LogDebug(">>> Entering NavigateToItem(navigableItem={NavigableItem},cancellationToken=<redacted>)", navigableItem)
 
+        _logBlock.LogDebug("<<< Exiting NavigateToItem(navigableItem={NavigableItem},cancellationToken=<redacted>)", navigableItem)
         let workspace = navigableItem.Document.Project.Solution.Workspace
 
         let navigationService =
@@ -609,6 +686,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
         // Prefer open documents in the preview tab.
         let result =
+            _logBlock.LogDebug(">>> Entering result()")
             navigationService.TryNavigateToSpan(workspace, navigableItem.Document.Id, navigableItem.SourceSpan, cancellationToken)
 
         result
@@ -617,6 +695,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
     member this.NavigateToSymbolDeclarationAsync(targetDocument: Document, targetSourceText: SourceText, symbolRange: range) =
         cancellableTask {
             let! item = this.FindDeclarationOfSymbolAtRange(targetDocument, symbolRange, targetSourceText)
+        _logBlock.LogDebug(">>> Entering NavigateToSymbolDeclarationAsync(targetDocument={TargetDocument},targetSourceText={TargetSourceText},symbolRange={SymbolRange})", targetDocument, targetSourceText, symbolRange)
 
             match item with
             | None -> return false
@@ -628,6 +707,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
     /// Find the definition location (implementation file/.fs) of the target symbol
     member this.NavigateToSymbolDefinitionAsync(targetDocument: Document, targetSourceText: SourceText, symbolRange: range) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering NavigateToSymbolDefinitionAsync(targetDocument={TargetDocument},targetSourceText={TargetSourceText},symbolRange={SymbolRange})", targetDocument, targetSourceText, symbolRange)
             let! item = this.FindDefinitionOfSymbolAtRange(targetDocument, symbolRange, targetSourceText)
 
             match item with
@@ -639,7 +719,9 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
 
     member this.NavigateToExternalDeclarationAsync(targetSymbolUse: FSharpSymbolUse, metadataReferences: seq<MetadataReference>) =
         foregroundCancellableTask {
+        _logBlock.LogDebug(">>> Entering NavigateToExternalDeclarationAsync(targetSymbolUse={TargetSymbolUse},metadataReferences={MetadataReferences})", targetSymbolUse, metadataReferences)
             let! cancellationToken = CancellableTask.getCancellationToken ()
+            _logBlock.LogDebug("<<< Exiting NavigateToExternalDeclarationAsync(targetSymbolUse={TargetSymbolUse},metadataReferences={MetadataReferences})", targetSymbolUse, metadataReferences)
 
             match! this.TryGetExternalDeclarationAsync(targetSymbolUse, metadataReferences) with
             | Some navItem -> return this.NavigateToItem(navItem, cancellationToken)
@@ -686,17 +768,21 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
             | ValueSome tmpShownDoc ->
                 let goToAsync =
                     cancellableTask {
+                    _logBlock.LogDebug(">>> Entering goToAsync()")
 
                         let! cancellationToken = CancellableTask.getCancellationToken ()
 
                         let! _, checkResults = tmpShownDoc.GetFSharpParseAndCheckResultsAsync("NavigateToExternalDeclaration")
 
                         let r =
+                            _logBlock.LogDebug(">>> Entering r()")
                             // This tries to find the best possible location of the target symbol's location in the metadata source.
                             // We really should rely on symbol equality within FCS instead of doing it here,
                             //     but the generated metadata as source isn't perfect for symbol equality.
                             let symbols = checkResults.GetAllUsesOfAllSymbolsInFile(cancellationToken)
+                            _logBlock.LogDebug("r(): symbols → {Symbols}", symbols)
 
+                            _logBlock.LogDebug("<<< Exiting r()")
                             symbols
                             |> Seq.tryFindV (tryFindExternalSymbolUse targetSymbolUse)
                             |> ValueOption.map (fun x -> x.Range)
@@ -711,6 +797,7 @@ type internal GoToDefinition(metadataAsSource: FSharpMetadataAsSourceService) =
                             | ValueSome span -> return span
                             | _ -> return TextSpan.empty
 
+                    _logBlock.LogDebug("<<< Exiting goToAsync()")
                     }
 
                 let span = CancellableTask.runSynchronously cancellationToken goToAsync
@@ -726,9 +813,11 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
     let solution = workspace.CurrentSolution
 
     member _.IsTargetValid(range: range) =
+        _logBlock.LogDebug(">>> Entering IsTargetValid(range={Range})", range)
         range <> rangeStartup
         && range <> thisSymbolUseRange
         && solution.TryGetDocumentIdFromFSharpRange(range, initialDoc.Project.Id)
+        _logBlock.LogDebug("<<< Exiting IsTargetValid(range={Range})", range)
            |> Option.isSome
 
     member _.NavigateTo(range: range) =
@@ -737,7 +826,10 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
                 SR.NavigatingTo(),
                 (fun _progress cancellationToken ->
                     cancellableTask {
+                        _logBlock.LogDebug(">>> Entering NavigateTo(range={Range})", range)
                         let targetDoc = solution.TryGetDocumentFromFSharpRange(range, initialDoc.Project.Id)
+                        _logBlock.LogDebug("<<< Exiting NavigateTo(range={Range})", range)
+                        _logBlock.LogDebug("NavigateTo(range={Range}): targetDoc → {TargetDoc}", range, targetDoc)
 
                         match targetDoc with
                         | None -> ()
@@ -747,12 +839,14 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
 
                             let! targetSource = targetDoc.GetTextAsync(cancellationToken)
                             let targetTextSpan = RoslynHelpers.TryFSharpRangeToTextSpan(targetSource, range)
+                            _logBlock.LogDebug("NavigateTo(range={Range}): targetTextSpan → {TargetTextSpan}", range, targetTextSpan)
 
                             match targetTextSpan with
                             | ValueNone -> ()
                             | ValueSome targetTextSpan ->
 
                                 let gtd = GoToDefinition(metadataAsSource)
+                                _logBlock.LogDebug("NavigateTo(range={Range}): gtd → {Gtd}", range, gtd)
 
                                 // Whenever possible:
                                 //  - signature files (.fsi) should navigate to other signature files
@@ -767,6 +861,7 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
 
                                     if not result then
                                         // In case the above fails, we just navigate to target range.
+                                        _logBlock.LogError("Exception in NavigateTo(range={Range}): {Arg1}", range, ValueNone.Message)
                                         do gtd.TryNavigateToTextSpan(targetDoc, targetTextSpan, cancellationToken)
                     }
                     |> CancellableTask.start cancellationToken),
@@ -781,7 +876,10 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
 
     member _.FindDefinitionsAsync(position) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering FindDefinitionsAsync(position={Position})", position)
             let gtd = GoToDefinition(metadataAsSource)
+            _logBlock.LogDebug("<<< Exiting FindDefinitionsAsync(position={Position})", position)
+            _logBlock.LogDebug("FindDefinitionsAsync(position={Position}): gtd → {Gtd}", position, gtd)
             let! result = gtd.FindDefinitionAtPosition(initialDoc, position)
 
             match result with
@@ -794,15 +892,19 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
         }
 
     member _.TryGoToDefinition(position, cancellationToken) =
+        _logBlock.LogDebug(">>> Entering TryGoToDefinition(position={Position},cancellationToken=<redacted>)", position)
         // Once we migrate to Roslyn-exposed MAAS and sourcelink (https://github.com/dotnet/fsharp/issues/13951), this can be a "normal" task
         // Wrap this in a try/with as if the user clicks "Cancel" on the thread dialog, we'll be cancelled.
         // Task.Wait throws an exception if the task is cancelled, so be sure to catch it.
+        _logBlock.LogDebug("<<< Exiting TryGoToDefinition(position={Position},cancellationToken=<redacted>)", position)
         try
             use _ =
                 TelemetryReporter.ReportSingleEventWithDuration(TelemetryEvents.GoToDefinition, [||])
 
             let gtd = GoToDefinition(metadataAsSource)
+            _logBlock.LogDebug("TryGoToDefinition(position={Position},cancellationToken=<redacted>): gtd → {Gtd}", position, gtd)
             let gtdTask = gtd.FindDefinitionAsync (initialDoc, position) cancellationToken
+            _logBlock.LogDebug("TryGoToDefinition(position={Position},cancellationToken=<redacted>): gtdTask → {GtdTask}", position, gtdTask)
 
             gtdTask.Wait()
 
@@ -820,6 +922,7 @@ type internal FSharpNavigation(metadataAsSource: FSharpMetadataAsSourceService, 
             else
                 false
         with exc ->
+            _logBlock.LogError("Exception in TryGoToDefinition(position={Position},cancellationToken=<redacted>): {Arg2}", position, exc.Message)
             TelemetryReporter.ReportFault(TelemetryEvents.GoToDefinition, FaultSeverity.General, exc)
             false
 
@@ -849,11 +952,14 @@ type FSharpNavigableLocation(metadataAsSource: FSharpMetadataAsSourceService, sy
     interface IFSharpNavigableLocation with
         member _.NavigateToAsync(_options: FSharpNavigationOptions2, cancellationToken: CancellationToken) : Task<bool> =
             cancellableTask {
+            _logBlock.LogDebug(">>> Entering NavigateToAsync(_options={_options},cancellationToken=<redacted>)", _options)
                 let targetPath = symbolRange.FileName
+                _logBlock.LogDebug("<<< Exiting NavigateToAsync(_options={_options},cancellationToken=<redacted>)", _options)
 
                 let! cancellationToken = CancellableTask.getCancellationToken ()
 
                 let targetDoc =
+                    _logBlock.LogDebug(">>> Entering targetDoc()")
                     project.Solution.TryGetDocumentFromFSharpRange(symbolRange, project.Id)
 
                 match targetDoc with
@@ -878,17 +984,23 @@ type FSharpNavigableLocation(metadataAsSource: FSharpMetadataAsSourceService, sy
 [<Export(typeof<FSharpCrossLanguageSymbolNavigationService>)>]
 type FSharpCrossLanguageSymbolNavigationService() =
     let componentModel =
+        _logBlock.LogDebug(">>> Entering componentModel()")
         Package.GetGlobalService(typeof<ComponentModelHost.SComponentModel>) :?> ComponentModelHost.IComponentModel
 
     let workspace = componentModel.GetService<VisualStudioWorkspace>()
 
     let metadataAsSource =
+        _logBlock.LogDebug(">>> Entering metadataAsSource()")
         componentModel.DefaultExportProvider.GetExport<FSharpMetadataAsSourceService>().Value
 
     let tryFindFieldByName (name: string) (e: FSharpEntity) =
+        _logBlock.LogDebug(">>> Entering tryFindFieldByName(name={Name})", name)
         let fields =
+            _logBlock.LogDebug(">>> Entering fields()")
             e.FSharpFields
-            |> Seq.filter (fun x -> x.DisplayName = name && not x.IsCompilerGenerated)
+            |> Seq.filter (fun x ->
+              _logBlock.LogDebug("<<< Exiting fields()")
+              x.DisplayName = name && not x.IsCompilerGenerated)
             |> Seq.map (fun e -> e.DeclarationLocation)
 
         if fields.Count() <= 0 && (e.IsFSharpUnion || e.IsFSharpRecord) then
@@ -905,7 +1017,9 @@ type FSharpCrossLanguageSymbolNavigationService() =
         =
 
         let defaultFilter (e: FSharpMemberOrFunctionOrValue) =
+            _logBlock.LogDebug(">>> Entering defaultFilter(e={E})", e)
             (e.DisplayName = name || e.CompiledName = name)
+            _logBlock.LogDebug("<<< Exiting defaultFilter(e={E})", e)
             && e.GenericParameters.Count = genericParametersCount
 
         let isProperty (e: FSharpMemberOrFunctionOrValue) = defaultFilter e && e.IsProperty
@@ -914,6 +1028,7 @@ type FSharpCrossLanguageSymbolNavigationService() =
         let getLocation (e: FSharpMemberOrFunctionOrValue) = e.DeclarationLocation
 
         let filteredEntities: range seq =
+            _logBlock.LogDebug(">>> Entering filteredEntities(range={Range},seq={Seq})", range, seq)
             match symbolMemberType with
             | SymbolMemberType.Other
             | SymbolMemberType.Method -> entities |> Seq.filter defaultFilter |> Seq.map getLocation
@@ -924,7 +1039,9 @@ type FSharpCrossLanguageSymbolNavigationService() =
                 let properties = entities |> Seq.filter isProperty |> Seq.map getLocation
                 let fields = tryFindFieldByName name e
                 Seq.append properties fields
-            | SymbolMemberType.Constructor -> entities |> Seq.filter isConstructor |> Seq.map getLocation
+            | SymbolMemberType.Constructor ->
+              _logBlock.LogDebug("<<< Exiting filteredEntities(range={Range},seq={Seq})", range, seq)
+              entities |> Seq.filter isConstructor |> Seq.map getLocation
             // When navigating to property for the record, it will be in members bag for custom ones, but will be in the fields in fields.
             | SymbolMemberType.Event // Events are just properties`
             | SymbolMemberType.Property -> entities |> Seq.filter isProperty |> Seq.map getLocation

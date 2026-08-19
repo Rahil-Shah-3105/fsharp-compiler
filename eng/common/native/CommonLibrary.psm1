@@ -24,6 +24,7 @@ Wait time between retry attempts in seconds. Default = 30
 Returns False if download or extraction fail, True otherwise
 #>
 function DownloadAndExtract {
+Write-Host "[DEBUG] >>> Entering DownloadAndExtract()"
   [CmdletBinding(PositionalBinding=$false)]
   Param (
     [Parameter(Mandatory=$True)]
@@ -91,6 +92,7 @@ function DownloadAndExtract {
     }
   }
 
+Write-Host "[DEBUG] <<< Exiting DownloadAndExtract()"
   return $True
 }
 
@@ -118,6 +120,8 @@ Wait time between retry attempts in seconds Default = 30
 
 #>
 function Get-File {
+Write-Host "[DEBUG] >>> Entering Get-File()"
+$__logStart = [DateTime]::Now
   [CmdletBinding(PositionalBinding=$false)]
   Param (
     [Parameter(Mandatory=$True)]
@@ -182,6 +186,8 @@ function Get-File {
   }
 
   return $False
+Write-Host "[INFO] Get-File(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+Write-Host "[DEBUG] <<< Exiting Get-File()"
 }
 
 <#
@@ -207,6 +213,7 @@ Replace shim if already present.  Default = False
 Returns $True if generating shim succeeds, $False otherwise
 #>
 function New-ScriptShim {
+Write-Host "[DEBUG] >>> Entering New-ScriptShim()"
   [CmdletBinding(PositionalBinding=$false)]
   Param (
     [Parameter(Mandatory=$True)]
@@ -232,6 +239,7 @@ function New-ScriptShim {
     # than a .bat or .cmd file.
     # Source: https://github.com/dotnet/arcade/tree/master/src/WinShimmer
     if (-Not (Test-Path "$ShimDirectory\WinShimmer\winshimmer.exe")) {
+	Write-Host "[DEBUG] <<< Exiting New-ScriptShim()"
       $InstallStatus = DownloadAndExtract -Uri "$BaseUri/windows/winshimmer/WinShimmer.zip" `
                                           -InstallDirectory $ShimDirectory\WinShimmer `
                                           -Force:$Force `

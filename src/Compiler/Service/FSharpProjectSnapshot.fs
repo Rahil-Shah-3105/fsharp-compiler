@@ -20,6 +20,7 @@ open FSharp.Compiler.Syntax
 open FSharp.Compiler.Diagnostics
 open FSharp.Compiler.DiagnosticsLogger
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 type internal ProjectIdentifier = string * string
 
 /// A common interface for an F# source file snapshot that can be used across all stages (lazy, source loaded, parsed)
@@ -32,12 +33,15 @@ type internal IFileSnapshot =
 module internal Helpers =
 
     let isSignatureFile (fileName: string) =
+        capturingLogger.LogDebug(">>> Entering isSignatureFile(fileName={FileName})", fileName)
         // TODO: is this robust enough?
+        capturingLogger.LogDebug("<<< Exiting isSignatureFile(fileName={FileName})", fileName)
         fileName[fileName.Length - 1] = 'i'
 
     let addFileName (file: IFileSnapshot) = Md5Hasher.addString file.FileName
 
     let addFileNameAndVersion (file: IFileSnapshot) =
+        capturingLogger.LogDebug(">>> Entering addFileNameAndVersion(file={File})", file)
         addFileName file >> Md5Hasher.addBytes file.Version
 
     let signatureHash projectBaseVersion (sourceFiles: IFileSnapshot seq) =
@@ -57,11 +61,15 @@ module internal Helpers =
                     lastFile <- file.FileName
                     res |> addFileNameAndVersion file, sigs)
         |> fst,
+        capturingLogger.LogDebug("<<< Exiting signatureHash(projectBaseVersion={ProjectBaseVersion},sourceFiles={SourceFiles})", projectBaseVersion, sourceFiles)
         lastFile
 
     let findOutputFileName options =
+        capturingLogger.LogDebug(">>> Entering findOutputFileName(options={Options})", options)
         options
-        |> Seq.tryFind (fun (x: string) -> x.StartsWith("-o:"))
+        |> Seq.tryFind (fun (x: string) ->
+          capturingLogger.LogDebug("<<< Exiting findOutputFileName(options={Options})", options)
+          x.StartsWith("-o:"))
         |> Option.map (fun x -> x.Substring(3))
 
 /// A snapshot of an F# source file.
@@ -193,14 +201,18 @@ type internal ProjectSnapshotBase<'T when 'T :> IFileSnapshot>
     let noFileVersionsHash =
         lazy
             (baseVersion.Value
+            capturingLogger.LogDebug(">>> Entering noFileVersionsHash()")
+            capturingLogger.LogDebug("<<< Exiting noFileVersionsHash()")
              |> Md5Hasher.addStrings (sourceFiles |> Seq.map (fun x -> x.FileName)))
 
     let noFileVersionsKey =
         lazy
             { new ICacheKey<_, _> with
+                capturingLogger.LogDebug(">>> Entering noFileVersionsKey()")
                 member _.GetLabel() = projectConfig.Label
                 member _.GetKey() = projectConfig.Identifier
 
+                capturingLogger.LogDebug("<<< Exiting noFileVersionsKey()")
                 member _.GetVersion() =
                     noFileVersionsHash.Value |> Md5Hasher.toString
 
@@ -213,7 +225,10 @@ type internal ProjectSnapshotBase<'T when 'T :> IFileSnapshot>
                  sourceFiles
                  |> Seq.collect (fun x ->
                      seq {
+                         capturingLogger.LogDebug(">>> Entering GetVersion()")
                          x.FileName
+                         capturingLogger.LogDebug(">>> Entering fullHash()")
+                         capturingLogger.LogDebug("<<< Exiting fullHash()")
                          x.Version |> Md5Hasher.toString
                      })
              ))
@@ -221,7 +236,9 @@ type internal ProjectSnapshotBase<'T when 'T :> IFileSnapshot>
     let fullKey =
         lazy
             { new ICacheKey<_, _> with
+                capturingLogger.LogDebug(">>> Entering fullKey()")
                 member _.GetLabel() = projectConfig.Label
+                capturingLogger.LogDebug("<<< Exiting fullKey()")
                 member _.GetKey() = projectConfig.Identifier
                 member _.GetVersion() = fullHash.Value |> Md5Hasher.toString
             }
@@ -248,7 +265,9 @@ type internal ProjectSnapshotBase<'T when 'T :> IFileSnapshot>
             (let hash, f = lastFileHash.Value
 
              { new ICacheKey<_, _> with
+                 capturingLogger.LogDebug(">>> Entering lastFileKey()")
                  member _.GetLabel() = $"{f.FileName} ({projectConfig.Label})"
+                 capturingLogger.LogDebug("<<< Exiting lastFileKey()")
                  member _.GetKey() = f.FileName, projectConfig.Identifier
                  member _.GetVersion() = hash |> Md5Hasher.toString
              })
@@ -326,7 +345,9 @@ type internal ProjectSnapshotBase<'T when 'T :> IFileSnapshot>
     /// The newest last modified time of any file in this snapshot including the project file
     member _.GetLastModifiedTimeOnDisk() =
         seq {
+        capturingLogger.LogDebug(">>> Entering GetLastModifiedTimeOnDisk()")
             projectConfig.ProjectFileName
+            capturingLogger.LogDebug("<<< Exiting GetLastModifiedTimeOnDisk()")
 
             yield!
                 sourceFiles
@@ -410,7 +431,9 @@ and [<Experimental("This FCS API is experimental and subject to change.")>] Proj
     let commandLineOptions =
         lazy
             (seq {
+            capturingLogger.LogDebug(">>> Entering commandLineOptions()")
                 yield! otherOptions
+                capturingLogger.LogDebug("<<< Exiting commandLineOptions()")
 
                 for r in referencesOnDisk do
                     $"-r:{r.Path}"
@@ -444,7 +467,11 @@ and [<Experimental("This FCS API is experimental and subject to change.")>] Proj
             referencesOnDisk
             |> Seq.map (fun path ->
                 {
+                    capturingLogger.LogDebug(">>> Entering referencesOnDisk()")
+                    capturingLogger.LogDebug("referencesOnDisk(): Path → {Path}", Path)
+                    capturingLogger.LogDebug("referencesOnDisk(): LastModified → {LastModified}", LastModified)
                     Path = path
+                    capturingLogger.LogDebug("<<< Exiting referencesOnDisk()")
                     LastModified = FileSystem.GetLastWriteTimeShim path
                 })
             |> Seq.toList
@@ -685,12 +712,17 @@ and [<Experimental("This FCS API is experimental and subject to change.")>] FSha
                             let path = x.Substring(3)
 
                             {
+                            capturingLogger.LogDebug(">>> Entering referencesOnDisk(otherOptions={OtherOptions})", otherOptions)
+                            capturingLogger.LogDebug("referencesOnDisk(otherOptions={OtherOptions}): Path → {Path}", otherOptions, Path)
+                            capturingLogger.LogDebug("referencesOnDisk(otherOptions={OtherOptions}): LastModified → {LastModified}", otherOptions, LastModified)
                                 Path = path
+                                capturingLogger.LogDebug("<<< Exiting referencesOnDisk(otherOptions={OtherOptions})", otherOptions)
                                 LastModified = FileSystem.GetLastWriteTimeShim(path)
                             })
                     )
 
                 let snapshot =
+                    capturingLogger.LogDebug(">>> Entering snapshot()")
                     FSharpProjectSnapshot.Create(
                         projectFileName = options.ProjectFileName,
                         outputFileName = None,
@@ -704,6 +736,20 @@ and [<Experimental("This FCS API is experimental and subject to change.")>] FSha
                         loadTime = options.LoadTime,
                         unresolvedReferences = options.UnresolvedReferences,
                         originalLoadReferences = options.OriginalLoadReferences,
+                        capturingLogger.LogDebug("snapshot(): loadTime → {LoadTime}", loadTime)
+                        capturingLogger.LogDebug("snapshot(): otherOptions → {OtherOptions}", otherOptions)
+                        capturingLogger.LogDebug("snapshot(): useScriptResolutionRules → {UseScriptResolutionRules}", useScriptResolutionRules)
+                        capturingLogger.LogDebug("snapshot(): stamp → {Stamp}", stamp)
+                        capturingLogger.LogDebug("snapshot(): referencesOnDisk → {ReferencesOnDisk}", referencesOnDisk)
+                        capturingLogger.LogDebug("snapshot(): sourceFiles → {SourceFiles}", sourceFiles)
+                        capturingLogger.LogDebug("snapshot(): originalLoadReferences → {OriginalLoadReferences}", originalLoadReferences)
+                        capturingLogger.LogDebug("snapshot(): projectId → {ProjectId}", projectId)
+                        capturingLogger.LogDebug("snapshot(): referencedProjects → {ReferencedProjects}", referencedProjects)
+                        capturingLogger.LogDebug("snapshot(): unresolvedReferences → {UnresolvedReferences}", unresolvedReferences)
+                        capturingLogger.LogDebug("snapshot(): projectFileName → {ProjectFileName}", projectFileName)
+                        capturingLogger.LogDebug("snapshot(): outputFileName → {OutputFileName}", outputFileName)
+                        capturingLogger.LogDebug("snapshot(): isIncompleteTypeCheckEnvironment → {IsIncompleteTypeCheckEnvironment}", isIncompleteTypeCheckEnvironment)
+                        capturingLogger.LogDebug("<<< Exiting snapshot()")
                         stamp = options.Stamp
                     )
 
@@ -776,6 +822,8 @@ and [<Experimental("This FCS API is experimental and subject to change.")>] FSha
             compilerArgs
             |> Seq.filter (not << isReference)
             |> Seq.filter (not << isFSharpFile)
+            capturingLogger.LogDebug(">>> Entering otherOptions()")
+            capturingLogger.LogDebug("<<< Exiting otherOptions()")
             |> Seq.toList
 
         FSharpProjectSnapshot.Create(
@@ -808,8 +856,15 @@ let rec internal snapshotToOptions (projectSnapshot: ProjectSnapshot) =
         projectSnapshot,
         fun projectSnapshot ->
             {
+            capturingLogger.LogDebug(">>> Entering snapshotToOptions(projectSnapshot={ProjectSnapshot})", projectSnapshot)
                 ProjectFileName = projectSnapshot.ProjectFileName
+                capturingLogger.LogDebug(">>> Entering snapshotTable()")
                 ProjectId = projectSnapshot.ProjectId
+                capturingLogger.LogDebug("<<< Exiting snapshotToOptions(projectSnapshot={ProjectSnapshot})", projectSnapshot)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): ProjectFileName → {ProjectFileName}", projectSnapshot, ProjectFileName)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): ProjectId → {ProjectId}", projectSnapshot, ProjectId)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): SourceFiles → {SourceFiles}", projectSnapshot, SourceFiles)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): OtherOptions → {OtherOptions}", projectSnapshot, OtherOptions)
                 SourceFiles = projectSnapshot.SourceFiles |> Seq.map (fun x -> x.FileName) |> Seq.toArray
                 OtherOptions = projectSnapshot.CommandLineOptions |> List.toArray
                 ReferencedProjects =
@@ -822,6 +877,12 @@ let rec internal snapshotToOptions (projectSnapshot: ProjectSnapshot) =
                             FSharpReferencedProject.ILModuleReference(name, getStamp, getReader))
                     |> Seq.toArray
                 IsIncompleteTypeCheckEnvironment = projectSnapshot.IsIncompleteTypeCheckEnvironment
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): IsIncompleteTypeCheckEnvironment → {IsIncompleteTypeCheckEnvironment}", projectSnapshot, IsIncompleteTypeCheckEnvironment)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): UseScriptResolutionRules → {UseScriptResolutionRules}", projectSnapshot, UseScriptResolutionRules)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): LoadTime → {LoadTime}", projectSnapshot, LoadTime)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): UnresolvedReferences → {UnresolvedReferences}", projectSnapshot, UnresolvedReferences)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): OriginalLoadReferences → {OriginalLoadReferences}", projectSnapshot, OriginalLoadReferences)
+                capturingLogger.LogDebug("snapshotToOptions(projectSnapshot={ProjectSnapshot}): Stamp → {Stamp}", projectSnapshot, Stamp)
                 UseScriptResolutionRules = projectSnapshot.UseScriptResolutionRules
                 LoadTime = projectSnapshot.LoadTime
                 UnresolvedReferences = projectSnapshot.UnresolvedReferences

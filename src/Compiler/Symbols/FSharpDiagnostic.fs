@@ -28,6 +28,7 @@ open FSharp.Compiler.DiagnosticsLogger
 open FSharp.Compiler.Text
 open FSharp.Compiler.Text.Range
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 module ExtendedData =
     [<RequireQualifiedAccess>]
     type DiagnosticContextInfo =
@@ -107,6 +108,7 @@ module ExtendedData =
         member x.SignatureField = FSharpField(symbolEnv, RecdFieldRef.RecdFieldRef(mkLocalTyconRef sigTycon, signatureField.Id.idText))
 
         member x.ImplementationField =
+            capturingLogger.LogDebug(">>> Entering ImplementationField()")
             FSharpField(symbolEnv, RecdFieldRef.RecdFieldRef(mkLocalTyconRef implTycon, implementationField.Id.idText))
 
     type ValueNotContainedDiagnosticExtendedData internal (symbolEnv: SymbolEnv, signatureValue: Val, implValue: Val) =
@@ -152,11 +154,15 @@ type FSharpDiagnostic(m: range, severity: FSharpDiagnosticSeverity, defaultSever
     member _.ExtendedData = extendedData
 
     member _.WithStart newStart =
+        capturingLogger.LogDebug(">>> Entering WithStart(newStart={NewStart})", newStart)
         let m = mkFileIndexRange m.FileIndex newStart m.End
+        capturingLogger.LogDebug("<<< Exiting WithStart(newStart={NewStart})", newStart)
         FSharpDiagnostic(m, severity, defaultSeverity, message, subcategory, errorNum, numberPrefix, extendedData)
 
     member _.WithEnd newEnd =
+        capturingLogger.LogDebug(">>> Entering WithEnd(newEnd={NewEnd})", newEnd)
         let m = mkFileIndexRange m.FileIndex m.Start newEnd
+        capturingLogger.LogDebug("<<< Exiting WithEnd(newEnd={NewEnd})", newEnd)
         FSharpDiagnostic(m, severity, defaultSeverity, message, subcategory, errorNum, numberPrefix, extendedData)
 
     override _.ToString() =
@@ -164,7 +170,9 @@ type FSharpDiagnostic(m: range, severity: FSharpDiagnosticSeverity, defaultSever
         let s = m.Start
         let e = m.End
         let severity = 
+            capturingLogger.LogDebug(">>> Entering severity()")
             match severity with
+                capturingLogger.LogDebug("<<< Exiting severity()")
             | FSharpDiagnosticSeverity.Warning -> "warning"
             | FSharpDiagnosticSeverity.Error -> "error"
             | FSharpDiagnosticSeverity.Info -> "info"
@@ -174,20 +182,25 @@ type FSharpDiagnostic(m: range, severity: FSharpDiagnosticSeverity, defaultSever
     /// Decompose a warning or error into parts: position, severity, message, error number
     static member CreateFromException(diagnostic: PhasedDiagnostic, suggestNames: bool, flatErrors: bool, symbolEnv: SymbolEnv option) =
         let extendedData: IFSharpDiagnosticExtendedData option =
+            capturingLogger.LogDebug(">>> Entering extendedData(IFSharpDiagnosticExtendedData={IFSharpDiagnosticExtendedData},option={Option})", IFSharpDiagnosticExtendedData, option)
             match symbolEnv with
             | None -> None
             | Some symbolEnv ->
 
+                capturingLogger.LogDebug("<<< Exiting extendedData(IFSharpDiagnosticExtendedData={IFSharpDiagnosticExtendedData},option={Option})", IFSharpDiagnosticExtendedData, option)
             match diagnostic.Exception with
             | ErrorFromAddingConstraint(displayEnv, ConstraintSolverTypesNotInEqualityRelation(_, actualType, expectedType, _, _, contextInfo), _)
             | ErrorFromAddingTypeEquation(_, displayEnv, expectedType, actualType, ConstraintSolverTupleDiffLengths(contextInfo = contextInfo), _)
             | ErrorsFromAddingSubsumptionConstraint(_, displayEnv, expectedType, actualType, _, contextInfo, _) ->
                let context = DiagnosticContextInfo.From(contextInfo)
+               capturingLogger.LogDebug("extendedData(IFSharpDiagnosticExtendedData={IFSharpDiagnosticExtendedData},option={Option}): context → {Context}", IFSharpDiagnosticExtendedData, option, context)
                Some(TypeMismatchDiagnosticExtendedData(symbolEnv, displayEnv, expectedType, actualType, context))
 
             | ErrorFromAddingTypeEquation(g, displayEnv, ty1, ty2, ConstraintSolverTypesNotInEqualityRelation(_, ty1b, ty2b, _, _, contextInfo), _) ->
                let expectedType, actualType =
+                   capturingLogger.LogDebug(">>> Entering expectedType(actualType={ActualType})", actualType)
                    if typeEquiv g ty1 ty1b && typeEquiv g ty2 ty2b then
+                       capturingLogger.LogDebug("<<< Exiting expectedType(actualType={ActualType})", actualType)
                        ty1, ty2
                    elif not (typeEquiv g ty1 ty2) then
                        ty1, ty2
@@ -228,8 +241,12 @@ type FSharpDiagnostic(m: range, severity: FSharpDiagnosticSeverity, defaultSever
             | _ -> None
 
         let msg =
+             capturingLogger.LogDebug(">>> Entering msg()")
              match diagnostic.Exception.Data["CachedFormatCore"] with
-             | :? RichText as message -> message
+                 capturingLogger.LogDebug("<<< Exiting msg()")
+             | :? RichText as message ->
+               capturingLogger.LogError("Exception in msg(): {Arg0}", message.getMessage())
+               message
              | _ -> diagnostic.FormatRichCore(flatErrors, suggestNames)
 
         let errorNum = diagnostic.Number
@@ -259,8 +276,13 @@ type DiagnosticsScope(flatErrors: bool)  =
         UseDiagnosticsLogger 
             { new DiagnosticsLogger("DiagnosticsScope") with 
 
+                capturingLogger.LogDebug(">>> Entering unwindEL()")
                 member _.DiagnosticSink(diagnostic) = 
+                    capturingLogger.LogDebug("<<< Exiting unwindEL()")
                     let diagnostic = FSharpDiagnostic.CreateFromException(diagnostic, false, flatErrors, None)
+                    capturingLogger.LogDebug(">>> Entering DiagnosticSink(diagnostic={Diagnostic})", diagnostic)
+                    capturingLogger.LogDebug("DiagnosticSink(diagnostic={Diagnostic}): diagnostic → {Diagnostic1}", diagnostic, diagnostic)
+                    capturingLogger.LogDebug("<<< Exiting DiagnosticSink(diagnostic={Diagnostic})", diagnostic)
                     diags <- diagnostic :: diags
 
                 member _.ErrorCount = diags.Length }
@@ -270,13 +292,17 @@ type DiagnosticsScope(flatErrors: bool)  =
     member _.Diagnostics = diags
 
     member x.TryGetFirstErrorText() =
+        capturingLogger.LogDebug(">>> Entering TryGetFirstErrorText()")
         match x.Errors with 
+            capturingLogger.LogDebug("<<< Exiting TryGetFirstErrorText()")
         | error :: _ -> Some error.Message
         | [] -> None
     
     interface IDisposable with
         member _.Dispose() = 
+            capturingLogger.LogDebug(">>> Entering Dispose()")
             unwindEL.Dispose()
+            capturingLogger.LogDebug("<<< Exiting Dispose()")
             unwindBP.Dispose()
 
     /// Used at entry points to FSharp.Compiler.Service (service.fsi) which manipulate symbols and

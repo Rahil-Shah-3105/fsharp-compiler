@@ -23,6 +23,7 @@ using OleConstants = Microsoft.VisualStudio.OLE.Interop.Constants;
 
 namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 {
+	[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
     /// <summary>
     /// helper to make the editor ignore external changes
     /// </summary>
@@ -38,13 +39,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public SuspendFileChanges(IServiceProvider site, string document)
         {
+			Scope.LogDebug(">>> Entering SuspendFileChanges(site={Site},document={Document})", site, document);
             this.site = site;
             this.documentFileName = document;
+			Scope.LogDebug("SuspendFileChanges(site={Site},document={Document}): this.site → {Arg2}", site, document, this.site);
+			Scope.LogDebug("<<< Exiting SuspendFileChanges(site={Site},document={Document})", site, document);
         }
     
         
         public void Suspend()
         {
+			Scope.LogDebug(">>> Entering Suspend()");
             if (this.isSuspending)
                 return;
 
@@ -52,6 +57,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 IVsRunningDocumentTable rdt = this.site.GetService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+				Scope.LogDebug("Suspend(): rdt → {Rdt}", rdt);
                 
                 IVsHierarchy hierarchy;
                 uint itemId;
@@ -68,22 +74,27 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
                 fileChange = this.site.GetService(typeof(SVsFileChangeEx)) as IVsFileChangeEx;
 
+				Scope.LogDebug("Suspend(): fileChange → {FileChange}", fileChange);
                 if (fileChange != null)
                 {
                     this.isSuspending = true;
+					Scope.LogDebug("Suspend(): this.isSuspending → {Arg0}", this.isSuspending);
                     ErrorHandler.ThrowOnFailure(fileChange.IgnoreFile(0, this.documentFileName, (int)1));
                     if (docData != IntPtr.Zero)
                     {
                         IVsPersistDocData persistDocData = null;
+						Scope.LogDebug("Suspend(): persistDocData → {PersistDocData}", persistDocData);
 
                         // if interface is not supported, return null
                         object unknown = Marshal.GetObjectForIUnknown(docData);
+						Scope.LogDebug("Suspend(): unknown → {Unknown}", unknown);
                         if (unknown is IVsPersistDocData)
                         {
                             persistDocData = (IVsPersistDocData)unknown;
                             if (persistDocData is IVsDocDataFileChangeControl)
                             {
                                 this.fileChangeControl = (IVsDocDataFileChangeControl)persistDocData;
+								Scope.LogDebug("Suspend(): fileChangeControl → {FileChangeControl}", fileChangeControl);
                                 if (this.fileChangeControl != null)
                                 {
                                     ErrorHandler.ThrowOnFailure(this.fileChangeControl.IgnoreFileChanges(1));
@@ -104,11 +115,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     Marshal.Release(docData);
                 }
             }
+			Scope.LogDebug("<<< Exiting Suspend()");
             return;
         }
 
         public void Resume()
         {
+			Scope.LogDebug(">>> Entering Resume()");
             if (!this.isSuspending)
                 return;
             IVsFileChangeEx fileChange;
@@ -116,12 +129,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (fileChange != null)
             {
                 this.isSuspending = false;
+				Scope.LogDebug("Resume(): this.isSuspending → {Arg0}", this.isSuspending);
                 ErrorHandler.ThrowOnFailure(fileChange.IgnoreFile(0, this.documentFileName, 0));
                 if (this.fileChangeControl != null)
                 {
                     ErrorHandler.ThrowOnFailure(this.fileChangeControl.IgnoreFileChanges(0));
                 }
             }
+			Scope.LogDebug("<<< Exiting Resume()");
         }
     }
 }

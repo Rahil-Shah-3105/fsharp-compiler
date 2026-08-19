@@ -25,6 +25,7 @@ let mutable parslib = "FSharp.Text.Parsing"
 let mutable bufferTypeArgument = "'cty"
 
 let usage =
+  logger.LogDebug(">>> Entering usage()")
   [ ArgInfo("-o", ArgType.String (fun s -> out <- Some s), "Name the output file.");
     ArgInfo("-v", ArgType.Unit (fun () -> log <- true), "Produce a listing file."); 
     ArgInfo("--module", ArgType.String (fun s -> modname <- Some s), "Define the F# module name to host the generated parser."); 
@@ -37,16 +38,22 @@ let usage =
     ArgInfo("--lexlib", ArgType.String (fun s ->  lexlib <- s), "Specify the namespace for the implementation of the lexer (default: FSharp.Text.Lexing)");
     ArgInfo("--parslib", ArgType.String (fun s ->  parslib <- s), "Specify the namespace for the implementation of the parser table interpreter (default: FSharp.Text.Parsing)");
     ArgInfo("--codepage", ArgType.Int (fun i -> inputCodePage <- Some i), "Assume input lexer specification file is encoded with the given codepage.")
+    logger.LogDebug("<<< Exiting usage()")
     ArgInfo("--buffer-type-argument", ArgType.String (fun s -> bufferTypeArgument <- s), "Generic type argument of the LexBuffer type."); ]
 
 let _ = ArgParser.Parse(usage,(fun x -> match input with Some _ -> failwith "more than one input given" | None -> input <- Some x),"fsyacc <filename>")
 
 let main() = 
+  logger.LogDebug(">>> Entering main()")
   let filename = (match input with Some x -> x | None -> failwith "no input given") in 
+  logger.LogDebug("<<< Exiting main()")
+  logger.LogDebug("main(): filename → {Filename}", filename)
   if tokenize then printTokens filename inputCodePage
   
   let spec = 
+    logger.LogDebug(">>> Entering spec()")
     match readSpecFromFile filename inputCodePage with
+      logger.LogDebug("<<< Exiting spec()")
     | Ok spec -> spec
     | Result.Error (e, line, col) -> 
         eprintf "%s(%d,%d): error: %s" filename line col e.Message
@@ -69,6 +76,7 @@ let main() =
 *)
   
   let generatorState: GeneratorState =
+    logger.LogDebug(">>> Entering generatorState(GeneratorState={GeneratorState})", GeneratorState)
     { GeneratorState.Default with
           input = filename
           output = out
@@ -80,6 +88,14 @@ let main() =
           lexlib = lexlib
           parslib = parslib
           compat = compat
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): internal_module → {Internal_module}", GeneratorState, internal_module)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): input → {Input}", GeneratorState, input)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): modname → {Modname}", GeneratorState, modname)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): parslib → {Parslib}", GeneratorState, parslib)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): lexlib → {Lexlib}", GeneratorState, lexlib)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): output → {Output}", GeneratorState, output)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): light → {Light}", GeneratorState, light)
+          logger.LogDebug("generatorState(GeneratorState={GeneratorState}): opens → {Opens}", GeneratorState, opens)
           bufferTypeArgument = bufferTypeArgument }
   writeSpecToFile generatorState spec compiledSpec
 
@@ -87,5 +103,6 @@ let result =
     try main()
     with e -> 
       eprintf "FSYACC: error FSY000: %s\n%s" (match e with Failure s -> s | e -> e.Message) e.StackTrace;
+      logger.LogDebug("<<< Exiting result()")
       exit 1
 

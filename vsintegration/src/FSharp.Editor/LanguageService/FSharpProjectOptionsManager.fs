@@ -22,15 +22,20 @@ open Microsoft.VisualStudio
 open FSharp.Compiler.Text
 open Microsoft.VisualStudio.TextManager.Interop
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 #nowarn "57"
 
 [<AutoOpen>]
 module private FSharpProjectOptionsHelpers =
 
     let mapCpsProjectToSite (project: Project, cpsCommandLineOptions: IDictionary<ProjectId, string[] * string[]>) =
+        _logBlock.LogDebug(">>> Entering mapCpsProjectToSite(project={Project},cpsCommandLineOptions={CpsCommandLineOptions})", project, cpsCommandLineOptions)
         let sourcePaths, referencePaths, options =
             match cpsCommandLineOptions.TryGetValue(project.Id) with
-            | true, (sourcePaths, options) -> sourcePaths, [||], options
+            | true, (sourcePaths, options) ->
+              _logBlock.LogDebug(">>> Entering sourcePaths(options={Options})", options)
+              _logBlock.LogDebug("<<< Exiting sourcePaths(options={Options})", options)
+              sourcePaths, [||], options
             | false, _ -> [||], [||], [||]
 
         let mutable errorReporter = Unchecked.defaultof<_>
@@ -40,13 +45,17 @@ module private FSharpProjectOptionsHelpers =
             member _.CompilationSourceFiles = sourcePaths
 
             member _.CompilationOptions =
+                _logBlock.LogDebug(">>> Entering CompilationOptions()")
                 Array.concat [ options; referencePaths |> Array.map (fun r -> "-r:" + r) ]
 
             member _.CompilationReferences = referencePaths
 
             member site.CompilationBinOutputPath =
+                _logBlock.LogDebug(">>> Entering CompilationBinOutputPath()")
                 site.CompilationOptions
-                |> Array.tryPick (fun s -> if s.StartsWith("-o:") then Some s.[3..] else None)
+                |> Array.tryPick (fun s ->
+                  _logBlock.LogDebug("<<< Exiting CompilationBinOutputPath()")
+                  if s.StartsWith("-o:") then Some s.[3..] else None)
 
             member _.ProjectFileName = project.FilePath
             member _.AdviseProjectSiteChanges(_, _) = ()
@@ -67,9 +76,13 @@ module private FSharpProjectOptionsHelpers =
         oldProject.Version <> newProject.Version
 
     let hasDependentVersionChanged (oldProject: Project) (newProject: Project) (ct: CancellationToken) =
+        _logBlock.LogDebug(">>> Entering hasDependentVersionChanged(oldProject={OldProject})", oldProject)
         let oldProjectMetadataRefs = oldProject.MetadataReferences
         let newProjectMetadataRefs = newProject.MetadataReferences
+        _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): newProjectMetadataRefs → {NewProjectMetadataRefs}", oldProject, newProjectMetadataRefs)
+        _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): oldProjectMetadataRefs → {OldProjectMetadataRefs}", oldProject, oldProjectMetadataRefs)
 
+        _logBlock.LogDebug("<<< Exiting hasDependentVersionChanged(oldProject={OldProject})", oldProject)
         if oldProjectMetadataRefs.Count <> newProjectMetadataRefs.Count then
             true
         else
@@ -91,12 +104,18 @@ module private FSharpProjectOptionsHelpers =
                        else
                            let v1 = p1.GetDependentVersionAsync(ct).Result
                            let v2 = p2.GetDependentVersionAsync(ct).Result
+                           _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): p1 → {P1}", oldProject, p1)
+                           _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): v2 → {V2}", oldProject, v2)
+                           _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): v1 → {V1}", oldProject, v1)
+                           _logBlock.LogDebug("hasDependentVersionChanged(oldProject={OldProject}): p2 → {P2}", oldProject, p2)
                            v1 <> v2))
 
     let isProjectInvalidated (oldProject: Project) (newProject: Project) ct =
         let hasProjectVersionChanged = hasProjectVersionChanged oldProject newProject
 
+        _logBlock.LogDebug(">>> Entering isProjectInvalidated(oldProject={OldProject})", oldProject)
         if newProject.AreFSharpInMemoryCrossProjectReferencesEnabled then
+            _logBlock.LogDebug("<<< Exiting isProjectInvalidated(oldProject={OldProject})", oldProject)
             hasProjectVersionChanged || hasDependentVersionChanged oldProject newProject ct
         else
             hasProjectVersionChanged
@@ -122,9 +141,11 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
     let legacyProjectSites = ConcurrentDictionary<ProjectId, IProjectSite>()
 
     let cache =
+        _logBlock.LogDebug(">>> Entering cache()")
         ConcurrentDictionary<ProjectId, Project * FSharpParsingOptions * FSharpProjectOptions>()
 
     let singleFileCache =
+        _logBlock.LogDebug(">>> Entering singleFileCache()")
         ConcurrentDictionary<DocumentId, Project * VersionStamp * FSharpParsingOptions * FSharpProjectOptions * ConnectionPointSubscription>()
 
     // This is used to not constantly emit the same compilation.
@@ -134,23 +155,31 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
     let scriptUpdatedEvent = Event<FSharpProjectOptions>()
 
     let createPEReference (referencedProject: Project) (comp: Compilation) =
+        _logBlock.LogDebug(">>> Entering createPEReference(referencedProject={ReferencedProject})", referencedProject)
         let projectId = referencedProject.Id
 
+        _logBlock.LogDebug("<<< Exiting createPEReference(referencedProject={ReferencedProject})", referencedProject)
         match weakPEReferences.TryGetValue comp with
         | true, fsRefProj -> fsRefProj
         | _ ->
             let mutable strongComp = comp
             let weakComp = WeakReference<Compilation>(comp)
+            _logBlock.LogDebug("createPEReference(referencedProject={ReferencedProject}): weakComp → {WeakComp}", referencedProject, weakComp)
             let mutable stamp = DateTime.UtcNow
 
             // Getting a C# reference assembly can fail if there are compilation errors that cannot be resolved.
             // To mitigate this, we store the last successful compilation of a C# project and re-use it until we get a new successful compilation.
             let getStream =
+                _logBlock.LogDebug(">>> Entering getStream()")
                 fun ct ->
                     let tryStream (comp: Compilation) =
+                        _logBlock.LogDebug(">>> Entering tryStream(comp={Comp})", comp)
                         let ms = new MemoryStream() // do not dispose the stream as it will be owned on the reference.
+                        _logBlock.LogDebug("<<< Exiting tryStream(comp={Comp})", comp)
+                        _logBlock.LogDebug("tryStream(comp={Comp}): ms → {Ms}", comp, ms)
 
                         let emitOptions =
+                            _logBlock.LogDebug(">>> Entering emitOptions()")
                             Emit.EmitOptions(metadataOnly = true, includePrivateMembers = false, tolerateErrors = true)
 
                         try
@@ -177,7 +206,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                             None
 
                     let resultOpt =
+                        _logBlock.LogDebug(">>> Entering resultOpt()")
                         match weakComp.TryGetTarget() with
+                            _logBlock.LogDebug("<<< Exiting resultOpt()")
                         | true, comp -> tryStream comp
                         | _ -> None
 
@@ -191,6 +222,7 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
             let getStamp = fun () -> stamp
 
             let fsRefProj =
+                _logBlock.LogDebug(">>> Entering fsRefProj()")
                 FSharpReferencedProject.PEReference(getStamp, DelayedILModuleReader(referencedProject.OutputFilePath, getStream))
 
             weakPEReferences.Add(comp, fsRefProj)
@@ -199,7 +231,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
     let rec tryComputeOptionsBySingleScriptOrFile (document: Document) userOpName =
         cancellableTask {
             let! ct = CancellableTask.getCancellationToken ()
+        _logBlock.LogDebug(">>> Entering tryComputeOptionsBySingleScriptOrFile(document={Document})", document)
             let! fileStamp = document.GetTextVersionAsync(ct)
+            _logBlock.LogDebug("<<< Exiting tryComputeOptionsBySingleScriptOrFile(document={Document})", document)
             let textViewAndCaret () : (IVsTextView * Position) option = document.TryGetTextViewAndCaretPos()
 
             match singleFileCache.TryGetValue(document.Id) with
@@ -207,8 +241,11 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                 let! sourceText = document.GetTextAsync(ct)
 
                 let getProjectOptionsFromScript textViewAndCaret =
+                    _logBlock.LogDebug(">>> Entering getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret})", textViewAndCaret)
                     let caret = textViewAndCaret ()
 
+                    _logBlock.LogDebug("<<< Exiting getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret})", textViewAndCaret)
+                    _logBlock.LogDebug("getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret}): caret → {Caret}", textViewAndCaret, caret)
                     match caret with
                     | None ->
                         checker.GetProjectOptionsFromScript(
@@ -217,6 +254,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                             previewEnabled = SessionsProperties.fsiPreview,
                             assumeDotNetFramework = not SessionsProperties.fsiUseNetCore,
                             userOpName = userOpName
+                        _logBlock.LogDebug("getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret}): userOpName → {UserOpName}", textViewAndCaret, userOpName)
+                        _logBlock.LogDebug("getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret}): assumeDotNetFramework → {AssumeDotNetFramework}", textViewAndCaret, assumeDotNetFramework)
+                        _logBlock.LogDebug("getProjectOptionsFromScript(textViewAndCaret={TextViewAndCaret}): previewEnabled → {PreviewEnabled}", textViewAndCaret, previewEnabled)
                         )
 
                     | Some(_, caret) ->
@@ -243,6 +283,8 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                             |> Array.ofSeq
                         )
                     else
+                        _logBlock.LogDebug(">>> Entering otherOptions()")
+                        _logBlock.LogDebug("<<< Exiting otherOptions()")
                         [||]
 
                 let projectOptions =
@@ -251,7 +293,20 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                         scriptProjectOptions
                     else
                         {
+                        _logBlock.LogDebug(">>> Entering projectOptions()")
+                        _logBlock.LogDebug("projectOptions(): ProjectFileName → {ProjectFileName}", ProjectFileName)
+                        _logBlock.LogDebug("projectOptions(): ProjectId → {ProjectId}", ProjectId)
+                        _logBlock.LogDebug("projectOptions(): SourceFiles → {SourceFiles}", SourceFiles)
+                        _logBlock.LogDebug("projectOptions(): OtherOptions → {OtherOptions}", OtherOptions)
+                        _logBlock.LogDebug("projectOptions(): ReferencedProjects → {ReferencedProjects}", ReferencedProjects)
+                        _logBlock.LogDebug("projectOptions(): IsIncompleteTypeCheckEnvironment → {IsIncompleteTypeCheckEnvironment}", IsIncompleteTypeCheckEnvironment)
+                        _logBlock.LogDebug("projectOptions(): UseScriptResolutionRules → {UseScriptResolutionRules}", UseScriptResolutionRules)
+                        _logBlock.LogDebug("projectOptions(): LoadTime → {LoadTime}", LoadTime)
+                        _logBlock.LogDebug("projectOptions(): UnresolvedReferences → {UnresolvedReferences}", UnresolvedReferences)
+                        _logBlock.LogDebug("projectOptions(): OriginalLoadReferences → {OriginalLoadReferences}", OriginalLoadReferences)
+                        _logBlock.LogDebug("projectOptions(): Stamp → {Stamp}", Stamp)
                             ProjectFileName = document.FilePath
+                            _logBlock.LogDebug("<<< Exiting projectOptions()")
                             ProjectId = None
                             SourceFiles = [| document.FilePath |]
                             OtherOptions = otherOptions
@@ -268,7 +323,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
 
                 let updateProjectOptions () =
                     async {
+                    _logBlock.LogDebug(">>> Entering updateProjectOptions()")
                         let! scriptProjectOptions, _ = getProjectOptionsFromScript textViewAndCaret
+                        _logBlock.LogDebug("<<< Exiting updateProjectOptions()")
 
                         checker.NotifyFileChanged(document.FilePath, scriptProjectOptions)
                         |> Async.Start
@@ -280,10 +337,14 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                 let onSetFocus (_) = updateProjectOptions ()
 
                 let addToCacheAndSubscribe value =
+                    _logBlock.LogDebug(">>> Entering addToCacheAndSubscribe(value={Value})", value)
                     match value with
+                        _logBlock.LogDebug("<<< Exiting addToCacheAndSubscribe(value={Value})", value)
                     | projectId, fileStamp, parsingOptions, projectOptions, _ ->
                         let subscription =
+                            _logBlock.LogDebug(">>> Entering subscription()")
                             match textViewAndCaret () with
+                                _logBlock.LogDebug("<<< Exiting subscription()")
                             | Some(textView, _) ->
                                 subscribeToTextViewEvents (textView, (Some onChangeCaretHandler), (Some onKillFocus), (Some onSetFocus))
                             | None -> None
@@ -312,7 +373,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
         }
 
     let tryGetProjectSite (project: Project) =
+        _logBlock.LogDebug(">>> Entering tryGetProjectSite(project={Project})", project)
         // Cps
+        _logBlock.LogDebug("<<< Exiting tryGetProjectSite(project={Project})", project)
         if commandLineOptions.ContainsKey project.Id then
             ValueSome(mapCpsProjectToSite (project, commandLineOptions))
         else
@@ -323,7 +386,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
 
     let rec tryComputeOptions (project: Project) =
         cancellableTask {
+        _logBlock.LogDebug(">>> Entering tryComputeOptions(project={Project})", project)
             let projectId = project.Id
+            _logBlock.LogDebug("<<< Exiting tryComputeOptions(project={Project})", project)
             let! ct = CancellableTask.getCancellationToken ()
 
             match cache.TryGetValue(projectId) with
@@ -334,10 +399,12 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                 let mutable canBail = false
 
                 let referencedProjects = ResizeArray()
+                _logBlock.LogDebug("tryComputeOptions(project={Project}): referencedProjects → {ReferencedProjects}", project, referencedProjects)
 
                 if project.AreFSharpInMemoryCrossProjectReferencesEnabled then
                     for projectReference in project.ProjectReferences do
                         let referencedProject = project.Solution.GetProject(projectReference.ProjectId)
+                        _logBlock.LogDebug("tryComputeOptions(project={Project}): referencedProject → {ReferencedProject}", project, referencedProject)
 
                         if referencedProject.Language = FSharpConstants.FSharpLanguageName then
                             match! tryComputeOptions referencedProject with
@@ -359,6 +426,7 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                     | ValueSome projectSite ->
 
                         let otherOptions =
+                            _logBlock.LogDebug(">>> Entering otherOptions()")
                             [|
                                 // Clear any references from CompilationOptions.
                                 // We get the references from Project.ProjectReferences/Project.MetadataReferences.
@@ -376,6 +444,7 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                                 // IDE features work correctly within generated source files, but diagnostics are
                                 // reported in the IDE with respect to the generated source, and will not unify with
                                 // diagnostics from the build.
+                                _logBlock.LogDebug("<<< Exiting otherOptions()")
                                 "--ignorelinedirectives"
                             |]
 
@@ -404,6 +473,7 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                             let currentSolution = project.Solution.Workspace.CurrentSolution
 
                             let projectsToClearCache =
+                                _logBlock.LogDebug(">>> Entering projectsToClearCache()")
                                 cache |> Seq.filter (fun pair -> not (currentSolution.ContainsProject pair.Key))
 
                             if not (Seq.isEmpty projectsToClearCache) then
@@ -411,9 +481,11 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                                 |> Seq.iter (fun pair -> cache.TryRemove pair.Key |> ignore)
 
                                 let options =
+                                    _logBlock.LogDebug(">>> Entering options()")
                                     projectsToClearCache
                                     |> Seq.map (fun pair ->
                                         let _, _, projectOptions = pair.Value
+                                        _logBlock.LogDebug("<<< Exiting options()")
                                         projectOptions)
 
                                 checker.ClearCache(options, userOpName = "tryComputeOptions")
@@ -441,7 +513,9 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
 
     let loop (agent: MailboxProcessor<FSharpProjectOptionsMessage>) =
         async {
+        _logBlock.LogDebug(">>> Entering loop(agent={Agent})", agent)
             while true do
+                _logBlock.LogDebug("<<< Exiting loop(agent={Agent})", agent)
                 match! agent.Receive() with
                 | FSharpProjectOptionsMessage.TryGetOptionsByDocument(document, reply, ct, userOpName) ->
                     if ct.IsCancellationRequested then
@@ -465,6 +539,7 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
                                 // We only care about the latest project in the workspace's solution.
                                 // We do this to prevent any possible cache thrashing in FCS.
                                 let project =
+                                    _logBlock.LogDebug(">>> Entering project()")
                                     document.Project.Solution.Workspace.CurrentSolution.GetProject(document.Project.Id)
 
                                 if not (isNull project) then
@@ -524,18 +599,23 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
         }
 
     let agent =
+        _logBlock.LogDebug(">>> Entering agent()")
         MailboxProcessor.Start((fun agent -> loop agent), cancellationToken = cancellationTokenSource.Token)
 
     member _.TryGetOptionsByProjectAsync(project, ct) =
+        _logBlock.LogDebug(">>> Entering TryGetOptionsByProjectAsync(project={Project},ct={Ct})", project, ct)
         agent.PostAndAsyncReply(fun reply -> FSharpProjectOptionsMessage.TryGetOptionsByProject(project, reply, ct))
 
     member _.TryGetOptionsByDocumentAsync(document, ct, userOpName) =
+        _logBlock.LogDebug(">>> Entering TryGetOptionsByDocumentAsync(document={Document},ct={Ct},userOpName={UserOpName})", document, ct, userOpName)
         agent.PostAndAsyncReply(fun reply -> FSharpProjectOptionsMessage.TryGetOptionsByDocument(document, reply, ct, userOpName))
 
     member _.ClearOptionsByProjectId(projectId) =
+        _logBlock.LogDebug(">>> Entering ClearOptionsByProjectId(projectId={ProjectId})", projectId)
         agent.Post(FSharpProjectOptionsMessage.ClearOptions(projectId))
 
     member _.ClearSingleFileOptionsCache(documentId) =
+        _logBlock.LogDebug(">>> Entering ClearSingleFileOptionsCache(documentId={DocumentId})", documentId)
         agent.Post(FSharpProjectOptionsMessage.ClearSingleFileOptionsCache(documentId))
 
     member _.SetCommandLineOptions(projectId, sourcePaths, options) =
@@ -545,23 +625,29 @@ type private FSharpProjectOptionsReactor(checker: FSharpChecker) =
         legacyProjectSites.[projectId] <- projectSite
 
     member _.TryGetCachedOptionsByProjectId(projectId) =
+        _logBlock.LogDebug(">>> Entering TryGetCachedOptionsByProjectId(projectId={ProjectId})", projectId)
         match cache.TryGetValue(projectId) with
+            _logBlock.LogDebug("<<< Exiting TryGetCachedOptionsByProjectId(projectId={ProjectId})", projectId)
         | true, result -> Some(result)
         | _ -> None
 
     member _.ClearAllCaches() =
+        _logBlock.LogDebug(">>> Entering ClearAllCaches()")
         commandLineOptions.Clear()
         legacyProjectSites.Clear()
         cache.Clear()
         singleFileCache.Clear()
+        _logBlock.LogDebug("<<< Exiting ClearAllCaches()")
         lastSuccessfulCompilations.Clear()
 
     member _.ScriptUpdated = scriptUpdatedEvent.Publish
 
     interface IDisposable with
         member _.Dispose() =
+            _logBlock.LogDebug(">>> Entering Dispose()")
             cancellationTokenSource.Cancel()
             cancellationTokenSource.Dispose()
+            _logBlock.LogDebug("<<< Exiting Dispose()")
             (agent :> IDisposable).Dispose()
 
 /// Manages mappings of Roslyn workspace Projects/Documents to FCS.
@@ -586,10 +672,12 @@ type internal FSharpProjectOptionsManager(checker: FSharpChecker, workspace: Wor
     member _.ScriptUpdated = reactor.ScriptUpdated
 
     member _.SetLegacyProjectSite(projectId, projectSite) =
+        _logBlock.LogDebug(">>> Entering SetLegacyProjectSite(projectId={ProjectId},projectSite={ProjectSite})", projectId, projectSite)
         reactor.SetLegacyProjectSite(projectId, projectSite)
 
     /// Clear a project from the project table
     member _.ClearInfoForProject(projectId: ProjectId) =
+        _logBlock.LogDebug(">>> Entering ClearInfoForProject(projectId={ProjectId})", projectId)
         reactor.ClearOptionsByProjectId(projectId)
 
     member _.ClearSingleFileOptionsCache(documentId) =
@@ -604,21 +692,29 @@ type internal FSharpProjectOptionsManager(checker: FSharpChecker, workspace: Wor
             | Some(_, parsingOptions, _) -> parsingOptions
             | _ ->
                 { FSharpParsingOptions.Default with
+                    _logBlock.LogDebug(">>> Entering parsingOptions()")
                     ApplyLineDirectives = false
+                    _logBlock.LogDebug(">>> Entering GetCompilationDefinesAndLangVersionForEditingDocument(document={Document})", document)
+                    _logBlock.LogDebug("<<< Exiting parsingOptions()")
+                    _logBlock.LogDebug("parsingOptions(): ApplyLineDirectives → {ApplyLineDirectives}", ApplyLineDirectives)
+                    _logBlock.LogDebug("parsingOptions(): IsInteractive → {IsInteractive}", IsInteractive)
                     IsInteractive = CompilerEnvironment.IsScriptFile document.Name
                 }
 
         CompilerEnvironment.GetConditionalDefinesForEditing parsingOptions, parsingOptions.LangVersionText
 
     member _.TryGetOptionsByProject(project) =
+        _logBlock.LogDebug(">>> Entering TryGetOptionsByProject(project={Project})", project)
         reactor.TryGetOptionsByProjectAsync(project)
 
     /// Get the exact options for a document or project
     member _.TryGetOptionsForDocumentOrProject(document: Document, cancellationToken, userOpName) =
+        _logBlock.LogDebug(">>> Entering TryGetOptionsForDocumentOrProject(document={Document},cancellationToken=<redacted>,userOpName={UserOpName})", document, userOpName)
         reactor.TryGetOptionsByDocumentAsync(document, cancellationToken, userOpName)
 
     /// Get the exact options for a document or project relevant for syntax processing.
     member this.TryGetOptionsForEditingDocumentOrProject(document: Document, cancellationToken, userOpName) =
+        _logBlock.LogDebug(">>> Entering TryGetOptionsForEditingDocumentOrProject(document={Document},cancellationToken=<redacted>,userOpName={UserOpName})", document, userOpName)
         this.TryGetOptionsForDocumentOrProject(document, cancellationToken, userOpName)
 
     /// Get the options for a document or project relevant for syntax processing.
@@ -628,10 +724,14 @@ type internal FSharpProjectOptionsManager(checker: FSharpChecker, workspace: Wor
         | Some(_, parsingOptions, _) -> parsingOptions
         | _ ->
             { FSharpParsingOptions.Default with
+                _logBlock.LogDebug(">>> Entering TryGetQuickParsingOptionsForEditingDocumentOrProject(documentId={DocumentId},path={Path})", documentId, path)
+                _logBlock.LogDebug("TryGetQuickParsingOptionsForEditingDocumentOrProject(documentId={DocumentId},path={Path}): IsInteractive → {IsInteractive}", documentId, path, IsInteractive)
+                _logBlock.LogDebug("<<< Exiting TryGetQuickParsingOptionsForEditingDocumentOrProject(documentId={DocumentId},path={Path})", documentId, path)
                 IsInteractive = CompilerEnvironment.IsScriptFile path
             }
 
     member _.SetCommandLineOptions(projectId, sourcePaths, options: ImmutableArray<string>) =
+        _logBlock.LogDebug(">>> Entering SetCommandLineOptions(projectId={ProjectId},sourcePaths={SourcePaths},options={Options})", projectId, sourcePaths, options)
         reactor.SetCommandLineOptions(projectId, sourcePaths, options.ToArray())
 
     member _.ClearAllCaches() = reactor.ClearAllCaches()

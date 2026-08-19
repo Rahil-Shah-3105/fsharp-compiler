@@ -2,6 +2,7 @@ namespace FSharp.Compiler.Syntax
 
 open FSharp.Compiler
 
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SynPat =
@@ -10,7 +11,9 @@ module SynPat =
     /// Matches if the two values refer to the same object.
     [<return: Struct>]
     let inline (|Is|_|) (inner1: 'a) (inner2: 'a) =
+        capturingLogger.LogDebug(">>> Entering inline()")
         if obj.ReferenceEquals(inner1, inner2) then
+            capturingLogger.LogDebug("<<< Exiting inline()")
             ValueSome Is
         else
             ValueNone
@@ -37,7 +40,10 @@ module SynPat =
         | SynPat.ListCons(rhsPat = Rightmost pat)
         | SynPat.As(rhsPat = Rightmost pat)
         | SynPat.Ands(pats = Last(Rightmost pat))
-        | SynPat.Tuple(isStruct = false; elementPats = Last(Rightmost pat)) -> pat
+        | SynPat.Tuple(isStruct = false; elementPats = Last(Rightmost pat)) ->
+          capturingLogger.LogDebug(">>> Entering rec()")
+          capturingLogger.LogDebug("<<< Exiting rec()")
+          pat
         | pat -> pat
 
     /// Matches a nested as pattern.
@@ -75,6 +81,7 @@ module SynPat =
         | _ -> ValueNone
 
     let shouldBeParenthesizedInContext path pat : bool =
+        capturingLogger.LogDebug(">>> Entering shouldBeParenthesizedInContext(path={Path},pat={Pat},bool={Bool})", path, pat, bool)
         match pat, path with
         // Parens are needed in:
         //
@@ -115,6 +122,9 @@ module SynPat =
           SyntaxNode.SynPat(SynPat.Tuple(isStruct = false)) :: SyntaxNode.SynPat(SynPat.LongIdent _) :: SyntaxNode.SynBinding(SynBinding(
               valData = SynValData(
                   memberFlags = Some {
+          capturingLogger.LogDebug("shouldBeParenthesizedInContext(path={Path},pat={Pat},bool={Bool}): memberFlags → {MemberFlags}", path, pat, bool, memberFlags)
+          capturingLogger.LogDebug("shouldBeParenthesizedInContext(path={Path},pat={Pat},bool={Bool}): valData → {ValData}", path, pat, bool, valData)
+          capturingLogger.LogDebug("shouldBeParenthesizedInContext(path={Path},pat={Pat},bool={Bool}): MemberKind → {MemberKind}", path, pat, bool, MemberKind)
                                          MemberKind = SynMemberKind.PropertyGetSet | SynMemberKind.PropertyGet | SynMemberKind.PropertySet
                                      }))) :: _ -> true
 
@@ -131,13 +141,16 @@ module SynPat =
         // or
         //
         //     let (x) = printfn "…"
+        capturingLogger.LogDebug("<<< Exiting shouldBeParenthesizedInContext(path={Path},pat={Pat},bool={Bool})", path, pat, bool)
         //               printfn "…"
         | _ when
             // This is arbitrary and will result in some false positives.
             let maxBacktracking = 10
 
             let rec wouldMoveRhsOffsides n pat path =
+                capturingLogger.LogDebug(">>> Entering wouldMoveRhsOffsides(n={N},pat={Pat},path={Path})", n, pat, path)
                 if n = maxBacktracking then
+                    capturingLogger.LogDebug("<<< Exiting wouldMoveRhsOffsides(n={N},pat={Pat},path={Path})", n, pat, path)
                     true
                 else
                     // This does not thoroughly search the trailing

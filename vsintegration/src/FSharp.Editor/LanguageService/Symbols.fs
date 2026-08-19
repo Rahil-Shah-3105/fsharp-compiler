@@ -7,6 +7,7 @@ open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.EditorServices
 open FSharp.Compiler.Symbols
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 [<RequireQualifiedAccess; NoComparison>]
 type SymbolScope =
     | CurrentDocument
@@ -24,21 +25,31 @@ type SymbolUse =
 type FSharpSymbol with
 
     member this.IsInternalToProject =
+        _logBlock.LogDebug(">>> Entering IsInternalToProject()")
         let publicOrInternal = this.Accessibility.IsPublic || this.Accessibility.IsInternal
 
+        _logBlock.LogDebug("<<< Exiting IsInternalToProject()")
         match this with
         | :? FSharpParameter -> true
-        | :? FSharpMemberOrFunctionOrValue as m -> not m.IsModuleValueOrMember || not publicOrInternal
-        | :? FSharpEntity -> not publicOrInternal
+        | :? FSharpMemberOrFunctionOrValue as m ->
+          _logBlock.LogError("Exception in IsInternalToProject(): {Arg0}", m.Message)
+          not m.IsModuleValueOrMember || not publicOrInternal
+        | :? FSharpEntity ->
+          _logBlock.LogError("Exception in IsInternalToProject(): {Arg0}", m.getMessage())
+          not publicOrInternal
         | :? FSharpGenericParameter -> true
         | :? FSharpUnionCase -> not publicOrInternal
         | :? FSharpField -> not publicOrInternal
-        | _ -> false
+        | _ ->
+          _logBlock.LogError("Exception in IsInternalToProject(): {Arg0}", _.Message)
+          false
 
 type FSharpSymbolUse with
 
     member this.GetSymbolScope(currentDocument: Document) : SymbolScope option =
+        _logBlock.LogDebug(">>> Entering GetSymbolScope(currentDocument={CurrentDocument})", currentDocument)
         if this.IsPrivateToFile then
+            _logBlock.LogDebug("<<< Exiting GetSymbolScope(currentDocument={CurrentDocument})", currentDocument)
             Some SymbolScope.CurrentDocument
         elif this.IsPrivateToFileAndSignatureFile then
             Some SymbolScope.SignatureAndImplementation
@@ -46,7 +57,9 @@ type FSharpSymbolUse with
             let isSymbolLocalForProject = this.Symbol.IsInternalToProject
 
             let declarationLocation =
+                _logBlock.LogDebug(">>> Entering declarationLocation()")
                 match this.Symbol.ImplementationLocation with
+                    _logBlock.LogDebug("<<< Exiting declarationLocation()")
                 | Some x -> Some x
                 | None -> this.Symbol.DeclarationLocation
 
@@ -64,10 +77,12 @@ type FSharpSymbolUse with
                     Some(SymbolScope.Projects([ currentDocument.Project ], isSymbolLocalForProject))
                 else
                     let projects =
+                        _logBlock.LogDebug(">>> Entering projects()")
                         currentDocument.Project.Solution.GetDocumentIdsWithFilePath(filePath)
                         |> Seq.map (fun x -> x.ProjectId)
                         |> Seq.distinct
                         |> Seq.map currentDocument.Project.Solution.GetProject
+                        _logBlock.LogDebug("<<< Exiting projects()")
                         |> Seq.toList
 
                     match projects with
@@ -78,6 +93,8 @@ type FSharpSymbolUse with
 type FSharpEntity with
 
     member x.AllBaseTypes =
+        _logBlock.LogDebug(">>> Entering AllBaseTypes()")
+        _logBlock.LogDebug(">>> Entering allBaseTypes(entity={Entity})", entity)
         let rec allBaseTypes (entity: FSharpEntity) =
             [
                 match entity.TryFullName with
@@ -89,7 +106,9 @@ type FSharpEntity with
                         if bt.HasTypeDefinition then
                             yield! allBaseTypes bt.TypeDefinition
                     | _ -> ()
-                | _ -> ()
+                | _ ->
+                  _logBlock.LogDebug("<<< Exiting allBaseTypes(entity={Entity})", entity)
+                  ()
             ]
 
         allBaseTypes x

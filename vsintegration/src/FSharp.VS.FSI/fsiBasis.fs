@@ -7,7 +7,9 @@ open System.Runtime.InteropServices
 open Microsoft.Win32
 open Microsoft.VisualStudio.Shell.Interop
 open Microsoft.VisualStudio.OLE.Interop
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 module internal AssemblyAttributes = 
     [<assembly:ComVisible(true)>]
     do()
@@ -73,13 +75,17 @@ module internal Util =
             try
                 obj <- Marshal.GetObjectForIUnknown(interfacePointer)
             finally
+                LogRiteLogging._logger.LogDebug("<<< Exiting CreateObject(globalProvider={GlobalProvider},interfaceType={InterfaceType})", globalProvider, interfaceType)
                 Marshal.Release(interfacePointer) |> ignore
             obj
 
     // CreateObject, using known type information.
     let CreateObjectT<'classT,'interfaceT> (provider:System.IServiceProvider) =
+        LogRiteLogging._logger.LogDebug(">>> Entering CreateObjectT(provider={Provider})", provider)
         let classType     = typeof<'classT>
         let interfaceType = typeof<'interfaceT>
+        LogRiteLogging._logger.LogDebug("CreateObjectT(provider={Provider}): interfaceType → {InterfaceType}", provider, interfaceType)
+        LogRiteLogging._logger.LogDebug("<<< Exiting CreateObjectT(provider={Provider})", provider)
         CreateObject provider (classType,interfaceType) :?> 'interfaceT
 
     let throwOnFailure0 (res)         = Microsoft.VisualStudio.ErrorHandler.ThrowOnFailure res |> ignore; ()
@@ -91,20 +97,30 @@ module internal Util =
     module RegistryHelpers =
         /// returns Some(value) if key/value exists, None otherwise
         let tryReadHKCU<'t> subkey valueName =
+            LogRiteLogging._logger.LogDebug(">>> Entering tryReadHKCU(subkey={Subkey},valueName={ValueName})", subkey, valueName)
             use key = Registry.CurrentUser.OpenSubKey(subkey)
             if isNull key then None else
+                LogRiteLogging._logger.LogDebug("<<< Exiting tryReadHKCU(subkey={Subkey},valueName={ValueName})", subkey, valueName)
+                LogRiteLogging._logger.LogWarning("tryReadHKCU(subkey={Subkey},valueName={ValueName}): key → {Key}", subkey, valueName, key)
             match key.GetValue(valueName) with
-            | :? 't as valTyped -> Some(valTyped)
+            | :? 't as valTyped ->
+              LogRiteLogging._logger.LogError("Exception in tryReadHKCU(subkey={Subkey},valueName={ValueName}): {Arg2}", subkey, valueName, valTyped.getMessage())
+              Some(valTyped)
             | _ -> None
 
         /// write value to HKCU subkey, uses default .NET/registry type conversions
         let writeHKCU subkey valueName value =
+            LogRiteLogging._logger.LogDebug(">>> Entering writeHKCU(subkey={Subkey},valueName={ValueName},value={Value})", subkey, valueName, value)
+            LogRiteLogging._logger.LogWarning("writeHKCU(subkey={Subkey},valueName={ValueName},value={Value}): key → {Key}", subkey, valueName, value, key)
             use key = Registry.CurrentUser.OpenSubKey(subkey, true)
+            LogRiteLogging._logger.LogDebug("<<< Exiting writeHKCU(subkey={Subkey},valueName={ValueName},value={Value})", subkey, valueName, value)
             key.SetValue(valueName, value)
 
     module ArgParsing =
         let private lastIndexOfPattern s patt =
+            LogRiteLogging._logger.LogDebug(">>> Entering lastIndexOfPattern(s={S},patt={Patt})", s, patt)
             let patt' = sprintf @"(\s|^)%s(\s|$)" patt
+            LogRiteLogging._logger.LogDebug("<<< Exiting lastIndexOfPattern(s={S},patt={Patt})", s, patt)
             match Regex.Matches(s, patt') |> Seq.cast<Match> |> Seq.tryLast with
             | None -> -1
             | Some(m) -> m.Index

@@ -30,6 +30,7 @@ open FSharp.Compiler.Xml
 open FSharp.Compiler.TypeProviders
 open FSharp.Core.CompilerServices
 #endif
+let capturingLogger = CapturingDiagnosticsLogger(loggerName)
 
 [<RequireQualifiedAccess>]
 module WellKnownNames =
@@ -48,7 +49,9 @@ type ValInline =
     | InlinedDefinition
 
     member x.ShouldInline = 
+        capturingLogger.LogDebug(">>> Entering ShouldInline()")
         match x with 
+           capturingLogger.LogDebug("<<< Exiting ShouldInline()")
         | ValInline.Always -> true 
         | ValInline.Optional | ValInline.Never | ValInline.InlinedDefinition -> false
 
@@ -97,6 +100,7 @@ type ValFlags(flags: int64) =
 
     new (recValInfo, baseOrThis, isCompGen, inlineInfo, isMutable, isModuleOrMemberBinding, isExtensionMember, isIncrClassSpecialMember, isTyFunc, allowTypeInst, isGeneratedEventVal) =
         let flags = 
+                     capturingLogger.LogDebug(">>> Entering flags()")
                      (match baseOrThis with
                                         | BaseVal ->                         0b00000000000000000000L
                                         | CtorThisVal ->                     0b00000000000000000010L
@@ -136,13 +140,17 @@ type ValFlags(flags: int64) =
                                         | true      ->                       0b00000100000000000000L) |||
 
                      (match isGeneratedEventVal with
-                                        | false     ->                       0b00000000000000000000L
+                                        | false     ->
+                                          capturingLogger.LogDebug("<<< Exiting flags()")
+                                          0b00000000000000000000L
                                         | true      ->                       0b00100000000000000000L)                                          
 
         ValFlags flags
 
     member x.BaseOrThisInfo = 
+                                  capturingLogger.LogDebug(">>> Entering BaseOrThisInfo()")
                                   match (flags       &&&                     0b00000000000000000110L) with 
+                                                             capturingLogger.LogDebug("<<< Exiting BaseOrThisInfo()")
                                                              |               0b00000000000000000000L -> BaseVal
                                                              |               0b00000000000000000010L -> CtorThisVal
                                                              |               0b00000000000000000100L -> NormalVal
@@ -154,14 +162,20 @@ type ValFlags(flags: int64) =
     member x.IsCompilerGenerated =      (flags       &&&                     0b00000000000000001000L) <> 0x0L
 
     member x.WithIsCompilerGenerated isCompGen = 
+            capturingLogger.LogDebug(">>> Entering WithIsCompilerGenerated(isCompGen={IsCompGen})", isCompGen)
             let flags =                 (flags       &&&                  ~~~0b00000000000000001000L) |||
                                         (match isCompGen with
                                           | false           ->               0b00000000000000000000L
-                                          | true            ->               0b00000000000000001000L)
+                                          | true            ->
+                                            capturingLogger.LogDebug("WithIsCompilerGenerated(isCompGen={IsCompGen}): flags → {Flags}", isCompGen, flags)
+                                            0b00000000000000001000L)
+            capturingLogger.LogDebug("<<< Exiting WithIsCompilerGenerated(isCompGen={IsCompGen})", isCompGen)
             ValFlags flags
 
     member x.InlineInfo = 
+                                  capturingLogger.LogDebug(">>> Entering InlineInfo()")
                                   match (flags       &&&                     0b00000000000000110000L) with 
+                                                             capturingLogger.LogDebug("<<< Exiting InlineInfo()")
                                                              |               0b00000000000000000000L -> ValInline.InlinedDefinition
                                                              |               0b00000000000000010000L -> ValInline.Always
                                                              |               0b00000000000000100000L -> ValInline.Optional
@@ -169,6 +183,7 @@ type ValFlags(flags: int64) =
                                                              | _          -> failwith "unreachable"
 
     member x.WithInlineInfo inlineInfo =
+            capturingLogger.LogDebug(">>> Entering WithInlineInfo(inlineInfo={InlineInfo})", inlineInfo)
             let flags =
                      (flags       &&&                                     ~~~0b00000000000000110000L) |||
                      (match inlineInfo with
@@ -179,14 +194,18 @@ type ValFlags(flags: int64) =
             ValFlags flags
 
     member x.MutabilityInfo = 
+                                  capturingLogger.LogDebug(">>> Entering MutabilityInfo()")
                                   match (flags       &&&                     0b00000000000001000000L) with 
+                                                             capturingLogger.LogDebug("<<< Exiting MutabilityInfo()")
                                                              |               0b00000000000000000000L -> Immutable
                                                              |               0b00000000000001000000L -> Mutable
                                                              | _          -> failwith "unreachable"
 
 
     member x.IsMemberOrModuleBinding = 
+                                  capturingLogger.LogDebug(">>> Entering IsMemberOrModuleBinding()")
                                   match (flags       &&&                     0b00000000000010000000L) with 
+                                                             capturingLogger.LogDebug("<<< Exiting IsMemberOrModuleBinding()")
                                                              |               0b00000000000000000000L -> false
                                                              |               0b00000000000010000000L -> true
                                                              | _          -> failwith "unreachable"
@@ -208,6 +227,7 @@ type ValFlags(flags: int64) =
                                                              | _                   -> failwith "unreachable"
 
     member x.WithRecursiveValInfo recValInfo = 
+            capturingLogger.LogDebug(">>> Entering WithRecursiveValInfo(recValInfo={RecValInfo})", recValInfo)
             let flags = 
                      (flags       &&&                                     ~~~0b00000001100000000000L) |||
                      (match recValInfo with
@@ -254,13 +274,16 @@ type ValFlags(flags: int64) =
 
     /// Get the flags as included in the F# binary metadata
     member x.PickledBits = 
+        capturingLogger.LogDebug(">>> Entering PickledBits()")
         // Clear the RecursiveValInfo, only used during inference and irrelevant across assembly boundaries
         // Clear the IsCompiledAsStaticPropertyWithoutField, only used to determine whether to use a true field for a value, and to eliminate the optimization info for observable bindings
         // Clear the HasBeenReferenced, only used to report "unreferenced variable" warnings and to help collect 'it' values in FSI.EXE
         // Clear the IsGeneratedEventVal, since there's no use in propagating specialname information for generated add/remove event vals
         // Clear the IsParameter, only used during type checking of the current compilation to specialize diagnostics
         let bits =                                    (flags       &&&   ~~~0b10010011001100000000000L)
+        capturingLogger.LogDebug("PickledBits(): bits → {Bits}", bits)
         // Pickle ValInline.InlinedDefinition as ValInline.Always.
+        capturingLogger.LogDebug("<<< Exiting PickledBits()")
         if bits &&& 0b00000000000000110000L = 0L then
             bits ||| 0b00000000000000010000L
         else
@@ -286,7 +309,9 @@ type TyparKind =
     | Measure
 
     member x.AttrName =
+        capturingLogger.LogDebug(">>> Entering AttrName()")
         match x with
+           capturingLogger.LogDebug("<<< Exiting AttrName()")
         | TyparKind.Type -> ValueNone
         | TyparKind.Measure -> ValueSome "Measure"
 
@@ -365,7 +390,9 @@ type TyparFlags(flags: int32) =
 
     /// Indicates if the type variable has a static "head type" requirement, i.e. ^a variables used in FSharp.Core and member constraints.
     member x.StaticReq = 
+                             capturingLogger.LogDebug(">>> Entering StaticReq()")
                              match (flags &&& 0b00000000000001000) with 
+                                            capturingLogger.LogDebug("<<< Exiting StaticReq()")
                                             | 0b00000000000000000 -> TyparStaticReq.None
                                             | 0b00000000000001000 -> TyparStaticReq.HeadType
                                             | _             -> failwith "unreachable"
@@ -373,7 +400,9 @@ type TyparFlags(flags: int32) =
     /// Indicates if the type variable can be solved or given new constraints. The status of a type variable
     /// generally always evolves towards being either rigid or solved. 
     member x.Rigidity = 
+                             capturingLogger.LogDebug(">>> Entering Rigidity()")
                              match (flags &&& 0b00000000011100000) with 
+                                            capturingLogger.LogDebug("<<< Exiting Rigidity()")
                                             | 0b00000000000000000 -> TyparRigidity.Rigid
                                             | 0b00000000000100000 -> TyparRigidity.WillBeRigid
                                             | 0b00000000001000000 -> TyparRigidity.WarnIfNotRigid
@@ -383,7 +412,9 @@ type TyparFlags(flags: int32) =
 
     /// Indicates whether a type variable can be instantiated by types or units-of-measure.
     member x.Kind = 
+                             capturingLogger.LogDebug(">>> Entering Kind()")
                              match (flags &&& 0b00001000100000000) with 
+                                            capturingLogger.LogDebug("<<< Exiting Kind()")
                                             | 0b00000000000000000 -> TyparKind.Type
                                             | 0b00000000100000000 -> TyparKind.Measure
                                             | _             -> failwith "unreachable"
@@ -391,35 +422,45 @@ type TyparFlags(flags: int32) =
 
     /// Indicates that whether or not a generic type definition satisfies the comparison constraint is dependent on whether this type variable satisfies the comparison constraint.
     member x.ComparisonConditionalOn =
+                                   capturingLogger.LogDebug(">>> Entering ComparisonConditionalOn()")
                                    (flags &&& 0b00000001000000000) <> 0x0
 
     /// Indicates if a type parameter is needed at runtime and may not be eliminated
     member x.DynamicReq = 
+                             capturingLogger.LogDebug(">>> Entering DynamicReq()")
                              match (flags &&& 0b00000010000000000) with 
+                                            capturingLogger.LogDebug("<<< Exiting DynamicReq()")
                                             | 0b00000000000000000 -> TyparDynamicReq.No
                                             | 0b00000010000000000 -> TyparDynamicReq.Yes
                                             | _             -> failwith "unreachable"
 
     /// Indicates that whether or not a generic type definition satisfies the equality constraint is dependent on whether this type variable satisfies the equality constraint.
     member x.EqualityConditionalOn = 
+                                   capturingLogger.LogDebug(">>> Entering EqualityConditionalOn()")
                                    (flags &&& 0b00000100000000000) <> 0x0
 
     /// Indicates that whether this type parameter is a compat-flex type parameter (i.e. where "expr :> tp" only emits an optional warning)
     member x.IsCompatFlex = 
+                                   capturingLogger.LogDebug(">>> Entering IsCompatFlex()")
                                    (flags &&& 0b00010000000000000) <> 0x0
 
     member x.WithCompatFlex b =  
+                  capturingLogger.LogDebug(">>> Entering WithCompatFlex(b={B})", b)
                   if b then 
+                      capturingLogger.LogDebug("<<< Exiting WithCompatFlex(b={B})", b)
                       TyparFlags(flags |||    0b00010000000000000)
                   else
                       TyparFlags(flags &&& ~~~0b00010000000000000)
 
     /// Indicates that whether this type parameter is flexible for 'supports null' constraint, e.g. in the case of assignment to a mutable value
     member x.IsSupportsNullFlex = 
+                                   capturingLogger.LogDebug(">>> Entering IsSupportsNullFlex()")
                                    (flags &&& 0b00100000000000000) <> 0x0
 
     member x.WithSupportsNullFlex b = 
+                  capturingLogger.LogDebug(">>> Entering WithSupportsNullFlex(b={B})", b)
                   if b then 
+                      capturingLogger.LogDebug("<<< Exiting WithSupportsNullFlex(b={B})", b)
                       TyparFlags(flags |||    0b00100000000000000)
                   else
                       TyparFlags(flags &&& ~~~0b00100000000000000)
@@ -427,6 +468,7 @@ type TyparFlags(flags: int32) =
 
 
     member x.WithStaticReq staticReq =  
+        capturingLogger.LogDebug(">>> Entering WithStaticReq(staticReq={StaticReq})", staticReq)
         TyparFlags(x.Kind, x.Rigidity, x.IsFromError, x.IsCompilerGenerated, staticReq, x.DynamicReq, x.EqualityConditionalOn, x.ComparisonConditionalOn, x.IsSupportsNullFlex) 
 
     /// Get the flags as included in the F# binary metadata. We pickle this as int64 to allow for future expansion
@@ -473,6 +515,7 @@ type EntityFlags(flags: int64) =
 
     /// Adjust the on-demand analysis about whether the entity has the IsByRefLike attribute
     member x.WithIsByRefLike flag = 
+            capturingLogger.LogDebug(">>> Entering WithIsByRefLike(flag={Flag})", flag)
             let flags = 
                      (flags       &&&                                ~~~0b000000011000000L) |||
                      (match flag with
@@ -489,6 +532,7 @@ type EntityFlags(flags: int64) =
 
     /// Adjust the on-demand analysis about whether the entity has the IsReadOnly attribute
     member x.WithIsReadOnly flag = 
+            capturingLogger.LogDebug(">>> Entering WithIsReadOnly(flag={Flag})", flag)
             let flags = 
                      (flags       &&&                                ~~~0b000001100000000L) |||
                      (match flag with
@@ -505,6 +549,7 @@ type EntityFlags(flags: int64) =
 
     /// Adjust the on-demand analysis about whether the entity is assumed to be a readonly struct
     member x.WithIsAssumedReadOnly flag = 
+            capturingLogger.LogDebug(">>> Entering WithIsAssumedReadOnly(flag={Flag})", flag)
             let flags = 
                      (flags       &&&                                ~~~0b000110000000000L) |||
                      (match flag with
@@ -561,8 +606,10 @@ type ModuleOrNamespaceKind =
 type PublicPath = 
     | PubPath of string[] 
     member x.EnclosingPath = 
+        capturingLogger.LogDebug(">>> Entering EnclosingPath()")
         let (PubPath pp) = x 
         assert (pp.Length >= 1)
+        capturingLogger.LogDebug("<<< Exiting EnclosingPath()")
         pp[0..pp.Length-2]
 
 /// Represents the specified visibility of the accessibility -- used to ensure IL visibility
@@ -586,13 +633,17 @@ type CompilationPath =
     member x.NestedPublicPath (id: Ident) = PubPath(Array.append (Array.ofList x.MangledPath) [| id.idText |])
 
     member x.ParentCompPath = 
+        capturingLogger.LogDebug(">>> Entering ParentCompPath()")
         let a, _ = List.frontAndBack x.AccessPath
+        capturingLogger.LogDebug("<<< Exiting ParentCompPath()")
         CompPath(x.ILScopeRef, x.SyntaxAccess, a)
 
     member x.NestedCompPath n moduleKind =
+        capturingLogger.LogDebug(">>> Entering NestedCompPath(n={N},moduleKind={ModuleKind})", n, moduleKind)
         CompPath(x.ILScopeRef, x.SyntaxAccess, x.AccessPath@[(n, moduleKind)])
 
     member x.DemangledPath = 
+        capturingLogger.LogDebug(">>> Entering DemangledPath()")
         x.AccessPath |> List.map (fun (nm, k) -> CompilationPath.DemangleEntityName nm k)
 
     /// String 'Module' off an F# module name, if FSharpModuleWithSuffix is used
@@ -731,7 +782,9 @@ type Entity =
         | _ -> x.LogicalName 
 
     member x.EntityCompiledName =
+        capturingLogger.LogDebug(">>> Entering EntityCompiledName()")
         match x.entity_opt_data with 
+           capturingLogger.LogDebug("<<< Exiting EntityCompiledName()")
         | Some optData -> optData.entity_compiled_name
         | _ -> None 
 
@@ -757,6 +810,7 @@ type Entity =
     ///
     /// Backticks are added implicitly for entities with non-identifier names
     member x.DisplayNameWithStaticParametersAndUnderscoreTypars =
+        capturingLogger.LogDebug(">>> Entering DisplayNameWithStaticParametersAndUnderscoreTypars()")
         x.GetDisplayName(coreName=false, withStaticParameters=true, withUnderscoreTypars=true)
 
     /// The display name of the namespace, module or type, e.g. List instead of List`1, including static parameters if any
@@ -2094,9 +2148,12 @@ type ModuleOrNamespaceType(kind: ModuleOrNamespaceKind, vals: QueueList<Val>, en
     /// Append 'entity', then publish 'entitiesVersion' last (release) so a reader seeing the new version also sees
     /// 'entity' in 'entities' - the version-stamped lookup caches recompute rather than strand it.
     member private _.AppendEntityByMutation(entity: Entity) =
+        capturingLogger.LogDebug(">>> Entering private(Entity={Entity})", Entity)
         let rec append () =
+            capturingLogger.LogDebug(">>> Entering append()")
             let current = entities
             let updated = QueueList.appendOne current entity
+            capturingLogger.LogDebug("<<< Exiting append()")
             if not (obj.ReferenceEquals(System.Threading.Interlocked.CompareExchange(&entities, updated, current), current)) then
                 append ()
         append ()
@@ -2104,17 +2161,22 @@ type ModuleOrNamespaceType(kind: ModuleOrNamespaceKind, vals: QueueList<Val>, en
 
     /// Mutation used during compilation of FSharp.Core.dll
     member mtyp.AddModuleOrNamespaceByMutation(modul: ModuleOrNamespace) =
+        capturingLogger.LogDebug(">>> Entering AddModuleOrNamespaceByMutation(modul={Modul})", modul)
         mtyp.AppendEntityByMutation modul
 
 #if !NO_TYPEPROVIDERS
     /// Mutation used in hosting scenarios to hold the hosted types in this module or namespace
     member mtyp.AddProvidedTypeEntity(entity: Entity) =
+        capturingLogger.LogDebug(">>> Entering AddProvidedTypeEntity(entity={Entity})", entity)
         mtyp.AppendEntityByMutation entity
 
     member private _.ProvidedEntityInternTable =
+        capturingLogger.LogDebug(">>> Entering private()")
         match providedEntitiesByMangledName with
+           capturingLogger.LogDebug("<<< Exiting private()")
         | null ->
             let created = ConcurrentDictionary<string, Lazy<Entity>>()
+            capturingLogger.LogDebug("private(): created → {Created}", created)
             match System.Threading.Interlocked.CompareExchange(&providedEntitiesByMangledName, created, null) with
             | null -> created
             | existing -> existing
@@ -2122,10 +2184,12 @@ type ModuleOrNamespaceType(kind: ModuleOrNamespaceKind, vals: QueueList<Val>, en
 
     /// Interns a provided-type entity by mangled name; callers must use the returned entity.
     member mtyp.GetOrInternProvidedEntity(mangledName: string, create: unit -> Entity) : Entity =
+        capturingLogger.LogDebug(">>> Entering GetOrInternProvidedEntity(mangledName={MangledName},create={Create})", mangledName, create)
         mtyp.ProvidedEntityInternTable.GetOrAddLazy(mangledName, fun _ -> let entity = create () in mtyp.AddProvidedTypeEntity entity; entity)
 
     /// Interns a provided-namespace entity by mangled name, reusing any existing entity of that name; callers must use the returned entity.
     member mtyp.GetOrInternNamespaceEntity(mangledName: string, create: unit -> Entity) : Entity =
+        capturingLogger.LogDebug(">>> Entering GetOrInternNamespaceEntity(mangledName={MangledName},create={Create})", mangledName, create)
         mtyp.ProvidedEntityInternTable.GetOrAddLazy(
             mangledName,
             fun _ ->
@@ -2134,15 +2198,19 @@ type ModuleOrNamespaceType(kind: ModuleOrNamespaceKind, vals: QueueList<Val>, en
                 | None ->
                     let entity = create ()
                     mtyp.AddModuleOrNamespaceByMutation entity
+                    capturingLogger.LogDebug("GetOrInternNamespaceEntity(mangledName={MangledName},create={Create}): entity → {Entity}", mangledName, create, entity)
+        capturingLogger.LogDebug("<<< Exiting GetOrInternNamespaceEntity(mangledName={MangledName},create={Create})", mangledName, create)
                     entity)
 #endif 
           
     /// Return a new module or namespace type with an entity added.
     member _.AddEntity(tycon: Tycon) = 
+        capturingLogger.LogDebug(">>> Entering AddEntity(tycon={Tycon})", tycon)
         ModuleOrNamespaceType(kind, vals, entities.AppendOne tycon)
           
     /// Return a new module or namespace type with a value added.
     member _.AddVal(vspec: Val) = 
+        capturingLogger.LogDebug(">>> Entering AddVal(vspec={Vspec})", vspec)
         ModuleOrNamespaceType(kind, vals.AppendOne vspec, entities)
           
     /// Get a table of the active patterns defined in this module.
@@ -4141,9 +4209,12 @@ type ValRef =
     member x.Deref = 
         if obj.ReferenceEquals(x.binding, null) then
             let res = 
+                capturingLogger.LogDebug(">>> Entering res()")
                 let nlr = x.nlr 
                 let e = nlr.EnclosingEntity.Deref 
                 let possible = e.ModuleOrNamespaceType.TryLinkVal(nlr.EnclosingEntity.nlr.Ccu, nlr.ItemKey)
+                capturingLogger.LogDebug("<<< Exiting res()")
+                capturingLogger.LogDebug("res(): possible → {Possible}", possible)
                 match possible with 
                 | ValueNone -> error (InternalUndefinedItemRef (FSComp.SR.tastUndefinedItemRefVal, e.DisplayNameWithStaticParameters, nlr.AssemblyName, sprintf "%+A" nlr.ItemKey.PartialKey))
                 | ValueSome h -> h
@@ -4155,7 +4226,9 @@ type ValRef =
     member x.TryDeref = 
         if obj.ReferenceEquals(x.binding, null) then
             let resOpt = 
+                capturingLogger.LogDebug(">>> Entering resOpt()")
                 match x.nlr.EnclosingEntity.TryDeref with 
+                   capturingLogger.LogDebug("<<< Exiting resOpt()")
                 | ValueNone -> ValueNone
                 | ValueSome e -> e.ModuleOrNamespaceType.TryLinkVal(x.nlr.EnclosingEntity.nlr.Ccu, x.nlr.ItemKey)
             match resOpt with 
@@ -4214,13 +4287,17 @@ type ValRef =
 
     /// Indicates whether this value represents a property getter.
     member x.IsPropertyGetterMethod = 
+        capturingLogger.LogDebug(">>> Entering IsPropertyGetterMethod()")
         match x.MemberInfo with
+           capturingLogger.LogDebug("<<< Exiting IsPropertyGetterMethod()")
         | None -> false
         | Some (memInfo: ValMemberInfo) -> memInfo.MemberFlags.MemberKind = SynMemberKind.PropertyGet || memInfo.MemberFlags.MemberKind = SynMemberKind.PropertyGetSet
 
     /// Indicates whether this value represents a property setter.
     member x.IsPropertySetterMethod = 
+        capturingLogger.LogDebug(">>> Entering IsPropertySetterMethod()")
         match x.MemberInfo with
+           capturingLogger.LogDebug("<<< Exiting IsPropertySetterMethod()")
         | None -> false
         | Some (memInfo: ValMemberInfo) -> memInfo.MemberFlags.MemberKind = SynMemberKind.PropertySet || memInfo.MemberFlags.MemberKind = SynMemberKind.PropertyGetSet
 
@@ -4376,14 +4453,19 @@ type UnionCaseRef =
 
     /// Dereference the reference to the union case
     member x.UnionCase = 
+        capturingLogger.LogDebug(">>> Entering UnionCase()")
         match x.TyconRef.GetUnionCaseByName x.CaseName with 
+           capturingLogger.LogDebug("<<< Exiting UnionCase()")
         | Some res -> res
         | None -> error(InternalError(sprintf "union case %s not found in type %s" x.CaseName x.TyconRef.LogicalName, x.TyconRef.Range))
 
     /// Try to dereference the reference 
     member x.TryUnionCase =
+        capturingLogger.LogDebug(">>> Entering TryUnionCase()")
         x.TyconRef.TryDeref 
-        |> ValueOption.bind (fun tcref -> tcref.GetUnionCaseByName x.CaseName |> ValueOption.ofOption)
+        |> ValueOption.bind (fun tcref ->
+          capturingLogger.LogDebug("<<< Exiting TryUnionCase()")
+          tcref.GetUnionCaseByName x.CaseName |> ValueOption.ofOption)
 
     /// Get the attributes associated with the union case
     member x.Attribs = x.UnionCase.Attribs
@@ -4399,7 +4481,9 @@ type UnionCaseRef =
 
     /// Get the index of the union case amongst the cases
     member x.Index = 
+        capturingLogger.LogDebug(">>> Entering Index()")
         try 
+           capturingLogger.LogDebug("<<< Exiting Index()")
            // REVIEW: this could be faster, e.g. by storing the index in the NameMap 
             x.TyconRef.UnionCasesArray |> Array.findIndex (fun uc -> uc.LogicalName = x.CaseName) 
         with :? KeyNotFoundException -> 
@@ -4420,11 +4504,15 @@ type UnionCaseRef =
     override x.ToString() = x.CaseName
 
 let findLogicalFieldIndexOfRecordField (tcref:TyconRef) (id:string) =
+    capturingLogger.LogDebug(">>> Entering findLogicalFieldIndexOfRecordField(tcref={Tcref})", tcref)
     let arr = tcref.AllFieldsArray
 
+    capturingLogger.LogDebug("<<< Exiting findLogicalFieldIndexOfRecordField(tcref={Tcref})", tcref)
     // We are skipping compiler generated fields such as "init@5" from index calculation
     let rec go originalIdx skippedItems =
+        capturingLogger.LogDebug(">>> Entering go(originalIdx={OriginalIdx},skippedItems={SkippedItems})", originalIdx, skippedItems)
         if originalIdx >= arr.Length then error(InternalError(sprintf "field %s not found in type %s" id tcref.LogicalName, tcref.Range))
+        capturingLogger.LogDebug("<<< Exiting go(originalIdx={OriginalIdx},skippedItems={SkippedItems})", originalIdx, skippedItems)
         else
             let currentItem = arr[originalIdx]
             if currentItem.LogicalName = id then (originalIdx-skippedItems)
@@ -4451,15 +4539,20 @@ type RecdFieldRef =
 
     /// Dereference the reference 
     member x.RecdField = 
+        capturingLogger.LogDebug(">>> Entering RecdField()")
         let (RecdFieldRef(tcref, id)) = x
+        capturingLogger.LogDebug("<<< Exiting RecdField()")
         match tcref.GetFieldByName id with 
         | Some res -> res
         | None -> error(InternalError(sprintf "field %s not found in type %s" id tcref.LogicalName, tcref.Range))
 
     /// Try to dereference the reference 
     member x.TryRecdField = 
+        capturingLogger.LogDebug(">>> Entering TryRecdField()")
         x.TyconRef.TryDeref 
-        |> ValueOption.bind (fun tcref -> tcref.GetFieldByName x.FieldName |> ValueOption.ofOption)
+        |> ValueOption.bind (fun tcref ->
+          capturingLogger.LogDebug("<<< Exiting TryRecdField()")
+          tcref.GetFieldByName x.FieldName |> ValueOption.ofOption)
 
     /// Get the attributes associated with the compiled property of the record field 
     member x.PropertyAttribs = x.RecdField.PropertyAttribs
@@ -4493,18 +4586,24 @@ type Nullness =
 
    /// Returns Known WithoutNull if KnownFromConstructor, otherwise identity.
    member n.Normalize() =
+       capturingLogger.LogDebug(">>> Entering Normalize()")
        match n with
+          capturingLogger.LogDebug("<<< Exiting Normalize()")
        | KnownFromConstructor -> Known NullnessInfo.WithoutNull
        | n -> n
 
    member n.Evaluate() = 
+       capturingLogger.LogDebug(">>> Entering Evaluate()")
        match n with 
+          capturingLogger.LogDebug("<<< Exiting Evaluate()")
        | Known info -> info
        | Variable v -> v.Evaluate()
        | KnownFromConstructor -> NullnessInfo.WithoutNull
 
    member n.TryEvaluate() = 
+       capturingLogger.LogDebug(">>> Entering TryEvaluate()")
        match n with 
+          capturingLogger.LogDebug("<<< Exiting TryEvaluate()")
        | Known info -> ValueSome info
        | Variable v -> v.TryEvaluate()
        | KnownFromConstructor -> NullnessInfo.WithoutNull |> ValueSome
@@ -4531,22 +4630,30 @@ type NullnessVar() =
     member nv.IsSolved = solution.IsSome
 
     member nv.IsFullySolved = 
+        capturingLogger.LogDebug(">>> Entering IsFullySolved()")
         match solution with
+           capturingLogger.LogDebug("<<< Exiting IsFullySolved()")
         | None -> false
         | Some (Nullness.Known _) -> true
         | Some (Nullness.KnownFromConstructor) -> true
         | Some (Nullness.Variable v) -> v.IsFullySolved
 
     member nv.Set(nullness) = 
+       capturingLogger.LogDebug(">>> Entering Set(nullness={Nullness})", nullness)
        assert (not nv.IsSolved) 
+       capturingLogger.LogDebug("<<< Exiting Set(nullness={Nullness})", nullness)
        solution <- Some nullness
 
     member nv.Unset() = 
+       capturingLogger.LogDebug(">>> Entering Unset()")
        assert nv.IsSolved
+       capturingLogger.LogDebug("<<< Exiting Unset()")
        solution <- None
 
     member nv.Solution = 
+       capturingLogger.LogDebug(">>> Entering Solution()")
        assert nv.IsSolved
+       capturingLogger.LogDebug("<<< Exiting Solution()")
        solution.Value
 
 [<RequireQualifiedAccess>]
@@ -4598,7 +4705,9 @@ type TType =
     /// For now, used only as a discriminant in error message.
     /// See https://github.com/dotnet/fsharp/issues/2561
     member x.GetAssemblyName() =
+        capturingLogger.LogDebug(">>> Entering GetAssemblyName()")
         match x with
+           capturingLogger.LogDebug("<<< Exiting GetAssemblyName()")
         | TType_forall (_tps, ty) -> ty.GetAssemblyName()
         | TType_app (tcref, _tinst, _) -> tcref.CompilationPath.ILScopeRef.QualifiedName
         | TType_tuple _ -> ""
@@ -4614,7 +4723,9 @@ type TType =
     member x.DebugText = x.LimitedToString(4)
 
     member x.LimitedToString(maxDepth:int) = 
+        capturingLogger.LogDebug(">>> Entering LimitedToString(maxDepth={MaxDepth})", maxDepth)
         match x with 
+           capturingLogger.LogDebug("<<< Exiting LimitedToString(maxDepth={MaxDepth})", maxDepth)
         | TType_forall (_tps, ty) -> "forall ... " + ty.ToString()
         | TType_app (tcref, tinst, nullness) -> tcref.DisplayName + (match tinst with [] -> "" | tys -> "<" + String.concat "," (List.map string tys) + ">") + nullness.ToString() 
         | TType_tuple (tupInfo, tinst) -> 
@@ -4668,7 +4779,9 @@ type AnonRecdTypeInfo =
         // This used to be used as an input for generating IL type name, however the stamp generation
         // had to be modified to fix #6411, and the IL type name must remain unchanged for back compat reasons.
         let stamp =
+            capturingLogger.LogDebug(">>> Entering stamp()")
             sha1HashInt64
+            capturingLogger.LogDebug("<<< Exiting stamp()")
                 [| for c in ccu.AssemblyName do yield byte c; yield byte (int32 c >>> 8)
                    match tupInfo with 
                    | TupInfo.Const b -> yield (if b then 0uy else 1uy)
@@ -4679,7 +4792,9 @@ type AnonRecdTypeInfo =
         // Hash data to form a code used in generating IL type name.
         // To maintain backward compatibility this should not be changed.
         let ilName =
+            capturingLogger.LogDebug(">>> Entering ilName()")
             sha1HashInt64
+            capturingLogger.LogDebug("<<< Exiting ilName()")
                 [| for c in ccu.AssemblyName do yield byte c; yield byte (int32 c >>> 8)
                    match tupInfo with
                    | TupInfo.Const b -> yield (if b then 0uy else 1uy)
@@ -4691,6 +4806,7 @@ type AnonRecdTypeInfo =
 
     /// Get the ILTypeRef for the generated type implied by the anonymous type
     member x.ILTypeRef = 
+        capturingLogger.LogDebug(">>> Entering ILTypeRef()")
         let ilTypeName = sprintf "<>f__AnonymousType%s%u`%d" (match x.TupInfo with TupInfo.Const b -> if b then "1000" else "") (uint32 x.IlTypeName) x.SortedIds.Length
         mkILTyRef(x.Assembly.ILScopeRef, ilTypeName)
 
@@ -6241,12 +6357,16 @@ type Construct() =
         let isErased = st.PUntaint((fun st -> st.IsErased), m)
 
         let lazyBaseTy = 
+            capturingLogger.LogDebug(">>> Entering lazyBaseTy()")
             LazyWithContext.Create 
+            capturingLogger.LogDebug("<<< Exiting lazyBaseTy()")
                 ((fun (m, objTy) -> 
                       let baseSystemTy = st.PApplyOption((fun st -> match st.BaseType with null -> None | ty -> Some ty), m)
                       match baseSystemTy with 
                       | None -> objTy 
-                      | Some t -> importProvidedType t),
+                      | Some t ->
+                        capturingLogger.LogDebug("lazyBaseTy(): baseSystemTy → {BaseSystemTy}", baseSystemTy)
+                        importProvidedType t),
                   findOriginalException)
 
         TProvidedTypeRepr 
@@ -6278,22 +6398,30 @@ type Construct() =
         let name = st.PUntaint((fun st -> st.Name), m)
         let id = ident (name, m)
         let kind = 
+            capturingLogger.LogDebug(">>> Entering kind()")
             let isMeasure = 
+                capturingLogger.LogDebug(">>> Entering isMeasure()")
                 st.PApplyWithProvider((fun (st, provider) ->
                     ignore provider
+                    capturingLogger.LogDebug("<<< Exiting isMeasure()")
                     st.IsMeasure), m)
                   .PUntaintNoFailure(Operators.id)
             if isMeasure then TyparKind.Measure else TyparKind.Type
 
         let access = 
+            capturingLogger.LogDebug(">>> Entering access()")
             match access with 
+               capturingLogger.LogDebug("<<< Exiting access()")
             | Some a -> a 
             | None -> TAccess []
         let cpath =  
+            capturingLogger.LogDebug(">>> Entering cpath()")
             match cpath with 
+               capturingLogger.LogDebug("<<< Exiting cpath()")
             | None -> 
                 let ilScopeRef = st.TypeProviderAssemblyRef
                 let enclosingName = GetFSharpPathToProvidedType(st, m)
+                capturingLogger.LogDebug("cpath(): enclosingName → {EnclosingName}", enclosingName)
                 CompPath(ilScopeRef, SyntaxAccess.Unknown, enclosingName |> List.map(fun id->id, ModuleOrNamespaceKind.Namespace true))
             | Some p -> p
         let pubpath = cpath.NestedPublicPath id
@@ -6365,10 +6493,16 @@ type Construct() =
     /// Create a node for a union type
     static member MakeUnionRepr ucs =
         let repr =
+            capturingLogger.LogDebug(">>> Entering repr()")
             {
                 fsobjmodel_cases = Construct.MakeUnionCases ucs
                 fsobjmodel_rfields = Construct.MakeRecdFieldsTable []
                 fsobjmodel_kind = TFSharpUnion
+                capturingLogger.LogDebug("repr(): fsobjmodel_rfields → {Fsobjmodel_rfields}", fsobjmodel_rfields)
+                capturingLogger.LogDebug("repr(): fsobjmodel_kind → {Fsobjmodel_kind}", fsobjmodel_kind)
+                capturingLogger.LogDebug("repr(): fsobjmodel_vslots → {Fsobjmodel_vslots}", fsobjmodel_vslots)
+                capturingLogger.LogDebug("repr(): fsobjmodel_cases → {Fsobjmodel_cases}", fsobjmodel_cases)
+                capturingLogger.LogDebug("<<< Exiting repr()")
                 fsobjmodel_vslots = []
             }
         TFSharpTyconRepr repr
@@ -6500,7 +6634,17 @@ type Construct() =
             | None, None, None, TAccess [], doc, None, ParentNone, [] when doc.IsEmpty -> None
             | _ -> 
                 { Val.NewEmptyValOptData() with
+                    capturingLogger.LogDebug(">>> Entering optData()")
+                    capturingLogger.LogDebug("optData(): val_compiled_name → {Val_compiled_name}", val_compiled_name)
+                    capturingLogger.LogDebug("optData(): val_repr_info → {Val_repr_info}", val_repr_info)
+                    capturingLogger.LogDebug("optData(): val_const → {Val_const}", val_const)
+                    capturingLogger.LogDebug("optData(): val_access → {Val_access}", val_access)
+                    capturingLogger.LogDebug("optData(): val_xmldoc → {Val_xmldoc}", val_xmldoc)
+                    capturingLogger.LogDebug("optData(): val_member_info → {Val_member_info}", val_member_info)
+                    capturingLogger.LogDebug("optData(): val_attribs → {Val_attribs}", val_attribs)
+                    capturingLogger.LogDebug("optData(): val_declaring_entity → {Val_declaring_entity}", val_declaring_entity)
                     val_compiled_name = (match compiledName with Some v when v <> logicalName -> compiledName | _ -> None)
+                    capturingLogger.LogDebug("<<< Exiting optData()")
                     val_repr_info = arity
                     val_const = konst
                     val_access = access

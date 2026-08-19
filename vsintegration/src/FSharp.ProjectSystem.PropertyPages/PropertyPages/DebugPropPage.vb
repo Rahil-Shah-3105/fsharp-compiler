@@ -12,10 +12,12 @@ Imports Microsoft.VisualStudio.Shell.Interop
 Imports Microsoft.VisualStudio.Editors.Interop
 Imports System.IO
 Imports VSLangProj80
+Imports Microsoft.Extensions.Logging
 
 Namespace Microsoft.VisualStudio.Editors.PropertyPages
 
     Friend Class DebugPropPage
+		Private Shared ReadOnly _logger As Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance
         'Inherits UserControl
         Inherits PropPageUserControlBase
 
@@ -29,6 +31,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
 #Region " Windows Form Designer generated code "
 
         Public Sub New()
+			_logger.LogDebug(">>> Entering New()")
             MyBase.New()
 
             'This call is required by the Windows Form Designer.
@@ -38,16 +41,20 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             AddChangeHandlers()
 
             Me.MinimumSize = Me.Size
+			_logger.LogDebug("New(): Me.MinimumSize → {Arg0}", Me.MinimumSize)
+			_logger.LogDebug("<<< Exiting New()")
         End Sub
 
         'Form overrides dispose to clean up the component list.
         Protected Overloads Overrides Sub Dispose(ByVal disposing As Boolean)
+			_logger.LogDebug(">>> Entering Dispose(disposing={Disposing})", disposing)
             If disposing Then
                 If Not (components Is Nothing) Then
                     components.Dispose()
                 End If
             End If
             MyBase.Dispose(disposing)
+			_logger.LogDebug("<<< Exiting Dispose(disposing={Disposing})", disposing)
         End Sub
 
         'Required by the Windows Form Designer
@@ -306,18 +313,22 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             End Sub
 
             Protected Overrides Function IsInputChar(ByVal charCode As Char) As Boolean
+				_logger.LogDebug(">>> Entering IsInputChar(charCode={CharCode})", charCode)
                 If charCode = vbLf OrElse charCode = vbCr Then
                     Return False
                 End If
 
+				_logger.LogDebug("<<< Exiting IsInputChar(charCode={CharCode})", charCode)
                 Return MyBase.IsInputChar(charCode)
             End Function
 
             Protected Overrides Function ProcessDialogChar(ByVal charCode As Char) As Boolean
+				_logger.LogDebug(">>> Entering ProcessDialogChar(charCode={CharCode})", charCode)
                 If charCode = vbLf OrElse charCode = vbCr Then
                     Return True
                 End If
 
+				_logger.LogDebug("<<< Exiting ProcessDialogChar(charCode={CharCode})", charCode)
                 Return MyBase.ProcessDialogChar(charCode)
             End Function
         End Class
@@ -359,8 +370,10 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         End Property
 
         Private Function StartActionSet(ByVal control As Control, ByVal prop As PropertyDescriptor, ByVal value As Object) As Boolean
+			_logger.LogDebug(">>> Entering StartActionSet(control={Control},prop={Prop},value={Value})", control, prop, value)
             Dim originalInsideInit As Boolean = MyBase.m_fInsideInit
             MyBase.m_fInsideInit = True
+			_logger.LogDebug("StartActionSet(control={Control},prop={Prop},value={Value}): MyBase.m_fInsideInit → {Arg3}", control, prop, value, MyBase.m_fInsideInit)
             Try
                 Dim action As VSLangProj.prjStartAction
                 If PropertyControlData.IsSpecialValue(value) Then 'Indeterminate or IsMissing
@@ -377,33 +390,41 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Else
                     ' We don't want to enable this unless the startup action is to start the project
                     UseVSHostingProcess.Enabled = False
+					_logger.LogDebug("StartActionSet(control={Control},prop={Prop},value={Value}): UseVSHostingProcess.Enabled → {Arg3}", control, prop, value, UseVSHostingProcess.Enabled)
                 End If
             Finally
                 MyBase.m_fInsideInit = originalInsideInit
             End Try
+			_logger.LogDebug("<<< Exiting StartActionSet(control={Control},prop={Prop},value={Value})", control, prop, value)
             Return True
         End Function
 
         Private Function StartActionGetValue() As VSLangProj.prjStartAction
+			_logger.LogDebug(">>> Entering StartActionGetValue()")
             Dim action As VSLangProj.prjStartAction
 
             If Me.rbStartProject.Checked Then
                 action = VSLangProj.prjStartAction.prjStartActionProject
+				_logger.LogDebug("StartActionGetValue(): action → {Action}", action)
             ElseIf Me.rbStartProgram.Checked Then
                 action = VSLangProj.prjStartAction.prjStartActionProgram
             Else
                 action = VSLangProj.prjStartAction.prjStartActionNone
             End If
 
+			_logger.LogDebug("<<< Exiting StartActionGetValue()")
             Return action
         End Function
 
         Private Function StartActionGet(ByVal control As Control, ByVal prop As PropertyDescriptor, ByRef value As Object) As Boolean
+			_logger.LogDebug(">>> Entering StartActionGet(control={Control},prop={Prop},value={Value})", control, prop, value)
             value = StartActionGetValue()
+			_logger.LogDebug("<<< Exiting StartActionGet(control={Control},prop={Prop},value={Value})", control, prop, value)
             Return True
         End Function
 
         Protected Overrides Sub EnableAllControls(ByVal _enabled As Boolean)
+			_logger.LogDebug(">>> Entering EnableAllControls(_enabled={_enabled})", _enabled)
             MyBase.EnableAllControls(_enabled)
 
             GetPropertyControlData(VsProjPropId.VBPROJPROPID_StartAction).EnableControls(_enabled)
@@ -415,6 +436,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 ' We don't want to enable this unless the startup action is to start the project
                 Me.UseVSHostingProcess.Enabled = False
             End If
+			_logger.LogDebug("<<< Exiting EnableAllControls(_enabled={_enabled})", _enabled)
         End Sub
 
         ''' <summary>
@@ -441,9 +463,16 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         '''   selected configuration, it is called again. 
         ''' </remarks>
         Protected Overrides Sub PostInitPage()
+			_logger.LogDebug(">>> Entering PostInitPage()")
             MyBase.PostInitPage()
 
             startActionTableLayoutPanel.Visible = True
+			_logger.LogDebug("PostInitPage(): startActionTableLayoutPanel.Visible → {Arg0}", startActionTableLayoutPanel.Visible)
+			_logger.LogDebug("PostInitPage(): rbStartProject.Visible → {Arg0}", rbStartProject.Visible)
+			_logger.LogDebug("PostInitPage(): rbStartProgram.Visible → {Arg0}", rbStartProgram.Visible)
+			_logger.LogDebug("PostInitPage(): StartProgram.Visible → {Arg0}", StartProgram.Visible)
+			_logger.LogDebug("PostInitPage(): StartProgramBrowse.Visible → {Arg0}", StartProgramBrowse.Visible)
+			_logger.LogDebug("PostInitPage(): RemoteDebugMachine.Enabled → {Arg0}", RemoteDebugMachine.Enabled)
             rbStartProject.Visible = True
             rbStartProgram.Visible = True
             StartProgram.Visible = True
@@ -455,17 +484,20 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             '  the property page to *not* shrink past that point, otherwise we won't get
             '  a horizontal scrollbar.
             'So we fix the width at the width that the page naturally wants to be.
+			_logger.LogDebug("<<< Exiting PostInitPage()")
             Me.Size = Me.GetPreferredSize(System.Drawing.Size.Empty)
 
         End Sub
 
         Private Sub rbStartAction_CheckedChanged(ByVal sender As Object, ByVal e As System.EventArgs) Handles rbStartProgram.CheckedChanged, rbStartProject.CheckedChanged
+			_logger.LogDebug(">>> Entering rbStartAction_CheckedChanged(sender={Sender},e={E})", sender, e)
             Dim action As VSLangProj.prjStartAction = StartActionGetValue()
             Me.StartProgram.Enabled = (action = VSLangProj.prjStartAction.prjStartActionProgram)
             Me.StartProgramBrowse.Enabled = Me.StartProgram.Enabled
 
             If Not m_fInsideInit Then
                 Dim button As RadioButton = CType(sender, RadioButton)
+				_logger.LogDebug("rbStartAction_CheckedChanged(sender={Sender},e={E}): button → {Button}", sender, e, button)
                 If button.Checked Then
                     SetDirty(VsProjPropId.VBPROJPROPID_StartAction, True)
                 Else
@@ -485,20 +517,26 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     DelayValidate(StartProgram)     ' we need validate StartProgram to make sure it is not empty
                 End If
             End If
+			_logger.LogDebug("<<< Exiting rbStartAction_CheckedChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         Function GetDebugPathProjectPath() As String
+			_logger.LogDebug(">>> Entering GetDebugPathProjectPath()")
+			_logger.LogDebug("GetDebugPathProjectPath(): fullPathProperty → {FullPathProperty}", fullPathProperty)
             Dim fullPathProperty As EnvDTE.Property = DTEProject.Properties.Item("FullPath")
             If fullPathProperty IsNot Nothing AndAlso fullPathProperty.Value IsNot Nothing Then
                 Return CType(fullPathProperty.Value, String)
             Else
                 Return ""
             End If
+			_logger.LogDebug("<<< Exiting GetDebugPathProjectPath()")
         End Function
 
         Private Sub StartWorkingDirectoryBrowse_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles StartWorkingDirectoryBrowse.Click
+			_logger.LogDebug(">>> Entering StartWorkingDirectoryBrowse_Click(sender={Sender},e={E})", sender, e)
             Dim sInitialDirectory As String
             Dim DirName As String = ""
+			_logger.LogDebug("StartWorkingDirectoryBrowse_Click(sender={Sender},e={E}): DirName → {DirName}", sender, e, DirName)
 
             SkipValidating(StartWorkingDirectory)   ' skip this because we will pop up dialog to edit it...
             ProcessDelayValidationQueue(False)
@@ -508,6 +546,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                 Try
                     sInitialDirectory = Path.Combine(GetDebugPathProjectPath(), GetSelectedConfigOutputPath())
                 Catch ex As IOException
+					_logger.LogError("Exception in StartWorkingDirectoryBrowse_Click(sender={Sender},e={E}): {Arg2}", sender, e, ex.getMessage())
                     'Ignore
                 Catch ex As Exception
                     Common.RethrowIfUnrecoverable(ex)
@@ -518,15 +557,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             If GetDirectoryViaBrowse(sInitialDirectory, SR.GetString(SR.PPG_SelectWorkingDirectoryTitle), DirName) Then
                 StartProgramBrowse.Focus()
                 StartWorkingDirectory.Text = DirName
+				_logger.LogDebug("StartWorkingDirectoryBrowse_Click(sender={Sender},e={E}): StartWorkingDirectory.Text → {Arg2}", sender, e, StartWorkingDirectory.Text)
                 SetDirty(StartWorkingDirectory, True)
             Else
                 StartWorkingDirectoryBrowse.Focus()
                 DelayValidate(StartWorkingDirectory)
+				_logger.LogDebug("<<< Exiting StartWorkingDirectoryBrowse_Click(sender={Sender},e={E})", sender, e)
             End If
 
         End Sub
 
         Private Sub RemoteDebugEnabled_CheckedChanged(ByVal sender As Object, ByVal e As System.EventArgs) Handles RemoteDebugEnabled.CheckedChanged
+			_logger.LogDebug(">>> Entering RemoteDebugEnabled_CheckedChanged(sender={Sender},e={E})", sender, e)
+			_logger.LogDebug("RemoteDebugEnabled_CheckedChanged(sender={Sender},e={E}): RemoteDebugMachine.Enabled → {Arg2}", sender, e, RemoteDebugMachine.Enabled)
             RemoteDebugMachine.Enabled = RemoteDebugEnabled.Checked
 
             If Not m_fInsideInit Then
@@ -537,9 +580,11 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                     DelayValidate(StartWorkingDirectory)
                 End If
             End If
+			_logger.LogDebug("<<< Exiting RemoteDebugEnabled_CheckedChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub StartProgramBrowse_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles StartProgramBrowse.Click
+			_logger.LogDebug(">>> Entering StartProgramBrowse_Click(sender={Sender},e={E})", sender, e)
             Dim FileName As String = Nothing
 
             SkipValidating(StartProgram)
@@ -548,15 +593,19 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
             If GetFileViaBrowse("", FileName, Common.CreateDialogFilter(SR.GetString(SR.PPG_ExeFilesFilter), ".exe")) Then
                 StartProgramBrowse.Focus()
                 StartProgram.Text = FileName
+				_logger.LogDebug("StartProgramBrowse_Click(sender={Sender},e={E}): StartProgram.Text → {Arg2}", sender, e, StartProgram.Text)
                 SetDirty(StartProgram, True)
             Else
                 StartProgramBrowse.Focus()
                 DelayValidate(StartProgram)
+				_logger.LogDebug("<<< Exiting StartProgramBrowse_Click(sender={Sender},e={E})", sender, e)
             End If
 
         End Sub
 
         Protected Overrides Function GetF1HelpKeyword() As String
+			_logger.LogDebug(">>> Entering GetF1HelpKeyword()")
+			_logger.LogDebug("<<< Exiting GetF1HelpKeyword()")
             Return HelpKeywords.FBProjPropDebug
         End Function
 
@@ -569,6 +618,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns></returns>
         ''' <remarks></remarks>
         Protected Overrides Function ValidateProperty(ByVal controlData As PropertyControlData, ByRef message As String, ByRef returnControl As Control) As ValidationResult
+			_logger.LogDebug(">>> Entering ValidateProperty(controlData={ControlData},message={Message},returnControl={ReturnControl})", controlData, message, returnControl)
             Select Case controlData.DispId
                 Case VsProjPropId.VBPROJPROPID_StartProgram
                     If rbStartProgram.Checked Then
@@ -600,6 +650,7 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
                         Return ValidationResult.Warning
                     End If
             End Select
+			_logger.LogDebug("<<< Exiting ValidateProperty(controlData={ControlData},message={Message},returnControl={ReturnControl})", controlData, message, returnControl)
             Return ValidationResult.Succeeded
         End Function
 
@@ -610,9 +661,13 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' <returns>The output path, relative to the project's folder.</returns>
         ''' <remarks></remarks>
         Private Function GetSelectedConfigOutputPath() As String
+			_logger.LogDebug(">>> Entering GetSelectedConfigOutputPath()")
             'If there are multiple selected configs, we'll just use the first one
             Dim Properties As PropertyDescriptorCollection = System.ComponentModel.TypeDescriptor.GetProperties(m_Objects(0))
+			_logger.LogDebug("GetSelectedConfigOutputPath(): Properties → {Properties}", Properties)
+			_logger.LogDebug("GetSelectedConfigOutputPath(): OutputPathDescriptor → {OutputPathDescriptor}", OutputPathDescriptor)
             Dim OutputPathDescriptor As PropertyDescriptor = Properties("OutputPath")
+			_logger.LogDebug("<<< Exiting GetSelectedConfigOutputPath()")
             Return CStr(TryGetNonCommonPropertyValue(OutputPathDescriptor))
         End Function
 
@@ -621,31 +676,43 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         ''' </summary>
         ''' <remarks></remarks>
         Private Sub SetStartArgumentsHeight()
+			_logger.LogDebug(">>> Entering SetStartArgumentsHeight()")
             'Set StartArguments text to be approximately four lines high
             '  (it won't necessarily be exact due to GDI/GDI+ differences)
             Const ApproximateDesiredHeightInLines As Integer = 4
             Using g As Drawing.Graphics = Me.CreateGraphics()
                 Const ApproximateBorderHeight As Integer = 2 + 1 '+1 for a little extra buffer
+				_logger.LogDebug("SetStartArgumentsHeight(): ApproximateBorderHeight → {ApproximateBorderHeight}", ApproximateBorderHeight)
+                _logger.LogDebug("SetStartArgumentsHeight(): StartArguments.Height → {Arg0}", StartArguments.Height)
                 StartArguments.Height = 2 * ApproximateBorderHeight _
                     + CInt(Math.Ceiling(g.MeasureString(" " & New String(CChar(vbLf), ApproximateDesiredHeightInLines - 1) & " ", StartArguments.Font, Integer.MaxValue).Height))
             End Using
+			_logger.LogDebug("<<< Exiting SetStartArgumentsHeight()")
         End Sub
 
         Protected Overrides Sub OnLayout(ByVal levent As System.Windows.Forms.LayoutEventArgs)
+			_logger.LogDebug(">>> Entering OnLayout(levent={Levent})", levent)
             SetStartArgumentsHeight()
             MyBase.OnLayout(levent)
+			_logger.LogDebug("<<< Exiting OnLayout(levent={Levent})", levent)
         End Sub
 
         Private Sub overarchingTableLayoutPanel_Paint(ByVal sender As System.Object, ByVal e As System.Windows.Forms.PaintEventArgs) Handles overarchingTableLayoutPanel.Paint
+		_logger.LogDebug(">>> Entering overarchingTableLayoutPanel_Paint(sender={Sender},e={E})", sender, e)
 
+		_logger.LogDebug("<<< Exiting overarchingTableLayoutPanel_Paint(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub EnableUnmanagedDebugging_CheckedChanged(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles EnableUnmanagedDebugging.CheckedChanged
+		_logger.LogDebug(">>> Entering EnableUnmanagedDebugging_CheckedChanged(sender={Sender},e={E})", sender, e)
 
+		_logger.LogDebug("<<< Exiting EnableUnmanagedDebugging_CheckedChanged(sender={Sender},e={E})", sender, e)
         End Sub
 
         Private Sub StartArguments_TextChanged(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles StartArguments.TextChanged
+		_logger.LogDebug(">>> Entering StartArguments_TextChanged(sender={Sender},e={E})", sender, e)
 
+		_logger.LogDebug("<<< Exiting StartArguments_TextChanged(sender={Sender},e={E})", sender, e)
         End Sub
     End Class
 
@@ -668,6 +735,8 @@ Namespace Microsoft.VisualStudio.Editors.PropertyPages
         End Property
 
         Protected Overrides Function CreateControl() As Control
+			_logger.LogDebug(">>> Entering CreateControl()")
+			_logger.LogDebug("<<< Exiting CreateControl()")
             Return New DebugPropPage
         End Function
 

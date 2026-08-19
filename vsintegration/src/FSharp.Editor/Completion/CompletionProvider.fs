@@ -23,6 +23,7 @@ open FSharp.Compiler.Text
 open FSharp.Compiler.Tokenization
 open CancellableTasks
 
+use _logBlock = Logger.LogBlock(LogEditorFunctionId.Classification_Syntactic)
 module Logger = Microsoft.VisualStudio.FSharp.Editor.Logger
 
 type internal FSharpCompletionProvider
@@ -71,6 +72,7 @@ type internal FSharpCompletionProvider
     // * let xs = [1..10] <<---- Don't commit autocomplete! (same for arrays)
     static let noCommitOnSpaceRules =
         let noCommitChars =
+            _logBlock.LogDebug(">>> Entering noCommitChars()")
             [| ' '; '='; ','; '.'; '<'; '>'; '('; ')'; '!'; ':'; '['; ']'; '|' |].ToImmutableArray()
 
         CompletionItemRules.Default.WithCommitCharacterRules(
@@ -95,6 +97,7 @@ type internal FSharpCompletionProvider
     let settings: EditorOptions = workspace.Services.GetService()
 
     let documentationBuilder =
+        _logBlock.LogDebug(">>> Entering documentationBuilder()")
         XmlDocumentation.CreateDocumentationBuilder(serviceProvider.XMLMemberIndexService)
 
     static let mruItems = Dictionary< (* Item.FullName *) string (* hints *) , int>()
@@ -167,26 +170,35 @@ type internal FSharpCompletionProvider
             let partialName = QuickParse.GetPartialLongNameEx(line, caretLineColumn - 1)
 
             let inline getAllSymbols () =
+                _logBlock.LogDebug(">>> Entering inline(getAllSymbols={GetAllSymbols})", getAllSymbols)
                 [
                     for assemblySymbol in getAllSymbols checkFileResults do
                         if
                             assemblySymbol.FullName.Contains(".")
                             && not (PrettyNaming.IsOperatorDisplayName assemblySymbol.Symbol.DisplayName)
                         then
+                            _logBlock.LogDebug("<<< Exiting inline(getAllSymbols={GetAllSymbols})", getAllSymbols)
+                            _logBlock.LogDebug(">>> Entering inline(getAllSymbols={GetAllSymbols},fileCheckResults={FileCheckResults})", getAllSymbols, fileCheckResults)
+                            _logBlock.LogDebug("<<< Exiting inline(getAllSymbols={GetAllSymbols},fileCheckResults={FileCheckResults})", getAllSymbols, fileCheckResults)
                             yield assemblySymbol
                 ]
 
             let completionContextPos = Position.fromZ caretLinePos.Line caretLinePos.Character
 
             let completionContext =
+                _logBlock.LogDebug(">>> Entering completionContext()")
                 ParsedInput.TryGetCompletionContext(completionContextPos, parseResults.ParseTree, line)
 
             let options =
+                _logBlock.LogDebug(">>> Entering options()")
                 { FSharpCodeCompletionOptions.Default with
+                    _logBlock.LogDebug("options(): SuggestOverrideBodies → {SuggestOverrideBodies}", SuggestOverrideBodies)
+                    _logBlock.LogDebug("<<< Exiting options()")
                     SuggestOverrideBodies = genBodyForOverriddenMeth
                 }
 
             let declarations =
+                _logBlock.LogDebug(">>> Entering declarations()")
                 checkFileResults.GetDeclarationListInfo(
                     Some(parseResults),
                     fcsCaretLineNumber,
@@ -194,6 +206,7 @@ type internal FSharpCompletionProvider
                     partialName,
                     getAllSymbols,
                     (completionContextPos, completionContext),
+                    _logBlock.LogDebug("<<< Exiting declarations()")
                     options
                 )
 
@@ -227,7 +240,9 @@ type internal FSharpCompletionProvider
             declarationItems <- declarations.Items
 
             let maxHints =
+                _logBlock.LogDebug(">>> Entering maxHints()")
                 if mruItems.Values.Count = 0 then
+                    _logBlock.LogDebug("<<< Exiting maxHints()")
                     0
                 else
                     Seq.max mruItems.Values
@@ -236,14 +251,18 @@ type internal FSharpCompletionProvider
                 let declarationItem = declarationItems[number]
 
                 let glyph =
+                    _logBlock.LogDebug(">>> Entering glyph()")
                     Tokenizer.FSharpGlyphToRoslynGlyph(declarationItem.Glyph, declarationItem.Accessibility)
 
                 let namespaceName =
+                    _logBlock.LogDebug(">>> Entering namespaceName()")
                     match declarationItem.NamespaceToOpen with
+                        _logBlock.LogDebug("<<< Exiting namespaceName()")
                     | None -> null
                     | Some namespaceToOpen -> namespaceToOpen
 
                 let completionItem =
+                    _logBlock.LogDebug(">>> Entering completionItem()")
                     FSharpCommonCompletionItem
                         .Create(
                             declarationItem.NameInList,
@@ -253,11 +272,17 @@ type internal FSharpCompletionProvider
                             filterText = declarationItem.NameInList,
                             inlineDescription = namespaceName
                         )
+                        _logBlock.LogDebug("completionItem(): inlineDescription → {InlineDescription}", inlineDescription)
+                        _logBlock.LogDebug("completionItem(): filterText → {FilterText}", filterText)
+                        _logBlock.LogDebug("completionItem(): glyph → {Glyph}", glyph)
+                        _logBlock.LogDebug("completionItem(): rules → {Rules}", rules)
+                        _logBlock.LogDebug("<<< Exiting completionItem()")
                         .AddProperty(FullNamePropName, declarationItem.FullName)
 
                 let completionItem =
                     match declarationItem.Kind with
-                    | CompletionItemKind.Method(isExtension = true) -> completionItem.AddProperty(IsExtensionMemberPropName, "")
+                    | CompletionItemKind.Method(isExtension = true) ->
+                      completionItem.AddProperty(IsExtensionMemberPropName, "")
                     | _ -> completionItem
 
                 let completionItem =
@@ -274,7 +299,9 @@ type internal FSharpCompletionProvider
                 let completionItem = completionItem.AddProperty(IndexPropName, string number)
 
                 let priority =
+                    _logBlock.LogDebug(">>> Entering priority()")
                     match mruItems.TryGetValue declarationItem.FullName with
+                        _logBlock.LogDebug("<<< Exiting priority()")
                     | true, hints -> maxHints - hints
                     | _ -> number + maxHints + 1
 
@@ -299,11 +326,15 @@ type internal FSharpCompletionProvider
         use _logBlock = Logger.LogBlock LogEditorFunctionId.Completion_ShouldTrigger
 
         let getInfo () =
+            _logBlock.LogDebug(">>> Entering getInfo()")
             let documentId = workspace.GetDocumentIdInCurrentContext(sourceText.Container)
             let document = workspace.CurrentSolution.GetDocument(documentId)
+            _logBlock.LogDebug("getInfo(): document → {Document}", document)
+            _logBlock.LogDebug("getInfo(): documentId → {DocumentId}", documentId)
 
             let defines, langVersion = document.GetFsharpParsingOptions()
 
+            _logBlock.LogDebug("<<< Exiting getInfo()")
             (documentId, document.FilePath, defines, Some langVersion)
 
         FSharpCompletionProvider.ShouldTriggerCompletionAux(
@@ -325,8 +356,10 @@ type internal FSharpCompletionProvider
             let document = context.Document
 
             let eventProps: (string * obj) array =
+                _logBlock.LogDebug(">>> Entering eventProps(string={String})", string)
                 [|
                     "context.document.project.id", document.Project.Id.Id.ToString()
+                _logBlock.LogDebug("<<< Exiting eventProps(string={String})", string)
                     "context.document.id", document.Id.Id.ToString()
                 |]
 
@@ -338,6 +371,7 @@ type internal FSharpCompletionProvider
             let defines, langVersion = document.GetFsharpParsingOptions()
 
             let shouldProvideCompletion =
+                _logBlock.LogDebug(">>> Entering shouldProvideCompletion()")
                 CompletionUtils.shouldProvideCompletion (
                     document.Id,
                     document.FilePath,
@@ -345,6 +379,7 @@ type internal FSharpCompletionProvider
                     Some langVersion,
                     sourceText,
                     context.Position,
+                    _logBlock.LogDebug("<<< Exiting shouldProvideCompletion()")
                     ct
                 )
 
@@ -411,7 +446,9 @@ type internal FSharpCompletionProvider
                 Logger.LogBlockMessage document.Name LogEditorFunctionId.Completion_GetChangeAsync
 
             let fullName =
+                _logBlock.LogDebug(">>> Entering fullName()")
                 match item.Properties.TryGetValue FullNamePropName with
+                    _logBlock.LogDebug("<<< Exiting fullName()")
                 | true, x -> ValueSome x
                 | _ -> ValueNone
 
@@ -428,7 +465,9 @@ type internal FSharpCompletionProvider
                 | _ -> ()
 
             let nameInCode =
+                _logBlock.LogDebug(">>> Entering nameInCode()")
                 match item.Properties.TryGetValue NameInCodePropName with
+                    _logBlock.LogDebug("<<< Exiting nameInCode()")
                 | true, x -> x
                 | _ -> item.DisplayText
 
@@ -440,9 +479,11 @@ type internal FSharpCompletionProvider
                 let! _, checkFileResults = document.GetFSharpParseAndCheckResultsAsync("ProvideCompletionsAsyncAux")
 
                 let completionInsertRange =
+                    _logBlock.LogDebug(">>> Entering completionInsertRange()")
                     RoslynHelpers.TextSpanToFSharpRange(document.FilePath, item.Span, sourceText)
 
                 let isNamespaceOrModuleInserted =
+                    _logBlock.LogDebug(">>> Entering isNamespaceOrModuleInserted()")
                     checkFileResults.OpenDeclarations
                     |> Array.exists (fun i ->
                         Range.rangeContainsPos i.AppliedScope completionInsertRange.Start
@@ -451,13 +492,16 @@ type internal FSharpCompletionProvider
                            |> List.exists (fun i ->
                                (i.IsNamespace || i.IsFSharpModule)
                                && match i.Namespace with
-                                  | Some x -> $"{x}.{i.DisplayName}" = ns
+                                  | Some x ->
+                                    _logBlock.LogDebug("<<< Exiting isNamespaceOrModuleInserted()")
+                                    $"{x}.{i.DisplayName}" = ns
                                   | _ -> i.DisplayName = ns))
 
                 if isNamespaceOrModuleInserted then
                     return CompletionChange.Create(TextChange(item.Span, nameInCode))
                 else
                     let textWithItemCommitted =
+                        _logBlock.LogDebug(">>> Entering textWithItemCommitted()")
                         sourceText.WithChanges(TextChange(item.Span, nameInCode))
 
                     let line = sourceText.Lines.GetLineFromPosition(item.Span.Start)
@@ -465,29 +509,38 @@ type internal FSharpCompletionProvider
                     let! parseResults = document.GetFSharpParseResultsAsync(nameof (FSharpCompletionProvider))
 
                     let fullNameIdents =
+                        _logBlock.LogDebug(">>> Entering fullNameIdents()")
                         fullName
-                        |> ValueOption.map (fun x -> x.Split '.')
+                        |> ValueOption.map (fun x ->
+                          _logBlock.LogDebug("<<< Exiting fullNameIdents()")
+                          x.Split '.')
                         |> ValueOption.defaultValue [||]
 
                     let insertionPoint =
+                        _logBlock.LogDebug(">>> Entering insertionPoint()")
                         if settings.CodeFixes.AlwaysPlaceOpensAtTopLevel then
+                            _logBlock.LogDebug("<<< Exiting insertionPoint()")
                             OpenStatementInsertionPoint.TopLevel
                         else
                             OpenStatementInsertionPoint.Nearest
 
                     let ctx =
+                        _logBlock.LogDebug(">>> Entering ctx()")
                         ParsedInput.FindNearestPointToInsertOpenDeclaration
+                        _logBlock.LogDebug("<<< Exiting ctx()")
                             line.LineNumber
                             parseResults.ParseTree
                             fullNameIdents
                             insertionPoint
 
                     let finalSourceText, changedSpanStartPos =
+                        _logBlock.LogDebug(">>> Entering finalSourceText(changedSpanStartPos={ChangedSpanStartPos})", changedSpanStartPos)
                         OpenDeclarationHelper.insertOpenDeclaration textWithItemCommitted ctx ns
 
                     let fullChangingSpan = TextSpan.FromBounds(changedSpanStartPos, item.Span.End)
 
                     let changedSpan =
+                        _logBlock.LogDebug(">>> Entering changedSpan()")
                         TextSpan.FromBounds(changedSpanStartPos, item.Span.End + (finalSourceText.Length - sourceText.Length))
 
                     let changedText = finalSourceText.ToString(changedSpan)

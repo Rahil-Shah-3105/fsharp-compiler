@@ -10,22 +10,30 @@ open System.Threading
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Text
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 let private sockDir =
+    LogRiteLogging._logger.LogDebug(">>> Entering sockDir()")
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".fsharp-diag")
 
 let private deriveHash (repoRoot: string) =
+    LogRiteLogging._logger.LogDebug(">>> Entering deriveHash(repoRoot={RepoRoot})", repoRoot)
     SHA256.HashData(Encoding.UTF8.GetBytes(repoRoot))
     |> Convert.ToHexString
+    LogRiteLogging._logger.LogDebug("<<< Exiting deriveHash(repoRoot={RepoRoot})", repoRoot)
     |> fun s -> s.Substring(0, 16).ToLowerInvariant()
 
 let deriveSocketPath repoRoot =
+    LogRiteLogging._logger.LogDebug(">>> Entering deriveSocketPath(repoRoot={RepoRoot})", repoRoot)
     Path.Combine(sockDir, $"{deriveHash repoRoot}.sock")
 
 let deriveMetaPath repoRoot =
+    LogRiteLogging._logger.LogDebug(">>> Entering deriveMetaPath(repoRoot={RepoRoot})", repoRoot)
     Path.Combine(sockDir, $"{deriveHash repoRoot}.meta.json")
 
 let deriveLogPath repoRoot =
+    LogRiteLogging._logger.LogDebug(">>> Entering deriveLogPath(repoRoot={RepoRoot})", repoRoot)
     Path.Combine(sockDir, $"{deriveHash repoRoot}.log")
 
 type ServerConfig =
@@ -36,10 +44,13 @@ type ServerConfig =
 
 let startServer (config: ServerConfig) =
     async {
+    LogRiteLogging._logger.LogDebug(">>> Entering startServer(config={Config})", config)
         let socketPath = deriveSocketPath config.RepoRoot
+        LogRiteLogging._logger.LogDebug("<<< Exiting startServer(config={Config})", config)
         let metaPath = deriveMetaPath config.RepoRoot
 
         let fsproj =
+            LogRiteLogging._logger.LogDebug(">>> Entering fsproj()")
             Path.Combine(config.RepoRoot, "src/Compiler/FSharp.Compiler.Service.fsproj")
 
         Directory.CreateDirectory(sockDir) |> ignore
@@ -48,6 +59,7 @@ let startServer (config: ServerConfig) =
             File.Delete(socketPath)
 
         let checker =
+            LogRiteLogging._logger.LogDebug(">>> Entering checker()")
             FSharpChecker.Create(projectCacheSize = 3, useTransparentCompiler = true)
 
         let projectMgr = ProjectManager.ProjectManager(checker)
@@ -55,15 +67,20 @@ let startServer (config: ServerConfig) =
         let cts = new CancellationTokenSource()
 
         let getOptions () =
+            LogRiteLogging._logger.LogDebug(">>> Entering getOptions()")
             projectMgr.ResolveProjectOptions(fsproj)
 
         let handleRequest (json: string) =
             async {
                 lastActivity <- DateTimeOffset.UtcNow
+            LogRiteLogging._logger.LogDebug(">>> Entering handleRequest(json={Json})", json)
 
+            LogRiteLogging._logger.LogDebug("<<< Exiting handleRequest(json={Json})", json)
                 try
                     let doc = JsonDocument.Parse(json)
+                    LogRiteLogging._logger.LogDebug("handleRequest(json={Json}): doc → {Doc}", json, doc)
                     let command = doc.RootElement.GetProperty("command").GetString()
+                    LogRiteLogging._logger.LogDebug("handleRequest(json={Json}): command → {Command}", json, command)
 
                     match command with
                     | "ping" -> return $"""{{ "status":"ok", "pid":{Environment.ProcessId} }}"""
@@ -78,20 +95,25 @@ let startServer (config: ServerConfig) =
 
                     | "parseOnly" ->
                         let file = doc.RootElement.GetProperty("file").GetString()
+                        LogRiteLogging._logger.LogDebug("handleRequest(json={Json}): file → {File}", json, file)
 
                         if not (File.Exists file) then
                             return $"""{{ "error":"file not found: {file}" }}"""
                         else
                             let sourceText = SourceText.ofString (File.ReadAllText(file))
+                            LogRiteLogging._logger.LogDebug("handleRequest(json={Json}): sourceText → {SourceText}", json, sourceText)
                             // Use project options for correct --langversion, --define etc
                             let! optionsResult = getOptions ()
 
                             let parsingArgs =
+                                LogRiteLogging._logger.LogDebug(">>> Entering parsingArgs()")
                                 match optionsResult with
+                                    LogRiteLogging._logger.LogDebug("<<< Exiting parsingArgs()")
                                 | Ok o -> o.OtherOptions |> Array.toList
                                 | _ -> []
 
                             let parsingOpts, _ =
+                                LogRiteLogging._logger.LogDebug(">>> Entering parsingOpts()")
                                 checker.GetParsingOptionsFromCommandLineArgs(file :: parsingArgs)
 
                             let! parseResults = checker.ParseFile(file, sourceText, parsingOpts)
@@ -113,7 +135,9 @@ let startServer (config: ServerConfig) =
                                 let! parseResults, checkAnswer = checker.ParseAndCheckFileInProject(file, version, sourceText, options)
 
                                 let diags =
+                                    LogRiteLogging._logger.LogDebug(">>> Entering diags()")
                                     match checkAnswer with
+                                        LogRiteLogging._logger.LogDebug("<<< Exiting diags()")
                                     | FSharpCheckFileAnswer.Succeeded r -> Array.append parseResults.Diagnostics r.Diagnostics
                                     | FSharpCheckFileAnswer.Aborted -> parseResults.Diagnostics
                                     |> Array.distinctBy (fun d -> d.StartLine, d.Start.Column, d.ErrorNumberText)
@@ -153,6 +177,7 @@ let startServer (config: ServerConfig) =
                                     let lineText = sourceLines.[line - 1]
 
                                     let isIdChar c =
+                                        LogRiteLogging._logger.LogDebug(">>> Entering isIdChar(c={C})", c)
                                         Char.IsLetterOrDigit(c) || c = '_' || c = '\''
 
                                     let mutable endCol = col
@@ -185,15 +210,19 @@ let startServer (config: ServerConfig) =
                                             | _ -> ()
 
                                             let uses =
+                                                LogRiteLogging._logger.LogDebug(">>> Entering uses()")
                                                 projectResults.GetAllUsesOfAllSymbols()
+                                                LogRiteLogging._logger.LogDebug("<<< Exiting uses()")
                                                 |> Array.filter (fun u -> targetNames.Contains(u.Symbol.FullName))
 
                                             let root = config.RepoRoot.TrimEnd('/') + "/"
 
                                             let rel (p: string) =
+                                                LogRiteLogging._logger.LogDebug(">>> Entering rel(p={P})", p)
                                                 if p.StartsWith(root) then p.Substring(root.Length) else p
 
                                             let lines =
+                                                LogRiteLogging._logger.LogDebug(">>> Entering lines()")
                                                 uses
                                                 |> Array.map (fun u ->
                                                     let kind =
@@ -207,6 +236,7 @@ let startServer (config: ServerConfig) =
                                             let sym = symbolUse.Symbol
 
                                             let header =
+                                                LogRiteLogging._logger.LogDebug(">>> Entering header()")
                                                 $"Symbol: {sym.DisplayName} ({sym.GetType().Name}) — {lines.Length} references"
 
                                             return header + "\n" + (lines |> String.concat "\n")
@@ -237,12 +267,15 @@ let startServer (config: ServerConfig) =
                                     let annotations = System.Collections.Generic.Dictionary<int, ResizeArray<string>>()
 
                                     let addHint line hint =
+                                        LogRiteLogging._logger.LogDebug(">>> Entering addHint(line={Line},hint={Hint})", line, hint)
                                         if not (annotations.ContainsKey line) then
+                                            LogRiteLogging._logger.LogDebug("<<< Exiting addHint(line={Line},hint={Hint})", line, hint)
                                             annotations.[line] <- ResizeArray()
 
                                         annotations.[line].Add(hint)
 
                                     let tagsToStr (tags: FSharp.Compiler.Text.TaggedText[]) =
+                                        LogRiteLogging._logger.LogDebug(">>> Entering tagsToStr(tags={Tags})", tags)
                                         tags |> Array.map (fun t -> t.Text) |> String.concat ""
 
                                     for su in allSymbols do

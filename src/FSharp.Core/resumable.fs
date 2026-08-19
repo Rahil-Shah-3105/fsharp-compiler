@@ -14,7 +14,9 @@ open System.Runtime.CompilerServices
 open Microsoft.FSharp.Core
 open Microsoft.FSharp.Core.LanguagePrimitives.IntrinsicOperators
 open Microsoft.FSharp.Collections
+open Microsoft.Extensions.Logging
 
+module internal LogRiteLogging = begin let _logger : Microsoft.Extensions.Logging.ILogger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance end
 [<AttributeUsage(AttributeTargets.Method, AllowMultiple = false)>]
 [<Sealed>]
 type NoEagerConstraintApplicationAttribute() =
@@ -49,10 +51,12 @@ type ResumableStateMachine<'Data> =
 
         // Used for dynamic execution.  For "__stateMachine" it is replaced.
         member sm.MoveNext() =
+            LogRiteLogging._logger.LogDebug(">>> Entering MoveNext()")
             sm.ResumptionDynamicInfo.MoveNext(&sm)
 
         // Used when dynamic execution.  For "__stateMachine" it is replaced.
         member sm.SetStateMachine(state) =
+            LogRiteLogging._logger.LogDebug(">>> Entering SetStateMachine(state={State})", state)
             sm.ResumptionDynamicInfo.SetStateMachine(&sm, state)
 
 and ResumptionFunc<'Data> = delegate of byref<ResumableStateMachine<'Data>> -> bool
@@ -83,17 +87,22 @@ module StateMachineHelpers =
 
     [<MethodImpl(MethodImplOptions.NoInlining)>]
     let __debugPoint (_name: string) : unit =
+        LogRiteLogging._logger.LogDebug(">>> Entering __debugPoint(_name={_name})", _name)
         ()
 
     [<MethodImpl(MethodImplOptions.NoInlining)>]
     let __resumableEntry () : int option =
+        LogRiteLogging._logger.LogDebug(">>> Entering __resumableEntry()")
         failwith
+        LogRiteLogging._logger.LogDebug("<<< Exiting __resumableEntry()")
             "__resumableEntry should always be guarded by __useResumableCode and only used in valid state machine implementations"
 
     [<MethodImpl(MethodImplOptions.NoInlining)>]
     let __resumeAt<'T> (programLabel: int) : 'T =
+        LogRiteLogging._logger.LogDebug(">>> Entering __resumeAt(programLabel={ProgramLabel})", programLabel)
         ignore programLabel
 
+        LogRiteLogging._logger.LogDebug("<<< Exiting __resumeAt(programLabel={ProgramLabel})", programLabel)
         failwith
             "__resumeAt should always be guarded by __useResumableCode and only used in valid state machine implementations"
 

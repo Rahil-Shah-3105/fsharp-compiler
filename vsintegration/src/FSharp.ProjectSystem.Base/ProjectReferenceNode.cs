@@ -22,6 +22,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
     [CLSCompliant(false), ComVisible(true)]
     public class ProjectReferenceNode : ReferenceNode
     {
+		[assembly: SuppressMessage("Microsoft.Security", "CA2122:DoNotIndirectlyExposeMethodsWithLinkDemands", Scope = "member", Target = "Microsoft.VisualStudio.FSharp.ProjectSystem.ProjectNode.#SetOutputLogger(Microsoft.VisualStudio.Shell.Interop.IVsOutputWindowPane)")]
         /// <summary>
         /// Contains either null if project reference is OK or instance of Task with error message if project reference is invalid
         /// i.e. project A references project B when target framework version for B is higher that for A
@@ -146,8 +147,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private void InitReferencedProject(IVsSolution solution)
         {
+			Scope.LogDebug(">>> Entering InitReferencedProject(solution={Solution})", solution);
             IVsHierarchy hier;
             var hr = solution.GetProjectOfGuid(ref referencedProjectGuid, out hier);
+			Scope.LogDebug("InitReferencedProject(solution={Solution}): hr → {Hr}", solution, hr);
             if (!ErrorHandler.Succeeded(hr))
                 return; // check if project is missing or non-loaded!
             
@@ -168,6 +171,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Get the full path of the current project.
             EnvDTE.Property pathProperty = null;
+			Scope.LogDebug("InitReferencedProject(solution={Solution}): pathProperty → {PathProperty}", solution, pathProperty);
             try
             {
                 pathProperty = prj.Properties.Item("FullPath");
@@ -180,10 +184,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in InitReferencedProject(solution={Solution}): {Arg1}", solution, ArgumentException.getMessage());
                 return;
             }
             string prjPath = pathProperty.Value.ToString();
+			Scope.LogDebug("InitReferencedProject(solution={Solution}): prjPath → {PrjPath}", solution, prjPath);
             EnvDTE.Property fileNameProperty = null;
+			Scope.LogDebug("InitReferencedProject(solution={Solution}): fileNameProperty → {FileNameProperty}", solution, fileNameProperty);
             // Get the name of the project file.
             try
             {
@@ -205,7 +212,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (NativeMethods.IsSamePath(prjPath, referencedProjectFullPath))
             {
                 this.referencedProject = prj;
+				Scope.LogDebug("InitReferencedProject(solution={Solution}): referencedProject → {ReferencedProject}", solution, referencedProject);
+				Scope.LogDebug("InitReferencedProject(solution={Solution}): this.referencedProject → {Arg1}", solution, this.referencedProject);
             }
+			Scope.LogDebug("<<< Exiting InitReferencedProject(solution={Solution})", solution);
         }
 
         /// <summary>
@@ -235,7 +245,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public void DropReferencedProjectCache()
         {
+			Scope.LogDebug(">>> Entering DropReferencedProjectCache()");
             referencedProjectIsCached = false;
+			Scope.LogDebug("DropReferencedProjectCache(): referencedProjectIsCached → {ReferencedProjectIsCached}", referencedProjectIsCached);
+			Scope.LogDebug("<<< Exiting DropReferencedProjectCache()");
         }
 
         /// <summary>
@@ -243,15 +256,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void CleanProjectReferenceErrorState()
         {
+			Scope.LogDebug(">>> Entering CleanProjectReferenceErrorState()");
             UIThread.DoOnUIThread(() =>
                 {
                     if (projectRefError != null)
                     {
                         ProjectMgr.ProjectErrorsTaskListProvider.Tasks.Remove(projectRefError);
                         projectRefError = null;
+						Scope.LogDebug("CleanProjectReferenceErrorState(): projectRefError → {ProjectRefError}", projectRefError);
                     }
                 }
             );
+			Scope.LogDebug("<<< Exiting CleanProjectReferenceErrorState()");
         }
 
         /// <summary>
@@ -261,12 +277,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <param name="text"></param>
         private void SetError(string text)
         {
+			Scope.LogDebug(">>> Entering SetError(text={Text})", text);
             UIThread.DoOnUIThread(() =>
                 {
                     // delete existing error if exists
                     CleanProjectReferenceErrorState();
 
                     projectRefError = new Shell.ErrorTask
+					Scope.LogDebug("SetError(text={Text}): projectRefError → {ProjectRefError}", text, projectRefError);
                     {
                         ErrorCategory = Shell.TaskErrorCategory.Warning,
                         HierarchyItem = ProjectMgr.InteropSafeIVsHierarchy,
@@ -276,6 +294,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     ProjectMgr.ProjectErrorsTaskListProvider.Tasks.Add(projectRefError);
                 }
             );
+			Scope.LogDebug("<<< Exiting SetError(text={Text})", text);
         }
 
         /// <summary>
@@ -283,10 +302,15 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private void SetProjectReferencesHigherVersionWarningMessage()
         {
+			Scope.LogDebug(">>> Entering SetProjectReferencesHigherVersionWarningMessage()");
             var myFrameworkName = GetProjectTargetFrameworkName(ProjectMgr);
             var otherFrameworkName = GetProjectTargetFrameworkName(ProjectMgr.Site, referencedProjectGuid);
+			Scope.LogDebug("SetProjectReferencesHigherVersionWarningMessage(): otherFrameworkName → {OtherFrameworkName}", otherFrameworkName);
             var msg = string.Format(CultureInfo.CurrentCulture, SR.GetString(SR.ProjectReferencesHigherVersionWarning, CultureInfo.CurrentUICulture), referencedProjectName, otherFrameworkName.Version, myFrameworkName.Version);
+			Scope.LogDebug("SetProjectReferencesHigherVersionWarningMessage(): msg → {Msg}", msg);
+			Scope.LogDebug("SetProjectReferencesHigherVersionWarningMessage(): myFrameworkName → {MyFrameworkName}", myFrameworkName);
             SetError(msg);
+			Scope.LogDebug("<<< Exiting SetProjectReferencesHigherVersionWarningMessage()");
         }
 
         /// <summary>
@@ -294,6 +318,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public void RefreshProjectReferenceErrorState()
         {
+			Scope.LogDebug(">>> Entering RefreshProjectReferenceErrorState()");
             UIThread.DoOnUIThread(() =>
                 {
                     CleanProjectReferenceErrorState();
@@ -313,20 +338,28 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                                 var msg = GetDifferentFamilyErrorMessage(myFramework, referencedProjectName, otherFramework);
                                 SetError(msg);
                             }
+							Scope.LogDebug("RefreshProjectReferenceErrorState(): msg → {Msg}", msg);
+							Scope.LogDebug("RefreshProjectReferenceErrorState(): myFramework → {MyFramework}", myFramework);
+							Scope.LogDebug("RefreshProjectReferenceErrorState(): otherFramework → {OtherFramework}", otherFramework);
                             break;
                     }
                 }
             );
+			Scope.LogDebug("<<< Exiting RefreshProjectReferenceErrorState()");
         }
 
         public override bool CanBeReferencedFromFSI()
         {
+			Scope.LogDebug(">>> Entering CanBeReferencedFromFSI()");
+			Scope.LogDebug("<<< Exiting CanBeReferencedFromFSI()");
             return true;
         }
 
         public override string GetReferenceForFSI()
         {
+			Scope.LogDebug(">>> Entering GetReferenceForFSI()");
             var path = ReferencedProjectOutputPath; ;
+			Scope.LogDebug("<<< Exiting GetReferenceForFSI()");
             return path != null && File.Exists(path) ? path : null;
         }
 
@@ -347,6 +380,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private string GetReferencedProjectOutputPath()
         {
+			Scope.LogDebug(">>> Entering GetReferencedProjectOutputPath()");
             // Make sure that the referenced project implements the automation object.
             if (null == this.ReferencedProject)
             {
@@ -363,12 +397,14 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Get the active configuration.
             EnvDTE.Configuration config = null;
+			Scope.LogDebug("GetReferencedProjectOutputPath(): config → {Config}", config);
             try
             {
                 config = confManager.ActiveConfiguration;
             }
             catch (ArgumentException)
             {
+				Scope.LogError("Exception in GetReferencedProjectOutputPath(): {Arg0}", ArgumentException.getMessage());
                 // 4951: exception happens sometimes when ToolBox queries references on worker thread 
                 // (apparently hitting a race or bad state of referenced project's ConfigurationManager)
                 return null;
@@ -380,9 +416,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
             // Get the output path for the current configuration.
             string outputPath = null;
+			Scope.LogDebug("GetReferencedProjectOutputPath(): outputPath → {OutputPath}", outputPath);
             try
             {
                 EnvDTE.Property outputPathProperty = config.Properties.Item("OutputPath");
+				Scope.LogDebug("GetReferencedProjectOutputPath(): outputPathProperty → {OutputPathProperty}", outputPathProperty);
                 if (null == outputPathProperty)
                 {
                     return null;
@@ -391,6 +429,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (System.Runtime.InteropServices.COMException)
             {
+				Scope.LogError("Exception in GetReferencedProjectOutputPath(): {Arg0}", COMException.Message);
                 // just catch the exception and return null, which means the user will see an empty 'FullPath' field of a ProjectReference property.
                 return null;
             }
@@ -407,6 +446,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // Now get the name of the assembly from the project.
             // Some project system throw if the property does not exist. We expect an ArgumentException.
             string assemblyName = null;
+			Scope.LogDebug("GetReferencedProjectOutputPath(): assemblyName → {AssemblyName}", assemblyName);
             try
             {
                 assemblyName = this.ReferencedProject.Properties.Item("OutputFileName").Value.ToString();
@@ -416,6 +456,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
             catch (NullReferenceException)
             {
+			Scope.LogError("Exception in GetReferencedProjectOutputPath(): {Arg0}", NullReferenceException.getMessage());
             }
 
             if (null == assemblyName)
@@ -423,7 +464,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 try
                 {
                     var group = config.OutputGroups.Item("Built");
+					Scope.LogDebug("GetReferencedProjectOutputPath(): group → {Group}", group);
                     var files = (object[])group.FileNames;
+					Scope.LogDebug("GetReferencedProjectOutputPath(): files → {Files}", files);
                     if (files.Length > 0)
                     {
                         assemblyName = (string)files[0];
@@ -431,6 +474,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 }
                 catch (InvalidCastException)
                 {
+					Scope.LogError("Exception in GetReferencedProjectOutputPath(): {Arg0}", InvalidCastException.getMessage());
                     return null;
                 }
                 catch (ArgumentException)
@@ -445,6 +489,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // build the full path adding the name of the assembly to the output path.
             outputPath = System.IO.Path.Combine(outputPath, assemblyName);
 
+			Scope.LogDebug("<<< Exiting GetReferencedProjectOutputPath()");
             return outputPath;
 
         }
@@ -468,6 +513,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         internal ProjectReferenceNode(ProjectNode root, ProjectElement element)
             : base(root, element)
         {
+			Scope.LogDebug(">>> Entering ProjectReferenceNode(root={Root},element={Element})", root, element);
             this.referencedProjectRelativePath = this.ItemNode.GetMetadata(ProjectFileConstants.Include);
             Debug.Assert(!String.IsNullOrEmpty(this.referencedProjectRelativePath), "Could not retrieve referenced project path form project file");
 
@@ -477,8 +523,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             try
             {
                 this.referencedProjectGuid = new Guid(guidString);
+				Scope.LogDebug("ProjectReferenceNode(root={Root},element={Element}): referencedProjectGuid → {ReferencedProjectGuid}", root, element, referencedProjectGuid);
 
                 this.buildDependency = new BuildDependency(this.ProjectMgr, this.referencedProjectGuid);
+				Scope.LogDebug("ProjectReferenceNode(root={Root},element={Element}): buildDependency → {BuildDependency}", root, element, buildDependency);
                 this.ProjectMgr.AddBuildDependency(this.buildDependency);
             }
             finally
@@ -491,11 +539,18 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             Uri uri = new Uri(this.ProjectMgr.BaseURI.Uri, this.referencedProjectRelativePath);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},element={Element}): uri → {Uri}", root, element, uri);
 
             if (uri != null)
             {
                 this.referencedProjectFullPath = Microsoft.VisualStudio.Shell.Url.Unescape(uri.LocalPath, true);
             }
+			Scope.LogDebug("<<< Exiting ProjectReferenceNode(root={Root},element={Element})", root, element);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): this.referencedProjectName → {Arg4}", root, referencedProjectName, projectPath, projectReference, this.referencedProjectName);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): referencedProjectGuid → {ReferencedProjectGuid}", root, referencedProjectName, projectPath, projectReference, referencedProjectGuid);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): projectPath → {ProjectPath1}", root, referencedProjectName, projectPath, projectReference, projectPath);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): uri → {Uri}", root, referencedProjectName, projectPath, projectReference, uri);
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): buildDependency → {BuildDependency}", root, referencedProjectName, projectPath, projectReference, buildDependency);
         }
 
         internal ProjectReferenceNode(ProjectNode root, string referencedProjectName, string projectPath, string projectReference)
@@ -506,14 +561,17 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             this.referencedProjectName = referencedProjectName;
 
             int indexOfSeparator = projectReference.IndexOf('|');
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): indexOfSeparator → {IndexOfSeparator}", root, referencedProjectName, projectPath, projectReference, indexOfSeparator);
 
 
             string fileName = String.Empty;
+			Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): fileName → {FileName}", root, referencedProjectName, projectPath, projectReference, fileName);
 
             // Unfortunately we cannot use the path part of the projectReference string since it is not resolving correctly relative paths.
             if (indexOfSeparator != -1)
             {
                 string projectGuid = projectReference.Substring(0, indexOfSeparator);
+				Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): projectGuid → {ProjectGuid}", root, referencedProjectName, projectPath, projectReference, projectGuid);
                 this.referencedProjectGuid = new Guid(projectGuid);
                 if (indexOfSeparator + 1 < projectReference.Length)
                 {
@@ -536,6 +594,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             if (!System.IO.Path.IsPathRooted(projectPath))
             {
                 IVsSolution sln = this.ProjectMgr.Site.GetService(typeof(SVsSolution)) as IVsSolution;
+				Scope.LogDebug("ProjectReferenceNode(root={Root},referencedProjectName={ReferencedProjectName},projectPath={ProjectPath},projectReference={ProjectReference}): sln → {Sln}", root, referencedProjectName, projectPath, projectReference, sln);
                 string slnDir, slnFile, slnOptsFile;
                 sln.GetSolutionInfo(out slnDir, out slnFile, out slnOptsFile);
                 projectPath = Path.Combine(slnDir, projectPath);
@@ -557,6 +616,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         public override NodeProperties CreatePropertiesObject()
         {
+			Scope.LogDebug(">>> Entering CreatePropertiesObject()");
+			Scope.LogDebug("<<< Exiting CreatePropertiesObject()");
             return new ProjectReferencesProperties(this);
         }
 
@@ -566,41 +627,51 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override bool AddReference()
         {
+			Scope.LogDebug(">>> Entering AddReference()");
             if (this.ProjectMgr == null)
             {
                 return false;
             }
             IVsSolution vsSolution = this.ProjectMgr.GetService(typeof(SVsSolution)) as IVsSolution;
+			Scope.LogDebug("AddReference(): vsSolution → {VsSolution}", vsSolution);
             IVsHierarchy projHier = null;
 
             var hr = vsSolution.GetProjectOfGuid(ref this.referencedProjectGuid, out projHier);
+			Scope.LogDebug("AddReference(): hr → {Hr}", hr);
             Debug.Assert(hr == VSConstants.S_OK, "GetProjectOfGuid was not able to locate a project from a project reference");
             if (projHier != null)
             {
                 var keyOutput = string.Empty;
+				Scope.LogDebug("AddReference(): keyOutput → {KeyOutput}", keyOutput);
                 try
                 {
                     keyOutput = this.ProjectMgr.GetKeyOutputForGroup(projHier, ProjectSystemConstants.VS_OUTPUTGROUP_CNAME_Built);
                 }
                 catch (Exception e) 
                 {
+					Scope.LogError("Exception in AddReference(): {Arg0}", e.Message);
                     Debug.Fail("Error getting key output", e.ToString());
                 }
 
                 bool valid = false;
+				Scope.LogDebug("AddReference(): valid → {Valid}", valid);
                 try
                 {
                     var ext = Path.GetExtension(keyOutput);
+					Scope.LogDebug("AddReference(): ext → {Ext}", ext);
                     valid = String.Equals(".dll", ext, StringComparison.OrdinalIgnoreCase) || String.Equals(".exe", ext, StringComparison.OrdinalIgnoreCase);
                 }
                 catch(ArgumentException) 
                 {
+					Scope.LogError("Exception in AddReference(): {Arg0}", ArgumentException.getMessage());
                     // bad paths are invalid
                 }
                 if (!valid)
                 {
                     IVsUIShell shell = this.ProjectMgr.Site.GetService(typeof(SVsUIShell)) as IVsUIShell;
+					Scope.LogDebug("AddReference(): shell → {Shell}", shell);
                     Guid dummy = Guid.NewGuid();
+					Scope.LogDebug("AddReference(): dummy → {Dummy}", dummy);
                     int result;
                     string text = string.Format(SR.GetString(SR.ProjectRefOnlyExeOrDll), this.Caption);                    
                     if (!Utilities.IsInAutomationFunction(this.ProjectMgr.Site))
@@ -624,6 +695,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override void Remove(bool removeFromStorage, bool promptSave = true)
         {
+			Scope.LogDebug(">>> Entering Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave})", removeFromStorage, promptSave);
             if (this.ProjectMgr == null || !this.canRemoveReference)
             {
                 return;
@@ -633,6 +705,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             
             // current reference is removed - delete associated error from list
             CleanProjectReferenceErrorState();
+			Scope.LogDebug("<<< Exiting Remove(removeFromStorage={RemoveFromStorage},promptSave={PromptSave})", removeFromStorage, promptSave);
         }
 
         /// <summary>
@@ -640,6 +713,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         public override void BindReferenceData()
         {
+			Scope.LogDebug(">>> Entering BindReferenceData()");
             Debug.Assert(!String.IsNullOrEmpty(this.referencedProjectName), "The referencedProjectName field has not been initialized");
             Debug.Assert(this.referencedProjectGuid != Guid.Empty, "The referencedProjectName field has not been initialized");
 
@@ -654,6 +728,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // we are referencing assembly that targets higher framework version than we are - set error
                 SetProjectReferencesHigherVersionWarningMessage();
             }
+			Scope.LogDebug("<<< Exiting BindReferenceData()");
         }
 
         /// <summary>
@@ -662,6 +737,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         public override bool CanShowDefaultIcon()
         {
+			Scope.LogDebug(">>> Entering CanShowDefaultIcon()");
             if (this.referencedProjectGuid == Guid.Empty || this.ProjectMgr == null || this.ProjectMgr.IsClosed || this.isNodeValid)
             {
                 return false;
@@ -672,9 +748,11 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             // framework then what we have.
 
             IVsSolution vsSolution = this.ProjectMgr.GetService(typeof(SVsSolution)) as IVsSolution;
+			Scope.LogDebug("CanShowDefaultIcon(): vsSolution → {VsSolution}", vsSolution);
             IVsHierarchy projHier = null;
 
             var hr = vsSolution.GetProjectOfGuid(this.ReferencedProjectGuid, out projHier);
+			Scope.LogDebug("CanShowDefaultIcon(): hr → {Hr}", hr);
             //Debug.Assert(hr == VSConstants.S_OK, "GetProjectOfGuid was not able to locate a project from a project reference");
             if (hr == VSConstants.S_OK)
             {
@@ -689,7 +767,9 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 if (hr == VSConstants.S_OK)
                 {
                     var thisFrameworkName = new System.Runtime.Versioning.FrameworkName(GetTargetFrameworkMoniker());
+					Scope.LogDebug("CanShowDefaultIcon(): thisFrameworkName → {ThisFrameworkName}", thisFrameworkName);
                     var frameworkName = new System.Runtime.Versioning.FrameworkName((string)otargetFrameworkMoniker);
+					Scope.LogDebug("CanShowDefaultIcon(): frameworkName → {FrameworkName}", frameworkName);
                     if (thisFrameworkName.Version < frameworkName.Version)
                     {
                         return false;
@@ -698,6 +778,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             IVsHierarchy hierarchy = null;
+			Scope.LogDebug("CanShowDefaultIcon(): hierarchy → {Hierarchy}", hierarchy);
 
             hierarchy = VsShellUtilities.GetHierarchy(this.ProjectMgr.Site, this.referencedProjectGuid);
 
@@ -709,6 +790,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             //If the Project is unloaded return false
             if (this.ReferencedProject == null)
             {
+			Scope.LogDebug("<<< Exiting CanShowDefaultIcon()");
                 return false;
             }
 
@@ -721,8 +803,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// <returns></returns>
         internal override AddReferenceCheckResult CheckIfCanAddReference()
         {
+			Scope.LogDebug(">>> Entering CheckIfCanAddReference()");
             // When this method is called this reference has not yet been added to the hierarchy, only instantiated.
             var checkResult = base.CheckIfCanAddReference();
+			Scope.LogDebug("CheckIfCanAddReference(): checkResult → {CheckResult}", checkResult);
             if (!checkResult.Ok)
                 return checkResult;
 
@@ -742,35 +826,47 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                     return AddReferenceCheckResult.Success;
                 case FrameworkCompatibility.DifferentFamily:
                     var myFrameworkName = GetProjectTargetFrameworkName(ProjectMgr);
+					Scope.LogDebug("CheckIfCanAddReference(): myFrameworkName → {MyFrameworkName}", myFrameworkName);
                     var otherFrameworkName = GetProjectTargetFrameworkName(ProjectMgr.Site, referencedProjectGuid);
+					Scope.LogDebug("CheckIfCanAddReference(): otherFrameworkName → {OtherFrameworkName}", otherFrameworkName);
                     var errorMessage = GetDifferentFamilyErrorMessage(myFrameworkName, referencedProjectName, otherFrameworkName);
+					Scope.LogDebug("CheckIfCanAddReference(): errorMessage → {ErrorMessage}", errorMessage);
                     return AddReferenceCheckResult.Failed(errorMessage);
                 default:
                     System.Diagnostics.Debug.Assert(false);
+					Scope.LogWarning("Throwing InvalidOperationException from CheckIfCanAddReference()");
+			Scope.LogDebug("<<< Exiting CheckIfCanAddReference()");
                     throw new InvalidOperationException("impossible");
             }
         } 
 
         private bool IsThisProjectReferenceInCycle()
         {
+			Scope.LogDebug(">>> Entering IsThisProjectReferenceInCycle()");
+			Scope.LogDebug("<<< Exiting IsThisProjectReferenceInCycle()");
             return IsReferenceInCycle(this.referencedProjectGuid);
         }
 
         private bool IsReferenceInCycle(Guid projectGuid)
         {
+			Scope.LogDebug(">>> Entering IsReferenceInCycle(projectGuid={ProjectGuid})", projectGuid);
             // use same logic as C#:
             //   vsproject\langbuild\langref.cpp
             //   BOOL CLanguageReferences::IsCircularReference(CLangReference *pclref, BOOL fCalculateDependencies)
             int isCircular = 0;
             IVsHierarchy otherHier = VsShellUtilities.GetHierarchy(this.ProjectMgr.Site, projectGuid);
+			Scope.LogDebug("IsReferenceInCycle(projectGuid={ProjectGuid}): otherHier → {OtherHier}", projectGuid, otherHier);
             IVsSolutionBuildManager2 vsSBM = this.ProjectMgr.GetService(typeof(SVsSolutionBuildManager)) as IVsSolutionBuildManager2;
+			Scope.LogDebug("IsReferenceInCycle(projectGuid={ProjectGuid}): vsSBM → {VsSBM}", projectGuid, vsSBM);
             vsSBM.CalculateProjectDependencies();
             vsSBM.QueryProjectDependency(otherHier, this.ProjectMgr.InteropSafeIVsHierarchy, out isCircular);
+			Scope.LogDebug("<<< Exiting IsReferenceInCycle(projectGuid={ProjectGuid})", projectGuid);
             return isCircular != 0;
         }
 
         public override Guid GetBrowseLibraryGuid()
         {
+			Scope.LogDebug(">>> Entering GetBrowseLibraryGuid()");
             if (this.Url.EndsWith(".csproj"))
             {
                 return VSProjectConstants.guidCSharpBrowseLibrary;
@@ -784,6 +880,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
                 // TODO: Need to determine a generic way of finding browse library guids other than hardcoding
                 // those for .csproj and .vbproj
                 CCITracing.AddTraceLog("Unknown project type");
+				Scope.LogDebug("<<< Exiting GetBrowseLibraryGuid()");
                 return Guid.Empty;
             }
         }
@@ -793,8 +890,10 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private static FrameworkCompatibility CheckFrameworksCompatibility(ProjectNode thisProject, Guid referencedProjectGuid)
         {
+			Scope.LogDebug(">>> Entering CheckFrameworksCompatibility(thisProject={ThisProject},referencedProjectGuid={ReferencedProjectGuid})", thisProject, referencedProjectGuid);
             // copying logic from C#'s project system, langref.cpp: IsProjectReferenceReferenceable()
             var otherFrameworkName = GetProjectTargetFrameworkName(thisProject.Site, referencedProjectGuid);
+			Scope.LogDebug("CheckFrameworksCompatibility(thisProject={ThisProject},referencedProjectGuid={ReferencedProjectGuid}): otherFrameworkName → {OtherFrameworkName}", thisProject, referencedProjectGuid, otherFrameworkName);
             if (otherFrameworkName == null)
                 return FrameworkCompatibility.Ok;
 
@@ -811,6 +910,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             }
 
             var myFrameworkName = GetProjectTargetFrameworkName(thisProject);
+			Scope.LogDebug("CheckFrameworksCompatibility(thisProject={ThisProject},referencedProjectGuid={ReferencedProjectGuid}): myFrameworkName → {MyFrameworkName}", thisProject, referencedProjectGuid, myFrameworkName);
             if (String.Compare(otherFrameworkName.Identifier, myFrameworkName.Identifier, StringComparison.OrdinalIgnoreCase) == 0)
             {
                 // same family, compare version
@@ -827,6 +927,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             else
             {
                 // different family, e.g. immersive v .NET v Silverlight
+				Scope.LogDebug("<<< Exiting CheckFrameworksCompatibility(thisProject={ThisProject},referencedProjectGuid={ReferencedProjectGuid})", thisProject, referencedProjectGuid);
                 return FrameworkCompatibility.DifferentFamily;
             }            
         }
@@ -836,6 +937,7 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
         /// </summary>
         private static System.Runtime.Versioning.FrameworkName GetProjectTargetFrameworkName(System.IServiceProvider serviceProvider, Guid referencedProjectGuid)
         {
+			Scope.LogDebug(">>> Entering GetProjectTargetFrameworkName(serviceProvider={ServiceProvider},referencedProjectGuid={ReferencedProjectGuid})", serviceProvider, referencedProjectGuid);
             var hierarchy = VsShellUtilities.GetHierarchy(serviceProvider, referencedProjectGuid);
             if (hierarchy == null)
                 return null;
@@ -843,10 +945,13 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
             object otherTargetFrameworkMonikerObj;
 
             int hr = hierarchy.GetProperty(VSConstants.VSITEMID_ROOT, (int)__VSHPROPID4.VSHPROPID_TargetFrameworkMoniker, out otherTargetFrameworkMonikerObj);
+			Scope.LogDebug("GetProjectTargetFrameworkName(serviceProvider={ServiceProvider},referencedProjectGuid={ReferencedProjectGuid}): hr → {Hr}", serviceProvider, referencedProjectGuid, hr);
             if (!ErrorHandler.Succeeded(hr))
                 return null;
 
             string targetFrameworkMoniker = (string)otherTargetFrameworkMonikerObj;
+			Scope.LogDebug("<<< Exiting GetProjectTargetFrameworkName(serviceProvider={ServiceProvider},referencedProjectGuid={ReferencedProjectGuid})", serviceProvider, referencedProjectGuid);
+			Scope.LogDebug("<<< Exiting GetProjectTargetFrameworkName(projectNode={ProjectNode})", projectNode);
             return new System.Runtime.Versioning.FrameworkName(targetFrameworkMoniker);
         }
 
@@ -863,6 +968,8 @@ namespace Microsoft.VisualStudio.FSharp.ProjectSystem
 
         private static string GetDifferentFamilyErrorMessage(System.Runtime.Versioning.FrameworkName currentFrameworkName, string referencedProjectName, System.Runtime.Versioning.FrameworkName otherFrameworkName)
         {
+			Scope.LogDebug(">>> Entering GetDifferentFamilyErrorMessage(currentFrameworkName={CurrentFrameworkName},referencedProjectName={ReferencedProjectName},otherFrameworkName={OtherFrameworkName})", currentFrameworkName, referencedProjectName, otherFrameworkName);
+			Scope.LogDebug("<<< Exiting GetDifferentFamilyErrorMessage(currentFrameworkName={CurrentFrameworkName},referencedProjectName={ReferencedProjectName},otherFrameworkName={OtherFrameworkName})", currentFrameworkName, referencedProjectName, otherFrameworkName);
             return string.Format(CultureInfo.CurrentCulture, SR.GetString(SR.ProjectReferencesDifferentFramework, CultureInfo.CurrentUICulture), referencedProjectName, currentFrameworkName.Identifier, otherFrameworkName.Identifier);
         }
 
